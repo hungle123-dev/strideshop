@@ -9,7 +9,9 @@
 - **Trunk-based**: `main` luôn deploy được; nhánh ngắn `feat/CART-02-add-to-cart`, `fix/…`, sống ≤ 2 ngày.
 - **Conventional Commits**: `feat(cart): add item with quantity limit (FR-CART-01)`.
 - Gộp PR bằng **rebase** (`gh pr merge --rebase`): lịch sử `main` thẳng, giữ nguyên từng commit — nên mỗi commit trong PR phải gọn và đúng Conventional Commits. PR template có checklist DoD.
-- Branch protection: bắt buộc CI xanh trước khi merge.
+- **Branch protection** cho `main` (INF-04): bắt buộc PR, bắt buộc check `verify` và `mutation` xanh, nhánh phải cập nhật với `main` trước khi gộp, lịch sử thẳng (chặn merge commit), cấm force push và xóa nhánh; áp dụng cả admin. Không yêu cầu approve vì dự án một người.
+- **Dependabot** (`.github/dependabot.yml`): mỗi thứ Hai, Maven (`/backend`) và GitHub Actions; bản minor/patch gộp chung một PR cho mỗi hệ sinh thái, bản major tách PR riêng để xem kỹ.
+- Workflow CI **không lọc `paths` cho PR**: check bắt buộc mà không chạy sẽ làm PR chỉ sửa docs bị treo ở trạng thái chờ mãi.
 - **SemVer** + tag `v0.3.0` khi xong mỗi mốc; CHANGELOG sinh tự động (release-please).
 
 ## 2. Môi trường
@@ -109,7 +111,7 @@ Tag v*.*.*
 # .github/workflows/backend.yml (rút gọn)
 name: backend
 on:
-  pull_request: { paths: ["backend/**"] }
+  pull_request:                       # mọi PR (check bắt buộc)
   push: { branches: [main], paths: ["backend/**"] }
 jobs:
   test:

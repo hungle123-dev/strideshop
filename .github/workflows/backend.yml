@@ -1,8 +1,9 @@
 name: backend
 
 on:
+  # No paths filter on PRs: `verify` is a required check (branch protection), and a required
+  # check that never runs would leave docs-only PRs pending forever.
   pull_request:
-    paths: ["backend/**", ".github/workflows/backend.yml"]
   push:
     branches: [main]
     paths: ["backend/**", ".github/workflows/backend.yml"]

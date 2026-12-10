@@ -22,7 +22,7 @@
 |---|---|---|---|---|
 | 1 | Repo, CI, domain catalog & tồn kho | INF-01..03, DOM-01..03 | 13 | ✅ Xong (`76dff6b`) |
 | 2 | Đơn hàng và tính giá | DOM-04, DOM-05, DOM-06 | 12 | ✅ Xong (PR #1, #2, #3) |
-| 3 | Reservation, giỏ hàng, chất lượng, phát hành v0.1.0 | DOM-07, DOM-08, QA-01, INF-04, REL-01 | 12 | 🚧 Đang làm (DOM-07 ✅, DOM-08 ✅, QA-01 ✅) |
+| 3 | Reservation, giỏ hàng, chất lượng, phát hành v0.1.0 | DOM-07, DOM-08, QA-01, INF-04, REL-01 | 12 | 🚧 Đang làm (DOM-07 ✅, DOM-08 ✅, QA-01 ✅, INF-04 ✅) |
 
 ---
 
