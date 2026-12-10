@@ -51,7 +51,7 @@ Bộ tài liệu này đi theo đúng thứ tự một kỹ sư làm một sản
 | Lớp | Công nghệ |
 |---|---|
 | Frontend | Next.js 15 (App Router), TypeScript, Tailwind CSS, TanStack Query, Zustand |
-| Backend | Java 21, Spring Boot 3.x, Spring Web, Spring Data JPA, Spring Security, Bean Validation |
+| Backend | Java 21, Spring Boot 4.x, Spring Web, Spring Data JPA, Spring Security, Bean Validation |
 | Dữ liệu | PostgreSQL 16, Redis 7, Flyway; (mốc sau) Elasticsearch/OpenSearch, Kafka hoặc RabbitMQ |
 | Thanh toán | Stripe (test mode) hoặc VNPay sandbox |
 | Lưu ảnh | S3-compatible (MinIO ở local, S3/Cloudinary ở cloud) |

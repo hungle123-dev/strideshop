@@ -6,7 +6,7 @@
 | **Lịch** | 3 sprint × 2 tuần (Sprint 4–6, ~25 giờ/sprint). Roadmap ban đầu ghi 2 sprint; backlog thực tế 42 SP nên cần 3 (xem §3, §7) |
 | **Velocity dùng để lập kế hoạch** | 12–13 SP/sprint — **ước lượng theo giờ làm của người**, không dùng tốc độ M0 (xem [retro M0 §6.1](m0-plan.md#61-số-liệu)) |
 | **Phiên bản** | `0.2.0-SNAPSHOT` → tag `v0.2.0` khi xong M1 |
-| **Trạng thái** | 📝 Kế hoạch — chưa bắt đầu |
+| **Trạng thái** | 🚧 Sprint 4 đang làm — INF-05 ✅ |
 
 ## 1. Tiêu chí hoàn thành M1 (Exit criteria)
 
@@ -60,7 +60,10 @@ INF-05 ─► CAT-01 ─► INF-06 ─► CAT-02 ─┬─► CAT-08 ─► CAT-
 
 **Đọc trước**: [G4.03 Spring Boot](file:///D:/LearningSE/Lessons/gd4-backend/03-spring-boot.md), [G4.08 Migration](file:///D:/LearningSE/Lessons/gd4-backend/08-migration.md), [G5.03 Testcontainers](file:///D:/LearningSE/Lessons/gd5-kiem-thu/03-integration-test.md), [14 §2, §5.4](../14-backend-structure-conventions.md).
 
-### INF-05 — Khung Spring Boot (2 SP)
+### INF-05 — Khung Spring Boot (2 SP) ✅
+
+> Xong: Spring Boot 4.2.0 ([ADR-0006](../adr/0006-spring-boot-4.md)), `application.yml` + profile `local`/`test`, `ClockConfig`, Actuator `health`/`info`, virtual threads. `application-test.yml` đặt ở `src/test/resources` (chỉ dùng cho test).
+
 
 - Chốt D-1, viết ADR-0006; cập nhật tech stack ở [04](../04-architecture.md) và [docs/README](../README.md).
 - `pom.xml`: parent `spring-boot-starter-parent`, version `0.2.0-SNAPSHOT`; giữ nguyên Spotless, JaCoCo, PIT, ArchUnit.

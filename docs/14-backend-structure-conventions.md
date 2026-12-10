@@ -20,7 +20,7 @@ backend/
 └── src/
     ├── main/
     │   ├── java/com/strideshop/
-    │   │   ├── StrideShopApplication.java   (M1) Điểm khởi động Spring Boot (@SpringBootApplication)
+    │   │   ├── StrideShopApplication.java   Điểm khởi động Spring Boot (@SpringBootApplication)
     │   │   ├── shared/                      Shared kernel + hạ tầng dùng chung (mục 3)
     │   │   ├── catalog/                     Module: sản phẩm, danh mục
     │   │   ├── inventory/                   Module: tồn kho, reservation
@@ -36,7 +36,6 @@ backend/
     │   └── resources/
     │       ├── application.yml              Cấu hình mặc định, mọi giá trị nhạy cảm lấy từ biến môi trường
     │       ├── application-local.yml        Ghi đè cho máy dev (DB local, log dễ đọc)
-    │       ├── application-test.yml        Ghi đè cho test
     │       ├── db/migration/                Flyway: V1__catalog.sql, V2__inventory.sql… (chỉ thêm, không sửa)
     │       ├── db/seed/                     Dữ liệu giả cho local (profile local)
     │       └── logback-spring.xml           Log JSON ở staging/prod, dạng text ở local
@@ -48,10 +47,10 @@ backend/
         │   ├── <module>/infrastructure/…IT.java Integration test với PostgreSQL thật (Testcontainers)
         │   ├── <module>/web/…ControllerTest.java API test (MockMvc)
         │   └── support/                     Test Data Builder, Testcontainers base class, fake Clock
-        └── resources/                       File JSON mẫu, webhook payload mẫu
+        └── resources/                       application-test.yml (profile `test`), file JSON mẫu, webhook payload mẫu
 ```
 
-> Hiện tại (`v0.1.1`, hết M0) mới có tầng `domain` của `shared`, `catalog`, `inventory`, `pricing`, `ordering`, `cart` và test tương ứng. Các tầng `api`, `application`, `infrastructure`, `web` và các module còn lại xuất hiện từ M1.
+> Hiện tại (M1, sau INF-05): tầng `domain` của `shared`, `catalog`, `inventory`, `pricing`, `ordering`, `cart`; khung Spring Boot (`StrideShopApplication`, `shared/config/ClockConfig`, `application*.yml`). Các tầng `api`, `application`, `infrastructure`, `web` và các module còn lại xuất hiện dần trong M1.
 
 ---
 

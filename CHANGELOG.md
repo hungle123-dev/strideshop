@@ -8,6 +8,7 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ### Added
 
+- **Khung Spring Boot 4.2** (INF-05, [ADR-0006](docs/adr/0006-spring-boot-4.md)): `StrideShopApplication`, cấu hình theo profile (`local`, `test`), bean `Clock` UTC dùng chung, Actuator `health`/`info` (chỉ mở hai endpoint này), virtual threads, lỗi dạng `ProblemDetail`. Version `0.2.0-SNAPSHOT`.
 - Kế hoạch M1 — Catalog & PLP (`docs/sprints/m1-plan.md`): 3 sprint, 11 story, quyết định cần chốt (Spring Boot 4, dựng lại aggregate, PLP trong module `search`).
 
 ### Changed

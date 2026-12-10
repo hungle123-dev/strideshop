@@ -9,6 +9,7 @@
 | [0003](0003-auth-jwt-refresh-cookie.md) | JWT access token ngắn hạn + refresh token xoay vòng trong cookie | Accepted |
 | [0004](0004-nextjs-rendering.md) | Chiến lược render Next.js theo loại trang | Accepted |
 | [0005](0005-inventory-reservation.md) | Reserve tồn kho bằng conditional update khi bắt đầu thanh toán | Accepted |
+| [0006](0006-spring-boot-4.md) | Spring Boot 4.x làm nền tảng backend | Accepted |
 
 ## Mẫu
 

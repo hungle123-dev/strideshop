@@ -46,7 +46,7 @@ flowchart LR
     web[Next.js App<br/>SSR / ISR / RSC<br/>Node 20]
   end
   subgraph Backend
-    api[StrideShop API<br/>Spring Boot 3, Java 21<br/>Modular Monolith]
+    api[StrideShop API<br/>Spring Boot 4, Java 21<br/>Modular Monolith]
     worker[Background jobs<br/>cùng codebase, profile 'worker'<br/>mốc M6]
   end
   subgraph Data
@@ -72,7 +72,7 @@ flowchart LR
 | Container | Công nghệ | Vì sao |
 |---|---|---|
 | **Next.js App** | Next 15 App Router, TS | SSR/ISR cho SEO; React Server Components giảm JS gửi về client |
-| **API** | Spring Boot 3, Java 21 (virtual threads) | Mục tiêu học; hệ sinh thái mạnh (JPA, Security, Actuator) |
+| **API** | Spring Boot 4 ([ADR-0006](adr/0006-spring-boot-4.md)), Java 21 (virtual threads) | Mục tiêu học; hệ sinh thái mạnh (JPA, Security, Actuator) |
 | **PostgreSQL** | 16 | ACID, row lock, JSONB cho thuộc tính động, full-text cơ bản |
 | **Redis** | 7 | Cache catalog, rate limit (token bucket), hàng đợi ảo Drop |
 | **Object storage** | MinIO / S3 | Ảnh sản phẩm, upload qua presigned URL |
