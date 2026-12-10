@@ -1,0 +1,28 @@
+# Defaults for every environment. Anything secret or environment-specific comes from environment
+# variables (12-factor, docs/10 §2); profile files only override for local dev and tests.
+spring:
+  application:
+    name: strideshop
+  threads:
+    virtual:
+      enabled: true
+  mvc:
+    problemdetails:
+      enabled: true
+
+server:
+  port: ${PORT:8080}
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  info:
+    java:
+      enabled: true

@@ -4,13 +4,13 @@
 
 Website thương mại điện tử bán giày và đồ thể thao — project cá nhân luyện kỹ năng Software Engineer (Java Spring Boot + Next.js). Tính năng lấy cảm hứng từ các website bán lẻ thể thao lớn; không dùng thương hiệu, logo hay hình ảnh của bên nào. Dữ liệu sản phẩm là dữ liệu giả.
 
-> Trạng thái: **`v0.1.1` — xong M0 (nền móng domain)**: domain thuần Java + test, chưa có Spring/DB/UI. Tiếp theo: M1 Catalog (Spring Boot + PostgreSQL). Xem [CHANGELOG](CHANGELOG.md).
+> Trạng thái: **đang làm M1 — Catalog & PLP** ([kế hoạch](docs/sprints/m1-plan.md)). Bản phát hành gần nhất `v0.1.1` (xong M0, domain thuần Java). Đã có khung Spring Boot 4; chưa có DB/UI. Xem [CHANGELOG](CHANGELOG.md).
 
 ## Cấu trúc
 
 ```
 strideshop/
-├── backend/            Java 21, Maven — domain + (từ M1) Spring Boot API
+├── backend/            Java 21, Maven, Spring Boot 4 — domain + API
 ├── frontend/           (M2) Next.js
 ├── infra/              (M5) Docker, K8s, Terraform
 ├── load-tests/         (M3+) k6
@@ -32,7 +32,10 @@ git config core.hooksPath .githooks
 cd backend
 ./mvnw verify            # build + unit test + ArchUnit + coverage + kiểm tra format
 ./mvnw spotless:apply    # tự format code theo Google Java Style
+./mvnw spring-boot:run -Dspring-boot.run.profiles=local   # chạy API ở http://localhost:8080
 ```
+
+Kiểm tra nhanh: `curl localhost:8080/actuator/health` → `{"status":"UP",…}`.
 
 Báo cáo coverage: `backend/target/site/jacoco/index.html`.
 Mutation testing (chậm hơn, ~1–2 phút): `./mvnw test-compile org.pitest:pitest-maven:mutationCoverage` → `backend/target/pit-reports/index.html`.

@@ -1,0 +1,3 @@
+# Test profile: activated by @ActiveProfiles("test"). Testcontainers settings arrive with INF-06.
+server:
+  shutdown: immediate

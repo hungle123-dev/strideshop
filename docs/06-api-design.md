@@ -72,7 +72,7 @@ GET /api/v1/products?category=men-shoes&gender=MEN&size=42&color=black,white
 
 ## 3. Định dạng lỗi
 
-Dùng `application/problem+json` (RFC 9457), Spring Boot 3 hỗ trợ sẵn `ProblemDetail`.
+Dùng `application/problem+json` (RFC 9457), Spring Boot hỗ trợ sẵn `ProblemDetail` (bật bằng `spring.mvc.problemdetails.enabled`).
 
 ```json
 {
