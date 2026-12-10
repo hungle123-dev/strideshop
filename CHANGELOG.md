@@ -6,6 +6,8 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-10
+
 ### Fixed
 
 Phát hiện khi review lại toàn bộ M0:
@@ -56,5 +58,6 @@ Mốc **M0 — Nền móng domain**: toàn bộ quy tắc nghiệp vụ cốt l�
 - Maven 3.10.2 (wrapper), JUnit 6.1.3, maven-compiler-plugin 3.16.0, maven-surefire-plugin 3.6.1.
 - `actions/checkout` v7, `actions/setup-java` v6, `actions/upload-artifact` v7.
 
-[Unreleased]: https://github.com/hungle123-dev/strideshop/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/hungle123-dev/strideshop/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/hungle123-dev/strideshop/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/hungle123-dev/strideshop/releases/tag/v0.1.0

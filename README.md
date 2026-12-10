@@ -4,7 +4,7 @@
 
 Website thương mại điện tử bán giày và đồ thể thao — project cá nhân luyện kỹ năng Software Engineer (Java Spring Boot + Next.js). Tính năng lấy cảm hứng từ các website bán lẻ thể thao lớn; không dùng thương hiệu, logo hay hình ảnh của bên nào. Dữ liệu sản phẩm là dữ liệu giả.
 
-> Trạng thái: **`v0.1.0` — xong M0 (nền móng domain)**: domain thuần Java + test, chưa có Spring/DB/UI. Tiếp theo: M1 Catalog (Spring Boot + PostgreSQL). Xem [CHANGELOG](CHANGELOG.md).
+> Trạng thái: **`v0.1.1` — xong M0 (nền móng domain)**: domain thuần Java + test, chưa có Spring/DB/UI. Tiếp theo: M1 Catalog (Spring Boot + PostgreSQL). Xem [CHANGELOG](CHANGELOG.md).
 
 ## Cấu trúc
 
