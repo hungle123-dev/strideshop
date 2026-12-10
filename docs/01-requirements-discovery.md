@@ -135,7 +135,7 @@ Account: Login / Sign up (adiClub), Wishlist (/wishlists), Order history, Order 
 2. Guest checkout có cho không? → **Có** (đúng hành vi adidas), bắt buộc email.
 3. Một đơn có nhiều phương thức thanh toán không? → **Không**.
 4. Giá sale và mã giảm giá có cộng dồn không? → **Có**, trừ sản phẩm `promotionExcluded`.
-5. Hủy đơn khi nào được? → Khi trạng thái là `PENDING_PAYMENT` hoặc `PAID` (chưa `SHIPPED`).
+5. Hủy đơn khi nào được? → Khi trạng thái là `PENDING_PAYMENT`, `PAID` hoặc `CONFIRMED_COD` (trước khi kho bắt đầu xử lý — `PROCESSING`).
 6. Hết hàng khi đang thanh toán? → Reserve thất bại → báo lỗi rõ size nào hết, không tạo đơn.
 
 ---
