@@ -1,0 +1,211 @@
+package com.strideshop.pricing.domain;
+
+import static com.strideshop.pricing.domain.PricingFixtures.NOW;
+import static com.strideshop.pricing.domain.PricingFixtures.SHOES;
+import static com.strideshop.pricing.domain.PricingFixtures.USD;
+import static com.strideshop.pricing.domain.PricingFixtures.apparel;
+import static com.strideshop.pricing.domain.PricingFixtures.excluded;
+import static com.strideshop.pricing.domain.PricingFixtures.openRules;
+import static com.strideshop.pricing.domain.PricingFixtures.rules;
+import static com.strideshop.pricing.domain.PricingFixtures.shoe;
+import static com.strideshop.pricing.domain.PricingFixtures.usd;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.strideshop.shared.domain.DomainException;
+import com.strideshop.shared.domain.Money;
+import com.strideshop.shared.domain.SkuId;
+import java.time.Duration;
+import java.util.Currency;
+import java.util.List;
+import java.util.Set;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+
+/** FR-CHK-09, FR-CHK-10, FR-PROMO-01..02, FR-CAT-10, BD-04. */
+class PriceCalculatorTest {
+
+  /** Free shipping from 100.00, otherwise 8.00. */
+  private static final ShippingPolicy SHIPPING = new ShippingPolicy(usd(10_000), usd(800));
+
+  private final PriceCalculator calculator = PriceCalculator.standard(SHIPPING);
+
+  private static PricingContext guest(List<PricedLine> lines, PromoCode code) {
+    return new PricingContext(lines, false, code, NOW, USD);
+  }
+
+  private static String codeOf(Throwable e) {
+    return ((DomainException) e).code();
+  }
+
+  @Nested
+  class Subtotal {
+    @Test
+    void sumsUnitPriceTimesQuantity() {
+      PriceBreakdown b =
+          calculator.calculate(guest(List.of(shoe(5_000, 2), apparel(2_500, 1)), null));
+
+      assertThat(b.subtotal()).isEqualTo(usd(12_500));
+      assertThat(b.discount()).isEqualTo(usd(0));
+      assertThat(b.appliedPromoCode()).isEmpty();
+    }
+  }
+
+  @Nested
+  class Shipping {
+    @Test
+    void belowThreshold_payFlatFee() {
+      PriceBreakdown b = calculator.calculate(guest(List.of(shoe(9_999, 1)), null));
+
+      assertThat(b.shippingFee()).isEqualTo(usd(800));
+      assertThat(b.total()).isEqualTo(usd(10_799));
+    }
+
+    @Test
+    void atThreshold_isFree() {
+      PriceBreakdown b = calculator.calculate(guest(List.of(shoe(10_000, 1)), null));
+
+      assertThat(b.shippingFee()).isEqualTo(usd(0));
+      assertThat(b.total()).isEqualTo(usd(10_000));
+    }
+
+    @Test
+    void members_alwaysShipFree() {
+      PricingContext ctx = new PricingContext(List.of(shoe(1_000, 1)), true, null, NOW, USD);
+
+      assertThat(calculator.calculate(ctx).shippingFee()).isEqualTo(usd(0));
+    }
+
+    @Test
+    void thresholdUsesAmountAfterDiscount() {
+      // 110.00 - 20% = 88.00 < 100.00 → pays shipping
+      PromoCode p = PromoCode.percentOff("SAVE20", 20, openRules());
+
+      PriceBreakdown b = calculator.calculate(guest(List.of(shoe(11_000, 1)), p));
+
+      assertThat(b.discount()).isEqualTo(usd(2_200));
+      assertThat(b.shippingFee()).isEqualTo(usd(800));
+      assertThat(b.total()).isEqualTo(usd(9_600));
+    }
+  }
+
+  @Nested
+  class Promo {
+    @Test
+    void percentCode_appliesToEligibleLinesOnly() {
+      // shoe 100.00 eligible, excluded 50.00 not → 10% of 100.00
+      PromoCode p = PromoCode.percentOff("TEN", 10, openRules());
+
+      PriceBreakdown b =
+          calculator.calculate(guest(List.of(shoe(10_000, 1), excluded(5_000, 1)), p));
+
+      assertThat(b.subtotal()).isEqualTo(usd(15_000));
+      assertThat(b.discount()).isEqualTo(usd(1_000));
+      assertThat(b.appliedPromoCode()).contains("TEN");
+    }
+
+    @Test
+    void categoryScopedCode_onlyDiscountsThatCategory() {
+      PromoCode p = PromoCode.percentOff("SHOES50", 50, rules(10, 0, Set.of(SHOES)));
+
+      PriceBreakdown b = calculator.calculate(guest(List.of(shoe(4_000, 1), apparel(6_000, 1)), p));
+
+      assertThat(b.discount()).isEqualTo(usd(2_000));
+    }
+
+    @Test
+    void noEligibleLine_isInvalid() {
+      PromoCode p = PromoCode.percentOff("TEN", 10, openRules());
+
+      assertThatThrownBy(() -> calculator.calculate(guest(List.of(excluded(5_000, 1)), p)))
+          .satisfies(e -> assertThat(codeOf(e)).isEqualTo("PROMO_CODE_INVALID"));
+    }
+
+    @Test
+    void belowMinimumOrder_isInvalid() {
+      PromoCode p = PromoCode.amountOff("MIN50", usd(1_000), rules(10, 5_000, Set.of()));
+
+      assertThatThrownBy(() -> calculator.calculate(guest(List.of(shoe(4_999, 1)), p)))
+          .satisfies(e -> assertThat(codeOf(e)).isEqualTo("PROMO_CODE_INVALID"));
+      assertThat(calculator.calculate(guest(List.of(shoe(5_000, 1)), p)).discount())
+          .isEqualTo(usd(1_000));
+    }
+
+    @Test
+    void expiredCode_isRejected() {
+      PromoCode p = PromoCode.percentOff("OLD", 10, openRules());
+      PricingContext late =
+          new PricingContext(List.of(shoe(1_000, 1)), false, p, NOW.plus(Duration.ofDays(40)), USD);
+
+      assertThatThrownBy(() -> calculator.calculate(late))
+          .satisfies(e -> assertThat(codeOf(e)).isEqualTo("PROMO_CODE_EXPIRED"));
+    }
+
+    @Test
+    void calculatingDoesNotConsumeAUse() {
+      PromoCode p = PromoCode.percentOff("TEN", 10, openRules());
+
+      calculator.calculate(guest(List.of(shoe(10_000, 1)), p));
+
+      assertThat(p.usedCount()).isZero();
+    }
+  }
+
+  @Nested
+  class Extensibility {
+    /** Open/Closed: a new rule plugs in without touching PriceCalculator. */
+    @Test
+    void customRule_isAppliedInOrder() {
+      PricingRule fiveOff = (ctx, b) -> b.addDiscount(usd(500));
+      PriceCalculator calc =
+          new PriceCalculator(List.of(new SubtotalRule(), fiveOff, new ShippingRule(SHIPPING)));
+
+      PriceBreakdown b = calc.calculate(guest(List.of(shoe(10_200, 1)), null));
+
+      assertThat(b.discount()).isEqualTo(usd(500));
+      assertThat(b.shippingFee()).isEqualTo(usd(800)); // 102.00 - 5.00 < 100.00
+      assertThat(b.total()).isEqualTo(usd(10_500));
+    }
+
+    @Test
+    void stackedDiscounts_areCappedAtSubtotal() {
+      PricingRule huge = (ctx, b) -> b.addDiscount(usd(1_000_000));
+      PriceCalculator calc = new PriceCalculator(List.of(new SubtotalRule(), huge));
+
+      PriceBreakdown b = calc.calculate(guest(List.of(shoe(1_000, 1)), null));
+
+      assertThat(b.discount()).isEqualTo(usd(1_000));
+      assertThat(b.total()).isEqualTo(usd(0));
+    }
+
+    @Test
+    void calculatorNeedsRules() {
+      assertThatThrownBy(() -> new PriceCalculator(List.of()))
+          .isInstanceOf(IllegalArgumentException.class);
+    }
+  }
+
+  @Nested
+  class Context {
+    @Test
+    void emptyCart_isRejected() {
+      assertThatThrownBy(() -> guest(List.of(), null)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void mixedCurrencies_areRejected() {
+      PricedLine vnd =
+          new PricedLine(
+              SkuId.newId(), SHOES, Money.ofMinor(100_000, Currency.getInstance("VND")), 1, false);
+
+      assertThatThrownBy(() -> guest(List.of(shoe(1_000, 1), vnd), null))
+          .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void line_quantityMustBePositive() {
+      assertThatThrownBy(() -> shoe(1_000, 0)).isInstanceOf(IllegalArgumentException.class);
+      assertThat(shoe(1_000, 3).lineTotal()).isEqualTo(usd(3_000));
+    }
+  }
+}
