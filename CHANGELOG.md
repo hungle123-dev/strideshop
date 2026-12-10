@@ -6,6 +6,20 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ## [Unreleased]
 
+### Fixed
+
+Phát hiện khi review lại toàn bộ M0:
+
+- **Đơn COD không có thời điểm trừ kho**: `OrderPlaced` mang thêm `paymentMethod` để inventory commit reservation ngay với đơn COD (trước đây reservation sẽ hết hạn sau 15 phút trong khi đơn COD không thể chuyển sang `EXPIRED`).
+- `OrderCancelled` mang `previousStatus` để inventory biết nên release (chưa trừ kho) hay restock (đã trừ kho, kể cả đơn COD).
+- Nhận lại hàng trả (`markReturned`) giờ bật `refundRequired` và phát `OrderReturned` (restock + hoàn tiền); trước đây không ai được báo.
+- `Reservation` có `orderId` như thiết kế ở docs/03 và bảng `reservation.order_id` ở docs/05; `StockReserver.reserveAll` nhận thêm `orderId`.
+- `Money.discountPercentFrom` từ chối giá cao hơn giá gốc (trước đây trả số âm làm tròn sai) và chặn tràn số.
+
+### Changed
+
+- Docs khớp lại với code: FR-ORD-06/07 gồm `CONFIRMED_COD`; sơ đồ `Order`, `Reservation`, `StockItem`, chuỗi tính giá, bảng domain event ở docs/03; cấu trúc module ở docs/14; nợ kỹ thuật TD-06 (dựng lại aggregate từ DB).
+
 ## [0.1.0] - 2026-12-10
 
 Mốc **M0 — Nền móng domain**: toàn bộ quy tắc nghiệp vụ cốt lõi bằng Java thuần, có test, chưa có Spring/DB/UI.

@@ -18,6 +18,8 @@ class StockReserverTest {
   private static final Instant NOW = Instant.parse("2026-12-10T10:00:00Z");
   private static final Duration TTL = Reservation.DEFAULT_TTL;
 
+  private static final UUID ORDER = UUID.randomUUID();
+
   private final StockReserver reserver = new StockReserver();
 
   private static SkuId sku(String uuid) {
@@ -39,6 +41,7 @@ class StockReserverTest {
 
       Reservation r =
           reserver.reserveAll(
+              ORDER,
               List.of(new ReservationLine(B, 3), new ReservationLine(A, 2)),
               List.of(a, b),
               NOW,
@@ -47,6 +50,7 @@ class StockReserverTest {
       assertThat(a.reserved()).isEqualTo(2);
       assertThat(b.reserved()).isEqualTo(3);
       assertThat(r.status()).isEqualTo(ReservationStatus.ACTIVE);
+      assertThat(r.orderId()).isEqualTo(ORDER);
       assertThat(r.createdAt()).isEqualTo(NOW);
       assertThat(r.expiresAt()).isEqualTo(NOW.plus(Duration.ofMinutes(15)));
     }
@@ -55,6 +59,7 @@ class StockReserverTest {
     void linesAreSortedBySkuId_inDatabaseOrder() {
       Reservation r =
           reserver.reserveAll(
+              ORDER,
               List.of(
                   new ReservationLine(HIGH, 1),
                   new ReservationLine(B, 1),
@@ -72,7 +77,11 @@ class StockReserverTest {
 
       Reservation r =
           reserver.reserveAll(
-              List.of(new ReservationLine(A, 2), new ReservationLine(A, 3)), List.of(a), NOW, TTL);
+              ORDER,
+              List.of(new ReservationLine(A, 2), new ReservationLine(A, 3)),
+              List.of(a),
+              NOW,
+              TTL);
 
       assertThat(r.lines()).containsExactly(new ReservationLine(A, 5));
       assertThat(a.reserved()).isEqualTo(5);
@@ -87,6 +96,7 @@ class StockReserverTest {
       assertThatThrownBy(
               () ->
                   reserver.reserveAll(
+                      ORDER,
                       List.of(
                           new ReservationLine(A, 2),
                           new ReservationLine(B, 2),
@@ -114,7 +124,11 @@ class StockReserverTest {
       assertThatThrownBy(
               () ->
                   reserver.reserveAll(
-                      List.of(new ReservationLine(A, 1)), List.of(StockItem.of(B, 5)), NOW, TTL))
+                      ORDER,
+                      List.of(new ReservationLine(A, 1)),
+                      List.of(StockItem.of(B, 5)),
+                      NOW,
+                      TTL))
           .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -122,12 +136,12 @@ class StockReserverTest {
     void inputsAreValidated() {
       List<StockItem> items = List.of(StockItem.of(A, 5));
 
-      assertThatThrownBy(() -> reserver.reserveAll(List.of(), items, NOW, TTL))
+      assertThatThrownBy(() -> reserver.reserveAll(ORDER, List.of(), items, NOW, TTL))
           .isInstanceOf(IllegalArgumentException.class);
       assertThatThrownBy(
               () ->
                   reserver.reserveAll(
-                      List.of(new ReservationLine(A, 1)), items, NOW, Duration.ZERO))
+                      ORDER, List.of(new ReservationLine(A, 1)), items, NOW, Duration.ZERO))
           .isInstanceOf(IllegalArgumentException.class);
       assertThatThrownBy(() -> new ReservationLine(A, 0))
           .isInstanceOf(IllegalArgumentException.class);
@@ -141,7 +155,11 @@ class StockReserverTest {
 
     private Reservation reserve() {
       return reserver.reserveAll(
-          List.of(new ReservationLine(A, 2), new ReservationLine(B, 1)), List.of(a, b), NOW, TTL);
+          ORDER,
+          List.of(new ReservationLine(A, 2), new ReservationLine(B, 1)),
+          List.of(a, b),
+          NOW,
+          TTL);
     }
 
     @Test
@@ -205,7 +223,8 @@ class StockReserverTest {
   @Test
   void finishedReservation_isRejectedBeforeLookingAtStock() {
     StockItem a = StockItem.of(A, 5);
-    Reservation r = reserver.reserveAll(List.of(new ReservationLine(A, 1)), List.of(a), NOW, TTL);
+    Reservation r =
+        reserver.reserveAll(ORDER, List.of(new ReservationLine(A, 1)), List.of(a), NOW, TTL);
     reserver.release(r, List.of(a));
 
     assertThatThrownBy(() -> reserver.commit(r, List.of()))

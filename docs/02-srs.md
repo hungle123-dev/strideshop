@@ -168,8 +168,8 @@ Scenario: Gửi lại request đặt hàng do mạng chập chờn
 | FR-ORD-03 | Trạng thái đơn tuân theo state machine ở [03-domain-model.md](03-domain-model.md#4-state-machine-đơn-hàng); chuyển trạng thái không hợp lệ phải bị từ chối. | Must | M3 |
 | FR-ORD-04 | Member phải xem được lịch sử đơn (mới nhất trước) và chi tiết từng đơn. | Must | M4 |
 | FR-ORD-05 | Guest phải tra cứu được đơn bằng mã đơn + email. | Should | M4 |
-| FR-ORD-06 | Khách phải hủy được đơn khi trạng thái là `PENDING_PAYMENT` hoặc `PAID`; khi hủy đơn `PAID` phải hoàn tiền và trả tồn kho. | Must | M4 |
-| FR-ORD-07 | Staff phải chuyển được đơn `PAID → PROCESSING → SHIPPED → DELIVERED`. | Must | M4 |
+| FR-ORD-06 | Khách phải hủy được đơn khi trạng thái là `PENDING_PAYMENT`, `PAID` hoặc `CONFIRMED_COD` (tức trước khi kho bắt đầu xử lý); khi hủy đơn `PAID` phải hoàn tiền; đơn đã trừ kho (`PAID`, `CONFIRMED_COD`) phải trả lại tồn kho. | Must | M4 |
+| FR-ORD-07 | Staff phải chuyển được đơn `PAID` hoặc `CONFIRMED_COD` `→ PROCESSING → SHIPPED → DELIVERED`. | Must | M4 |
 | FR-ORD-08 | Khi trạng thái đơn đổi, hệ thống phải gửi email thông báo (bất đồng bộ). | Should | M6 |
 
 ### 5.6. Tài khoản (ACC)

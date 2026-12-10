@@ -302,7 +302,8 @@ class OrderTest {
       Order order = placed(PaymentMethod.CARD);
 
       assertThat(order.pullEvents())
-          .containsExactly(new OrderEvent.OrderPlaced(order.id(), order.number(), NOW));
+          .containsExactly(
+              new OrderEvent.OrderPlaced(order.id(), order.number(), PaymentMethod.CARD, NOW));
     }
 
     @Test
@@ -324,7 +325,7 @@ class OrderTest {
       assertThat(paid.pullEvents())
           .containsExactly(
               new OrderEvent.OrderPaid(paid.id(), "pi_1", NOW),
-              new OrderEvent.OrderCancelled(paid.id(), true, NOW));
+              new OrderEvent.OrderCancelled(paid.id(), OrderStatus.PAID, true, NOW));
 
       Order shipped = orderIn(OrderStatus.SHIPPED);
       shipped.pullEvents();
@@ -421,6 +422,43 @@ class OrderTest {
     void statusChange_noteIsStripped_nullBecomesEmpty() {
       assertThat(new StatusChange(null, OrderStatus.PAID, NOW, null).note()).isEmpty();
       assertThat(new StatusChange(null, OrderStatus.PAID, NOW, " x ").note()).isEqualTo("x");
+    }
+  }
+
+  /** Events other modules need to move stock and money correctly (review after M0). */
+  @Nested
+  class StockAndRefundEvents {
+    @Test
+    void codOrder_announcesPaymentMethod_soInventoryCommitsAtOnce() {
+      Order order = placed(PaymentMethod.COD);
+
+      assertThat(order.pullEvents())
+          .containsExactly(
+              new OrderEvent.OrderPlaced(order.id(), order.number(), PaymentMethod.COD, NOW));
+    }
+
+    @Test
+    void cancelledEvent_carriesPreviousStatus() {
+      Order cod = orderIn(OrderStatus.CONFIRMED_COD);
+      cod.pullEvents();
+
+      cod.cancel("changed mind", NOW);
+
+      assertThat(cod.pullEvents())
+          .containsExactly(
+              new OrderEvent.OrderCancelled(cod.id(), OrderStatus.CONFIRMED_COD, false, NOW));
+    }
+
+    @Test
+    void returnedOrder_requiresRefund_andRaisesEvent() {
+      Order order = orderIn(OrderStatus.RETURN_REQUESTED);
+      order.pullEvents();
+
+      order.markReturned(NOW);
+
+      assertThat(order.isRefundRequired()).isTrue();
+      assertThat(order.history().getLast().note()).isEqualTo("returned");
+      assertThat(order.pullEvents()).containsExactly(new OrderEvent.OrderReturned(order.id(), NOW));
     }
   }
 }

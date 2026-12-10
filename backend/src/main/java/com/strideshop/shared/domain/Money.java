@@ -59,16 +59,22 @@ public record Money(long amountMinor, Currency currency) implements Comparable<M
 
   /**
    * Percentage this (sale) price is below {@code listPrice}, rounded half up (FR-CAT-08). E.g. list
-   * 110, sale 66 → 40.
+   * 110, sale 66 → 40. This price must not exceed {@code listPrice}.
    */
   public int discountPercentFrom(Money listPrice) {
     requireSameCurrency(listPrice);
     if (listPrice.isZero()) {
       throw new IllegalArgumentException("List price must be positive");
     }
+    if (amountMinor > listPrice.amountMinor) {
+      throw new IllegalArgumentException(
+          "Price " + this + " is above list price " + listPrice + ": no discount to show");
+    }
     long diff = listPrice.amountMinor - amountMinor;
     // round(diff * 100 / list) using integer math, half up: (diff*200 + list) / (2*list)
-    return (int) ((diff * 200 + listPrice.amountMinor) / (2 * listPrice.amountMinor));
+    return (int)
+        ((Math.multiplyExact(diff, 200) + listPrice.amountMinor)
+            / Math.multiplyExact(listPrice.amountMinor, 2));
   }
 
   @Override
