@@ -29,6 +29,8 @@ Mỗi mốc kết thúc bằng **một bản chạy được** và một tag Git
 
 **MVP = M0 → M5** (~13 sprint ≈ 6 tháng với 10–15 giờ/tuần). Sau MVP mới làm M6+.
 
+> **Kế hoạch chi tiết M0** (Sprint 1 ✅, Sprint 2–3): [sprints/m0-plan.md](sprints/m0-plan.md)
+
 ## 3. Epic và story (backlog ban đầu)
 
 ### EPIC-0: Thiết lập (M0)
