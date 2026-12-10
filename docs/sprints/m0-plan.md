@@ -22,7 +22,7 @@
 |---|---|---|---|---|
 | 1 | Repo, CI, domain catalog & tồn kho | INF-01..03, DOM-01..03 | 13 | ✅ Xong (`76dff6b`) |
 | 2 | Đơn hàng và tính giá | DOM-04, DOM-05, DOM-06 | 12 | ✅ Xong (PR #1, #2, #3) |
-| 3 | Reservation, giỏ hàng, chất lượng, phát hành v0.1.0 | DOM-07, DOM-08, QA-01, INF-04, REL-01 | 12 | 🚧 Đang làm (DOM-07 ✅, DOM-08 ✅) |
+| 3 | Reservation, giỏ hàng, chất lượng, phát hành v0.1.0 | DOM-07, DOM-08, QA-01, INF-04, REL-01 | 12 | 🚧 Đang làm (DOM-07 ✅, DOM-08 ✅, QA-01 ✅) |
 
 ---
 
@@ -121,7 +121,7 @@ Mỗi story là 1 PR vào `main`, CI phải xanh trước khi gộp bằng rebas
 ### QA-01 — Mutation testing với PIT (2 SP)
 
 - Thêm `pitest-maven` (có sẵn trong `~/.m2`: 1.30.2) + `pitest-junit5-plugin`, áp cho `com.strideshop.*.domain.*`.
-- Ngưỡng `mutationThreshold` 60%. Chạy trong một job CI riêng (chậm hơn `verify`).
+- Ngưỡng `mutationThreshold` 60% (thực tế đặt 80% vì điểm đạt 98%, xem [báo cáo](../perf/m0-mutation-report.md)). Chạy trong một job CI riêng (chậm hơn `verify`).
 - Ghi kết quả và những mutant còn sống đáng chú ý vào `docs/perf/m0-mutation-report.md`; viết thêm test để diệt chúng.
 
 ### INF-04 — Bảo vệ `main` + CI chạy thật (2 SP)

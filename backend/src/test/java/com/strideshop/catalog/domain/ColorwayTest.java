@@ -140,4 +140,11 @@ class ColorwayTest {
         .containsExactly("https://cdn.example/1.webp", "https://cdn.example/2.webp");
     assertThatThrownBy(() -> colorway.addImage(" ")).isInstanceOf(IllegalArgumentException.class);
   }
+
+  @Test
+  void salePrice_isExposedWhenSet() {
+    colorway.changePrice(usd(11000), usd(8800));
+
+    assertThat(colorway.salePrice()).contains(usd(8800));
+  }
 }

@@ -23,9 +23,13 @@
     <jacoco.version>0.8.16</jacoco.version>
     <spotless.version>3.12.0</spotless.version>
     <google-java-format.version>1.35.0</google-java-format.version>
+    <pitest.version>1.30.2</pitest.version>
+    <pitest-junit5.version>1.2.3</pitest-junit5.version>
 
     <!-- Coverage gate for domain code (NFR-MAINT-01) -->
     <coverage.minimum>0.80</coverage.minimum>
+    <!-- Mutation score gate for domain code (QA-01); run with `./mvnw test-compile pitest:mutationCoverage` -->
+    <mutation.minimum>80</mutation.minimum>
   </properties>
 
   <dependencyManagement>
@@ -44,6 +48,12 @@
     <dependency>
       <groupId>org.junit.jupiter</groupId>
       <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <!-- Needed by pitest-junit5-plugin to discover JUnit tests -->
+    <dependency>
+      <groupId>org.junit.platform</groupId>
+      <artifactId>junit-platform-launcher</artifactId>
       <scope>test</scope>
     </dependency>
     <dependency>
@@ -147,6 +157,41 @@
             </configuration>
           </execution>
         </executions>
+      </plugin>
+
+      <!-- Mutation testing (QA-01). Not bound to a phase: too slow for every `verify`; own CI job. -->
+      <plugin>
+        <groupId>org.pitest</groupId>
+        <artifactId>pitest-maven</artifactId>
+        <version>${pitest.version}</version>
+        <dependencies>
+          <dependency>
+            <groupId>org.pitest</groupId>
+            <artifactId>pitest-junit5-plugin</artifactId>
+            <version>${pitest-junit5.version}</version>
+          </dependency>
+        </dependencies>
+        <configuration>
+          <targetClasses>
+            <param>com.strideshop.*.domain.*</param>
+          </targetClasses>
+          <targetTests>
+            <param>com.strideshop.*</param>
+          </targetTests>
+          <excludedTestClasses>
+            <param>com.strideshop.ArchitectureTest</param>
+          </excludedTestClasses>
+          <mutators>
+            <mutator>DEFAULTS</mutator>
+          </mutators>
+          <mutationThreshold>${mutation.minimum}</mutationThreshold>
+          <outputFormats>
+            <param>HTML</param>
+            <param>XML</param>
+          </outputFormats>
+          <timestampedReports>false</timestampedReports>
+          <threads>4</threads>
+        </configuration>
       </plugin>
     </plugins>
   </build>

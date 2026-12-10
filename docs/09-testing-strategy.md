@@ -22,7 +22,7 @@
 | Architecture | Luật phụ thuộc module | ArchUnit / Spring Modulith | Không vi phạm |
 | E2E | Luồng người dùng | Playwright | Guest checkout, member checkout, hủy đơn, admin tạo sản phẩm |
 | Load | Hiệu năng, concurrency | k6 | NFR-PERF, NFR-CONS-01 |
-| Mutation | Chất lượng test domain | PIT | Mutation score ≥ 60% |
+| Mutation | Chất lượng test domain | PIT (job CI `mutation`) | Mutation score ≥ 80% ([báo cáo M0](perf/m0-mutation-report.md)) |
 
 ## 2. TDD cho phần lõi
 

@@ -62,4 +62,12 @@ class OrderNumberTest {
     assertThatThrownBy(() -> OrderNumber.parse("SS-2026-000000"))
         .isInstanceOf(IllegalArgumentException.class);
   }
+
+  @Test
+  void of_acceptsRangeEdges_andRejectsJustOutside() {
+    assertThat(OrderNumber.of(2000, 1).value()).isEqualTo("SS-2000-000001");
+    assertThat(OrderNumber.of(9999, 999_999).value()).isEqualTo("SS-9999-999999");
+    assertThatThrownBy(() -> OrderNumber.of(1999, 1)).isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> OrderNumber.of(2026, 0)).isInstanceOf(IllegalArgumentException.class);
+  }
 }

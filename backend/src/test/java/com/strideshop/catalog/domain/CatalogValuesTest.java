@@ -56,4 +56,10 @@ class CatalogValuesTest {
   void productIdsAreUnique() {
     assertThat(ProductId.newId()).isNotEqualTo(ProductId.newId());
   }
+
+  @Test
+  void textValues_printAsTheirValue() {
+    assertThat(new ArticleCode("B75806")).hasToString("B75806");
+    assertThat(Slug.fromName("Samba OG")).hasToString("samba-og");
+  }
 }

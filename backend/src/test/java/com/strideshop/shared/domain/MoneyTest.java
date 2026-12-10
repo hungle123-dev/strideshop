@@ -153,4 +153,27 @@ class MoneyTest {
     assertThat(Money.ofMinor(1_999, USD).toString()).isEqualTo("19.99 USD");
     assertThat(Money.ofMinor(1_500_000, VND).toString()).isEqualTo("1500000 VND");
   }
+
+  /** Edge cases found by mutation testing (QA-01). */
+  @Nested
+  class Boundaries {
+    private final java.util.Currency usd = java.util.Currency.getInstance("USD");
+
+    @Test
+    void times_zeroIsAllowed_negativeIsNot() {
+      Money m = Money.ofMinor(500, usd);
+
+      assertThat(m.times(0).isZero()).isTrue();
+      assertThatThrownBy(() -> m.times(-1)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void discountPercentFrom_requiresSameCurrency() {
+      Money sale = Money.ofMinor(500, usd);
+      Money listInEur = Money.ofMinor(1_000, java.util.Currency.getInstance("EUR"));
+
+      assertThatThrownBy(() -> sale.discountPercentFrom(listInEur))
+          .isInstanceOf(IllegalArgumentException.class);
+    }
+  }
 }

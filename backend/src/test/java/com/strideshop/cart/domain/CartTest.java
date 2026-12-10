@@ -214,4 +214,49 @@ class CartTest {
         .isInstanceOf(IllegalArgumentException.class);
     assertThat(new CartId(UUID.randomUUID())).isNotEqualTo(CartId.newId());
   }
+
+  /** Edge cases found by mutation testing (QA-01). */
+  @Nested
+  class Boundaries {
+    @Test
+    void isEmpty_isFalseOnceAnItemIsAdded() {
+      Cart cart = Cart.forGuest(NOW);
+      cart.addItem(a, 1, NOW);
+
+      assertThat(cart.isEmpty()).isFalse();
+    }
+
+    @Test
+    void negativeQuantity_onExistingLine_isRejected() {
+      Cart cart = Cart.forGuest(NOW);
+      cart.addItem(a, 3, NOW);
+
+      assertThatThrownBy(() -> cart.addItem(a, -1, NOW))
+          .isInstanceOf(IllegalArgumentException.class);
+      assertThat(cart.quantityOf(a)).isEqualTo(3);
+    }
+
+    @Test
+    void mergeReachingExactlyFive_isNotReportedAsCapped() {
+      Cart member = Cart.forGuest(NOW);
+      member.addItem(a, 2, NOW);
+      Cart guest = Cart.forGuest(NOW);
+      guest.addItem(a, 3, NOW);
+
+      assertThat(member.mergeFrom(guest, NOW)).isEmpty();
+      assertThat(member.quantityOf(a)).isEqualTo(5);
+    }
+
+    @Test
+    void removeItem_touchesCart_onlyWhenSomethingWasRemoved() {
+      Cart cart = Cart.forGuest(NOW);
+      cart.addItem(a, 1, NOW);
+
+      cart.removeItem(b, LATER);
+      assertThat(cart.updatedAt()).isEqualTo(NOW);
+
+      cart.removeItem(a, LATER);
+      assertThat(cart.updatedAt()).isEqualTo(LATER);
+    }
+  }
 }

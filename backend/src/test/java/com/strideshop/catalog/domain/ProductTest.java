@@ -223,4 +223,41 @@ class ProductTest {
       assertThat(c.badges()).isEmpty();
     }
   }
+
+  /** Edge cases found by mutation testing (QA-01). */
+  @Nested
+  class Lookup {
+    @Test
+    void blankName_isRejected() {
+      assertThatThrownBy(
+              () ->
+                  Product.draft(
+                      ProductId.newId(),
+                      "  ",
+                      ProductLine.ORIGINALS,
+                      Gender.MEN,
+                      java.util.UUID.randomUUID()))
+          .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void exposesAttributes_andFindsColorwayByCode() {
+      ProductId id = ProductId.newId();
+      java.util.UUID category = java.util.UUID.randomUUID();
+      Product p = Product.draft(id, "Samba", ProductLine.ORIGINALS, Gender.MEN, category);
+      p.addColorway(new ArticleCode("AAA111"), "White", java.util.Set.of("white"), usd(100));
+      Colorway black =
+          p.addColorway(new ArticleCode("BBB222"), "Black", java.util.Set.of("black"), usd(100));
+
+      assertThat(p.id()).isEqualTo(id);
+      assertThat(p.name()).isEqualTo("Samba");
+      assertThat(p.line()).isEqualTo(ProductLine.ORIGINALS);
+      assertThat(p.gender()).isEqualTo(Gender.MEN);
+      assertThat(p.categoryId()).isEqualTo(category);
+      assertThat(p.colorway(new ArticleCode("BBB222"))).containsSame(black);
+      assertThat(p.colorway(new ArticleCode("CCC333"))).isEmpty();
+      assertThat(black.colorName()).isEqualTo("Black");
+      assertThat(black.listPrice()).isEqualTo(usd(100));
+    }
+  }
 }
