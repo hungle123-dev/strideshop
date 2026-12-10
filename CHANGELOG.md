@@ -1,0 +1,46 @@
+# Changelog
+
+Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
+
+Định dạng theo [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), phiên bản theo [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Trước `1.0.0`, API có thể đổi giữa các bản minor.
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-10
+
+Mốc **M0 — Nền móng domain**: toàn bộ quy tắc nghiệp vụ cốt lõi bằng Java thuần, có test, chưa có Spring/DB/UI.
+
+### Added
+
+- **Shared kernel**: `Money` (lưu đơn vị nhỏ nhất, chặn cộng khác loại tiền, % giảm giá làm tròn half-up), `Email`, `SkuId`, `DomainException` với mã lỗi ổn định.
+- **Catalog**: `Product`, `Colorway`, `Sku`, `Size`, `Slug`, `ArticleCode`, badge (badge "New" tự hết hạn sau 30 ngày), quy tắc publish, cờ `promotionExcluded` (DOM-01, DOM-02).
+- **Inventory**:
+  - `StockItem` với bất biến `0 ≤ reserved ≤ onHand` cho reserve/release/commit/restock/adjust (DOM-03).
+  - `Reservation` giữ hàng 15 phút và `StockReserver` giữ hàng all-or-nothing, báo mọi SKU thiếu, xử lý theo thứ tự SKU giống PostgreSQL (DOM-07).
+- **Ordering**:
+  - `Order` aggregate với state machine 10 trạng thái, lịch sử `StatusChange`, hoàn tiền khi hủy đơn đã trả, đổi trả trong 30 ngày, domain events qua `pullEvents()` (DOM-04).
+  - `OrderLine` snapshot, `OrderCharges`, `ShippingAddress` (chuẩn hóa số điện thoại VN), `OrderNumber` dạng `SS-YYYY-NNNNNN` (DOM-06).
+- **Pricing**: `PriceCalculator` chạy chuỗi `PricingRule` (Subtotal → PromoCode → Shipping); `PromoCode` giảm % hoặc số tiền cố định, có thời hạn, giới hạn lượt dùng, đơn tối thiểu, phạm vi danh mục; miễn phí ship cho member hoặc từ ngưỡng (DOM-05).
+- **Cart**: `Cart` tối đa 5 mỗi SKU, đổi/xóa dòng, gộp giỏ guest khi đăng nhập và báo SKU bị cắt; không lưu giá (DOM-08).
+- **Chất lượng**:
+  - ArchUnit kiểm tra domain không phụ thuộc framework, module chỉ gọi nhau qua `api`/`shared`, không có vòng.
+  - JaCoCo gate 80% line + branch.
+  - Spotless (google-java-format).
+  - PIT mutation testing, gate 80%, điểm hiện tại 98% (QA-01).
+- **CI/DevOps**:
+  - GitHub Actions: job `verify` và `mutation` chạy trên mọi PR.
+  - Dependabot cho Maven và GitHub Actions; badge CI.
+  - Hook `.githooks/pre-push` chặn push thẳng lên `main` (INF-01..04).
+- **Tài liệu**: bộ docs SWE từ khảo sát yêu cầu tới kiến trúc (docs 00–14), 5 ADR, kế hoạch và retro M0, báo cáo mutation testing.
+
+### Changed
+
+- Gộp PR bằng rebase thay cho squash: lịch sử `main` thẳng, giữ từng commit.
+
+### Dependencies
+
+- Maven 3.10.2 (wrapper), JUnit 6.1.3, maven-compiler-plugin 3.16.0, maven-surefire-plugin 3.6.1.
+- `actions/checkout` v7, `actions/setup-java` v6, `actions/upload-artifact` v7.
+
+[Unreleased]: https://github.com/hungle123-dev/strideshop/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/hungle123-dev/strideshop/releases/tag/v0.1.0

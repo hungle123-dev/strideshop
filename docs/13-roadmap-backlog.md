@@ -99,6 +99,8 @@ Ghi lại khi cố tình đi tắt, để không quên trả.
 | TD-01 | PLP dùng SQL thay vì search engine | Đơn giản cho MVP | M6 |
 | TD-02 | Gửi email đồng bộ trong transaction | Chưa có broker | M6 (outbox) |
 | TD-03 | Admin dùng chung app Next.js | Tiết kiệm thời gian | Khi cần |
+| TD-04 | `main` chỉ được bảo vệ bằng hook pre-push local, không bắt buộc CI xanh trước khi gộp | GitHub không có branch protection cho repo private gói Free | Khi repo public hoặc lên GitHub Pro |
+| TD-05 | `Order.place` không tự gọi `PromoCode.redeem`; hai aggregate phải được điều phối ở application layer trong cùng transaction | Domain các module không được phụ thuộc nhau | M3 (use case đặt hàng) |
 
 ## 6. Dùng AI coding tools có kiểm soát
 
