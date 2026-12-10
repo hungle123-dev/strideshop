@@ -193,4 +193,24 @@ class StockReserverTest {
       assertThat(a.reserved()).isEqualTo(2);
     }
   }
+
+  @Test
+  void shortageMessage_namesEachSku() {
+    var e = new StockShortageException(List.of(new StockShortageException.Shortage(A, 2, 1)));
+
+    assertThat(e.getMessage())
+        .isEqualTo("Not enough stock for " + A + " (requested 2, available 1)");
+  }
+
+  @Test
+  void finishedReservation_isRejectedBeforeLookingAtStock() {
+    StockItem a = StockItem.of(A, 5);
+    Reservation r = reserver.reserveAll(List.of(new ReservationLine(A, 1)), List.of(a), NOW, TTL);
+    reserver.release(r, List.of(a));
+
+    assertThatThrownBy(() -> reserver.commit(r, List.of()))
+        .isInstanceOf(DomainException.class)
+        .extracting(e -> ((DomainException) e).code())
+        .isEqualTo("RESERVATION_NOT_ACTIVE");
+  }
 }

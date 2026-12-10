@@ -48,4 +48,14 @@ class EmailTest {
   void toString_isMasked(String raw, String masked) {
     assertThat(Email.of(raw).toString()).isEqualTo(masked);
   }
+
+  @Test
+  void exactly254Chars_isAccepted_255IsNot() {
+    String local = "a".repeat(64);
+    String domain = "b".repeat(254 - 64 - 1 - 4) + ".com";
+
+    assertThat(Email.of(local + "@" + domain).value()).hasSize(254);
+    assertThatThrownBy(() -> Email.of(local + "@b" + domain))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
 }

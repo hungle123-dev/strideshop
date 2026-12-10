@@ -211,4 +211,35 @@ class StockItemTest {
 
     assertThat(s.level(5)).isEqualTo(expected);
   }
+
+  /** Edge cases found by mutation testing (QA-01). */
+  @Nested
+  class Boundaries {
+    private final com.strideshop.shared.domain.SkuId id =
+        com.strideshop.shared.domain.SkuId.newId();
+
+    @Test
+    void adjust_downToExactlyAvailable_isAllowed_oneMoreIsNot() {
+      StockItem s = StockItem.restore(id, 10, 4);
+
+      s.adjust(-6);
+
+      assertThat(s.onHand()).isEqualTo(4);
+      assertThat(s.available()).isZero();
+      assertThatThrownBy(() -> s.adjust(-1))
+          .isInstanceOfSatisfying(
+              InsufficientStockException.class,
+              e -> {
+                assertThat(e.requested()).isEqualTo(1);
+                assertThat(e.available()).isZero();
+              });
+      assertThat(s.onHand()).isEqualTo(4);
+    }
+
+    @Test
+    void level_atThreshold_isLow() {
+      assertThat(StockItem.of(id, 5).level(5)).isEqualTo(StockLevel.LOW);
+      assertThat(StockItem.of(id, 6).level(5)).isEqualTo(StockLevel.IN_STOCK);
+    }
+  }
 }

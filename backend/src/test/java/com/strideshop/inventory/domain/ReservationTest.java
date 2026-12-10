@@ -60,4 +60,16 @@ class ReservationTest {
     assertThat(r.id()).isNotNull().isNotEqualTo(active().id());
     assertThatThrownBy(() -> r.lines().clear()).isInstanceOf(UnsupportedOperationException.class);
   }
+
+  @Test
+  void create_validatesLinesAndTtl() {
+    List<ReservationLine> one = List.of(new ReservationLine(SkuId.newId(), 1));
+
+    assertThatThrownBy(() -> Reservation.create(List.of(), NOW, Reservation.DEFAULT_TTL))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> Reservation.create(one, NOW, Duration.ZERO))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> Reservation.create(one, NOW, Duration.ofSeconds(-1)))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
 }

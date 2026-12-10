@@ -397,4 +397,30 @@ class OrderTest {
       assertThat(OrderStatus.DELIVERED.isTerminal()).isFalse();
     }
   }
+
+  /** Edge cases found by mutation testing (QA-01). */
+  @Nested
+  class Boundaries {
+    @Test
+    void orderLine_acceptsFive_andStripsText() {
+      OrderLine l =
+          new OrderLine(
+              com.strideshop.shared.domain.SkuId.newId(),
+              "  Evo Runner ",
+              "Black",
+              "42",
+              "https://cdn/1.webp",
+              usd(100),
+              5);
+
+      assertThat(l.quantity()).isEqualTo(5);
+      assertThat(l.productName()).isEqualTo("Evo Runner");
+    }
+
+    @Test
+    void statusChange_noteIsStripped_nullBecomesEmpty() {
+      assertThat(new StatusChange(null, OrderStatus.PAID, NOW, null).note()).isEmpty();
+      assertThat(new StatusChange(null, OrderStatus.PAID, NOW, " x ").note()).isEqualTo("x");
+    }
+  }
 }

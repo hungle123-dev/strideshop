@@ -83,4 +83,15 @@ class ShippingAddressTest {
 
     assertThat(text).contains("Ho Chi Minh").doesNotContain("Nguyen", "0901234567", "Le Loi");
   }
+
+  @Test
+  void optionalField_ofExactly100Chars_isAccepted_101IsNot() {
+    String ward = "w".repeat(100);
+
+    assertThat(new ShippingAddress("A", "0901234567", "1 Le Loi", null, ward, null, "HCM").ward())
+        .hasSize(100);
+    assertThatThrownBy(
+            () -> new ShippingAddress("A", "0901234567", "1 Le Loi", null, ward + "w", null, "HCM"))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
 }

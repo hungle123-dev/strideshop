@@ -162,4 +162,11 @@ class PromoCodeTest {
       assertThat(p.discountFor(usd(1_500))).isEqualTo(usd(1_500));
     }
   }
+
+  @Test
+  void edgeValues_areAccepted() {
+    assertThat(PromoCode.percentOff("ONE", 1, openRules()).discountFor(usd(10_000)))
+        .isEqualTo(usd(100));
+    assertThat(rules(1, 0, Set.of()).maxUses()).isEqualTo(1);
+  }
 }

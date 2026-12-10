@@ -74,7 +74,7 @@ public final class Cart {
    */
   public List<SkuId> mergeFrom(Cart other, Instant now) {
     Objects.requireNonNull(other, "other");
-    if (other == this || other.id.equals(id)) {
+    if (other.id.equals(id)) {
       throw new IllegalArgumentException("Cannot merge a cart into itself");
     }
     List<SkuId> capped = new ArrayList<>();

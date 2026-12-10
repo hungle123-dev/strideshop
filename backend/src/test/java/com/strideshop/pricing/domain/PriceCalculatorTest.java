@@ -208,4 +208,26 @@ class PriceCalculatorTest {
       assertThat(shoe(1_000, 3).lineTotal()).isEqualTo(usd(3_000));
     }
   }
+
+  @Test
+  void shippingPolicy_requiresOneCurrency() {
+    assertThatThrownBy(
+            () -> new ShippingPolicy(usd(100), Money.ofMinor(100, Currency.getInstance("VND"))))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void breakdownBuilder_isFluent_andPrintable() {
+    PriceBreakdown b =
+        new PriceBreakdown.Builder(USD)
+            .subtotal(usd(1_000))
+            .addDiscount(usd(100))
+            .shippingFee(usd(50))
+            .appliedPromoCode("X")
+            .build();
+
+    assertThat(b.total()).isEqualTo(usd(950));
+    assertThat(b.appliedPromoCode()).contains("X");
+    assertThat(b.toString()).contains("total=9.50 USD");
+  }
 }
