@@ -274,7 +274,7 @@ Xem [06 Thiết kế API](06-api-design.md): `/api/v1`, danh từ số nhiều k
 
 ### 5.8. Git
 
-Xem [10 DevOps §1](10-devops.md#1-quy-trình-git): trunk-based, nhánh `feat/<STORY>-<mô-tả>`, Conventional Commits có mã yêu cầu, squash merge.
+Xem [10 DevOps §1](10-devops.md#1-quy-trình-git): trunk-based, nhánh `feat/<STORY>-<mô-tả>`, Conventional Commits có mã yêu cầu, gộp PR bằng rebase.
 
 ---
 

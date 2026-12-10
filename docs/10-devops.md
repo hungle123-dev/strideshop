@@ -8,7 +8,7 @@
 
 - **Trunk-based**: `main` luôn deploy được; nhánh ngắn `feat/CART-02-add-to-cart`, `fix/…`, sống ≤ 2 ngày.
 - **Conventional Commits**: `feat(cart): add item with quantity limit (FR-CART-01)`.
-- Merge bằng **squash** qua Pull Request; PR template có checklist DoD.
+- Gộp PR bằng **rebase** (`gh pr merge --rebase`): lịch sử `main` thẳng, giữ nguyên từng commit — nên mỗi commit trong PR phải gọn và đúng Conventional Commits. PR template có checklist DoD.
 - Branch protection: bắt buộc CI xanh trước khi merge.
 - **SemVer** + tag `v0.3.0` khi xong mỗi mốc; CHANGELOG sinh tự động (release-please).
 
