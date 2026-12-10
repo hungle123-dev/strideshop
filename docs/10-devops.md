@@ -12,7 +12,7 @@
 - **Bảo vệ `main`** (INF-04): branch protection/Rulesets của GitHub không có cho repo private gói Free (API trả 403), nên dùng hook local `.githooks/pre-push` thay thế — chặn push, force push và xóa `main`; nhánh feature và tag vẫn push bình thường. Bật bằng `git config core.hooksPath .githooks` sau khi clone. Giới hạn: chỉ có tác dụng trên máy đã bật, bỏ qua được bằng `--no-verify`, không bắt buộc CI xanh trước khi gộp (vẫn là quy trình tự tuân theo). Nếu repo chuyển public hoặc lên GitHub Pro, bật branch protection: bắt buộc PR, check `verify` + `mutation` xanh, lịch sử thẳng, cấm force push/xóa, áp cả admin.
 - **Dependabot** (`.github/dependabot.yml`): mỗi thứ Hai, Maven (`/backend`) và GitHub Actions; bản minor/patch gộp chung một PR cho mỗi hệ sinh thái, bản major tách PR riêng để xem kỹ.
 - Workflow CI **không lọc `paths` cho PR**: check bắt buộc mà không chạy sẽ làm PR chỉ sửa docs bị treo ở trạng thái chờ mãi.
-- **SemVer** + tag `v0.3.0` khi xong mỗi mốc; CHANGELOG sinh tự động (release-please).
+- **SemVer** + tag `v0.3.0` khi xong mỗi mốc; CHANGELOG viết tay theo Keep a Changelog (có thể chuyển sang release-please khi số PR tăng).
 
 ## 2. Môi trường
 

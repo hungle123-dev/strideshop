@@ -51,7 +51,7 @@ backend/
         └── resources/                       File JSON mẫu, webhook payload mẫu
 ```
 
-> Hiện tại (`v0.1.0`, hết M0) mới có tầng `domain` của `shared`, `catalog`, `inventory`, `pricing`, `ordering`, `cart` và test tương ứng. Các tầng `api`, `application`, `infrastructure`, `web` và các module còn lại xuất hiện từ M1.
+> Hiện tại (`v0.1.1`, hết M0) mới có tầng `domain` của `shared`, `catalog`, `inventory`, `pricing`, `ordering`, `cart` và test tương ứng. Các tầng `api`, `application`, `infrastructure`, `web` và các module còn lại xuất hiện từ M1.
 
 ---
 

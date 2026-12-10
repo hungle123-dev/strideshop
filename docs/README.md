@@ -55,6 +55,6 @@ Bộ tài liệu này đi theo đúng thứ tự một kỹ sư làm một sản
 | Dữ liệu | PostgreSQL 16, Redis 7, Flyway; (mốc sau) Elasticsearch/OpenSearch, Kafka hoặc RabbitMQ |
 | Thanh toán | Stripe (test mode) hoặc VNPay sandbox |
 | Lưu ảnh | S3-compatible (MinIO ở local, S3/Cloudinary ở cloud) |
-| Kiểm thử | JUnit 5, AssertJ, Mockito, Testcontainers, Playwright, k6 |
+| Kiểm thử | JUnit 6, AssertJ, Mockito, Testcontainers, Playwright, k6 |
 | Hạ tầng | Docker, Docker Compose, GitHub Actions, (mốc sau) Kubernetes, Terraform |
 | Giám sát | SLF4J + Logback JSON, Micrometer, Prometheus, Grafana, OpenTelemetry |

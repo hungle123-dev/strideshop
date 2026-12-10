@@ -10,13 +10,13 @@
                  ▲   E2E (Playwright)              ~10 kịch bản luồng chính      chậm, đắt
                 ▲▲▲  Contract / API (MockMvc, RestAssured)  mỗi endpoint
               ▲▲▲▲▲▲ Integration (Testcontainers: Postgres, Redis)  repository, transaction, concurrency
-          ▲▲▲▲▲▲▲▲▲▲ Unit (JUnit 5 + AssertJ)  domain, pricing, state machine     nhanh, nhiều
+          ▲▲▲▲▲▲▲▲▲▲ Unit (JUnit 6 + AssertJ)  domain, pricing, state machine     nhanh, nhiều
    + Load test (k6) + Architecture test (ArchUnit) + Static analysis (SpotBugs/Sonar)
 ```
 
 | Tầng | Phạm vi | Công cụ | Mục tiêu |
 |---|---|---|---|
-| Unit | `domain`, `application` (mock port) | JUnit 5, AssertJ, Mockito | Chạy < 10 s toàn bộ; coverage ≥ 80% |
+| Unit | `domain`, `application` (mock port) | JUnit 6, AssertJ, Mockito | Chạy < 10 s toàn bộ; coverage ≥ 80% |
 | Integration | `infrastructure`, query, locking, Flyway | `@DataJpaTest` + Testcontainers | DB **thật**, không H2 |
 | API | Controller + security + error format | `@WebMvcTest`/`@SpringBootTest` + MockMvc | Mỗi mã lỗi trong [06](06-api-design.md) có test |
 | Architecture | Luật phụ thuộc module | ArchUnit / Spring Modulith | Không vi phạm |
