@@ -87,7 +87,7 @@ Acceptance criteria:
 feat/DOM-06-value-objects ──► feat/DOM-04-order-state-machine ──► feat/DOM-05-pricing-chain
 ```
 
-Mỗi story là 1 PR vào `main`, CI phải xanh trước khi squash merge.
+Mỗi story là 1 PR vào `main`, CI phải xanh trước khi gộp bằng rebase.
 
 **Demo cuối sprint**: chạy một test kịch bản "giỏ 2 đôi, 1 đôi bị loại khỏi khuyến mãi, mã giảm 10%, member nên free ship → `PriceBreakdown` → `Order.place` → `markPaid` → `ship` → `deliver`".
 

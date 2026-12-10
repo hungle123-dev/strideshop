@@ -30,7 +30,7 @@ Báo cáo coverage: `backend/target/site/jacoco/index.html`.
 
 ## Quy ước
 
-- Nhánh ngắn từ `main`: `feat/DOM-03-stock-item`, `fix/...`; merge bằng squash PR.
+- Nhánh ngắn từ `main`: `feat/DOM-03-stock-item`, `fix/...`; gộp PR bằng rebase (không merge commit, không squash).
 - Commit theo [Conventional Commits](https://www.conventionalcommits.org): `feat(inventory): reserve stock (FR-CHK-02)`.
 - Mỗi PR phải qua CI và thỏa Definition of Done trong [docs/09-testing-strategy.md](docs/09-testing-strategy.md#8-definition-of-done-cho-mỗi-story).
 
