@@ -1,0 +1,25 @@
+#!/bin/sh
+# Blocks pushing directly to main (INF-04). GitHub branch protection is not available for
+# private repos on the Free plan, so this local hook stands in: changes reach main only
+# through a pull request merged on GitHub (rebase), after CI is green.
+#
+# Enable once per clone:   git config core.hooksPath .githooks
+# Emergency bypass:        git push --no-verify   (avoid)
+
+protected="refs/heads/main"
+zero="0000000000000000000000000000000000000000"
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  if [ "$remote_ref" = "$protected" ]; then
+    if [ "$local_sha" = "$zero" ]; then
+      action="delete"
+    else
+      action="push to"
+    fi
+    echo "pre-push: refusing to $action 'main' directly." >&2
+    echo "pre-push: open a pull request and merge it with rebase once CI is green." >&2
+    exit 1
+  fi
+done
+
+exit 0

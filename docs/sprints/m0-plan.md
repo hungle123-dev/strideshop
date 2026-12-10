@@ -128,6 +128,7 @@ Mỗi story là 1 PR vào `main`, CI phải xanh trước khi gộp bằng rebas
 
 - Xác nhận workflow `backend` chạy xanh trên GitHub. Lần push đầu tiên không kích hoạt được vì bộ lọc `paths` không áp dụng cho nhánh mới; PR đầu tiên sẽ kích hoạt.
 - Branch protection cho `main`: bắt buộc PR, bắt buộc check `backend / verify` xanh, không cho force push.
+  - **Thực tế:** GitHub không cho bật với repo private gói Free (403). Thay bằng hook `.githooks/pre-push` chặn push/force push/xóa `main` ([docs/10 §1](../10-devops.md#1-quy-trình-git)).
 - Thêm Dependabot (`.github/dependabot.yml`) cho Maven và GitHub Actions.
 - Thêm badge CI vào README.
 

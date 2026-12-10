@@ -22,6 +22,12 @@ strideshop/
 
 Yêu cầu: JDK 21 trở lên (Maven không cần cài sẵn — dùng wrapper).
 
+Sau khi clone, bật hook chặn push thẳng lên `main` (một lần cho mỗi bản clone):
+
+```bash
+git config core.hooksPath .githooks
+```
+
 ```bash
 cd backend
 ./mvnw verify            # build + unit test + ArchUnit + coverage + kiểm tra format
@@ -29,11 +35,13 @@ cd backend
 ```
 
 Báo cáo coverage: `backend/target/site/jacoco/index.html`.
+Mutation testing (chậm hơn, ~1–2 phút): `./mvnw test-compile org.pitest:pitest-maven:mutationCoverage` → `backend/target/pit-reports/index.html`.
 
 ## Quy ước
 
 - Nhánh ngắn từ `main`: `feat/DOM-03-stock-item`, `fix/...`; gộp PR bằng rebase (không merge commit, không squash).
 - Commit theo [Conventional Commits](https://www.conventionalcommits.org): `feat(inventory): reserve stock (FR-CHK-02)`.
+- Không push thẳng lên `main` (hook `.githooks/pre-push` chặn); mọi thay đổi vào `main` qua PR.
 - Mỗi PR phải qua CI và thỏa Definition of Done trong [docs/09-testing-strategy.md](docs/09-testing-strategy.md#8-definition-of-done-cho-mỗi-story).
 
 ## Tài liệu
