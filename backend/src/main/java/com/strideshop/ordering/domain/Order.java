@@ -72,7 +72,8 @@ public final class Order {
     Order order = new Order(spec, now);
     order.status = OrderStatus.PENDING_PAYMENT;
     order.history.add(new StatusChange(null, OrderStatus.PENDING_PAYMENT, now, "placed"));
-    order.pendingEvents.add(new OrderEvent.OrderPlaced(order.id, order.number, now));
+    order.pendingEvents.add(
+        new OrderEvent.OrderPlaced(order.id, order.number, order.paymentMethod, now));
     if (spec.paymentMethod() == PaymentMethod.COD) {
       order.transitionTo(OrderStatus.CONFIRMED_COD, now, "cash on delivery");
     }
@@ -92,12 +93,15 @@ public final class Order {
     transitionTo(OrderStatus.EXPIRED, now, "reservation expired");
   }
 
-  /** Customer cancels before shipping (FR-ORD-06). A paid order must be refunded. */
+  /**
+   * Customer cancels before processing starts (FR-ORD-06). A card order that was already paid must
+   * be refunded; a COD order has not been paid yet.
+   */
   public void cancel(String reason, Instant now) {
-    boolean wasPaid = status == OrderStatus.PAID;
+    OrderStatus previous = status;
     transitionTo(OrderStatus.CANCELLED, now, reason);
-    this.refundRequired = wasPaid;
-    pendingEvents.add(new OrderEvent.OrderCancelled(id, wasPaid, now));
+    this.refundRequired = previous == OrderStatus.PAID;
+    pendingEvents.add(new OrderEvent.OrderCancelled(id, previous, refundRequired, now));
   }
 
   public void startProcessing(Instant now) {
@@ -125,8 +129,11 @@ public final class Order {
     transitionTo(OrderStatus.RETURN_REQUESTED, now, reason);
   }
 
+  /** Returned goods were received. The customer paid (card, or cash on delivery), so refund. */
   public void markReturned(Instant now) {
-    transitionTo(OrderStatus.RETURNED, now, "returned and refunded");
+    transitionTo(OrderStatus.RETURNED, now, "returned");
+    this.refundRequired = true;
+    pendingEvents.add(new OrderEvent.OrderReturned(id, now));
   }
 
   /** Returns the events raised since the last call, and forgets them. */

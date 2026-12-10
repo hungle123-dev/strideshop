@@ -51,7 +51,7 @@ backend/
         └── resources/                       File JSON mẫu, webhook payload mẫu
 ```
 
-> Hiện tại (M0) mới có `shared/domain`, `catalog/domain`, `inventory/domain` và test tương ứng. Các phần còn lại xuất hiện từ M1.
+> Hiện tại (`v0.1.0`, hết M0) mới có tầng `domain` của `shared`, `catalog`, `inventory`, `pricing`, `ordering`, `cart` và test tương ứng. Các tầng `api`, `application`, `infrastructure`, `web` và các module còn lại xuất hiện từ M1.
 
 ---
 
@@ -65,8 +65,8 @@ ordering/
 │   ├── OrderingApi.java                         interface: findOrderSummary(OrderNumber)…
 │   ├── OrderSummary.java                        DTO public (record), không lộ entity domain
 │   └── event/
-│       ├── OrderPaid.java                       Domain event public (record, thì quá khứ)
-│       └── OrderCancelled.java
+│       ├── OrderPaid.java                       Event public cho module khác (record, thì quá khứ),
+│       └── OrderCancelled.java                  chuyển từ OrderEvent nội bộ của domain
 │
 ├── domain/                                  ② Trái tim: quy tắc nghiệp vụ, Java thuần
 │   ├── Order.java                               Aggregate root: mọi thay đổi trạng thái đi qua đây
@@ -74,6 +74,7 @@ ordering/
 │   ├── OrderStatus.java                         Enum + bảng chuyển trạng thái hợp lệ
 │   ├── OrderId.java, OrderNumber.java           Value object định danh
 │   ├── ShippingAddress.java                     Value object
+│   ├── OrderEvent.java                          Domain event nội bộ (sealed), lấy ra qua Order.pullEvents()
 │   └── InvalidOrderTransitionException.java     Lỗi nghiệp vụ, extends DomainException
 │
 ├── application/                             ③ Use case: điều phối, transaction, không chứa quy tắc
@@ -98,8 +99,8 @@ ordering/
 │   │   └── InventoryApiAdapter.java             implements InventoryPort, gọi inventory.api
 │   ├── payment/
 │   │   └── StripePaymentAdapter.java            implements PaymentPort
-│   └── scheduling/
-│       └── ExpireReservationsJob.java           @Scheduled + ShedLock
+│   └── messaging/
+│       └── ReservationExpiredListener.java      Nghe event của inventory (job hết hạn reservation chạy bên inventory), chuyển đơn sang EXPIRED
 │
 ├── web/                                     ⑤ Adapter vào (driving): HTTP
 │   ├── CheckoutController.java                  @RestController: nhận request, gọi use case, trả response

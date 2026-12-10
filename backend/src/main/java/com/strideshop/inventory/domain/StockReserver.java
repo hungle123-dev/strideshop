@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
+import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -29,8 +30,13 @@ public final class StockReserver {
    */
   static final Comparator<SkuId> SKU_ORDER = Comparator.comparing(id -> id.value().toString());
 
+  /** Holds stock for every line of the order, or for none of them (FR-CHK-02, FR-CHK-03). */
   public Reservation reserveAll(
-      List<ReservationLine> lines, Collection<StockItem> stockItems, Instant now, Duration ttl) {
+      UUID orderId,
+      List<ReservationLine> lines,
+      Collection<StockItem> stockItems,
+      Instant now,
+      Duration ttl) {
     Objects.requireNonNull(lines, "lines");
     List<ReservationLine> sorted = mergeAndSort(lines);
     Map<SkuId, StockItem> stock = index(stockItems, sorted);
@@ -47,7 +53,7 @@ public final class StockReserver {
       throw new StockShortageException(shortages);
     }
 
-    Reservation reservation = Reservation.create(sorted, now, ttl);
+    Reservation reservation = Reservation.create(orderId, sorted, now, ttl);
     for (ReservationLine line : sorted) {
       stock.get(line.skuId()).reserve(line.quantity());
     }

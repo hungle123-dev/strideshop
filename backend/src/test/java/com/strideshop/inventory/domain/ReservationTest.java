@@ -8,15 +8,17 @@ import com.strideshop.shared.domain.SkuId;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 class ReservationTest {
 
+  private static final UUID ORDER = UUID.randomUUID();
   private static final Instant NOW = Instant.parse("2026-12-10T10:00:00Z");
 
   private static Reservation active() {
     return Reservation.create(
-        List.of(new ReservationLine(SkuId.newId(), 1)), NOW, Reservation.DEFAULT_TTL);
+        ORDER, List.of(new ReservationLine(SkuId.newId(), 1)), NOW, Reservation.DEFAULT_TTL);
   }
 
   @Test
@@ -65,11 +67,23 @@ class ReservationTest {
   void create_validatesLinesAndTtl() {
     List<ReservationLine> one = List.of(new ReservationLine(SkuId.newId(), 1));
 
-    assertThatThrownBy(() -> Reservation.create(List.of(), NOW, Reservation.DEFAULT_TTL))
+    assertThatThrownBy(() -> Reservation.create(ORDER, List.of(), NOW, Reservation.DEFAULT_TTL))
         .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(() -> Reservation.create(one, NOW, Duration.ZERO))
+    assertThatThrownBy(() -> Reservation.create(ORDER, one, NOW, Duration.ZERO))
         .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(() -> Reservation.create(one, NOW, Duration.ofSeconds(-1)))
+    assertThatThrownBy(() -> Reservation.create(ORDER, one, NOW, Duration.ofSeconds(-1)))
         .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void requiresOrderId() {
+    assertThatThrownBy(
+            () ->
+                Reservation.create(
+                    null,
+                    List.of(new ReservationLine(SkuId.newId(), 1)),
+                    NOW,
+                    Reservation.DEFAULT_TTL))
+        .isInstanceOf(NullPointerException.class);
   }
 }

@@ -195,4 +195,5 @@ Mỗi story là 1 PR vào `main`, CI phải xanh trước khi gộp bằng rebas
 - M1 bắt đầu Spring Boot + PostgreSQL + Flyway: chuyển domain thành entity JPA qua adapter ở `infrastructure`, không thêm annotation JPA vào domain (ArchUnit sẽ chặn).
 - Làm sớm trong M1: repository + migration cho `catalog` và `inventory`, Testcontainers trong CI (cần Docker trên runner — đã có sẵn ở `ubuntu-latest`).
 - Đưa conditional UPDATE cho reserve (ADR-0005) vào M1 dưới dạng spike nhỏ, vì đây là phần rủi ro nhất của M3.
+- Quyết định cách dựng lại aggregate từ DB (factory `restore`/reconstitute hay mapper truy cập package-private) trước khi viết repository đầu tiên (TD-06).
 - Đổi version sang `0.2.0-SNAPSHOT` ở commit đầu tiên của M1.

@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 
 /**
  * Stock held for one checkout (FR-CHK-02..04). Created by {@link StockReserver#reserveAll}; ends
@@ -13,26 +14,33 @@ import java.util.Objects;
  *
  * <p>This aggregate only tracks its own state; {@link StockReserver} changes the {@link StockItem}s
  * together with it.
+ *
+ * <p>{@code orderId} links the hold to its order (one reservation per order) so that the expiry job
+ * can tell ordering which order to expire. It is a plain {@link UUID}: inventory must not depend on
+ * the ordering module's types.
  */
 public final class Reservation {
 
-  /** How long stock is held while the customer pays (BD-05). */
+  /** How long stock is held while the customer pays (BD-01, FR-CHK-02). */
   public static final Duration DEFAULT_TTL = Duration.ofMinutes(15);
 
   private final ReservationId id;
+  private final UUID orderId;
   private final List<ReservationLine> lines;
   private final Instant createdAt;
   private final Instant expiresAt;
   private ReservationStatus status = ReservationStatus.ACTIVE;
 
-  private Reservation(List<ReservationLine> lines, Instant now, Duration ttl) {
+  private Reservation(UUID orderId, List<ReservationLine> lines, Instant now, Duration ttl) {
     this.id = ReservationId.newId();
+    this.orderId = orderId;
     this.lines = List.copyOf(lines);
     this.createdAt = now;
     this.expiresAt = now.plus(ttl);
   }
 
-  static Reservation create(List<ReservationLine> lines, Instant now, Duration ttl) {
+  static Reservation create(UUID orderId, List<ReservationLine> lines, Instant now, Duration ttl) {
+    Objects.requireNonNull(orderId, "orderId");
     Objects.requireNonNull(lines, "lines");
     Objects.requireNonNull(now, "now");
     Objects.requireNonNull(ttl, "ttl");
@@ -42,7 +50,7 @@ public final class Reservation {
     if (ttl.isZero() || ttl.isNegative()) {
       throw new IllegalArgumentException("TTL must be positive: " + ttl);
     }
-    return new Reservation(lines, now, ttl);
+    return new Reservation(orderId, lines, now, ttl);
   }
 
   /** Still holding stock past its deadline: the expiry job should release it. */
@@ -72,6 +80,10 @@ public final class Reservation {
 
   public ReservationId id() {
     return id;
+  }
+
+  public UUID orderId() {
+    return orderId;
   }
 
   public List<ReservationLine> lines() {

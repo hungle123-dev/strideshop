@@ -122,22 +122,35 @@ classDiagram
     SkuId skuId
     int onHand
     int reserved
-    long version
     +available() int
     +reserve(qty)
     +release(qty)
     +commit(qty)
-    +adjust(delta, reason)
+    +restock(qty)
+    +adjust(delta)
+    +level(lowThreshold) StockLevel
   }
   class Reservation {
     <<Aggregate Root>>
     ReservationId id
-    OrderId orderId
+    UUID orderId
     List~ReservationLine~ lines
+    Instant createdAt
     Instant expiresAt
     ReservationStatus status
+    +isExpired(now) bool
+  }
+  class StockReserver {
+    <<Domain Service>>
+    +reserveAll(orderId, lines, stockItems, now, ttl) Reservation
+    +commit(reservation, stockItems)
+    +release(reservation, stockItems)
   }
 ```
+
+- `Reservation.orderId` là `UUID` chứ không phải `OrderId`: inventory không được phụ thuộc kiểu của module ordering.
+- `StockReserver` là domain service vì một thao tác đổi nhiều aggregate cùng lúc (nhiều `StockItem` + `Reservation`): kiểm tra hết rồi mới đổi (all-or-nothing), xử lý SKU theo thứ tự UUID của PostgreSQL để khóa DB không deadlock (M3).
+- `version` (optimistic locking) và lý do điều chỉnh (`adjust`) thuộc tầng persistence / sổ `inventory_movement`, thêm ở M1.
 
 **Bất biến cốt lõi (NFR-CONS-01)**: `0 ≤ reserved ≤ onHand`, tức `available = onHand − reserved ≥ 0`.
 
@@ -162,34 +175,50 @@ classDiagram
     <<Aggregate Root>>
     OrderId id
     OrderNumber number
-    CustomerRef customer
+    UUID customerId
     Email email
-    Address shippingAddress
+    ShippingAddress shippingAddress
     List~OrderLine~ lines
-    Money subtotal
-    Money discount
-    Money shippingFee
-    Money total
+    OrderCharges charges
     OrderStatus status
     PaymentMethod paymentMethod
-    +markPaid(paymentRef)
-    +cancel(reason)
-    +ship(trackingNo)
-    +deliver()
-    +expire()
+    List~StatusChange~ history
+    boolean refundRequired
+    +place(NewOrder, now)$ Order
+    +markPaid(paymentRef, now)
+    +expire(now)
+    +cancel(reason, now)
+    +startProcessing(now)
+    +ship(trackingNo, now)
+    +deliver(now)
+    +requestReturn(reason, now)
+    +markReturned(now)
+    +pullEvents() List~OrderEvent~
   }
   class OrderLine {
     <<Value Object>>
     SkuId skuId
     String productName
     String colorName
-    String size
+    String sizeLabel
     String imageUrl
     Money unitPrice
     int quantity
   }
+  class OrderCharges {
+    <<Value Object>>
+    Money subtotal
+    Money discount
+    Money shippingFee
+    Money total
+  }
   Order "1" *-- "1..*" OrderLine
+  Order *-- OrderCharges
 ```
+
+- `customerId` = `null` với đơn của guest (BD-02).
+- `OrderCharges` do module pricing tính rồi truyền vào; `Order` chỉ kiểm tra `subtotal = Σ dòng` và `total = subtotal − discount + shippingFee`. Ordering không import pricing.
+- `refundRequired` bật khi hủy đơn `PAID` hoặc khi nhận lại hàng trả (`RETURNED`).
 
 `OrderLine` là **snapshot** (FR-ORD-02): copy tên, màu, size, giá lúc mua.
 
@@ -200,8 +229,8 @@ classDiagram
 | `Money` | Lưu `long amountMinor` (xu/cent/đồng), không dùng `double`. Cộng trừ chỉ khi cùng `Currency`. |
 | `Email` | Chuẩn hóa lowercase, kiểm tra định dạng |
 | `Slug` | `[a-z0-9-]+`, sinh từ tên |
-| `Size` | Hệ size (EU/US/UK) + giá trị; sắp xếp đúng thứ tự (39 < 40 < 40⅔) |
-| `Address` | Tên người nhận, SĐT, dòng địa chỉ, phường/quận/tỉnh |
+| `Size` | Nhãn hiển thị (`"40 2/3"`, `"M"`) + `sortOrder` số để sắp đúng thứ tự (39 < 40 < 40⅔). Hệ size (EU/US/UK) chưa mô hình hóa |
+| `ShippingAddress` | Tên người nhận, SĐT (chuẩn hóa số VN), dòng địa chỉ, phường/quận/tỉnh; snapshot trong đơn |
 
 ## 3. Domain Event
 
@@ -209,13 +238,14 @@ classDiagram
 |---|---|---|---|
 | `ProductPublished`, `ProductUpdated` | Catalog | Search | Cập nhật index |
 | `StockChanged` | Inventory | Search, Catalog cache | Cập nhật "sold out", "low stock" |
-| `OrderPlaced` | Ordering | Notification | Email "đã nhận đơn" |
-| `OrderPaid` | Ordering | Inventory (commit), Notification, Loyalty | Trừ kho, mail, chuẩn bị điểm |
-| `OrderCancelled` | Ordering | Inventory (release/restock), Payment (refund) | — |
+| `OrderPlaced` (có `paymentMethod`) | Ordering | Notification; Inventory nếu COD | Email "đã nhận đơn"; đơn **COD** trừ kho thật (commit reservation) ngay |
+| `OrderPaid` | Ordering | Inventory (commit), Notification, Loyalty | Trừ kho (đơn thẻ), mail, chuẩn bị điểm |
+| `OrderCancelled` (có `previousStatus`, `refundRequired`) | Ordering | Inventory, Payment | `previousStatus = PENDING_PAYMENT` → release; `PAID`/`CONFIRMED_COD` → restock; `refundRequired` → hoàn tiền |
 | `OrderDelivered` | Ordering | Loyalty, Review | Cộng điểm, mở quyền review |
+| `OrderReturned` | Ordering | Inventory (restock), Payment (refund) | Nhận lại hàng trả |
 | `ReservationExpired` | Inventory (job) | Ordering | Đơn → `EXPIRED` |
 
-Event đặt tên ở **thì quá khứ**, mang ID + dữ liệu tối thiểu, có `eventId` (UUID) và `occurredAt` để consumer xử lý idempotent. Ở mốc M6 dùng **Transactional Outbox** để đảm bảo event không mất ([G9.05](file:///D:/LearningSE/Lessons/gd9-system-design/05-pattern-phan-tan.md)).
+Event đặt tên ở **thì quá khứ**, mang ID + dữ liệu tối thiểu và `occurredAt`; `eventId` (UUID) để consumer xử lý idempotent được gán khi ghi vào outbox (M6). Ở M0 event là `sealed interface OrderEvent` trong `ordering.domain`; khi module khác cần nghe (M3/M6), application layer chuyển chúng thành event public trong `ordering.api.event` (xem [14 §2](14-backend-structure-conventions.md#2-cấu-trúc-một-module-ví-dụ-ordering)). Ở mốc M6 dùng **Transactional Outbox** để đảm bảo event không mất ([G9.05](file:///D:/LearningSE/Lessons/gd9-system-design/05-pattern-phan-tan.md)).
 
 ## 4. State machine đơn hàng
 
@@ -233,7 +263,7 @@ stateDiagram-v2
   PROCESSING --> SHIPPED: handed to carrier
   SHIPPED --> DELIVERED: delivered
   DELIVERED --> RETURN_REQUESTED: within 30 days
-  RETURN_REQUESTED --> RETURNED: received & refunded
+  RETURN_REQUESTED --> RETURNED: received (refund required)
   EXPIRED --> [*]
   CANCELLED --> [*]
   RETURNED --> [*]
@@ -264,8 +294,11 @@ public enum OrderStatus {
 ## 5. Tính giá (Pricing) — Strategy + Chain
 
 ```
-CartLines ─► BasePriceRule (list/sale price) ─► PromoCodeRule (bỏ qua promotionExcluded)
-          ─► ShippingRule (member / ngưỡng free ship) ─► PriceBreakdown {subtotal, discount, shipping, total}
+PricedLine (giá hiệu lực = sale nếu có, ngược lại list)
+  ─► SubtotalRule (Σ đơn giá × số lượng)
+  ─► PromoCodeRule (chỉ tính trên dòng hợp lệ: không promotionExcluded, đúng category; kiểm tra hạn, lượt, đơn tối thiểu)
+  ─► ShippingRule (member, hoặc subtotal − discount ≥ ngưỡng → 0; ngược lại phí cố định)
+  ─► PriceBreakdown {subtotal, discount (≤ subtotal), shippingFee, total}
 ```
 
 Mỗi rule là một `PricingRule` (Strategy). Thêm khuyến mãi mới = thêm class mới, không sửa code cũ (Open/Closed — [G3.01](file:///D:/LearningSE/Lessons/gd3-thiet-ke/01-nguyen-ly.md)).

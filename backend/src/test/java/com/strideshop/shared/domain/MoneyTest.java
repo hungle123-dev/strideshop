@@ -168,6 +168,15 @@ class MoneyTest {
     }
 
     @Test
+    void discountPercentFrom_priceAboveList_isRejected() {
+      Money list = Money.ofMinor(1_000, usd);
+
+      assertThat(Money.ofMinor(1_000, usd).discountPercentFrom(list)).isZero();
+      assertThatThrownBy(() -> Money.ofMinor(1_001, usd).discountPercentFrom(list))
+          .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void discountPercentFrom_requiresSameCurrency() {
       Money sale = Money.ofMinor(500, usd);
       Money listInEur = Money.ofMinor(1_000, java.util.Currency.getInstance("EUR"));

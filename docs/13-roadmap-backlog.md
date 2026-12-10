@@ -43,7 +43,7 @@ Mỗi mốc kết thúc bằng **một bản chạy được** và một tag Git
 | DOM-02 | `Product`, `Colorway`, `Sku` + bất biến (sale < list, publish rules) | 3 |
 | DOM-03 | `StockItem` reserve/release/commit/adjust | 3 |
 | DOM-04 | `OrderStatus` state machine + `Order` aggregate | 5 |
-| DOM-05 | `PricingRule` chain (base, promo, shipping) → `PriceBreakdown` | 5 |
+| DOM-05 | `PricingRule` chain (subtotal, promo, shipping) → `PriceBreakdown` | 5 |
 
 ### EPIC-1: Catalog (M1)
 | Story | Mô tả | FR | SP |
@@ -101,6 +101,7 @@ Ghi lại khi cố tình đi tắt, để không quên trả.
 | TD-03 | Admin dùng chung app Next.js | Tiết kiệm thời gian | Khi cần |
 | TD-04 | `main` chỉ được bảo vệ bằng hook pre-push local, không bắt buộc CI xanh trước khi gộp | GitHub không có branch protection cho repo private gói Free | Khi repo public hoặc lên GitHub Pro |
 | TD-05 | `Order.place` không tự gọi `PromoCode.redeem`; hai aggregate phải được điều phối ở application layer trong cùng transaction | Domain các module không được phụ thuộc nhau | M3 (use case đặt hàng) |
+| TD-06 | Chưa có cách dựng lại aggregate từ DB: chỉ `StockItem` có `restore(...)`; `Product`, `Order`, `Cart`, `Reservation`, `PromoCode` luôn sinh ID mới / trạng thái đầu | M0 chưa có persistence | M1 (chọn cách mapping domain ↔ JPA) |
 
 ## 6. Dùng AI coding tools có kiểm soát
 
