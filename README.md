@@ -20,7 +20,7 @@ strideshop/
 
 ## Chạy local
 
-Yêu cầu: JDK 21 trở lên (Maven không cần cài sẵn — dùng wrapper).
+Yêu cầu: JDK 21 trở lên (Maven không cần cài sẵn — dùng wrapper) và Docker (PostgreSQL local, integration test bằng Testcontainers).
 
 Sau khi clone, bật hook chặn push thẳng lên `main` (một lần cho mỗi bản clone):
 
@@ -29,11 +29,14 @@ git config core.hooksPath .githooks
 ```
 
 ```bash
+docker compose -f infra/docker/docker-compose.yml up -d   # PostgreSQL 16 ở localhost:55432
 cd backend
-./mvnw verify            # build + unit test + ArchUnit + coverage + kiểm tra format
+./mvnw verify            # build + unit test + integration test (Docker) + ArchUnit + coverage + format
 ./mvnw spotless:apply    # tự format code theo Google Java Style
-./mvnw spring-boot:run -Dspring-boot.run.profiles=local   # chạy API ở http://localhost:8080
+./mvnw spring-boot:run -Dspring-boot.run.profiles=local   # chạy API ở http://localhost:8080, Flyway tự migrate
 ```
+
+Cổng PostgreSQL mặc định là `55432` để không trùng PostgreSQL cài sẵn trên máy; đổi bằng biến `POSTGRES_PORT` (dùng cho cả compose lẫn profile `local`).
 
 Kiểm tra nhanh: `curl localhost:8080/actuator/health` → `{"status":"UP",…}`.
 

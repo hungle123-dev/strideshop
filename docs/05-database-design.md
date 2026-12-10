@@ -7,7 +7,7 @@
 
 ## 1. Nguyên tắc
 
-1. **Mỗi module sở hữu bảng của mình** (tiền tố theo module hoặc schema riêng: `catalog.*`, `inventory.*`, `ordering.*`…). Không JOIN chéo module trong code nghiệp vụ; báo cáo dùng read model/view riêng.
+1. **Mỗi module sở hữu bảng của mình**, mỗi module một **schema PostgreSQL riêng**: `catalog.*`, `inventory.*`, `ordering.*`… ([M1 plan D-4](sprints/m1-plan.md#2-quyết-định-cần-chốt-đầu-m1)). Không JOIN chéo module trong code nghiệp vụ; báo cáo dùng read model/view riêng.
 2. Khóa chính `uuid` (v7). Tiền lưu `bigint` (đơn vị nhỏ nhất) + `char(3)` currency.
 3. Thời gian `timestamptz`, UTC. Mọi bảng có `created_at`, `updated_at`.
 4. Bảng có cập nhật đồng thời có cột `version bigint` (optimistic lock).
@@ -101,6 +101,8 @@ erDiagram
 ```
 
 ## 3. DDL các bảng quan trọng
+
+> **Nguồn sự thật là file migration** trong `backend/src/main/resources/db/migration/`. DDL dưới đây là bản thiết kế ban đầu để đọc nhanh. Bản thật của catalog (`V1__catalog.sql`, CAT-01) khác ở chỗ: nằm trong schema `catalog`; constraint đặt tên `pk_/fk_/uk_/ck_/ix_`; thêm `product.description`, `colorway.sort_order`, `colorway.updated_at`; ảnh và badge là bảng riêng `colorway_image(colorway_id, position, url)`, `colorway_badge(colorway_id, badge)` (badge `NEW` không lưu vì được tính từ `released_at`); thêm CHECK cho mọi enum, định dạng slug/mã, `PUBLISHED` phải có `released_at`; index cho PLP chưa tạo — đo rồi mới thêm ở CAT-07.
 
 ```sql
 -- V1__catalog.sql

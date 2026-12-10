@@ -1,5 +1,5 @@
 # Developer machine: `./mvnw spring-boot:run -Dspring-boot.run.profiles=local`
-# Database settings arrive with CAT-01 (Docker Compose PostgreSQL).
+# Start the database first: `docker compose -f infra/docker/docker-compose.yml up -d` (repo root).
 management:
   endpoint:
     health:
@@ -8,3 +8,10 @@ management:
 logging:
   level:
     com.strideshop: DEBUG
+
+# PostgreSQL from infra/docker/docker-compose.yml (host port 55432 unless POSTGRES_PORT is set).
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:${POSTGRES_PORT:55432}/strideshop
+    username: app
+    password: app

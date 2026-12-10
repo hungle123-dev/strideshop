@@ -44,11 +44,36 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-actuator</artifactId>
     </dependency>
+    <!-- PostgreSQL + Flyway migrations (CAT-01, ADR-0002) -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-flyway</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.flywaydb</groupId>
+      <artifactId>flyway-database-postgresql</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.postgresql</groupId>
+      <artifactId>postgresql</artifactId>
+      <scope>runtime</scope>
+    </dependency>
 
     <!-- JUnit Jupiter, AssertJ, Mockito, Spring test support -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-webmvc-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <!-- Real PostgreSQL in tests (docs/09: no H2) -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-testcontainers</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>testcontainers-postgresql</artifactId>
       <scope>test</scope>
     </dependency>
     <!-- Needed by pitest-junit5-plugin to discover JUnit tests -->
@@ -92,6 +117,20 @@
                 <excludeInfoProperty>time</excludeInfoProperty>
               </excludeInfoProperties>
             </configuration>
+          </execution>
+        </executions>
+      </plugin>
+
+      <!-- Integration tests (*IT.java, need Docker) run in `integration-test`; unit tests stay in surefire -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-failsafe-plugin</artifactId>
+        <executions>
+          <execution>
+            <goals>
+              <goal>integration-test</goal>
+              <goal>verify</goal>
+            </goals>
           </execution>
         </executions>
       </plugin>
@@ -187,8 +226,8 @@
           </targetTests>
           <excludedTestClasses>
             <param>com.strideshop.ArchitectureTest</param>
-            <!-- Spring context tests cover no domain code and would only slow PIT down -->
-            <param>com.strideshop.StrideShopApplicationTest</param>
+            <!-- Integration tests need Docker and cover no domain code -->
+            <param>com.strideshop.*IT</param>
           </excludedTestClasses>
           <mutators>
             <mutator>DEFAULTS</mutator>

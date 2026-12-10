@@ -46,7 +46,7 @@ backend/
         │   ├── <module>/application/…Test.java  Unit test use case (port được mock/fake)
         │   ├── <module>/infrastructure/…IT.java Integration test với PostgreSQL thật (Testcontainers)
         │   ├── <module>/web/…ControllerTest.java API test (MockMvc)
-        │   └── support/                     Test Data Builder, Testcontainers base class, fake Clock
+        │   └── support/                     @IntegrationTest, PostgresTestcontainer, Test Data Builder, fake Clock
         └── resources/                       application-test.yml (profile `test`), file JSON mẫu, webhook payload mẫu
 ```
 
@@ -199,7 +199,7 @@ Chỉ đưa vào `shared` thứ mà **≥ 2 module** thật sự cần. Đừng 
 | Loại | Tên file | Chạy bởi |
 |---|---|---|
 | Unit | `<Class>Test.java` | Surefire (`./mvnw test`) |
-| Integration | `<Class>IT.java` | Failsafe (`./mvnw verify`) — thêm ở M1 |
+| Integration | `<Class>IT.java`, đánh dấu `@IntegrationTest` (PostgreSQL thật qua Testcontainers, dùng chung 1 context) | Failsafe (`./mvnw verify`), cần Docker |
 | Tên method | `<hànhĐộng>_<điềuKiện>_<kếtQuả>` hoặc câu ngắn | `reserve_moreThanAvailable_throws` |
 | Cấu trúc | **Arrange / Act / Assert**, cách bằng dòng trống; nhóm bằng `@Nested` | xem `StockItemTest` |
 

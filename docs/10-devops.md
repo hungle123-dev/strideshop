@@ -27,13 +27,15 @@ Cấu hình theo **12-factor**: mọi khác biệt giữa môi trường nằm t
 
 ## 3. Docker Compose (local)
 
+Đã có từ CAT-01: [`infra/docker/docker-compose.yml`](../infra/docker/docker-compose.yml) với `postgres`. Các service còn lại dưới đây thêm dần theo mốc (Redis, MinIO, Mailpit, `api`, `web`).
+
 ```yaml
 # infra/docker/docker-compose.yml
 services:
   postgres:
     image: postgres:16-alpine
     environment: { POSTGRES_DB: strideshop, POSTGRES_USER: app, POSTGRES_PASSWORD: app }
-    ports: ["5432:5432"]
+    ports: ["${POSTGRES_PORT:-55432}:5432"]   # 55432: tránh trùng PostgreSQL cài sẵn trên máy
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck: { test: ["CMD-SHELL", "pg_isready -U app"], interval: 5s, retries: 10 }
   redis:

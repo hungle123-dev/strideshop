@@ -29,7 +29,8 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
-      # compile → unit tests → ArchUnit → JaCoCo coverage gate → Spotless format check
+      # compile → unit tests → ArchUnit → integration tests (Testcontainers, Docker on the runner)
+      # → JaCoCo coverage gate → Spotless format check
       - run: ./mvnw -B -ntp verify
       - uses: actions/upload-artifact@v7
         if: always()
@@ -38,6 +39,7 @@ jobs:
           path: |
             backend/target/site/jacoco/
             backend/target/surefire-reports/
+            backend/target/failsafe-reports/
 
   # Mutation testing of the domain (QA-01). Separate job: ~1-2 min, slower than verify.
   mutation:

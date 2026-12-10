@@ -2,21 +2,17 @@ package com.strideshop;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.strideshop.support.IntegrationTest;
 import java.time.Clock;
 import java.time.ZoneOffset;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpStatus;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
 /** The whole application context starts and exposes only the operational endpoints (INF-05). */
-@SpringBootTest
-@AutoConfigureMockMvc
-@ActiveProfiles("test")
-class StrideShopApplicationTest {
+@IntegrationTest
+class StrideShopApplicationIT {
 
   @Autowired MockMvcTester mvc;
   @Autowired Clock clock;

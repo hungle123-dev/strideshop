@@ -270,7 +270,7 @@ Cập nhật khi làm. Có thể tự động hóa bằng cách gắn tag `@Tag(
 
 | Yêu cầu | Story | Mức | Test | Code |
 |---|---|---|---|---|
-| FR-CAT-02, FR-CAT-03, FR-CAT-04 | DOM-02 | Domain | `ProductTest`, `ColorwayTest`, `CatalogValuesTest` | `catalog/domain/Product.java`, `Colorway.java`, `Sku.java`, `Slug.java` |
+| FR-CAT-02, FR-CAT-03, FR-CAT-04 | DOM-02, CAT-01 | Domain (+ schema DB) | `ProductTest`, `ColorwayTest`, `CatalogValuesTest`, `CatalogSchemaIT` | `catalog/domain/Product.java`, `Colorway.java`, `Sku.java`, `Slug.java`; `db/migration/V1__catalog.sql` |
 | FR-CAT-07 (badge, "New" 30 ngày) | DOM-02 | Domain | `ProductTest` | `catalog/domain/Product.java` (`badgesOf`, `isNew`) |
 | FR-CAT-08 (% giảm giá) | DOM-01, DOM-02 | Domain | `MoneyTest`, `ColorwayTest` | `shared/domain/Money.java` (`discountPercentFrom`), `Colorway.java` |
 | FR-CAT-06 (mức tồn kho) | DOM-03 | Domain | `StockItemTest` | `inventory/domain/StockItem.java` (`level`) |
