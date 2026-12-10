@@ -1,0 +1,142 @@
+# 10 — DevOps và triển khai
+
+| | |
+|---|---|
+| **Đọc trước** | [G1.03 Branching & commit](file:///D:/LearningSE/Lessons/gd1-cong-cu/03-branching-commit.md), [G1.05 CI](file:///D:/LearningSE/Lessons/gd1-cong-cu/05-ci.md), [G6.01 Docker](file:///D:/LearningSE/Lessons/gd6-devops/01-docker.md), [G6.02 CI/CD](file:///D:/LearningSE/Lessons/gd6-devops/02-ci-cd.md), [G6.03 Môi trường & 12-Factor](file:///D:/LearningSE/Lessons/gd6-devops/03-moi-truong-12factor.md), [G6.04 Cloud](file:///D:/LearningSE/Lessons/gd6-devops/04-cloud.md), [G6.05 K8s & Terraform](file:///D:/LearningSE/Lessons/gd6-devops/05-kubernetes-terraform.md), [G6.06 Chiến lược deploy](file:///D:/LearningSE/Lessons/gd6-devops/06-chien-luoc-deploy.md) |
+
+## 1. Quy trình Git
+
+- **Trunk-based**: `main` luôn deploy được; nhánh ngắn `feat/CART-02-add-to-cart`, `fix/…`, sống ≤ 2 ngày.
+- **Conventional Commits**: `feat(cart): add item with quantity limit (FR-CART-01)`.
+- Merge bằng **squash** qua Pull Request; PR template có checklist DoD.
+- Branch protection: bắt buộc CI xanh trước khi merge.
+- **SemVer** + tag `v0.3.0` khi xong mỗi mốc; CHANGELOG sinh tự động (release-please).
+
+## 2. Môi trường
+
+| Môi trường | Mục đích | Hạ tầng gợi ý (chi phí ~0) | Dữ liệu |
+|---|---|---|---|
+| `local` | Phát triển | Docker Compose | Seed giả |
+| `test` (CI) | Test tự động | GitHub Actions + Testcontainers | Tạo/xóa mỗi lần chạy |
+| `staging` | Demo, E2E, load test nhẹ | Frontend: Vercel; Backend: Render / Fly.io / Railway / VPS nhỏ; DB: Neon / Supabase Postgres; Redis: Upstash | Seed giả |
+| `prod` (tùy chọn) | Portfolio công khai | Như staging hoặc 1 VPS + Docker Compose + Caddy | Seed giả |
+
+Cấu hình theo **12-factor**: mọi khác biệt giữa môi trường nằm trong biến môi trường (`SPRING_DATASOURCE_URL`, `STRIPE_SECRET_KEY`, `JWT_PRIVATE_KEY`, `NEXT_PUBLIC_STRIPE_PK`…), cùng một image chạy mọi nơi.
+
+## 3. Docker Compose (local)
+
+```yaml
+# infra/docker/docker-compose.yml
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment: { POSTGRES_DB: strideshop, POSTGRES_USER: app, POSTGRES_PASSWORD: app }
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U app"], interval: 5s, retries: 10 }
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+  minio:
+    image: minio/minio
+    command: server /data --console-address ":9001"
+    environment: { MINIO_ROOT_USER: minio, MINIO_ROOT_PASSWORD: minio12345 }
+    ports: ["9000:9000", "9001:9001"]
+  mailpit:
+    image: axllent/mailpit
+    ports: ["8025:8025", "1025:1025"]
+  api:
+    build: ../../backend
+    env_file: ../../.env
+    depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_started } }
+    ports: ["8080:8080"]
+  web:
+    build: ../../frontend
+    environment: { API_INTERNAL_URL: http://api:8080 }
+    ports: ["3000:3000"]
+  # M6+: prometheus, grafana, opensearch, rabbitmq
+volumes: { pgdata: {} }
+```
+
+Dev thường ngày: chạy `postgres redis minio mailpit` bằng Compose, còn `api` chạy từ IDE (debug được), `web` chạy `pnpm dev`.
+
+## 4. Dockerfile backend (multi-stage)
+
+```dockerfile
+FROM eclipse-temurin:21-jdk AS build
+WORKDIR /app
+COPY mvnw pom.xml ./
+COPY .mvn .mvn
+RUN ./mvnw -q dependency:go-offline
+COPY src src
+RUN ./mvnw -q package -DskipTests && java -Djarmode=tools -jar target/*.jar extract --layers --launcher --destination extracted
+
+FROM eclipse-temurin:21-jre-alpine
+RUN addgroup -S app && adduser -S app -G app
+USER app
+WORKDIR /app
+COPY --from=build /app/extracted/dependencies/ ./
+COPY --from=build /app/extracted/spring-boot-loader/ ./
+COPY --from=build /app/extracted/snapshot-dependencies/ ./
+COPY --from=build /app/extracted/application/ ./
+EXPOSE 8080
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "org.springframework.boot.loader.launch.JarLauncher"]
+```
+
+Frontend: `output: "standalone"` trong `next.config.ts` để image nhỏ.
+
+## 5. CI/CD pipeline (GitHub Actions)
+
+```
+PR mở / push nhánh
+  ├─ backend: build → unit test → integration test (Testcontainers) → JaCoCo → ArchUnit → SpotBugs
+  ├─ frontend: install → lint → typecheck → vitest → build
+  ├─ security: gitleaks → dependency scan (Trivy/OWASP DC) → CodeQL
+  └─ (tùy chọn) preview deploy frontend (Vercel)
+
+Merge vào main
+  ├─ build & push Docker image  ghcr.io/<user>/strideshop-api:<git-sha>
+  ├─ deploy staging (migration Flyway chạy lúc khởi động hoặc job riêng)
+  ├─ smoke test (GET /actuator/health, GET /api/v1/products)
+  ├─ E2E Playwright trên staging
+  └─ Lighthouse CI
+
+Tag v*.*.*
+  └─ deploy prod (cần approve thủ công qua GitHub Environment)
+```
+
+```yaml
+# .github/workflows/backend.yml (rút gọn)
+name: backend
+on:
+  pull_request: { paths: ["backend/**"] }
+  push: { branches: [main], paths: ["backend/**"] }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21", cache: maven }
+      - run: ./mvnw -B verify          # unit + IT (Testcontainers dùng Docker có sẵn trên runner)
+        working-directory: backend
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: reports, path: backend/target/site/jacoco }
+```
+
+## 6. Chiến lược deploy & rollback
+
+| Kỹ thuật | Áp dụng |
+|---|---|
+| Rolling / Blue-green | Nền tảng PaaS thường có sẵn; với VPS dùng 2 container + Caddy/Nginx chuyển upstream |
+| Migration tương thích ngược | Expand → deploy code → contract (không xóa cột trong cùng release đổi code) |
+| Feature flag | Bật tắt Drop, mã giảm giá, OpenSearch (Togglz hoặc bảng `feature_flag` đơn giản) |
+| Rollback | Deploy lại image SHA trước đó (≤ 5 phút, NFR-OPS-01); migration không rollback, chỉ tiến |
+| Graceful shutdown | `server.shutdown=graceful`, readiness probe về `OUT_OF_SERVICE` trước khi tắt |
+
+## 7. Kubernetes & Terraform (M9, tùy chọn)
+
+- Manifests: `Deployment` (2 replica api), `Service`, `Ingress`, `HorizontalPodAutoscaler` (CPU 70%), `ConfigMap`, `Secret`, liveness/readiness probe từ Actuator.
+- Chạy thử bằng `kind` hoặc `k3d` trên máy, không cần cloud.
+- Terraform: mô tả hạ tầng cloud (DB, bucket, DNS) để tạo lại được từ đầu.

@@ -1,0 +1,113 @@
+# 13 — Lộ trình, backlog và quy trình làm việc
+
+| | |
+|---|---|
+| **Đọc trước** | [G2.02 Scrum & Kanban](file:///D:/LearningSE/Lessons/gd2-quy-trinh/02-scrum-kanban.md), [G2.05 Ước lượng](file:///D:/LearningSE/Lessons/gd2-quy-trinh/05-uoc-luong.md), [G10.03 Trade-off & tech debt](file:///D:/LearningSE/Lessons/gd10-ky-nang-mem/03-trade-off-tech-debt.md), [G10.04 AI coding tools](file:///D:/LearningSE/Lessons/gd10-ky-nang-mem/04-ai-coding-tools.md) |
+
+## 1. Quy trình
+
+- **Scrumban cá nhân**: sprint 2 tuần (~25 giờ), board GitHub Projects: `Backlog → Ready → In progress (WIP ≤ 2) → Review → Done`.
+- Mỗi story là 1 GitHub Issue, có mã (`CART-02`), link tới FR, acceptance criteria, ước lượng story point (Fibonacci 1, 2, 3, 5, 8; > 8 thì tách).
+- Cuối sprint: demo cho chính mình (quay video 2 phút), retro 3 câu (giữ / bỏ / thử), cập nhật velocity.
+
+## 2. Các mốc (Milestones)
+
+Mỗi mốc kết thúc bằng **một bản chạy được** và một tag Git.
+
+| Mốc | Mục tiêu | Đầu ra chính | Bài học trọng tâm | Ước lượng |
+|---|---|---|---|---|
+| **M0** Nền móng domain | Domain thuần Java, TDD, không framework | `Money`, `Product/Colorway/Sku`, `StockItem`, `OrderStatus`, `PricingRule` + 100% test; repo, CI build | G0.01–G0.07, G1.01–G1.05, G3.01, G5.01–G5.02 | 2 sprint |
+| **M1** Catalog & PLP (backend) | Spring Boot + Postgres + Flyway, API catalog, lọc/sort/phân trang, seed 1.500 sp | `/products`, `/products/{code}`, `/categories/tree`; EXPLAIN tối ưu | G2.03–G2.04, G4.01, G4.03–G4.05, G4.08 | 2 sprint |
+| **M2** Frontend shop | Next.js: Home, PLP (filter ↔ URL), PDP, mini-cart; Cart API | Duyệt và thêm giỏ được trên web | G0.16, ADR-0004 | 2 sprint |
+| **M3** Checkout & Order | Reserve tồn kho, idempotency, Stripe test, webhook, state machine, job hết hạn | Mua được hàng end-to-end; test concurrency pass | G4.06, G4.07, G4.12, G0.15, G3.05 | 3 sprint |
+| **M4** Tài khoản & chất lượng | Đăng ký/đăng nhập, gộp giỏ, lịch sử/hủy đơn, wishlist; Testcontainers, Playwright | E2E-01..05 xanh | G5.03–G5.06, G8.02 | 2 sprint |
+| **M5** Triển khai | Docker, CI/CD, staging, Admin cơ bản | URL staging; deploy tự động; admin CRUD | G6.01–G6.04, G6.06 | 2 sprint |
+| **M6** Sự kiện & tìm kiếm | Outbox + broker, email bất đồng bộ, OpenSearch facet/autocomplete, review, mã giảm giá | Search mượt, event không mất | G3.08, G4.09, G4.11, G9.05 | 3 sprint |
+| **M7** Bảo mật | OWASP checklist, rate limit, lockout, OAuth Google, audit log, threat model, security scan | Báo cáo threat model; CI scan sạch | G8.01–G8.06 | 1–2 sprint |
+| **M8** Quy mô & độ tin cậy | Metrics/tracing/SLO/alert; Drop + waiting room; load test; loyalty | Báo cáo load test; dashboard Grafana | G7.01–G7.05, G9.01–G9.06 | 3 sprint |
+| **M9** Nâng cao (tùy chọn) | Tách service search/notification, Kubernetes, Terraform | Chạy trên kind/k3d; IaC | G3.08, G6.05 | 2+ sprint |
+
+**MVP = M0 → M5** (~13 sprint ≈ 6 tháng với 10–15 giờ/tuần). Sau MVP mới làm M6+.
+
+## 3. Epic và story (backlog ban đầu)
+
+### EPIC-0: Thiết lập (M0)
+| Story | Mô tả | SP |
+|---|---|---|
+| INF-01 | Tạo monorepo, `.gitignore`, README, LICENSE, `.editorconfig` | 1 |
+| INF-02 | Maven project Java 21, Spotless, JaCoCo, ArchUnit | 2 |
+| INF-03 | GitHub Actions: build + test cho PR | 2 |
+| DOM-01 | `Money` value object (cộng, trừ, nhân, so sánh, cùng currency) | 2 |
+| DOM-02 | `Product`, `Colorway`, `Sku` + bất biến (sale < list, publish rules) | 3 |
+| DOM-03 | `StockItem` reserve/release/commit/adjust | 3 |
+| DOM-04 | `OrderStatus` state machine + `Order` aggregate | 5 |
+| DOM-05 | `PricingRule` chain (base, promo, shipping) → `PriceBreakdown` | 5 |
+
+### EPIC-1: Catalog (M1)
+| Story | Mô tả | FR | SP |
+|---|---|---|---|
+| CAT-01 | Docker Compose Postgres + Flyway V1 catalog | — | 2 |
+| CAT-02 | JPA mapping + repository + Testcontainers test | CAT-02..04 | 5 |
+| CAT-03 | GET `/categories/tree` | CAT-01 | 2 |
+| CAT-04 | GET `/products/{code}` (PDP) | CAT-02..08 | 3 |
+| CAT-05 | GET `/products` lọc gender/category/color/price + sort + page | SRCH-01..03 | 8 |
+| CAT-06 | Lọc theo size còn hàng | SRCH-02 | 3 |
+| CAT-07 | Seed generator 1.500 sp; đo & thêm index; ghi `docs/perf/plp-query.md` | NFR-PERF-01 | 5 |
+| CAT-08 | Error handling `ProblemDetail` + springdoc OpenAPI | — | 3 |
+
+### EPIC-2: Storefront (M2)
+| Story | Mô tả | SP |
+|---|---|---|
+| WEB-01 | Khởi tạo Next.js, Tailwind, shadcn, layout Header/Footer, sinh types từ OpenAPI | 3 |
+| WEB-02 | Mega menu từ category tree | 3 |
+| WEB-03 | PLP: grid `ProductCard`, phân trang | 5 |
+| WEB-04 | FilterPanel + sort đồng bộ URL (desktop & mobile sheet) | 8 |
+| WEB-05 | PDP: gallery, ColorSwatches, SizeSelector, metadata + JSON-LD | 8 |
+| CART-01 | Cart API (guest cookie) + `/cart/count` | 5 |
+| CART-02 | Add to Bag + mini-cart (optimistic) + trang Cart | 5 |
+
+### EPIC-3: Checkout (M3)
+| Story | Mô tả | FR | SP |
+|---|---|---|---|
+| ORD-01 | Flyway V2/V3 inventory + ordering | — | 2 |
+| ORD-02 | `/checkout/quote` tính giá server | CHK-09, CHK-10 | 3 |
+| ORD-03 | Reserve all-or-nothing + test concurrency | CHK-02, CHK-03 | 8 |
+| ORD-04 | Idempotency-Key filter | CHK-05 | 5 |
+| ORD-05 | Tạo đơn + PaymentIntent Stripe | CHK-06 | 5 |
+| ORD-06 | Webhook Stripe: xác thực, dedupe, PAID, commit | CHK-07, CHK-08 | 5 |
+| ORD-07 | Job hết hạn reservation (ShedLock) | CHK-04 | 3 |
+| WEB-06 | UI Checkout 4 bước + Stripe Elements + trang xác nhận | CHK-01 | 8 |
+
+### EPIC-4 … EPIC-8
+Viết chi tiết khi tới mốc (đừng lên kế hoạch quá xa — kế hoạch xa sẽ sai). Danh sách tiêu đề: Account & Auth, Order history & tracking, Wishlist, Admin, Deploy, Events & Search, Review & Promotion, Security hardening, Observability, Drop, Loyalty.
+
+## 4. Kế hoạch sprint đầu tiên (gợi ý)
+
+**Sprint 1 (M0, 2 tuần) — Mục tiêu: "Domain cốt lõi có test, CI xanh"**
+- INF-01, INF-02, INF-03, DOM-01, DOM-02, DOM-03 (≈ 13 SP)
+- Đọc trước: G1.01, G1.04, G1.05, G0.03, G5.01, G5.02
+- Demo: chạy `./mvnw test` → tất cả xanh; PR có CI.
+
+## 5. Nợ kỹ thuật (Tech debt register)
+
+Ghi lại khi cố tình đi tắt, để không quên trả.
+
+| ID | Mô tả | Lý do chấp nhận | Trả khi |
+|---|---|---|---|
+| TD-01 | PLP dùng SQL thay vì search engine | Đơn giản cho MVP | M6 |
+| TD-02 | Gửi email đồng bộ trong transaction | Chưa có broker | M6 (outbox) |
+| TD-03 | Admin dùng chung app Next.js | Tiết kiệm thời gian | Khi cần |
+
+## 6. Dùng AI coding tools có kiểm soát
+
+- Dùng AI để: sinh boilerplate (DTO, mapper), gợi ý test case biên, review PR, giải thích lỗi.
+- **Tự viết** (không nhờ AI viết hộ): domain logic M0, reserve tồn kho, idempotency — đây là phần cần hiểu sâu để phỏng vấn.
+- Mọi code AI sinh ra phải có test và được đọc hiểu từng dòng trước khi merge ([G10.04](file:///D:/LearningSE/Lessons/gd10-ky-nang-mem/04-ai-coding-tools.md)).
+
+## 7. Đầu ra cho portfolio
+
+- [ ] README có ảnh chụp, link demo, sơ đồ kiến trúc, cách chạy local bằng 1 lệnh.
+- [ ] `docs/` đầy đủ (bộ này) + ADR.
+- [ ] Báo cáo load test "500 người tranh 10 đôi — 0 oversell".
+- [ ] Video demo 3 phút.
+- [ ] Bài viết blog: "Mình chống oversell trong flash sale thế nào".

@@ -1,0 +1,34 @@
+# Architecture Decision Records
+
+Đọc [G3.10 ADR, design doc, RFC](file:///D:/LearningSE/Lessons/gd3-thiet-ke/10-adr-design-doc.md) trước. Mỗi quyết định khó đảo ngược có một file `NNNN-ten-ngan.md`. ADR **không sửa** sau khi Accepted; muốn đổi thì viết ADR mới và đánh dấu cái cũ `Superseded by NNNN`.
+
+| ADR | Tiêu đề | Trạng thái |
+|---|---|---|
+| [0001](0001-modular-monolith.md) | Modular monolith thay vì microservices | Accepted |
+| [0002](0002-postgresql.md) | PostgreSQL làm CSDL chính | Accepted |
+| [0003](0003-auth-jwt-refresh-cookie.md) | JWT access token ngắn hạn + refresh token xoay vòng trong cookie | Accepted |
+| [0004](0004-nextjs-rendering.md) | Chiến lược render Next.js theo loại trang | Accepted |
+| [0005](0005-inventory-reservation.md) | Reserve tồn kho bằng conditional update khi bắt đầu thanh toán | Accepted |
+
+## Mẫu
+
+```markdown
+# ADR-XXXX: <Tiêu đề quyết định>
+
+- Trạng thái: Proposed | Accepted | Superseded by XXXX
+- Ngày: YYYY-MM-DD
+- Liên quan: FR/NFR, story
+
+## Bối cảnh
+Sự thật và ràng buộc dẫn tới cần quyết định (không ý kiến).
+
+## Các lựa chọn đã cân nhắc
+1. A — ưu / nhược
+2. B — ưu / nhược
+
+## Quyết định
+Chọn gì, cụ thể đến mức kiểm tra được.
+
+## Hệ quả
+(+) … (−) … Điều kiện xem lại quyết định.
+```

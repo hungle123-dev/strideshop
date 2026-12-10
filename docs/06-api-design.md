@@ -1,0 +1,230 @@
+# 06 — Thiết kế API
+
+| | |
+|---|---|
+| **Đọc trước** | [G4.01 REST API](file:///D:/LearningSE/Lessons/gd4-backend/01-rest-api.md), [G4.02 OpenAPI](file:///D:/LearningSE/Lessons/gd4-backend/02-openapi-grpc-graphql.md), [G4.12 Idempotency](file:///D:/LearningSE/Lessons/gd4-backend/12-idempotency-retry.md) |
+| **Nguồn sự thật** | File `backend/src/main/resources/openapi.yaml` (API-first) hoặc sinh từ code bằng springdoc-openapi. Tài liệu này mô tả **quy ước** và **danh mục**. |
+
+## 1. Quy ước chung
+
+| Mục | Quy ước |
+|---|---|
+| Base path | `/api/v1` (version trong URL, tăng major khi phá vỡ tương thích) |
+| Tài nguyên | Danh từ số nhiều, kebab-case: `/products`, `/cart/items`, `/order-tracking` |
+| Định dạng | JSON, `camelCase`, thời gian ISO-8601 UTC (`2026-12-10T13:58:38Z`) |
+| Tiền | `{ "amount": 1500000, "currency": "VND" }` — số nguyên đơn vị nhỏ nhất, kèm `formatted` nếu cần hiển thị |
+| Xác thực | `Authorization: Bearer <accessToken>`; refresh token trong cookie HttpOnly `/api/v1/auth/refresh` |
+| Guest cart | Cookie HttpOnly `cart_id` |
+| Tracing | Request có thể gửi `X-Request-Id`; response luôn trả `X-Request-Id` |
+| Idempotency | Header `Idempotency-Key` (UUID) bắt buộc cho `POST /checkout/orders`, `POST /payments/*/refunds` |
+| Concurrency | Tài nguyên admin trả `ETag`; cập nhật gửi `If-Match` → 412 nếu đã bị người khác sửa |
+
+### Mã HTTP
+
+| Mã | Khi nào |
+|---|---|
+| 200 / 201 / 204 | OK / Đã tạo (kèm `Location`) / Không có nội dung |
+| 400 | Sai định dạng, validation |
+| 401 / 403 | Chưa đăng nhập / Không có quyền |
+| 404 | Không tìm thấy (hoặc không có quyền xem — tránh lộ tồn tại) |
+| 409 | Xung đột nghiệp vụ: hết hàng, chuyển trạng thái sai |
+| 412 | `If-Match` không khớp |
+| 422 | Idempotency key dùng lại với body khác |
+| 429 | Vượt rate limit (kèm `Retry-After`) |
+| 5xx | Lỗi hệ thống — không lộ stack trace |
+
+## 2. Phân trang, lọc, sắp xếp
+
+```
+GET /api/v1/products?category=men-shoes&gender=MEN&size=42&color=black,white
+                    &priceMin=1000000&priceMax=3000000&sport=running&onSale=true
+                    &sort=price_asc&page=0&size=48
+```
+
+```json
+{
+  "content": [
+    {
+      "colorwayCode": "KK3189",
+      "productSlug": "evo-runner-2",
+      "name": "Evo Runner 2",
+      "line": "PERFORMANCE",
+      "gender": "MEN",
+      "imageUrl": "https://cdn.strideshop.dev/p/KK3189/1.webp",
+      "price": { "list": { "amount": 3500000, "currency": "VND" },
+                 "sale": { "amount": 2800000, "currency": "VND" },
+                 "discountPercent": 20 },
+      "colorCount": 9,
+      "badges": ["NEW"],
+      "rating": { "average": 4.5, "count": 182 },
+      "soldOut": false
+    }
+  ],
+  "page": { "number": 0, "size": 48, "totalElements": 1447, "totalPages": 31 },
+  "facets": {
+    "size":  [{ "value": "42", "count": 812 }],
+    "color": [{ "value": "black", "count": 640 }]
+  }
+}
+```
+
+`facets` chỉ có từ M6 (FR-SRCH-06). `size` tối đa 96.
+
+## 3. Định dạng lỗi
+
+Dùng `application/problem+json` (RFC 9457), Spring Boot 3 hỗ trợ sẵn `ProblemDetail`.
+
+```json
+{
+  "type": "https://strideshop.dev/errors/insufficient-stock",
+  "title": "Insufficient stock",
+  "status": 409,
+  "detail": "Một số sản phẩm không đủ số lượng.",
+  "instance": "/api/v1/checkout/orders",
+  "code": "INSUFFICIENT_STOCK",
+  "requestId": "01JF6Z...",
+  "errors": [
+    { "sku": "KK3189-42", "requested": 2, "available": 1 }
+  ]
+}
+```
+
+Danh mục mã lỗi nghiệp vụ (ổn định, frontend dựa vào đây để hiển thị):
+`VALIDATION_FAILED`, `PRODUCT_NOT_FOUND`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK`, `CART_LINE_LIMIT_EXCEEDED`, `PROMO_CODE_INVALID`, `PROMO_CODE_EXPIRED`, `PROMO_CODE_EXHAUSTED`, `ORDER_INVALID_TRANSITION`, `IDEMPOTENCY_KEY_REUSED`, `EMAIL_ALREADY_REGISTERED`, `INVALID_CREDENTIALS`, `ACCOUNT_LOCKED`, `RATE_LIMITED`, `DROP_NOT_STARTED`, `DROP_LIMIT_REACHED`.
+
+## 4. Danh mục endpoint
+
+### 4.1. Public — Catalog & Search
+
+| Method | Path | Mô tả | FR |
+|---|---|---|---|
+| GET | `/categories/tree` | Cây danh mục (menu) | CAT-01 |
+| GET | `/products` | PLP: lọc, sắp xếp, phân trang | SRCH-01..04 |
+| GET | `/products/{colorwayCode}` | PDP: product + colorway hiện tại + danh sách colorway khác + size + tồn kho dạng `IN_STOCK/LOW/OUT` | CAT-02..07 |
+| GET | `/products/{colorwayCode}/related` | Sản phẩm liên quan | CAT-09 |
+| GET | `/products/{productSlug}/reviews?page=` | Review | REV-01 |
+| GET | `/search/suggest?q=` | Autocomplete | SRCH-07 |
+| GET | `/collections/{slug}` | Bộ sưu tập (Top Gifts, Holiday…) | OBS-03 |
+
+> PDP **không trả số lượng tồn kho chính xác** cho khách (tránh lộ dữ liệu kinh doanh, tránh bot), chỉ trả mức `IN_STOCK | LOW | OUT` mỗi size.
+
+### 4.2. Cart
+
+| Method | Path | Mô tả |
+|---|---|---|
+| GET | `/cart` | Giỏ hiện tại, giá tính lại, cờ cảnh báo từng dòng |
+| POST | `/cart/items` | `{ "sku": "KK3189-42", "quantity": 1 }` |
+| PATCH | `/cart/items/{sku}` | `{ "quantity": 2 }` |
+| DELETE | `/cart/items/{sku}` | Xóa dòng |
+| POST | `/cart/promo-code` | Áp mã |
+| DELETE | `/cart/promo-code` | Bỏ mã |
+| GET | `/cart/count` | Số lượng cho mini-cart (nhẹ, cache được ở client) |
+
+### 4.3. Checkout & Orders
+
+| Method | Path | Mô tả | Auth |
+|---|---|---|---|
+| POST | `/checkout/quote` | Tính thử tổng tiền với địa chỉ + phương thức ship | Guest/Member |
+| POST | `/checkout/orders` | Đặt hàng (reserve + tạo đơn + PaymentIntent). **Idempotency-Key bắt buộc** | Guest/Member |
+| GET | `/orders` | Lịch sử đơn | Member |
+| GET | `/orders/{orderNumber}` | Chi tiết đơn | Member (chủ đơn) |
+| POST | `/orders/{orderNumber}/cancel` | Hủy đơn | Member (chủ đơn) |
+| POST | `/order-tracking` | `{ orderNumber, email }` → trạng thái (guest) | Public, rate limit |
+| POST | `/webhooks/stripe` | Nhận sự kiện Stripe, xác thực chữ ký `Stripe-Signature` | Stripe |
+
+**Request đặt hàng**
+
+```http
+POST /api/v1/checkout/orders
+Idempotency-Key: 7d4f1c1e-0b5a-4a0e-9a53-6a7c2b0f2d11
+Content-Type: application/json
+
+{
+  "email": "guest@example.com",
+  "shippingAddress": { "fullName": "Nguyen Van A", "phone": "0900000000",
+                       "line1": "1 Đường ABC", "ward": "…", "district": "…", "province": "…" },
+  "shippingMethod": "STANDARD",
+  "paymentMethod": "CARD"
+}
+```
+
+Lưu ý: **không gửi danh sách sản phẩm hay giá** — server lấy từ giỏ và tự tính (FR-CHK-09).
+
+```json
+201 Created
+Location: /api/v1/orders/SS-2026-000123
+{
+  "orderNumber": "SS-2026-000123",
+  "status": "PENDING_PAYMENT",
+  "total": { "amount": 2830000, "currency": "VND" },
+  "reservationExpiresAt": "2026-12-10T14:15:00Z",
+  "payment": { "provider": "STRIPE", "clientSecret": "pi_..._secret_..." }
+}
+```
+
+**Thuật toán Idempotency**
+1. Tính `hash(body)`. Tìm `Idempotency-Key`.
+2. Chưa có → `INSERT … ON CONFLICT DO NOTHING` (khóa chỗ), xử lý, lưu response.
+3. Có, cùng hash, đã có response → trả lại response cũ.
+4. Có, cùng hash, đang xử lý → 409 `REQUEST_IN_PROGRESS` (client retry sau).
+5. Có, khác hash → 422 `IDEMPOTENCY_KEY_REUSED`.
+6. Xóa key cũ hơn 24 h bằng job.
+
+### 4.4. Auth & Account
+
+| Method | Path | Mô tả |
+|---|---|---|
+| POST | `/auth/register` | Đăng ký |
+| POST | `/auth/login` | Trả access token; set cookie refresh |
+| POST | `/auth/refresh` | Xoay vòng refresh token |
+| POST | `/auth/logout` | Thu hồi refresh token |
+| POST | `/auth/password/forgot` | Gửi mail (luôn trả 202 dù email không tồn tại — chống dò tài khoản) |
+| POST | `/auth/password/reset` | Đặt lại bằng token |
+| GET / PATCH | `/me` | Hồ sơ |
+| GET / POST / PUT / DELETE | `/me/addresses[/{id}]` | Sổ địa chỉ |
+| GET | `/me/wishlist` | Danh sách |
+| PUT / DELETE | `/me/wishlist/{colorwayCode}` | Toggle (PUT idempotent) |
+| POST | `/products/{productSlug}/reviews` | Viết review |
+
+### 4.5. Admin (`/api/v1/admin/**`, role `ADMIN` hoặc `STAFF`)
+
+| Method | Path | Role |
+|---|---|---|
+| GET/POST/PUT/DELETE | `/admin/categories[/{id}]` | ADMIN |
+| GET/POST/PUT | `/admin/products[/{id}]`, `/admin/products/{id}/publish` | ADMIN |
+| POST | `/admin/products/{id}/colorways`, `/admin/colorways/{id}/skus` | ADMIN |
+| POST | `/admin/media/presigned-upload` | ADMIN — trả URL upload thẳng lên S3 |
+| POST | `/admin/inventory/{sku}/adjustments` | ADMIN |
+| GET | `/admin/orders?status=&from=&to=` | STAFF |
+| POST | `/admin/orders/{orderNumber}/transitions` | STAFF — `{ "to": "SHIPPED", "trackingNo": "…" }` |
+| CRUD | `/admin/promotions` | ADMIN |
+| GET | `/admin/reports/sales?from=&to=` | ADMIN |
+
+## 5. Ví dụ Controller (Spring Boot)
+
+```java
+@RestController
+@RequestMapping("/api/v1/checkout")
+@RequiredArgsConstructor
+class CheckoutController {
+  private final PlaceOrderUseCase placeOrder;
+
+  @PostMapping("/orders")
+  ResponseEntity<PlaceOrderResponse> place(
+      @RequestHeader("Idempotency-Key") @NotBlank String idempotencyKey,
+      @Valid @RequestBody PlaceOrderRequest request,
+      @CurrentShopper Shopper shopper) {                     // guest (cartId) hoặc member
+    var result = placeOrder.handle(request.toCommand(shopper, idempotencyKey));
+    return ResponseEntity
+        .created(URI.create("/api/v1/orders/" + result.orderNumber()))
+        .body(PlaceOrderResponse.from(result));
+  }
+}
+```
+
+## 6. Tài liệu & hợp đồng
+
+- **springdoc-openapi** sinh `/v3/api-docs` + Swagger UI ở profile `local`/`staging`.
+- Frontend sinh TypeScript types từ OpenAPI (`openapi-typescript`) → không viết tay kiểu dữ liệu, lỗi lệch hợp đồng bị bắt lúc build.
+- Thay đổi API phá vỡ tương thích phải có ADR + bump version.
+- Contract test (M6): kiểm tra OpenAPI không bị thay đổi phá vỡ bằng `openapi-diff` trong CI ([G5.04](file:///D:/LearningSE/Lessons/gd5-kiem-thu/04-e2e-contract-load.md)).

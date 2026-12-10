@@ -1,0 +1,299 @@
+# 05 — Thiết kế cơ sở dữ liệu
+
+| | |
+|---|---|
+| **Đọc trước** | [G0.17 Lý thuyết CSDL](file:///D:/LearningSE/Lessons/gd0-nen-tang/17-ly-thuyet-csdl.md), [G4.04 SQL](file:///D:/LearningSE/Lessons/gd4-backend/04-sql.md), [G4.05 Index](file:///D:/LearningSE/Lessons/gd4-backend/05-index.md), [G4.06 Transaction](file:///D:/LearningSE/Lessons/gd4-backend/06-transaction.md), [G4.07 Locking](file:///D:/LearningSE/Lessons/gd4-backend/07-locking-db.md), [G4.08 Migration](file:///D:/LearningSE/Lessons/gd4-backend/08-migration.md), [G4.10 Redis](file:///D:/LearningSE/Lessons/gd4-backend/10-caching-redis.md) |
+| **DB** | PostgreSQL 16, migration bằng Flyway |
+
+## 1. Nguyên tắc
+
+1. **Mỗi module sở hữu bảng của mình** (tiền tố theo module hoặc schema riêng: `catalog.*`, `inventory.*`, `ordering.*`…). Không JOIN chéo module trong code nghiệp vụ; báo cáo dùng read model/view riêng.
+2. Khóa chính `uuid` (v7). Tiền lưu `bigint` (đơn vị nhỏ nhất) + `char(3)` currency.
+3. Thời gian `timestamptz`, UTC. Mọi bảng có `created_at`, `updated_at`.
+4. Bảng có cập nhật đồng thời có cột `version bigint` (optimistic lock).
+5. Chuẩn hóa tới 3NF; **denormalize có chủ đích** và ghi rõ lý do (ví dụ `avg_rating` trên product).
+6. Migration chỉ **thêm**, không sửa file đã chạy. Thay đổi phá vỡ dùng expand → migrate → contract.
+
+## 2. ERD
+
+```mermaid
+erDiagram
+  CATEGORY ||--o{ CATEGORY : parent
+  CATEGORY ||--o{ PRODUCT : contains
+  PRODUCT ||--|{ COLORWAY : has
+  COLORWAY ||--|{ SKU : has
+  COLORWAY ||--o{ PRODUCT_IMAGE : has
+  COLORWAY }o--o{ BADGE : tagged
+  SKU ||--|| STOCK_ITEM : stock
+  STOCK_ITEM ||--o{ INVENTORY_MOVEMENT : logs
+  RESERVATION ||--|{ RESERVATION_LINE : has
+  CUSTOMER ||--o{ ADDRESS : has
+  CUSTOMER ||--o| CART : owns
+  CART ||--o{ CART_LINE : has
+  CUSTOMER ||--o{ ORDERS : places
+  ORDERS ||--|{ ORDER_LINE : has
+  ORDERS ||--o{ ORDER_STATUS_HISTORY : logs
+  ORDERS ||--o{ PAYMENT : paid_by
+  CUSTOMER ||--o{ WISHLIST_ITEM : saves
+  PRODUCT ||--o{ REVIEW : receives
+  PROMOTION ||--o{ PROMOTION_REDEMPTION : used
+
+  PRODUCT {
+    uuid id PK
+    text slug UK
+    text name
+    text line
+    text gender
+    uuid category_id FK
+    jsonb attributes
+    boolean promotion_excluded
+    numeric avg_rating
+    int review_count
+    text status
+    timestamptz released_at
+  }
+  COLORWAY {
+    uuid id PK
+    uuid product_id FK
+    text code UK
+    text color_name
+    text[] color_families
+    bigint list_price
+    bigint sale_price
+    int sold_count
+  }
+  SKU {
+    uuid id PK
+    uuid colorway_id FK
+    text code UK
+    text size_label
+    int size_order
+  }
+  STOCK_ITEM {
+    uuid sku_id PK
+    int on_hand
+    int reserved
+    bigint version
+  }
+  ORDERS {
+    uuid id PK
+    text order_number UK
+    uuid customer_id
+    text email
+    jsonb shipping_address
+    bigint subtotal
+    bigint discount
+    bigint shipping_fee
+    bigint total
+    text status
+    text payment_method
+  }
+  ORDER_LINE {
+    uuid id PK
+    uuid order_id FK
+    uuid sku_id
+    text product_name
+    text color_name
+    text size_label
+    bigint unit_price
+    int quantity
+  }
+```
+
+## 3. DDL các bảng quan trọng
+
+```sql
+-- V1__catalog.sql
+CREATE TABLE category (
+  id          uuid PRIMARY KEY,
+  parent_id   uuid REFERENCES category(id),
+  slug        text NOT NULL UNIQUE,
+  name        text NOT NULL,
+  path        text NOT NULL,              -- materialized path: 'men/shoes/running' để lấy cả cây con
+  sort_order  int  NOT NULL DEFAULT 0
+);
+
+CREATE TABLE product (
+  id                 uuid PRIMARY KEY,
+  slug               text NOT NULL UNIQUE,
+  name               text NOT NULL,
+  description        text,
+  line               text NOT NULL CHECK (line IN ('ORIGINALS','PERFORMANCE','SPORTSWEAR','OTHER')),
+  gender             text NOT NULL CHECK (gender IN ('MEN','WOMEN','KIDS','UNISEX')),
+  category_id        uuid NOT NULL REFERENCES category(id),
+  attributes         jsonb NOT NULL DEFAULT '{}',   -- {"sport":"running","bestFor":"road","width":"regular"}
+  promotion_excluded boolean NOT NULL DEFAULT false,
+  avg_rating         numeric(2,1) NOT NULL DEFAULT 0,  -- denormalized, cập nhật khi có review
+  review_count       int NOT NULL DEFAULT 0,
+  status             text NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT','PUBLISHED','ARCHIVED')),
+  released_at        timestamptz,
+  created_at         timestamptz NOT NULL DEFAULT now(),
+  updated_at         timestamptz NOT NULL DEFAULT now(),
+  version            bigint NOT NULL DEFAULT 0
+);
+
+CREATE TABLE colorway (
+  id             uuid PRIMARY KEY,
+  product_id     uuid NOT NULL REFERENCES product(id) ON DELETE CASCADE,
+  code           text NOT NULL UNIQUE,               -- 'KK3189'
+  color_name     text NOT NULL,                      -- 'Core Black / Cloud White'
+  color_families text[] NOT NULL,                    -- {'black','white'} để lọc
+  list_price     bigint NOT NULL CHECK (list_price > 0),
+  sale_price     bigint CHECK (sale_price > 0 AND sale_price < list_price),
+  currency       char(3) NOT NULL DEFAULT 'VND',
+  sold_count     int NOT NULL DEFAULT 0,             -- cho sort top_sellers
+  created_at     timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE sku (
+  id           uuid PRIMARY KEY,
+  colorway_id  uuid NOT NULL REFERENCES colorway(id) ON DELETE CASCADE,
+  code         text NOT NULL UNIQUE,                 -- 'KK3189-42'
+  size_label   text NOT NULL,                        -- '42', '8.5 US'
+  size_order   int  NOT NULL                         -- để sort size đúng thứ tự
+);
+
+-- V2__inventory.sql
+CREATE TABLE stock_item (
+  sku_id    uuid PRIMARY KEY,                        -- tham chiếu bằng ID, không FK chéo module (tùy chọn)
+  on_hand   int NOT NULL CHECK (on_hand >= 0),
+  reserved  int NOT NULL DEFAULT 0 CHECK (reserved >= 0),
+  version   bigint NOT NULL DEFAULT 0,
+  CONSTRAINT available_non_negative CHECK (on_hand - reserved >= 0)   -- bất biến NFR-CONS-01 ở mức DB
+);
+
+CREATE TABLE inventory_movement (
+  id         bigserial PRIMARY KEY,
+  sku_id     uuid NOT NULL,
+  delta_on_hand  int NOT NULL,
+  delta_reserved int NOT NULL,
+  reason     text NOT NULL,                          -- RESERVE, RELEASE, COMMIT, RESTOCK, ADJUST
+  ref_id     uuid,                                   -- orderId / reservationId
+  actor      text,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE reservation (
+  id          uuid PRIMARY KEY,
+  order_id    uuid NOT NULL UNIQUE,
+  status      text NOT NULL CHECK (status IN ('ACTIVE','COMMITTED','RELEASED')),
+  expires_at  timestamptz NOT NULL
+);
+CREATE INDEX ix_reservation_active_expiry ON reservation (expires_at) WHERE status = 'ACTIVE';
+
+-- V3__ordering.sql
+CREATE TABLE idempotency_key (
+  key           text PRIMARY KEY,
+  request_hash  text NOT NULL,          -- phát hiện cùng key nhưng body khác → 422
+  response_code int,
+  response_body jsonb,
+  created_at    timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE processed_webhook_event (
+  event_id    text PRIMARY KEY,         -- Stripe event id → chống xử lý trùng
+  received_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE outbox_event (
+  id            uuid PRIMARY KEY,
+  aggregate_type text NOT NULL,
+  aggregate_id  uuid NOT NULL,
+  event_type    text NOT NULL,
+  payload       jsonb NOT NULL,
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  published_at  timestamptz
+);
+CREATE INDEX ix_outbox_unpublished ON outbox_event (created_at) WHERE published_at IS NULL;
+```
+
+## 4. Index cho truy vấn PLP
+
+Truy vấn PLP điển hình (FR-SRCH-01..03):
+
+```sql
+SELECT c.id, c.code, p.name, p.line, c.list_price, c.sale_price,
+       COALESCE(c.sale_price, c.list_price) AS effective_price, p.avg_rating, p.review_count
+FROM colorway c
+JOIN product p  ON p.id = c.product_id
+JOIN category k ON k.id = p.category_id
+WHERE p.status = 'PUBLISHED'
+  AND p.gender = 'MEN'
+  AND k.path LIKE 'men/shoes%'
+  AND c.color_families && ARRAY['black','white']           -- OR trong cùng filter
+  AND COALESCE(c.sale_price, c.list_price) BETWEEN 1000000 AND 3000000
+  AND EXISTS (SELECT 1 FROM sku s JOIN stock_item st ON st.sku_id = s.id
+              WHERE s.colorway_id = c.id AND s.size_label = '42'
+                AND st.on_hand - st.reserved > 0)
+ORDER BY effective_price ASC, c.id
+LIMIT 48 OFFSET 0;
+```
+
+| Index | Phục vụ |
+|---|---|
+| `product (status, gender, category_id)` | Lọc chính |
+| `category (path text_pattern_ops)` | `LIKE 'men/shoes%'` |
+| `colorway USING gin (color_families)` | Lọc màu `&&` |
+| `colorway ((COALESCE(sale_price, list_price)))` | Lọc + sort giá (expression index) |
+| `colorway (sold_count DESC)` | Sort top sellers |
+| `product USING gin (attributes jsonb_path_ops)` | Lọc sport, bestFor… |
+| `sku (colorway_id, size_label)` | EXISTS size |
+
+**Bài tập**: chạy `EXPLAIN (ANALYZE, BUFFERS)` với 30.000 SKU seed, ghi plan trước/sau khi thêm index vào `docs/perf/plp-query.md` ([G4.05](file:///D:/LearningSE/Lessons/gd4-backend/05-index.md)).
+
+**Phân trang**: OFFSET đủ dùng cho UI (người dùng hiếm khi qua trang 10). API admin/export dùng **keyset pagination** (`WHERE (effective_price, id) > (?, ?)`).
+
+**Khi nào chuyển sang OpenSearch?** Khi cần facet count cho 15 bộ lọc cùng lúc (OBS-05) và full-text fuzzy — SQL làm được nhưng chậm và phức tạp. Đó là mốc M6, đo trước bằng load test rồi mới chuyển.
+
+## 5. Concurrency cho tồn kho (trái tim của hệ thống)
+
+Xem đầy đủ lựa chọn trong [ADR-0005](adr/0005-inventory-reservation.md). Tóm tắt cách được chọn — **conditional atomic update**:
+
+```sql
+-- Reserve 1 dòng: chỉ thành công khi đủ hàng. Trả về 0 dòng nghĩa là thiếu hàng.
+UPDATE stock_item
+SET reserved = reserved + :qty, version = version + 1
+WHERE sku_id = :skuId AND on_hand - reserved >= :qty;
+```
+
+- Một đơn nhiều dòng: chạy trong **một transaction**, **sắp xếp `sku_id` tăng dần** trước khi update để tránh deadlock khi hai đơn khóa chéo nhau ([G0.15](file:///D:/LearningSE/Lessons/gd0-nen-tang/15-concurrency.md)). Dòng nào trả 0 → rollback cả transaction → FR-CHK-03.
+- Isolation `READ COMMITTED` là đủ vì điều kiện được kiểm tra **bên trong** câu UPDATE (row lock được giữ tới commit).
+- `CHECK (on_hand - reserved >= 0)` là lưới an toàn cuối cùng ở DB.
+
+| Phương án | Ưu | Nhược | Dùng khi |
+|---|---|---|---|
+| Conditional UPDATE (chọn) | Đơn giản, 1 round-trip, không oversell | Hot row khi Drop | Mặc định |
+| `SELECT … FOR UPDATE` rồi kiểm tra ở Java | Dễ đọc logic | 2 round-trip, giữ lock lâu hơn | Logic kiểm tra phức tạp |
+| Optimistic `@Version` + retry | Không giữ lock | Retry bão khi tranh chấp cao | Admin chỉnh tồn kho |
+| Redis `DECRBY` + Lua (M8) | Cực nhanh | Phải đồng bộ về DB, phức tạp | Drop với hàng chục nghìn người |
+
+## 6. Transaction boundaries
+
+| Use case | Trong 1 transaction | Ngoài transaction |
+|---|---|---|
+| Đặt hàng | Kiểm tra idempotency key, reserve, insert order, insert idempotency record | Gọi Stripe tạo PaymentIntent (**không** gọi HTTP bên ngoài khi đang giữ lock) |
+| Webhook thanh toán | Dedupe event, order → PAID, commit tồn kho, insert outbox | Gửi email (qua outbox) |
+| Hủy đơn | order → CANCELLED, release/restock, outbox `OrderCancelled` | Refund Stripe (consumer xử lý, có retry) |
+
+## 7. Caching (Redis)
+
+| Key | Nội dung | TTL | Invalidate |
+|---|---|---|---|
+| `pdp:{colorwayCode}` | Chi tiết sản phẩm (không gồm tồn kho) | 10 phút | Event `ProductUpdated` |
+| `plp:{sha1(query)}` | Một trang kết quả | 60 giây | TTL ngắn, chấp nhận trễ |
+| `stock:{colorwayCode}` | Map size → available | 5 giây | Event `StockChanged` |
+| `category:tree` | Cây danh mục | 1 giờ | Admin sửa danh mục |
+| `rl:{ip}:{route}` | Bộ đếm rate limit | 60 giây | — |
+
+Pattern: **cache-aside**. Tồn kho hiển thị có thể trễ vài giây; **kiểm tra tồn kho thật luôn ở DB khi reserve**. Chống cache stampede: lock ngắn (`SET NX`) hoặc thêm jitter vào TTL.
+
+## 8. Migration và seed
+
+- Flyway: `backend/src/main/resources/db/migration/V{n}__{mô_tả}.sql`.
+- Seed dev: `R__seed_dev.sql` (repeatable) hoặc `CommandLineRunner` profile `local` sinh ~1.500 product × 3 colorway × 8 size bằng Java Faker.
+- Test dùng Testcontainers PostgreSQL thật, chạy migration như production ([G5.03](file:///D:/LearningSE/Lessons/gd5-kiem-thu/03-integration-test.md)).
+
+## 9. Backup & dữ liệu nhạy cảm
+
+- Backup hằng ngày (`pg_dump` hoặc snapshot của nhà cung cấp), thử restore mỗi tháng.
+- Không lưu dữ liệu thẻ. Email/SĐT/địa chỉ là PII: không ghi ra log, mask trong trang admin.

@@ -1,0 +1,271 @@
+# 03 — Mô hình nghiệp vụ (Domain Model, DDD)
+
+| | |
+|---|---|
+| **Đọc trước** | [G0.03 Value object, entity](file:///D:/LearningSE/Lessons/gd0-nen-tang/03-value-object-entity.md), [G3.09 DDD](file:///D:/LearningSE/Lessons/gd3-thiet-ke/09-ddd.md), [G3.05 Pattern hành vi (State, Strategy)](file:///D:/LearningSE/Lessons/gd3-thiet-ke/05-pattern-behavioral.md) |
+| **Dùng cho** | Chia module backend ([04](04-architecture.md)), thiết kế bảng ([05](05-database-design.md)) |
+
+## 1. Bounded Context
+
+Mỗi context là một **module** trong modular monolith (và là ứng viên tách service sau này).
+
+```mermaid
+flowchart TB
+  subgraph Core["Core domain - lợi thế cạnh tranh"]
+    CAT[Catalog]
+    INV[Inventory]
+    ORD[Ordering / Checkout]
+    PRO[Pricing & Promotion]
+  end
+  subgraph Supporting["Supporting"]
+    CART[Cart]
+    SRCH[Search]
+    CUS[Customer / Identity]
+    REV[Review]
+    WISH[Wishlist]
+    LOY[Loyalty]
+    DROP[Drop]
+  end
+  subgraph Generic["Generic - dùng dịch vụ có sẵn"]
+    PAY[Payment - Stripe]
+    NOTI[Notification - Email]
+    MEDIA[Media - S3]
+  end
+  CART -->|đọc giá, SKU| CAT
+  CART -->|tính giá| PRO
+  ORD -->|reserve / commit| INV
+  ORD -->|snapshot| CART
+  ORD -->|charge| PAY
+  ORD -.event OrderPaid.-> LOY
+  ORD -.event OrderStatusChanged.-> NOTI
+  CAT -.event ProductChanged.-> SRCH
+  INV -.event StockChanged.-> SRCH
+  REV -.event ReviewAdded.-> CAT
+```
+
+| Context | Trách nhiệm | Không chịu trách nhiệm |
+|---|---|---|
+| **Catalog** | Category, Product, Colorway, SKU, ảnh, thuộc tính, badge | Số lượng tồn kho, giá khuyến mãi theo mã |
+| **Inventory** | `onHand`, `reserved`, `available` mỗi SKU; reservation; sổ biến động | Hiển thị sản phẩm |
+| **Pricing & Promotion** | List/sale price, mã giảm giá, tính tổng đơn | Thanh toán |
+| **Cart** | Giỏ hàng guest/member, gộp giỏ | Giữ hàng |
+| **Ordering** | Checkout, Order, state machine, idempotency | Cách trừ tiền (giao cho Payment) |
+| **Payment** | Adapter tới Stripe, webhook, refund | Logic đơn hàng |
+| **Customer** | Tài khoản, địa chỉ, xác thực, vai trò | — |
+| **Search** | Read model tối ưu cho lọc/tìm (CQRS) | Là nguồn sự thật |
+| **Review / Wishlist / Loyalty / Drop** | Như tên | — |
+
+**Quy tắc giao tiếp giữa context**
+1. Gọi đồng bộ **chỉ qua interface public** của module (package `api`), không truy cập trực tiếp repository/entity của module khác.
+2. Phản ứng phụ (gửi mail, cộng điểm, cập nhật search index) đi qua **domain event** (bất đồng bộ).
+3. Context không dùng chung bảng. Tham chiếu chéo chỉ bằng **ID** (ví dụ Order lưu `skuId`, không lưu object `Sku`).
+
+## 2. Aggregate, Entity, Value Object
+
+### 2.1. Catalog
+
+```mermaid
+classDiagram
+  class Product {
+    <<Aggregate Root>>
+    ProductId id
+    Slug slug
+    String name
+    ProductLine line
+    CategoryId categoryId
+    Gender gender
+    Map~String,String~ attributes
+    boolean promotionExcluded
+    Instant releasedAt
+    +addColorway()
+    +publish()
+  }
+  class Colorway {
+    <<Entity>>
+    ArticleCode code
+    String colorName
+    List~ColorFamily~ colorFamilies
+    Money listPrice
+    Money salePrice
+    List~Image~ images
+    Set~Badge~ badges
+    +discountPercent() int
+  }
+  class Sku {
+    <<Entity>>
+    SkuCode code
+    Size size
+  }
+  class Money {
+    <<Value Object>>
+    long amountMinor
+    Currency currency
+  }
+  Product "1" *-- "1..*" Colorway
+  Colorway "1" *-- "1..*" Sku
+  Colorway ..> Money
+```
+
+**Bất biến (invariants)**
+- `salePrice` nếu có thì `0 < salePrice < listPrice`.
+- Mã Colorway và SKU duy nhất toàn hệ thống.
+- Product chỉ `publish()` được khi có ≥ 1 Colorway có ≥ 1 ảnh và ≥ 1 SKU.
+
+> Vì sao Colorway là entity con chứ không phải aggregate riêng? Vì thay đổi Colorway (giá, ảnh) luôn đi trong ngữ cảnh Product và số lượng nhỏ (≤ ~40 màu). Nếu sau này cập nhật giá theo lô gây tranh chấp khóa, cân nhắc tách — ghi lại bằng ADR.
+
+### 2.2. Inventory
+
+```mermaid
+classDiagram
+  class StockItem {
+    <<Aggregate Root>>
+    SkuId skuId
+    int onHand
+    int reserved
+    long version
+    +available() int
+    +reserve(qty)
+    +release(qty)
+    +commit(qty)
+    +adjust(delta, reason)
+  }
+  class Reservation {
+    <<Aggregate Root>>
+    ReservationId id
+    OrderId orderId
+    List~ReservationLine~ lines
+    Instant expiresAt
+    ReservationStatus status
+  }
+```
+
+**Bất biến cốt lõi (NFR-CONS-01)**: `0 ≤ reserved ≤ onHand`, tức `available = onHand − reserved ≥ 0`.
+
+| Thao tác | onHand | reserved | Khi nào |
+|---|---|---|---|
+| `reserve(q)` | — | +q | Bắt đầu thanh toán |
+| `release(q)` | — | −q | Hết hạn / hủy trước khi trả tiền |
+| `commit(q)` | −q | −q | Thanh toán thành công |
+| `restock(q)` | +q | — | Hủy đơn đã trả tiền / nhập kho |
+
+### 2.3. Cart
+
+- `Cart` (aggregate root): `cartId`, `customerId?`, `lines: List<CartLine>`, `updatedAt`.
+- `CartLine` (value object): `skuId`, `quantity (1..5)`.
+- Cart **không** lưu giá — giá luôn được tính lại khi đọc (tránh giá cũ).
+
+### 2.4. Ordering
+
+```mermaid
+classDiagram
+  class Order {
+    <<Aggregate Root>>
+    OrderId id
+    OrderNumber number
+    CustomerRef customer
+    Email email
+    Address shippingAddress
+    List~OrderLine~ lines
+    Money subtotal
+    Money discount
+    Money shippingFee
+    Money total
+    OrderStatus status
+    PaymentMethod paymentMethod
+    +markPaid(paymentRef)
+    +cancel(reason)
+    +ship(trackingNo)
+    +deliver()
+    +expire()
+  }
+  class OrderLine {
+    <<Value Object>>
+    SkuId skuId
+    String productName
+    String colorName
+    String size
+    String imageUrl
+    Money unitPrice
+    int quantity
+  }
+  Order "1" *-- "1..*" OrderLine
+```
+
+`OrderLine` là **snapshot** (FR-ORD-02): copy tên, màu, size, giá lúc mua.
+
+### 2.5. Value Object dùng chung
+
+| VO | Quy tắc |
+|---|---|
+| `Money` | Lưu `long amountMinor` (xu/cent/đồng), không dùng `double`. Cộng trừ chỉ khi cùng `Currency`. |
+| `Email` | Chuẩn hóa lowercase, kiểm tra định dạng |
+| `Slug` | `[a-z0-9-]+`, sinh từ tên |
+| `Size` | Hệ size (EU/US/UK) + giá trị; sắp xếp đúng thứ tự (39 < 40 < 40⅔) |
+| `Address` | Tên người nhận, SĐT, dòng địa chỉ, phường/quận/tỉnh |
+
+## 3. Domain Event
+
+| Event | Phát bởi | Ai nghe | Tác dụng |
+|---|---|---|---|
+| `ProductPublished`, `ProductUpdated` | Catalog | Search | Cập nhật index |
+| `StockChanged` | Inventory | Search, Catalog cache | Cập nhật "sold out", "low stock" |
+| `OrderPlaced` | Ordering | Notification | Email "đã nhận đơn" |
+| `OrderPaid` | Ordering | Inventory (commit), Notification, Loyalty | Trừ kho, mail, chuẩn bị điểm |
+| `OrderCancelled` | Ordering | Inventory (release/restock), Payment (refund) | — |
+| `OrderDelivered` | Ordering | Loyalty, Review | Cộng điểm, mở quyền review |
+| `ReservationExpired` | Inventory (job) | Ordering | Đơn → `EXPIRED` |
+
+Event đặt tên ở **thì quá khứ**, mang ID + dữ liệu tối thiểu, có `eventId` (UUID) và `occurredAt` để consumer xử lý idempotent. Ở mốc M6 dùng **Transactional Outbox** để đảm bảo event không mất ([G9.05](file:///D:/LearningSE/Lessons/gd9-system-design/05-pattern-phan-tan.md)).
+
+## 4. State machine đơn hàng
+
+```mermaid
+stateDiagram-v2
+  [*] --> PENDING_PAYMENT: placeOrder (reserve OK)
+  PENDING_PAYMENT --> PAID: payment succeeded
+  PENDING_PAYMENT --> EXPIRED: reservation timeout (15')
+  PENDING_PAYMENT --> CANCELLED: customer cancels
+  PENDING_PAYMENT --> CONFIRMED_COD: COD chosen
+  CONFIRMED_COD --> PROCESSING: staff picks
+  PAID --> PROCESSING: staff picks
+  PAID --> CANCELLED: customer cancels (refund)
+  CONFIRMED_COD --> CANCELLED: customer cancels
+  PROCESSING --> SHIPPED: handed to carrier
+  SHIPPED --> DELIVERED: delivered
+  DELIVERED --> RETURN_REQUESTED: within 30 days
+  RETURN_REQUESTED --> RETURNED: received & refunded
+  EXPIRED --> [*]
+  CANCELLED --> [*]
+  RETURNED --> [*]
+```
+
+Cài đặt: mỗi trạng thái là một enum có phương thức `canTransitionTo(next)`, hoặc State pattern nếu hành vi mỗi trạng thái khác nhau nhiều. Mọi chuyển trạng thái ghi vào bảng `order_status_history`.
+
+```java
+public enum OrderStatus {
+  PENDING_PAYMENT, CONFIRMED_COD, PAID, PROCESSING, SHIPPED, DELIVERED,
+  RETURN_REQUESTED, RETURNED, CANCELLED, EXPIRED;
+
+  private static final Map<OrderStatus, Set<OrderStatus>> ALLOWED = Map.of(
+      PENDING_PAYMENT, EnumSet.of(PAID, CONFIRMED_COD, EXPIRED, CANCELLED),
+      CONFIRMED_COD,   EnumSet.of(PROCESSING, CANCELLED),
+      PAID,            EnumSet.of(PROCESSING, CANCELLED),
+      PROCESSING,      EnumSet.of(SHIPPED),
+      SHIPPED,         EnumSet.of(DELIVERED),
+      DELIVERED,       EnumSet.of(RETURN_REQUESTED),
+      RETURN_REQUESTED,EnumSet.of(RETURNED));
+
+  public boolean canTransitionTo(OrderStatus next) {
+    return ALLOWED.getOrDefault(this, Set.of()).contains(next);
+  }
+}
+```
+
+## 5. Tính giá (Pricing) — Strategy + Chain
+
+```
+CartLines ─► BasePriceRule (list/sale price) ─► PromoCodeRule (bỏ qua promotionExcluded)
+          ─► ShippingRule (member / ngưỡng free ship) ─► PriceBreakdown {subtotal, discount, shipping, total}
+```
+
+Mỗi rule là một `PricingRule` (Strategy). Thêm khuyến mãi mới = thêm class mới, không sửa code cũ (Open/Closed — [G3.01](file:///D:/LearningSE/Lessons/gd3-thiet-ke/01-nguyen-ly.md)).

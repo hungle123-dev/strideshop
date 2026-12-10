@@ -1,0 +1,271 @@
+# 02 — SRS: Đặc tả yêu cầu phần mềm
+
+| | |
+|---|---|
+| **Trạng thái** | Draft v0.1 |
+| **Đọc trước** | [G2.03 Yêu cầu](file:///D:/LearningSE/Lessons/gd2-quy-trinh/03-yeu-cau.md), [G2.04 PRD/SRS](file:///D:/LearningSE/Lessons/gd2-quy-trinh/04-prd-srs.md) |
+| **Nguồn** | [00 Vision](00-vision-scope.md), [01 Discovery](01-requirements-discovery.md) |
+
+## 1. Quy ước
+
+- Mã yêu cầu: `FR-<MODULE>-<số>` (chức năng), `NFR-<LOẠI>-<số>` (phi chức năng).
+- Câu yêu cầu viết theo **mẫu EARS**:
+  - *Ubiquitous*: "Hệ thống **phải** …"
+  - *Event-driven*: "**Khi** <sự kiện>, hệ thống **phải** …"
+  - *State-driven*: "**Trong khi** <trạng thái>, hệ thống **phải** …"
+  - *Unwanted*: "**Nếu** <điều kiện xấu>, **thì** hệ thống **phải** …"
+  - *Optional*: "**Ở nơi** <có tính năng>, hệ thống **phải** …"
+- Acceptance criteria viết theo **Given – When – Then** để chuyển thẳng thành test.
+- Cột **Mốc** khớp với [13-roadmap-backlog.md](13-roadmap-backlog.md).
+
+## 2. Thuật ngữ (Ubiquitous Language)
+
+| Thuật ngữ | Nghĩa | Ví dụ |
+|---|---|---|
+| **Product** (Model) | Một mẫu sản phẩm | "Samba OG Shoes" |
+| **Colorway** (Article) | Một phiên bản màu của Product, có mã riêng, ảnh riêng, giá riêng | `KK3189` – Core Black / Cloud White |
+| **SKU** (Variant) | Một Colorway ở một size cụ thể; đơn vị tồn kho và đơn vị mua | `KK3189-42` |
+| **Category** | Nút trong cây danh mục | Men › Shoes › Running |
+| **Attribute** | Thuộc tính để lọc | sport=running, width=wide |
+| **List price** / **Sale price** | Giá gốc / giá đang bán | 110 / 66 |
+| **Cart** (Bag) | Giỏ hàng | — |
+| **Reservation** | Giữ tạm tồn kho trong thời gian thanh toán | 15 phút |
+| **Order** | Đơn đã đặt | `SS-2026-000123` |
+| **Member** | Khách có tài khoản StrideClub | — |
+| **Drop** | Đợt mở bán giới hạn tại thời điểm định trước | — |
+
+## 3. Tác nhân (Actors) và vai trò
+
+| Actor | Vai trò hệ thống (RBAC) |
+|---|---|
+| Guest | `ANONYMOUS` |
+| Member | `CUSTOMER` |
+| Staff | `STAFF` |
+| Admin | `ADMIN` |
+| Payment Provider (Stripe) | Hệ thống ngoài, gọi webhook |
+| Email Service | Hệ thống ngoài |
+
+## 4. Use case tổng quan
+
+```mermaid
+flowchart LR
+  Guest((Guest)) --> UC1[Duyệt / lọc / tìm sản phẩm]
+  Guest --> UC2[Xem chi tiết sản phẩm]
+  Guest --> UC3[Quản lý giỏ hàng]
+  Guest --> UC4[Thanh toán - guest checkout]
+  Guest --> UC5[Đăng ký / Đăng nhập]
+  Member((Member)) --> UC1 & UC2 & UC3
+  Member --> UC6[Thanh toán với địa chỉ đã lưu]
+  Member --> UC7[Wishlist]
+  Member --> UC8[Lịch sử / hủy đơn]
+  Member --> UC9[Viết đánh giá]
+  Admin((Admin)) --> UC10[Quản lý catalog & tồn kho]
+  Admin --> UC11[Quản lý khuyến mãi]
+  Staff((Staff)) --> UC12[Xử lý đơn hàng]
+  Stripe((Stripe)) --> UC13[Webhook kết quả thanh toán]
+```
+
+---
+
+## 5. Yêu cầu chức năng
+
+### 5.1. Catalog (CAT)
+
+| Mã | Yêu cầu | Ưu tiên | Mốc |
+|---|---|---|---|
+| FR-CAT-01 | Hệ thống phải tổ chức danh mục dạng cây nhiều cấp (Gender › Category › Sub-category). | Must | M1 |
+| FR-CAT-02 | Hệ thống phải lưu Product gồm: tên, slug duy nhất, mô tả, brand/line (Originals, Performance, Sportswear), danh mục, thuộc tính. | Must | M1 |
+| FR-CAT-03 | Mỗi Product phải có ≥ 1 Colorway; mỗi Colorway có mã duy nhất, tên màu, ≥ 1 ảnh, list price, sale price (tùy chọn). | Must | M1 |
+| FR-CAT-04 | Mỗi Colorway phải có ≥ 1 SKU theo size; mỗi SKU có tồn kho riêng. | Must | M1 |
+| FR-CAT-05 | Khi tổng tồn kho khả dụng của mọi SKU trong Colorway = 0, hệ thống phải hiển thị "Sold out" và chặn thêm vào giỏ. | Must | M3 |
+| FR-CAT-06 | Khi tồn kho khả dụng của Colorway < ngưỡng `LOW_STOCK_THRESHOLD` (mặc định 5 SKU còn hàng hoặc tổng < 10), hệ thống phải hiển thị "Only a few sizes left". | Should | M3 |
+| FR-CAT-07 | Hệ thống phải hiển thị badge (New, Best Seller, Award Winning…) do admin gán; badge "New" tự hết hạn sau 30 ngày kể từ `releasedAt`. | Should | M3 |
+| FR-CAT-08 | Hệ thống phải hiển thị % giảm = `round((list - sale) / list × 100)` khi có sale price. | Must | M1 |
+| FR-CAT-09 | Hệ thống phải trả danh sách sản phẩm liên quan (cùng category và line, khác product, tối đa 12). | Should | M6 |
+| FR-CAT-10 | Sản phẩm có cờ `promotionExcluded` phải hiển thị thông báo và không bị áp mã giảm giá. | Could | M6 |
+
+**Acceptance criteria — FR-CAT-05**
+
+```gherkin
+Scenario: Colorway hết toàn bộ size
+  Given colorway "KK3189" có các SKU size 40, 41, 42 đều có available = 0
+  When khách mở trang chi tiết "KK3189"
+  Then trang hiển thị nhãn "Sold out"
+  And nút "Add to Bag" bị vô hiệu hóa
+  And API POST /cart/items với sku "KK3189-42" trả 409 OUT_OF_STOCK
+```
+
+### 5.2. Tìm kiếm và lọc (SRCH)
+
+| Mã | Yêu cầu | Ưu tiên | Mốc |
+|---|---|---|---|
+| FR-SRCH-01 | Hệ thống phải liệt kê Colorway theo danh mục, có phân trang (mặc định 48/trang) và trả tổng số kết quả. | Must | M1 |
+| FR-SRCH-02 | Hệ thống phải cho lọc theo: gender, category, size, color, price range, sport, line, on-sale. Các giá trị trong cùng 1 filter là OR, giữa các filter là AND. | Must | M1 |
+| FR-SRCH-03 | Hệ thống phải cho sắp xếp: `price_asc`, `price_desc`, `newest`, `top_sellers`. | Must | M1 |
+| FR-SRCH-04 | Trạng thái lọc/sắp xếp/trang phải phản ánh trên URL để chia sẻ và back/forward được. | Must | M2 |
+| FR-SRCH-05 | Hệ thống phải tìm kiếm full-text theo tên, line, màu; chịu lỗi chính tả nhẹ. | Should | M6 |
+| FR-SRCH-06 | Hệ thống phải trả số lượng kết quả cho mỗi giá trị filter (facet count). | Should | M6 |
+| FR-SRCH-07 | Khi người dùng gõ ≥ 2 ký tự trong ô search, hệ thống phải gợi ý tối đa 8 kết quả trong < 200 ms. | Could | M6 |
+
+```gherkin
+Scenario: Lọc kết hợp size và màu
+  Given catalog có Samba OG màu đen (size 42 còn hàng) và màu trắng (size 42 hết hàng)
+  When khách lọc category=shoes&size=42&color=black,white
+  Then kết quả chứa Samba OG màu đen
+  And kết quả không chứa Samba OG màu trắng
+```
+
+> Quyết định: lọc theo size chỉ trả những Colorway **còn hàng** ở size đó (giống hành vi thật: lọc size là để mua).
+
+### 5.3. Giỏ hàng (CART)
+
+| Mã | Yêu cầu | Ưu tiên | Mốc |
+|---|---|---|---|
+| FR-CART-01 | Hệ thống phải cho thêm SKU vào giỏ với số lượng 1–5 mỗi SKU (giới hạn chống gom hàng). | Must | M2 |
+| FR-CART-02 | Nếu khách chưa chọn size, thì hệ thống phải không cho thêm vào giỏ và yêu cầu chọn size. | Must | M2 |
+| FR-CART-03 | Guest phải có giỏ hàng định danh bằng `cartId` (cookie HttpOnly, 30 ngày). | Must | M2 |
+| FR-CART-04 | Khi guest đăng nhập, hệ thống phải gộp giỏ guest vào giỏ member (cộng số lượng, cắt theo giới hạn). | Should | M4 |
+| FR-CART-05 | Khi xem giỏ, hệ thống phải tính lại giá và kiểm tra tồn kho hiện tại; dòng nào hết hàng/thiếu hàng phải được đánh dấu. | Must | M3 |
+| FR-CART-06 | Hệ thống phải hiển thị số lượng sản phẩm trong giỏ ở header (mini-cart). | Must | M2 |
+| FR-CART-07 | Ở nơi có mã giảm giá, hệ thống phải cho áp 1 mã/đơn và hiển thị số tiền giảm. | Should | M6 |
+
+### 5.4. Thanh toán (CHK)
+
+| Mã | Yêu cầu | Ưu tiên | Mốc |
+|---|---|---|---|
+| FR-CHK-01 | Checkout gồm các bước: (1) email + địa chỉ giao hàng, (2) phương thức giao hàng, (3) thanh toán, (4) xác nhận. | Must | M3 |
+| FR-CHK-02 | Khi khách bắt đầu thanh toán, hệ thống phải **reserve** tồn kho cho mọi dòng trong giỏ trong 15 phút; reserve là **tất cả hoặc không** (all-or-nothing). | Must | M3 |
+| FR-CHK-03 | Nếu một SKU không đủ hàng khi reserve, thì hệ thống phải không reserve SKU nào và trả danh sách SKU thiếu. | Must | M3 |
+| FR-CHK-04 | Khi reservation hết hạn mà chưa thanh toán, hệ thống phải giải phóng tồn kho và chuyển đơn sang `EXPIRED`. | Must | M3 |
+| FR-CHK-05 | API đặt hàng phải **idempotent** theo header `Idempotency-Key`: gửi lại cùng key trong 24 h trả về đúng đơn đã tạo, không tạo đơn mới. | Must | M3 |
+| FR-CHK-06 | Hệ thống phải hỗ trợ thanh toán Stripe (test mode) và COD. | Must | M3 |
+| FR-CHK-07 | Khi nhận webhook thanh toán thành công (đã xác thực chữ ký), hệ thống phải chuyển đơn sang `PAID`, trừ tồn kho thật (commit reservation) và gửi email xác nhận. | Must | M3 |
+| FR-CHK-08 | Webhook phải xử lý được việc nhận trùng sự kiện (at-least-once) mà không đổi trạng thái hai lần. | Must | M3 |
+| FR-CHK-09 | Tổng tiền phải tính ở server: `subtotal − discount + shipping`; client không được gửi giá. | Must | M3 |
+| FR-CHK-10 | Phí ship: miễn phí cho member hoặc đơn ≥ ngưỡng `FREE_SHIPPING_THRESHOLD`; còn lại phí cố định. | Should | M3 |
+
+```gherkin
+Scenario: Hai khách cùng mua đôi cuối cùng
+  Given SKU "KK3189-42" có available = 1
+  When khách A và khách B cùng lúc bắt đầu thanh toán với 1 đôi "KK3189-42"
+  Then đúng 1 khách reserve thành công
+  And khách còn lại nhận lỗi 409 INSUFFICIENT_STOCK với sku "KK3189-42"
+  And available của "KK3189-42" = 0, reserved = 1
+
+Scenario: Gửi lại request đặt hàng do mạng chập chờn
+  Given khách đã gửi POST /orders với Idempotency-Key "abc-123" và nhận 201 order "SS-1"
+  When khách gửi lại đúng request với Idempotency-Key "abc-123"
+  Then hệ thống trả 201 với order "SS-1"
+  And không có đơn mới nào được tạo
+```
+
+### 5.5. Đơn hàng (ORD)
+
+| Mã | Yêu cầu | Ưu tiên | Mốc |
+|---|---|---|---|
+| FR-ORD-01 | Đơn hàng phải có mã dễ đọc dạng `SS-YYYY-NNNNNN`. | Must | M3 |
+| FR-ORD-02 | Đơn phải lưu **ảnh chụp** (snapshot) tên, màu, size, giá tại thời điểm mua; đổi giá sản phẩm sau đó không ảnh hưởng đơn. | Must | M3 |
+| FR-ORD-03 | Trạng thái đơn tuân theo state machine ở [03-domain-model.md](03-domain-model.md#4-state-machine-đơn-hàng); chuyển trạng thái không hợp lệ phải bị từ chối. | Must | M3 |
+| FR-ORD-04 | Member phải xem được lịch sử đơn (mới nhất trước) và chi tiết từng đơn. | Must | M4 |
+| FR-ORD-05 | Guest phải tra cứu được đơn bằng mã đơn + email. | Should | M4 |
+| FR-ORD-06 | Khách phải hủy được đơn khi trạng thái là `PENDING_PAYMENT` hoặc `PAID`; khi hủy đơn `PAID` phải hoàn tiền và trả tồn kho. | Must | M4 |
+| FR-ORD-07 | Staff phải chuyển được đơn `PAID → PROCESSING → SHIPPED → DELIVERED`. | Must | M4 |
+| FR-ORD-08 | Khi trạng thái đơn đổi, hệ thống phải gửi email thông báo (bất đồng bộ). | Should | M6 |
+
+### 5.6. Tài khoản (ACC)
+
+| Mã | Yêu cầu | Ưu tiên | Mốc |
+|---|---|---|---|
+| FR-ACC-01 | Khách phải đăng ký bằng email + mật khẩu (≥ 8 ký tự, không nằm trong danh sách mật khẩu phổ biến). | Must | M4 |
+| FR-ACC-02 | Hệ thống phải xác thực bằng access token ngắn hạn (15 phút) + refresh token xoay vòng (7 ngày) lưu cookie HttpOnly. | Must | M4 |
+| FR-ACC-03 | Nếu đăng nhập sai 5 lần trong 15 phút, thì hệ thống phải khóa tạm tài khoản 15 phút. | Must | M7 |
+| FR-ACC-04 | Hệ thống phải hỗ trợ quên mật khẩu qua link một lần, hết hạn sau 30 phút. | Must | M4 |
+| FR-ACC-05 | Member phải quản lý được tối đa 10 địa chỉ, 1 địa chỉ mặc định. | Should | M4 |
+| FR-ACC-06 | Hệ thống phải hỗ trợ đăng nhập Google (OAuth2/OIDC). | Could | M7 |
+
+### 5.7. Wishlist (WISH), Review (REV), Loyalty (LOY)
+
+| Mã | Yêu cầu | Ưu tiên | Mốc |
+|---|---|---|---|
+| FR-WISH-01 | Member phải thêm/bỏ Colorway khỏi wishlist bằng một thao tác (toggle) từ card hoặc PDP. | Must | M4 |
+| FR-WISH-02 | Guest bấm wishlist phải được lưu tạm ở local storage và đồng bộ khi đăng nhập. | Could | M6 |
+| FR-REV-01 | Hệ thống phải hiển thị điểm trung bình và số review mỗi Product. | Must | M2 |
+| FR-REV-02 | Chỉ member đã có đơn `DELIVERED` chứa product đó mới được viết review (1 review/product/member). | Should | M6 |
+| FR-REV-03 | Review gồm điểm 1–5, tiêu đề, nội dung, đánh giá size (nhỏ / vừa / rộng). | Should | M6 |
+| FR-LOY-01 | Khi đơn chuyển `DELIVERED`, hệ thống phải cộng điểm = `floor(tổng tiền × 10)` cho member. | Could | M8 |
+| FR-LOY-02 | PDP phải hiển thị "Members earn N points". | Could | M8 |
+
+### 5.8. Khuyến mãi (PROMO)
+
+| Mã | Yêu cầu | Ưu tiên | Mốc |
+|---|---|---|---|
+| FR-PROMO-01 | Admin phải tạo được mã giảm giá: loại (% / số tiền cố định), giá trị, thời gian hiệu lực, số lần dùng tối đa, giá trị đơn tối thiểu, phạm vi (toàn shop / category). | Should | M6 |
+| FR-PROMO-02 | Nếu mã hết hạn / hết lượt / không đủ điều kiện, thì hệ thống phải trả lý do cụ thể. | Should | M6 |
+| FR-PROMO-03 | Số lần dùng mã phải được đếm chính xác dưới tải đồng thời (không vượt `maxUses`). | Should | M6 |
+
+### 5.9. Admin (ADM)
+
+| Mã | Yêu cầu | Ưu tiên | Mốc |
+|---|---|---|---|
+| FR-ADM-01 | Admin phải CRUD được Category, Product, Colorway, SKU, ảnh. | Must | M5 |
+| FR-ADM-02 | Admin phải nhập/điều chỉnh tồn kho; mọi thay đổi ghi vào sổ `inventory_movement` (ai, khi nào, bao nhiêu, lý do). | Must | M5 |
+| FR-ADM-03 | Admin phải import catalog từ file CSV (hàng loạt, có báo cáo dòng lỗi). | Could | M6 |
+| FR-ADM-04 | Hệ thống phải ghi audit log cho mọi thao tác của Admin/Staff. | Should | M7 |
+| FR-ADM-05 | Admin phải xem dashboard: doanh thu theo ngày, top 10 sản phẩm, đơn theo trạng thái. | Could | M8 |
+
+### 5.10. Drop / Flash sale (DROP)
+
+| Mã | Yêu cầu | Ưu tiên | Mốc |
+|---|---|---|---|
+| FR-DROP-01 | Admin phải lên lịch Drop cho một Colorway với thời điểm mở bán và giới hạn mỗi khách. | Could | M8 |
+| FR-DROP-02 | Trước giờ mở bán, nút mua phải hiển thị đếm ngược; API mua phải từ chối. | Could | M8 |
+| FR-DROP-03 | Trong khi Drop đang diễn ra, hệ thống phải đưa khách vào hàng đợi ảo và cấp lượt mua theo thứ tự (FIFO). | Could | M8 |
+| FR-DROP-04 | Mỗi member chỉ được mua tối đa `limitPerCustomer` đôi trong 1 Drop. | Could | M8 |
+
+Chi tiết thiết kế: [12-scaling-flash-sale.md](12-scaling-flash-sale.md).
+
+---
+
+## 6. Yêu cầu phi chức năng (NFR)
+
+Mỗi NFR phải **đo được** (có số và cách đo).
+
+| Mã | Loại | Yêu cầu | Cách đo |
+|---|---|---|---|
+| NFR-PERF-01 | Hiệu năng | API GET danh sách/chi tiết sản phẩm p95 < 300 ms ở 100 RPS | k6 + Prometheus histogram |
+| NFR-PERF-02 | Hiệu năng | API đặt hàng p95 < 800 ms ở 20 RPS | k6 |
+| NFR-PERF-03 | Hiệu năng | Trang PLP/PDP: LCP < 2.5 s, CLS < 0.1, INP < 200 ms (4G, mobile) | Lighthouse CI |
+| NFR-SCAL-01 | Mở rộng | Backend stateless, scale ngang được bằng cách thêm instance | Chạy 2 instance sau load balancer, test pass |
+| NFR-SCAL-02 | Mở rộng | Chịu 2.000 RPS lúc Drop với tỉ lệ lỗi < 1% (không tính 429 có chủ đích) | k6 |
+| NFR-AVAIL-01 | Sẵn sàng | Availability ≥ 99.5% / 30 ngày (staging) | Uptime check |
+| NFR-CONS-01 | Nhất quán | 0 oversell: tổng sold + reserved ≤ stock tại mọi thời điểm | Load test + truy vấn kiểm tra bất biến |
+| NFR-SEC-01 | Bảo mật | Mật khẩu hash bằng BCrypt (cost ≥ 12) hoặc Argon2id | Code review, unit test |
+| NFR-SEC-02 | Bảo mật | Không có lỗ hổng High/Critical trong dependency scan và SAST | CI (OWASP Dependency-Check / Trivy, CodeQL) |
+| NFR-SEC-03 | Bảo mật | Mọi traffic qua HTTPS; cookie `Secure`, `HttpOnly`, `SameSite=Lax` | Kiểm tra header |
+| NFR-SEC-04 | Bảo mật | Rate limit: login 10 req/phút/IP; API chung 100 req/phút/IP | Integration test |
+| NFR-PRIV-01 | Riêng tư | Không lưu số thẻ; thanh toán qua trang/Elements của Stripe (PCI SAQ-A) | Review kiến trúc |
+| NFR-A11Y-01 | Truy cập | Đạt WCAG 2.1 AA cho luồng mua hàng: dùng bàn phím được, có alt ảnh, contrast ≥ 4.5:1 | axe-core trong Playwright |
+| NFR-SEO-01 | SEO | PLP/PDP render HTML ở server, có title/description/canonical/Open Graph, JSON-LD `Product` | Lighthouse SEO ≥ 95 |
+| NFR-MAINT-01 | Bảo trì | Coverage dòng ≥ 80% ở domain + application; không có vòng phụ thuộc giữa module | JaCoCo, ArchUnit |
+| NFR-OBS-01 | Quan sát | Mọi request có `traceId` trong log và response header `X-Request-Id` | Integration test |
+| NFR-OPS-01 | Vận hành | Deploy không downtime; rollback ≤ 5 phút | Diễn tập |
+
+## 7. Quyết định nghiệp vụ
+
+| ID | Quyết định | Lý do |
+|---|---|---|
+| BD-01 | Không giữ hàng khi ở giỏ; reserve 15 phút khi bắt đầu thanh toán | Giữ ở giỏ dễ bị "gom hàng"; adidas cũng không giữ hàng ở giỏ |
+| BD-02 | Cho phép guest checkout, email bắt buộc | Giảm ma sát |
+| BD-03 | Tối đa 5 đơn vị / SKU / giỏ | Chống đầu cơ |
+| BD-04 | Giá sale và mã giảm giá cộng dồn, trừ sản phẩm loại trừ | Đơn giản, đúng thực tế |
+| BD-05 | Một tiền tệ (VND hoặc USD, chọn 1), lưu tiền bằng số nguyên đơn vị nhỏ nhất | Tránh lỗi làm tròn số thực |
+
+## 8. Ma trận truy vết (mẫu)
+
+Cập nhật khi làm. Có thể tự động hóa bằng cách gắn tag `@Tag("FR-CHK-02")` trong JUnit và grep.
+
+| Yêu cầu | Story | Test | Code |
+|---|---|---|---|
+| FR-CHK-02 | ORD-03 Reserve tồn kho | `InventoryReservationTest`, `CheckoutConcurrencyIT` | `inventory/application/ReserveStockService.java` |
+| FR-CHK-05 | ORD-04 Idempotent đặt hàng | `IdempotencyFilterIT` | `shared/web/IdempotencyFilter.java` |
+| … | … | … | … |

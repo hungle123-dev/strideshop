@@ -1,0 +1,71 @@
+# 11 — Giám sát và độ tin cậy
+
+| | |
+|---|---|
+| **Đọc trước** | [G7.01 Logging](file:///D:/LearningSE/Lessons/gd7-giam-sat/01-logging.md), [G7.02 Metrics & tracing](file:///D:/LearningSE/Lessons/gd7-giam-sat/02-metrics-tracing.md), [G7.03 Health & alerting](file:///D:/LearningSE/Lessons/gd7-giam-sat/03-health-alerting.md), [G7.04 SLO](file:///D:/LearningSE/Lessons/gd7-giam-sat/04-slo.md), [G7.05 Sự cố & postmortem](file:///D:/LearningSE/Lessons/gd7-giam-sat/05-su-co-postmortem.md) |
+
+## 1. Logging
+
+- Định dạng **JSON** (logstash-logback-encoder hoặc structured logging có sẵn của Spring Boot 3.4+) ở staging/prod; dạng đọc được ở local.
+- Mỗi dòng log có: `timestamp`, `level`, `logger`, `message`, `traceId`, `spanId`, `requestId`, `userId` (nếu có, **không** email).
+- Filter gán `requestId` vào MDC, trả về header `X-Request-Id` (NFR-OBS-01).
+- Mức log: `INFO` cho sự kiện nghiệp vụ (`order.placed orderNumber=… total=…`), `WARN` cho lỗi nghiệp vụ có thể xảy ra (hết hàng), `ERROR` chỉ cho lỗi cần người xử lý.
+- **Không log**: mật khẩu, token, số thẻ, địa chỉ đầy đủ, body request checkout.
+
+## 2. Metrics (Micrometer → Prometheus → Grafana)
+
+| Metric | Loại | Dùng cho |
+|---|---|---|
+| `http_server_requests_seconds` (có sẵn) | Histogram | Latency p95/p99 theo route, tỉ lệ lỗi |
+| `orders_placed_total{payment_method}` | Counter | Doanh số, phát hiện tụt đột ngột |
+| `orders_paid_total`, `orders_expired_total` | Counter | Tỉ lệ chuyển đổi thanh toán |
+| `inventory_reserve_failures_total{reason}` | Counter | Hết hàng / xung đột |
+| `checkout_duration_seconds` | Timer | Thời gian xử lý đặt hàng |
+| `webhook_events_total{type,result}` | Counter | Webhook lỗi |
+| `outbox_lag_seconds` | Gauge | Event bị kẹt |
+| `cache_gets_total{result=hit|miss}` | Counter | Hiệu quả cache |
+| JVM, HikariCP pool, Redis | Có sẵn | Tài nguyên |
+
+Dashboard Grafana tối thiểu: **RED** (Rate, Errors, Duration) cho API, **Business** (đơn/phút, doanh thu, tỉ lệ thanh toán), **Resources** (CPU, heap, DB connections).
+
+## 3. Tracing
+
+OpenTelemetry (Micrometer Tracing bridge) → Jaeger/Tempo ở local; trên cloud có thể dùng Grafana Cloud free tier. Trace một request checkout thấy được: controller → reserve (SQL) → insert order → gọi Stripe (HTTP client span).
+
+## 4. Health check
+
+| Endpoint | Ý nghĩa | Gồm |
+|---|---|---|
+| `/actuator/health/liveness` | Process còn sống | Không kiểm tra phụ thuộc ngoài |
+| `/actuator/health/readiness` | Nhận traffic được chưa | DB, Redis |
+| `/actuator/prometheus` | Metrics | Chỉ mở trong mạng nội bộ |
+
+## 5. SLO
+
+| SLI | SLO (30 ngày) | Error budget |
+|---|---|---|
+| Tỉ lệ request API thành công (không tính 4xx) | 99.5% | ~3.6 giờ |
+| p95 latency GET catalog | < 300 ms trong 99% khoảng 5 phút | — |
+| Tỉ lệ webhook xử lý thành công trong 5 phút | 99.9% | — |
+| Oversell | 0 | Không có budget |
+
+**Alert** (theo burn rate, không alert theo từng lỗi lẻ):
+- Error rate 5xx > 2% trong 5 phút → cảnh báo.
+- `orders_placed_total` = 0 trong 30 phút giờ cao điểm → cảnh báo (có thể checkout hỏng).
+- `outbox_lag_seconds` > 300 → cảnh báo.
+- Kênh: email / Discord webhook.
+
+## 6. Runbook mẫu
+
+**RB-01: Khách báo "thanh toán xong nhưng đơn vẫn chờ thanh toán"**
+1. Tìm đơn theo `orderNumber`, lấy `paymentIntentId`.
+2. Kiểm tra log `webhook` theo `paymentIntentId` → có nhận event không?
+3. Không nhận: kiểm tra Stripe Dashboard → Webhooks → lần gửi lỗi; gửi lại (Resend).
+4. Nhận nhưng lỗi: xem stack trace theo `traceId`, sửa, rồi gửi lại event (xử lý idempotent nên an toàn).
+5. Reservation đã hết hạn trước khi webhook tới → quy trình: nếu còn hàng thì commit lại; không còn → refund + email xin lỗi. Ghi postmortem.
+
+**RB-02: Đột biến 5xx sau deploy** → rollback về image trước (mục 6 của [10](10-devops.md)), rồi điều tra.
+
+## 7. Postmortem
+
+Mẫu không đổ lỗi (blameless): Tóm tắt · Ảnh hưởng (bao nhiêu đơn/khách, bao lâu) · Dòng thời gian · Nguyên nhân gốc (5 Whys) · Cái gì làm tốt · Hành động (có người chịu trách nhiệm, hạn). Lưu tại `docs/postmortems/YYYY-MM-DD-<tên>.md`. Có thể **tự gây sự cố** (tắt Redis, làm chậm DB) để luyện.
