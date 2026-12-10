@@ -17,7 +17,7 @@ Mỗi mốc kết thúc bằng **một bản chạy được** và một tag Git
 | Mốc | Mục tiêu | Đầu ra chính | Bài học trọng tâm | Ước lượng |
 |---|---|---|---|---|
 | **M0** Nền móng domain | Domain thuần Java, TDD, không framework | `Money`, `Product/Colorway/Sku`, `StockItem`, `OrderStatus`, `PricingRule` + 100% test; repo, CI build | G0.01–G0.07, G1.01–G1.05, G3.01, G5.01–G5.02 | 2 sprint |
-| **M1** Catalog & PLP (backend) | Spring Boot + Postgres + Flyway, API catalog, lọc/sort/phân trang, seed 1.500 sp | `/products`, `/products/{code}`, `/categories/tree`; EXPLAIN tối ưu | G2.03–G2.04, G4.01, G4.03–G4.05, G4.08 | 2 sprint |
+| **M1** Catalog & PLP (backend) | Spring Boot + Postgres + Flyway, API catalog, lọc/sort/phân trang, seed 1.500 sp | `/products`, `/products/{code}`, `/categories/tree`; EXPLAIN tối ưu | G2.03–G2.04, G4.01, G4.03–G4.05, G4.08 | 3 sprint (ban đầu 2) |
 | **M2** Frontend shop | Next.js: Home, PLP (filter ↔ URL), PDP, mini-cart; Cart API | Duyệt và thêm giỏ được trên web | G0.16, ADR-0004 | 2 sprint |
 | **M3** Checkout & Order | Reserve tồn kho, idempotency, Stripe test, webhook, state machine, job hết hạn | Mua được hàng end-to-end; test concurrency pass | G4.06, G4.07, G4.12, G0.15, G3.05 | 3 sprint |
 | **M4** Tài khoản & chất lượng | Đăng ký/đăng nhập, gộp giỏ, lịch sử/hủy đơn, wishlist; Testcontainers, Playwright | E2E-01..05 xanh | G5.03–G5.06, G8.02 | 2 sprint |
@@ -30,6 +30,8 @@ Mỗi mốc kết thúc bằng **một bản chạy được** và một tag Git
 **MVP = M0 → M5** (~13 sprint ≈ 6 tháng với 10–15 giờ/tuần). Sau MVP mới làm M6+.
 
 > **Kế hoạch chi tiết và retro M0** (✅ xong, 3 sprint, `v0.1.0`/`v0.1.1`): [sprints/m0-plan.md](sprints/m0-plan.md)
+>
+> **Kế hoạch chi tiết M1** (📝 Sprint 4–6): [sprints/m1-plan.md](sprints/m1-plan.md)
 
 ## 3. Epic và story (backlog ban đầu)
 
@@ -48,6 +50,8 @@ Mỗi mốc kết thúc bằng **một bản chạy được** và một tag Git
 ### EPIC-1: Catalog (M1)
 | Story | Mô tả | FR | SP |
 |---|---|---|---|
+| INF-05 | Khung Spring Boot, profile cấu hình, ADR-0006 (phiên bản Spring Boot) | — | 2 |
+| INF-06 | Testcontainers + Failsafe trong CI, ArchUnit phân tầng | NFR-MAINT-01 | 2 |
 | CAT-01 | Docker Compose Postgres + Flyway V1 catalog | — | 2 |
 | CAT-02 | JPA mapping + repository + Testcontainers test | CAT-02..04 | 5 |
 | CAT-03 | GET `/categories/tree` | CAT-01 | 2 |
@@ -56,10 +60,13 @@ Mỗi mốc kết thúc bằng **một bản chạy được** và một tag Git
 | CAT-06 | Lọc theo size còn hàng | SRCH-02 | 3 |
 | CAT-07 | Seed generator 1.500 sp; đo & thêm index; ghi `docs/perf/plp-query.md` | NFR-PERF-01 | 5 |
 | CAT-08 | Error handling `ProblemDetail` + springdoc OpenAPI | — | 3 |
+| INV-01 | Flyway V2 inventory + repository; spike conditional UPDATE + test concurrency | CAT-04, NFR-CONS-01 | 5 |
+| REL-02 | Phát hành `v0.2.0`, retro M1 | — | 1 |
 
 ### EPIC-2: Storefront (M2)
 | Story | Mô tả | SP |
 |---|---|---|
+| DISC-01 | Khảo sát Cart/Checkout/Account (bổ sung OBS, FR, BD ở 01–02) trước khi làm Cart API | 2 |
 | WEB-01 | Khởi tạo Next.js, Tailwind, shadcn, layout Header/Footer, sinh types từ OpenAPI | 3 |
 | WEB-02 | Mega menu từ category tree | 3 |
 | WEB-03 | PLP: grid `ProductCard`, phân trang | 5 |
@@ -71,7 +78,7 @@ Mỗi mốc kết thúc bằng **một bản chạy được** và một tag Git
 ### EPIC-3: Checkout (M3)
 | Story | Mô tả | FR | SP |
 |---|---|---|---|
-| ORD-01 | Flyway V2/V3 inventory + ordering | — | 2 |
+| ORD-01 | Flyway ordering (inventory đã có từ INV-01 ở M1) | — | 2 |
 | ORD-02 | `/checkout/quote` tính giá server | CHK-09, CHK-10 | 3 |
 | ORD-03 | Reserve all-or-nothing + test concurrency | CHK-02, CHK-03 | 8 |
 | ORD-04 | Idempotency-Key filter | CHK-05 | 5 |

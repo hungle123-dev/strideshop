@@ -1,0 +1,196 @@
+# Kế hoạch M1 — Catalog & PLP (backend)
+
+| | |
+|---|---|
+| **Mục tiêu M1** | Domain M0 chạy được trong Spring Boot + PostgreSQL: API catalog (cây danh mục, PDP, PLP có lọc/sắp xếp/phân trang) trên 1.500 sản phẩm seed, đo được hiệu năng truy vấn PLP |
+| **Lịch** | 3 sprint × 2 tuần (Sprint 4–6, ~25 giờ/sprint). Roadmap ban đầu ghi 2 sprint; backlog thực tế 42 SP nên cần 3 (xem §3, §7) |
+| **Velocity dùng để lập kế hoạch** | 12–13 SP/sprint — **ước lượng theo giờ làm của người**, không dùng tốc độ M0 (xem [retro M0 §6.1](m0-plan.md#61-số-liệu)) |
+| **Phiên bản** | `0.2.0-SNAPSHOT` → tag `v0.2.0` khi xong M1 |
+| **Trạng thái** | 📝 Kế hoạch — chưa bắt đầu |
+
+## 1. Tiêu chí hoàn thành M1 (Exit criteria)
+
+- [ ] `docker compose up` + `./mvnw spring-boot:run -Dspring-boot.run.profiles=local` chạy được API với dữ liệu seed.
+- [ ] Flyway migration cho `catalog` và `inventory`; schema khớp [05 §3](../05-database-design.md#3-ddl-các-bảng-quan-trọng).
+- [ ] Endpoint `GET /api/v1/categories/tree`, `GET /api/v1/products/{colorwayCode}`, `GET /api/v1/products` đúng [06 §2, §4.1](../06-api-design.md#2-phân-trang-lọc-sắp-xếp); OpenAPI sinh tự động.
+- [ ] Lỗi trả `application/problem+json` có `code` ổn định; mỗi mã lỗi mới có test.
+- [ ] Integration test dùng PostgreSQL thật (Testcontainers), chạy trong CI.
+- [ ] Spike reserve bằng conditional UPDATE: test 100 luồng tranh 10 đôi → đúng 10 thành công, 0 oversell (giảm rủi ro cho M3).
+- [ ] `docs/perf/plp-query.md`: `EXPLAIN (ANALYZE, BUFFERS)` trước/sau index trên ~36.000 SKU; p95 truy vấn PLP < 100 ms ở DB (nền cho NFR-PERF-01).
+- [ ] Domain vẫn không phụ thuộc framework (ArchUnit); luật phân tầng `web → application → domain` được kiểm tra.
+- [ ] Coverage ≥ 80% (unit + integration gộp), mutation domain ≥ 80%.
+- [ ] Ma trận truy vết [02 §8](../02-srs.md#8-ma-trận-truy-vết-mẫu) cập nhật mức *Đầy đủ* cho FR-CAT-01..04, FR-CAT-08, FR-SRCH-01..03 (lọc size của FR-SRCH-02 có thể dời sang M2, xem §7).
+- [ ] Tag `v0.2.0`, CHANGELOG, retro M1.
+
+## 2. Quyết định cần chốt đầu M1
+
+Mỗi quyết định khó đảo ngược thành một ADR trong story tương ứng.
+
+| # | Câu hỏi | Đề xuất | Ghi ở |
+|---|---|---|---|
+| D-1 | Spring Boot 3.5 hay 4.x? Docs (04, README) đang ghi "3.x" | **4.x bản ổn định mới nhất** lúc bắt đầu: hỗ trợ JUnit 6 (đang dùng), Jakarta EE 11, Jackson 3; 3.5 sắp hết hỗ trợ OSS. Kiểm tra springdoc, Testcontainers, Flyway có bản tương thích trước khi chốt | ADR-0006 (INF-05) |
+| D-2 | Dựng lại aggregate từ DB thế nào (TD-06)? | Factory `restore(...)` **public** trên từng aggregate (như `StockItem.restore`), chỉ được gọi từ mapper ở `infrastructure`; không reflection, không JPA annotation trong domain | ADR-0007 (CAT-02) |
+| D-3 | PLP cần lọc "size còn hàng" → phải đọc cả bảng catalog và inventory, trái với nguyên tắc "không JOIN chéo module" ([05 §1](../05-database-design.md#1-nguyên-tắc)) | Truy vấn PLP đặt trong module **`search`** như một read model (CQRS): được **đọc** bảng của `catalog` và `inventory`, không ghi. Đây là ngoại lệ có chủ đích, ghi thành TD-01 mở rộng; M6 thay bằng OpenSearch | ADR-0008 (CAT-05) |
+| D-4 | Một schema hay schema riêng mỗi module? | Schema PostgreSQL riêng: `catalog`, `inventory` — ranh giới module nhìn thấy được ở DB, quyền truy cập tách được sau này | ADR-0007 hoặc ghi chú trong 05 |
+| D-5 | Tiền tệ (BD-05) | **VND** (`currency char(3) DEFAULT 'VND'`), số nguyên đồng | 02 §7 |
+
+## 3. Tổng quan
+
+| Sprint | Mục tiêu | Story | SP |
+|---|---|---|---|
+| 4 | Spring Boot + Postgres chạy, catalog ghi/đọc được | INF-05, CAT-01, INF-06, CAT-02 | 12 |
+| 5 | Tồn kho có DB, API đọc catalog đầu tiên | INV-01, CAT-08, CAT-03, CAT-04 | 13 |
+| 6 | PLP đầy đủ, đo hiệu năng, phát hành `v0.2.0` | CAT-07, CAT-05, REL-02 (+ CAT-06 nếu kịp) | 14 (+3) |
+
+Tổng 42 SP, nhỉnh hơn 3 × 13. CAT-06 là phần **co giãn**: làm trong Sprint 6 nếu còn thời gian, không thì là story đầu tiên của M2 (xem §7).
+
+Thứ tự phụ thuộc:
+
+```
+INF-05 ─► CAT-01 ─► INF-06 ─► CAT-02 ─┬─► CAT-08 ─► CAT-03 ─► CAT-04 ─┐
+                                      └─► INV-01 ──────────────────────┴─► CAT-07 ─► CAT-05 ─► REL-02
+                                                                                          └─► CAT-06 (co giãn)
+```
+
+---
+
+## 4. Sprint 4 — "Domain gặp database"
+
+**Sprint goal**: ứng dụng Spring Boot khởi động được trên PostgreSQL, lưu và đọc lại được một `Product` đầy đủ qua repository, có integration test chạy trong CI.
+
+**Đọc trước**: [G4.03 Spring Boot](file:///D:/LearningSE/Lessons/gd4-backend/03-spring-boot.md), [G4.08 Migration](file:///D:/LearningSE/Lessons/gd4-backend/08-migration.md), [G5.03 Testcontainers](file:///D:/LearningSE/Lessons/gd5-kiem-thu/03-integration-test.md), [14 §2, §5.4](../14-backend-structure-conventions.md).
+
+### INF-05 — Khung Spring Boot (2 SP)
+
+- Chốt D-1, viết ADR-0006; cập nhật tech stack ở [04](../04-architecture.md) và [docs/README](../README.md).
+- `pom.xml`: parent `spring-boot-starter-parent`, version `0.2.0-SNAPSHOT`; giữ nguyên Spotless, JaCoCo, PIT, ArchUnit.
+- `StrideShopApplication`, `application.yml` (mọi giá trị nhạy cảm từ biến môi trường), `application-local.yml`, `application-test.yml`.
+- `shared/config/ClockConfig` (bean `Clock` — domain nhận `now` từ đây).
+- Actuator `health` + `info`.
+- Acceptance: `./mvnw verify` xanh; test `contextLoads` khởi động context; domain M0 không đổi dòng nào.
+
+### CAT-01 — Docker Compose Postgres + Flyway V1 catalog (2 SP)
+
+- `infra/docker/docker-compose.yml`: `postgres:16-alpine` có healthcheck ([10 §3](../10-devops.md#3-docker-compose-local)).
+- `db/migration/V1__catalog.sql`: schema `catalog` với `category`, `product` (thêm `description`), `colorway`, `colorway_image`, `colorway_badge`, `sku` theo [05 §3](../05-database-design.md#3-ddl-các-bảng-quan-trọng); constraint đặt tên theo [14 §5.6](../14-backend-structure-conventions.md#56-database).
+- README: cách chạy local bằng Docker Compose.
+- FR: FR-CAT-01..04 (schema).
+
+### INF-06 — Integration test trong CI (2 SP)
+
+- Testcontainers PostgreSQL 16 + Failsafe (`*IT.java` chạy ở `verify`); base class trong `test/.../support/` dùng chung container (singleton) cho nhanh.
+- JaCoCo gộp kết quả unit + IT trước khi kiểm tra ngưỡng 80%.
+- ArchUnit: thêm `layeredArchitecture()` cho `web → application → domain ← infrastructure` ([14 §7](../14-backend-structure-conventions.md#7-công-cụ-kiểm-tra-tự-động)); domain không phụ thuộc `application`/`infrastructure`.
+- Acceptance: một `FlywayMigrationIT` chạy migration trên container trong job `verify` của GitHub Actions.
+
+### CAT-02 — JPA mapping + repository cho Product (5 SP)
+
+- Chốt D-2 (+ D-4), viết ADR-0007; trả TD-06 cho `Product`.
+- Domain: `Product.restore(...)`, `Colorway`/`Sku` dựng lại qua đó; thêm `description` (FR-CAT-02); `Category` aggregate (cây, `slug`, materialized `path`).
+- `catalog/application/port/ProductRepository`, `CategoryRepository`.
+- `catalog/infrastructure/persistence/`: `…JpaEntity`, Spring Data repository, `JpaProductRepository`, `ProductPersistenceMapper`.
+- Acceptance:
+  - IT: lưu Product có 2 colorway × 3 size → đọc lại bằng `findBySlug`/`findByColorwayCode` → bằng nhau về mọi trường, kể cả badge, ảnh, giá sale.
+  - Vi phạm unique (`slug`, mã colorway, mã SKU) trả lỗi nghiệp vụ, không lộ `DataIntegrityViolationException`.
+  - Domain vẫn không có annotation JPA (ArchUnit).
+
+**Demo cuối sprint**: `docker compose up`, chạy app, IT xanh trên CI; mở DB thấy schema `catalog`.
+
+---
+
+## 5. Sprint 5 — "API đọc catalog"
+
+**Sprint goal**: client gọi được cây danh mục và trang chi tiết sản phẩm, lỗi đúng chuẩn ProblemDetail; tồn kho được lưu trong DB và reserve đồng thời không oversell.
+
+**Đọc trước**: [G4.01 REST](file:///D:/LearningSE/Lessons/gd4-backend/01-rest.md), [G4.06 Transaction](file:///D:/LearningSE/Lessons/gd4-backend/06-transaction.md), [G4.07 Locking](file:///D:/LearningSE/Lessons/gd4-backend/07-locking-db.md), [ADR-0005](../adr/0005-inventory-reservation.md), [06](../06-api-design.md).
+
+### INV-01 — Tồn kho trong DB + spike conditional UPDATE (5 SP)
+
+- `V2__inventory.sql`: schema `inventory` với `stock_item` (có `CHECK (on_hand - reserved >= 0)`) và `inventory_movement`.
+- `inventory/application/port/StockItemRepository` + adapter JPA; `inventory/api/InventoryQueryApi.availabilityOf(colorway SKUs)` cho catalog dùng.
+- **Spike** (rủi ro lớn nhất của M3, [05 §5](../05-database-design.md#5-concurrency-cho-tồn-kho-trái-tim-của-hệ-thống)): `reserve` bằng `UPDATE … WHERE on_hand - reserved >= :qty`, nhiều dòng theo thứ tự `sku_id` trong một transaction.
+- Acceptance:
+  - IT concurrency: 100 virtual thread cùng reserve 1 đôi trên SKU còn 10 → đúng 10 thành công, `reserved = 10`, không deadlock.
+  - Hai đơn tranh 2 SKU theo thứ tự ngược nhau → không deadlock (nhờ sắp xếp).
+  - Kết quả và số đo ghi vào `docs/perf/reserve-spike.md`; không cần API ở M1.
+- FR/NFR: FR-CAT-04, NFR-CONS-01 (mức DB).
+
+### CAT-08 — Lỗi ProblemDetail + OpenAPI (3 SP)
+
+- `shared/web/GlobalExceptionHandler`: `DomainException` → 4xx + `code`; lỗi validate → 400 `VALIDATION_FAILED` kèm danh sách field; lỗi khác → 500 không lộ stack trace.
+- `RequestIdFilter`: header `X-Request-Id` (NFR-OBS-01, phần tối thiểu).
+- springdoc-openapi: `/v3/api-docs`, Swagger UI ở profile `local`.
+- Acceptance: test MockMvc cho từng mã lỗi; [06 §3](../06-api-design.md#3-định-dạng-lỗi) có bảng mã lỗi → HTTP status.
+
+### CAT-03 — `GET /api/v1/categories/tree` (2 SP)
+
+- Use case `GetCategoryTreeQuery`; trả cây lồng nhau theo `sort_order`.
+- Acceptance: cây 3 cấp (Gender › Category › Sub-category) đúng thứ tự; danh mục rỗng vẫn trả về; `Cache-Control: max-age=300`.
+- FR: FR-CAT-01.
+
+### CAT-04 — `GET /api/v1/products/{colorwayCode}` — PDP (3 SP)
+
+- Trả product + colorway hiện tại + các colorway khác (mã, tên màu, ảnh đầu) + size kèm trạng thái `IN_STOCK`/`OUT` (lấy qua `inventory.api`) + giá list/sale/% giảm + badge.
+- Acceptance:
+  - Mã không tồn tại hoặc product chưa `PUBLISHED` → 404 `PRODUCT_NOT_FOUND`.
+  - % giảm khớp `Money.discountPercentFrom` (FR-CAT-08).
+  - Size sắp theo `sortOrder` (39 < 40 < 40⅔).
+- FR: FR-CAT-02..04, FR-CAT-07 (badge), FR-CAT-08. Ngưỡng "LOW" (FR-CAT-06) để M3.
+
+**Demo cuối sprint**: gọi PDP bằng Swagger UI; chạy IT concurrency, xem 10/100 thành công.
+
+---
+
+## 6. Sprint 6 — "PLP và hiệu năng"
+
+**Sprint goal**: PLP lọc/sắp xếp/phân trang đúng trên 1.500 sản phẩm, có số đo EXPLAIN trước/sau index; phát hành `v0.2.0`.
+
+**Đọc trước**: [G4.04 SQL](file:///D:/LearningSE/Lessons/gd4-backend/04-sql.md), [G4.05 Index](file:///D:/LearningSE/Lessons/gd4-backend/05-index.md), [05 §4](../05-database-design.md#4-index-cho-truy-vấn-plp).
+
+### CAT-07 — Seed 1.500 sản phẩm + đo & thêm index (5 SP)
+
+- Bộ sinh dữ liệu giả (profile `local`, có seed cố định để lặp lại được): ~1.500 product × 3 colorway × 8 size ≈ 36.000 SKU, kèm tồn kho (có SKU hết hàng), giá sale, badge, `sold_count`.
+- Không dùng tên/ảnh thương hiệu thật.
+- Chạy `EXPLAIN (ANALYZE, BUFFERS)` cho 4–5 truy vấn PLP điển hình **trước** khi thêm index → thêm index ở [05 §4](../05-database-design.md#4-index-cho-truy-vấn-plp) bằng migration `V3__plp_indexes.sql` → đo lại.
+- Ghi `docs/perf/plp-query.md`. Có thể làm phần đo sau CAT-05 nếu query chưa xong.
+- NFR: NFR-PERF-01 (phần DB).
+
+### CAT-05 — `GET /api/v1/products` — PLP (8 SP)
+
+- Chốt D-3, viết ADR-0008. Truy vấn trong module `search` (read model SQL).
+- Lọc: `category` (cả cây con, theo `path`), `gender`, `color` (OR trong filter), `priceMin`/`priceMax` theo giá hiệu lực, `sport`, `line`, `onSale`; giữa các filter là AND.
+- Sắp xếp `price_asc`, `price_desc`, `newest`, `top_sellers`; luôn thêm `id` làm khóa phụ để thứ tự ổn định giữa các trang.
+- Phân trang `page`/`size` (mặc định 48, tối đa 96); trả `totalElements`, `totalPages`; response đúng [06 §2](../06-api-design.md#2-phân-trang-lọc-sắp-xếp) (chưa có `facets`).
+- Chỉ trả product `PUBLISHED`.
+- Acceptance: bảng test tham số hóa cho từng filter và từng kiểu sort trên dữ liệu seed nhỏ cố định; tham số sai (`sort=abc`, `size=500`) → 400 `VALIDATION_FAILED`.
+- FR: FR-SRCH-01..03.
+
+### CAT-06 — Lọc theo size còn hàng (3 SP)
+
+- `size=42,43`: chỉ trả colorway có **ít nhất một** size trong danh sách còn `available > 0` ([02 §5.2](../02-srs.md#52-tìm-kiếm-và-lọc-srch)).
+- Acceptance: kịch bản Gherkin "Lọc kết hợp size và màu" ở 02 §5.2 thành IT.
+- FR: FR-SRCH-02 (size).
+
+### REL-02 — Phát hành `v0.2.0` (1 SP)
+
+- Ma trận truy vết, CHANGELOG, tag + GitHub Release, retro M1 (§8 file này), cập nhật [13](../13-roadmap-backlog.md).
+
+**Demo cuối sprint**: gọi `GET /products?category=men-shoes&size=42&color=black&sort=price_asc` trên dữ liệu seed, so sánh thời gian trước/sau index.
+
+---
+
+## 7. Rủi ro và điều chỉnh phạm vi
+
+| Rủi ro | Xử lý |
+|---|---|
+| Tổng 42 SP > 3 sprint × 13 | **Đường cắt**: CAT-06 (lọc size còn hàng) làm cuối cùng; nếu trễ thì dời sang đầu M2 — PLP vẫn chạy, chỉ thiếu lọc size. Tag `v0.2.0` không chờ CAT-06 |
+| Thư viện chưa tương thích Spring Boot 4 (springdoc, Testcontainers…) | Kiểm tra trong INF-05 trước khi chốt ADR-0006; không được thì dùng 3.5 và ghi điều kiện nâng cấp |
+| Mapping domain ↔ JPA tốn công hơn dự tính (Product 3 tầng lồng nhau) | Làm `Product` trọn vẹn trước, các aggregate khác (Order, Cart…) để tới mốc cần |
+| Testcontainers chậm làm CI lâu | Dùng chung 1 container cho mọi IT; giữ job `mutation` tách riêng như M0 |
+| JaCoCo < 80% khi thêm config/adapter | Gộp coverage của IT; loại trừ `StrideShopApplication` và class `@Configuration` thuần |
+| DoD yêu cầu "deploy lên staging" | Chưa có staging tới M5 → tạm thay bằng "chạy local bằng Docker Compose và tự gọi API" |
+| AI lại viết hộ phần cốt lõi ([retro M0 §6.4](m0-plan.md#64-cần-cải-thiện)) | Tự viết: truy vấn PLP (CAT-05) và spike reserve (INV-01). AI dùng cho boilerplate (JPA entity, DTO, mapper) và review |
+
+## 8. Retro M1
+
+*(Điền khi kết thúc M1.)*
