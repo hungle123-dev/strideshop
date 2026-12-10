@@ -6,7 +6,7 @@
 | **Lịch** | 3 sprint × 2 tuần (Sprint 4–6, ~25 giờ/sprint). Roadmap ban đầu ghi 2 sprint; backlog thực tế 42 SP nên cần 3 (xem §3, §7) |
 | **Velocity dùng để lập kế hoạch** | 12–13 SP/sprint — **ước lượng theo giờ làm của người**, không dùng tốc độ M0 (xem [retro M0 §6.1](m0-plan.md#61-số-liệu)) |
 | **Phiên bản** | `0.2.0-SNAPSHOT` → tag `v0.2.0` khi xong M1 |
-| **Trạng thái** | 🚧 Sprint 4 đang làm — INF-05 ✅ |
+| **Trạng thái** | 🚧 Sprint 4 đang làm — INF-05 ✅, CAT-01 ✅ |
 
 ## 1. Tiêu chí hoàn thành M1 (Exit criteria)
 
@@ -38,7 +38,7 @@ Mỗi quyết định khó đảo ngược thành một ADR trong story tương 
 
 | Sprint | Mục tiêu | Story | SP |
 |---|---|---|---|
-| 4 | Spring Boot + Postgres chạy, catalog ghi/đọc được | INF-05, CAT-01, INF-06, CAT-02 | 12 |
+| 4 | Spring Boot + Postgres chạy, catalog ghi/đọc được | INF-05, CAT-01 (3), INF-06 (1), CAT-02 | 12 |
 | 5 | Tồn kho có DB, API đọc catalog đầu tiên | INV-01, CAT-08, CAT-03, CAT-04 | 13 |
 | 6 | PLP đầy đủ, đo hiệu năng, phát hành `v0.2.0` | CAT-07, CAT-05, REL-02 (+ CAT-06 nếu kịp) | 14 (+3) |
 
@@ -72,14 +72,20 @@ INF-05 ─► CAT-01 ─► INF-06 ─► CAT-02 ─┬─► CAT-08 ─► CAT-
 - Actuator `health` + `info`.
 - Acceptance: `./mvnw verify` xanh; test `contextLoads` khởi động context; domain M0 không đổi dòng nào.
 
-### CAT-01 — Docker Compose Postgres + Flyway V1 catalog (2 SP)
+### CAT-01 — Docker Compose Postgres + Flyway V1 catalog (2 → 3 SP) ✅
+
+> Xong: `V1__catalog.sql` (schema `catalog`, 6 bảng, constraint khớp domain), compose ở cổng `55432` (máy dev đã có PostgreSQL ở 5432 và 5433), profile `local`. **Phạm vi tăng**: thêm Flyway khiến context cần DB, nên Testcontainers (`@IntegrationTest`, `PostgresTestcontainer`) và Failsafe (`*IT`) được kéo từ INF-06 sang; `CatalogSchemaIT` kiểm tra 13 constraint + cascade. INF-06 còn lại 1 SP.
+
 
 - `infra/docker/docker-compose.yml`: `postgres:16-alpine` có healthcheck ([10 §3](../10-devops.md#3-docker-compose-local)).
 - `db/migration/V1__catalog.sql`: schema `catalog` với `category`, `product` (thêm `description`), `colorway`, `colorway_image`, `colorway_badge`, `sku` theo [05 §3](../05-database-design.md#3-ddl-các-bảng-quan-trọng); constraint đặt tên theo [14 §5.6](../14-backend-structure-conventions.md#56-database).
 - README: cách chạy local bằng Docker Compose.
 - FR: FR-CAT-01..04 (schema).
 
-### INF-06 — Integration test trong CI (2 SP)
+### INF-06 — Integration test trong CI (2 → 1 SP)
+
+> Testcontainers + Failsafe đã làm trong CAT-01; JaCoCo đã tính cả IT (cùng file `jacoco.exec`). Còn lại: luật ArchUnit phân tầng và xác nhận báo cáo IT được upload trong CI.
+
 
 - Testcontainers PostgreSQL 16 + Failsafe (`*IT.java` chạy ở `verify`); base class trong `test/.../support/` dùng chung container (singleton) cho nhanh.
 - JaCoCo gộp kết quả unit + IT trước khi kiểm tra ngưỡng 80%.
