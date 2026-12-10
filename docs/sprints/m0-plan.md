@@ -4,17 +4,19 @@
 |---|---|
 | **Mục tiêu M0** | Toàn bộ quy tắc nghiệp vụ cốt lõi viết bằng Java thuần, có test, CI xanh — trước khi đụng tới Spring, DB, UI |
 | **Lịch** | 3 sprint × 2 tuần (~25 giờ/sprint). Roadmap ban đầu ghi 2 sprint; thêm Sprint 3 để làm Reservation, Cart domain và đóng mốc (xem §5) |
-| **Velocity tham khảo** | Sprint 1: 13 SP |
+| **Velocity** | Sprint 1: 13 SP · Sprint 2: 12 SP · Sprint 3: 12 SP (xem [§6 Retro](#6-retro-m0)) |
 | **Repo** | https://github.com/hungle123-dev/strideshop (private) |
+| **Kết quả** | ✅ Hoàn thành — phát hành [`v0.1.0`](https://github.com/hungle123-dev/strideshop/releases/tag/v0.1.0) ngày 2026-12-10 |
 
 ## 1. Tiêu chí hoàn thành M0 (Exit criteria)
 
-- [ ] Domain có đủ: `Money`, `Product/Colorway/Sku`, `StockItem`, `Order` + `OrderStatus`, `PricingRule` chain + `PromoCode`, `Reservation`, `Cart`.
-- [ ] `./mvnw verify` xanh trên GitHub Actions (không chỉ trên máy).
-- [ ] Coverage line + branch ≥ 80%; mutation score (PIT) ≥ 60% cho `..domain..`.
-- [ ] ArchUnit: domain không phụ thuộc framework; module chỉ gọi nhau qua `api`/`shared`; không vòng.
-- [ ] Mỗi story có test gắn mã yêu cầu; ma trận truy vết trong [02 §8](../02-srs.md#8-ma-trận-truy-vết-mẫu) được cập nhật.
-- [ ] `main` được bảo vệ (bắt buộc PR + CI xanh); tag `v0.1.0`; CHANGELOG.
+- [x] Domain có đủ: `Money`, `Product/Colorway/Sku`, `StockItem`, `Order` + `OrderStatus`, `PricingRule` chain + `PromoCode`, `Reservation`, `Cart`.
+- [x] `./mvnw verify` xanh trên GitHub Actions (không chỉ trên máy).
+- [x] Coverage line + branch ≥ 80%; mutation score (PIT) ≥ 60% cho `..domain..` — thực tế 98%, gate nâng lên 80%.
+- [x] ArchUnit: domain không phụ thuộc framework; module chỉ gọi nhau qua `api`/`shared`; không vòng.
+- [x] Mỗi story có test gắn mã yêu cầu; ma trận truy vết trong [02 §8](../02-srs.md#8-ma-trận-truy-vết-mẫu) được cập nhật.
+- [~] `main` được bảo vệ (bắt buộc PR + CI xanh) — **một phần**: GitHub không cho bật với repo private gói Free, thay bằng hook pre-push (TD-04).
+- [x] Tag `v0.1.0`; CHANGELOG.
 
 ## 2. Tổng quan
 
@@ -22,7 +24,7 @@
 |---|---|---|---|---|
 | 1 | Repo, CI, domain catalog & tồn kho | INF-01..03, DOM-01..03 | 13 | ✅ Xong (`76dff6b`) |
 | 2 | Đơn hàng và tính giá | DOM-04, DOM-05, DOM-06 | 12 | ✅ Xong (PR #1, #2, #3) |
-| 3 | Reservation, giỏ hàng, chất lượng, phát hành v0.1.0 | DOM-07, DOM-08, QA-01, INF-04, REL-01 | 12 | 🚧 Đang làm (DOM-07 ✅, DOM-08 ✅, QA-01 ✅, INF-04 ✅) |
+| 3 | Reservation, giỏ hàng, chất lượng, phát hành v0.1.0 | DOM-07, DOM-08, QA-01, INF-04, REL-01 | 12 | ✅ Xong (PR #4–#7, #12, REL-01) |
 
 ---
 
@@ -148,3 +150,49 @@ Mỗi story là 1 PR vào `main`, CI phải xanh trước khi gộp bằng rebas
 | DOM-07, DOM-08 vốn thuộc M2–M3 | Đưa vào M0 vì là domain thuần, giúp M3 nhẹ hơn. Có thể dời nếu muốn vào Spring sớm |
 | PIT chậm hoặc không chạy với JDK 26 local | Chạy PIT trên CI (JDK 21); local thì dùng `-DtargetClasses` cho một module |
 | Tự viết hay để AI viết domain? | [13 §6](../13-roadmap-backlog.md#6-dùng-ai-coding-tools-có-kiểm-soát) khuyên tự viết domain M0. Cách gợi ý: AI viết **test** (acceptance criteria), bạn viết code cho test pass, rồi nhờ review |
+
+---
+
+## 6. Retro M0
+
+### 6.1. Số liệu
+
+| | Kế hoạch | Thực tế |
+|---|---|---|
+| Story | 14 (INF-01..04, DOM-01..08, QA-01, REL-01) | 14, không cắt story nào (giữ cả domain events của DOM-04) |
+| Story point | 37 (13 + 12 + 12) | 37 |
+| Thời gian | 3 sprint × 2 tuần | Toàn bộ M0 làm xong trong một ngày (2026-12-10), do Claude Code viết phần lớn code |
+| Test | — | 350 test; coverage line 97%+, branch 98%+; mutation 98% |
+| PR | — | #1–#14 (4 PR Dependabot; #10, #11 được thay bằng #13, #14) |
+
+**Velocity không dùng được để lập kế hoạch M1**: con số trên phản ánh tốc độ của AI, không phải của người. Ước lượng M1 nên giữ theo giờ làm thực tế của bạn (~25 giờ/sprint).
+
+### 6.2. Làm tốt
+
+- TDD theo acceptance criteria trong kế hoạch: mỗi story có test trước, test tham số hóa cho state machine (80 cặp trạng thái × hành động).
+- Ranh giới module được ArchUnit kiểm tra tự động; `ordering` và `pricing` không phụ thuộc nhau, kịch bản ghép module nằm trong test.
+- PIT phát hiện 23 lỗ hổng test mà coverage 99% không thấy (chủ yếu điều kiện biên).
+- Quy trình một nhánh – một PR – CI xanh – rebase-merge chạy đều cho mọi story.
+
+### 6.3. Vấn đề gặp và cách xử lý
+
+| Vấn đề | Xử lý | Bài học |
+|---|---|---|
+| google-java-format mới lỗi trên JDK 26 local | Ghim gjf 1.35.0 | CI dùng JDK 21; local nên dùng cùng JDK với CI |
+| `./mvnw` thiếu quyền thực thi trên Linux CI | `git update-index --chmod=+x` | File tạo trên Windows cần set bit thực thi trong git |
+| Bộ lọc `paths` làm check bắt buộc không chạy trên PR chỉ sửa docs | Bỏ `paths` cho `pull_request` | Check bắt buộc phải luôn chạy |
+| Branch protection không có cho repo private gói Free | Hook pre-push local | Ghi thành nợ kỹ thuật TD-04 |
+| Dependabot commit `mvnw.cmd` với CRLF trong repo | Renormalize trong PR thay thế | Xem diff của PR bot, không gộp mù |
+| `UUID.compareTo` của Java khác thứ tự PostgreSQL | Sắp theo chuỗi hex, có test | Thứ tự khóa phải khớp DB để tránh deadlock |
+
+### 6.4. Cần cải thiện
+
+- **Trái với [13 §6](../13-roadmap-backlog.md#6-dùng-ai-coding-tools-có-kiểm-soát)**: tài liệu khuyên tự viết domain M0, nhưng thực tế AI viết gần hết. Trước M1, nên tự đọc lại và giải thích được từng aggregate (`Order`, `StockReserver`, `PriceCalculator`), hoặc tự viết lại một phần làm bài tập.
+- Chưa có LICENSE.
+
+### 6.5. Điều chỉnh cho M1
+
+- M1 bắt đầu Spring Boot + PostgreSQL + Flyway: chuyển domain thành entity JPA qua adapter ở `infrastructure`, không thêm annotation JPA vào domain (ArchUnit sẽ chặn).
+- Làm sớm trong M1: repository + migration cho `catalog` và `inventory`, Testcontainers trong CI (cần Docker trên runner — đã có sẵn ở `ubuntu-latest`).
+- Đưa conditional UPDATE cho reserve (ADR-0005) vào M1 dưới dạng spike nhỏ, vì đây là phần rủi ro nhất của M3.
+- Đổi version sang `0.2.0-SNAPSHOT` ở commit đầu tiên của M1.
