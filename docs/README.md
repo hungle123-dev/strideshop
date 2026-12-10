@@ -24,6 +24,7 @@ Bộ tài liệu này đi theo đúng thứ tự một kỹ sư làm một sản
 | 11 | [Giám sát và độ tin cậy](11-observability.md) | Log, metric, trace, health, SLO, runbook | G7.01–G7.05 |
 | 12 | [Mở rộng: kịch bản "Drop" / Flash sale](12-scaling-flash-sale.md) | Hệ thống chịu tải đột biến ra sao | G9.01–G9.06 |
 | 13 | [Lộ trình, backlog và quy trình](13-roadmap-backlog.md) | Mốc M0–M9, epic, story, sprint, Definition of Done | G2.02, G2.05, G1.03 |
+| 14 | [Cấu trúc source BE & Coding convention](14-backend-structure-conventions.md) | Mỗi folder/file làm gì, đặt tên, quy tắc viết code | G1.08, G3.07, G4.03 |
 | — | [ADR — Nhật ký quyết định kiến trúc](adr/) | **Vì sao** chọn cách này mà không chọn cách khác | G3.10, G10.03 |
 
 ---
