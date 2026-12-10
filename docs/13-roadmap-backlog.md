@@ -29,7 +29,7 @@ Mỗi mốc kết thúc bằng **một bản chạy được** và một tag Git
 
 **MVP = M0 → M5** (~13 sprint ≈ 6 tháng với 10–15 giờ/tuần). Sau MVP mới làm M6+.
 
-> **Kế hoạch chi tiết M0** (Sprint 1 ✅, Sprint 2–3): [sprints/m0-plan.md](sprints/m0-plan.md)
+> **Kế hoạch chi tiết và retro M0** (✅ xong, 3 sprint, `v0.1.0`/`v0.1.1`): [sprints/m0-plan.md](sprints/m0-plan.md)
 
 ## 3. Epic và story (backlog ban đầu)
 
@@ -102,6 +102,7 @@ Ghi lại khi cố tình đi tắt, để không quên trả.
 | TD-04 | `main` chỉ được bảo vệ bằng hook pre-push local, không bắt buộc CI xanh trước khi gộp | GitHub không có branch protection cho repo private gói Free | Khi repo public hoặc lên GitHub Pro |
 | TD-05 | `Order.place` không tự gọi `PromoCode.redeem`; hai aggregate phải được điều phối ở application layer trong cùng transaction | Domain các module không được phụ thuộc nhau | M3 (use case đặt hàng) |
 | TD-06 | Chưa có cách dựng lại aggregate từ DB: chỉ `StockItem` có `restore(...)`; `Product`, `Order`, `Cart`, `Reservation`, `PromoCode` luôn sinh ID mới / trạng thái đầu | M0 chưa có persistence | M1 (chọn cách mapping domain ↔ JPA) |
+| TD-07 | Thanh toán thành công tới muộn (webhook sau khi reservation hết hạn, đơn đã `EXPIRED`) không được xử lý: `EXPIRED → PAID` không hợp lệ, khách bị trừ tiền nhưng đơn không có cờ hoàn tiền | M0 chưa có thanh toán thật | M3, trước ORD-06 (webhook: hoàn tiền tự động, hoặc cho `EXPIRED → PAID` nếu reserve lại được) |
 
 ## 6. Dùng AI coding tools có kiểm soát
 

@@ -1,8 +1,9 @@
 name: backend
 
 on:
-  # No paths filter on PRs: `verify` is a required check (branch protection), and a required
-  # check that never runs would leave docs-only PRs pending forever.
+  # No paths filter on PRs: every PR gets a CI result, docs-only ones included. Branch protection
+  # is not available yet (TD-04); once `verify` becomes a required check, a check that never runs
+  # would leave docs-only PRs pending forever.
   pull_request:
   push:
     branches: [main]

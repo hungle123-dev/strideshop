@@ -266,7 +266,7 @@ Cập nhật khi làm. Có thể tự động hóa bằng cách gắn tag `@Tag(
 
 **Mức** cho biết yêu cầu đã được hiện thực tới đâu: *Domain* = quy tắc nghiệp vụ có trong domain Java thuần và có test (M0); *Đầy đủ* = có thêm API/DB/UI theo mốc ghi ở §3. Một FR chỉ "xong" khi đạt *Đầy đủ*.
 
-### 8.1. Đã có ở `v0.1.0` (M0 — Domain)
+### 8.1. Đã có ở `v0.1.x` (M0 — Domain)
 
 | Yêu cầu | Story | Mức | Test | Code |
 |---|---|---|---|---|

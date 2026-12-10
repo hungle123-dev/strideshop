@@ -72,28 +72,37 @@ classDiagram
     Slug slug
     String name
     ProductLine line
-    CategoryId categoryId
+    UUID categoryId
     Gender gender
     Map~String,String~ attributes
     boolean promotionExcluded
+    ProductStatus status
     Instant releasedAt
-    +addColorway()
-    +publish()
+    +draft(...)$ Product
+    +addColorway(...) Colorway
+    +publish(now)
+    +archive()
+    +excludeFromPromotions()
+    +badgesOf(colorway, now) Set~Badge~
   }
   class Colorway {
     <<Entity>>
     ArticleCode code
     String colorName
-    List~ColorFamily~ colorFamilies
+    Set~String~ colorFamilies
     Money listPrice
     Money salePrice
-    List~Image~ images
+    List~String~ images
     Set~Badge~ badges
-    +discountPercent() int
+    +changePrice(list, sale)
+    +addSku(size) Sku
+    +effectivePrice() Money
+    +discountPercent() OptionalInt
   }
   class Sku {
     <<Entity>>
-    SkuCode code
+    SkuId id
+    String code
     Size size
   }
   class Money {
