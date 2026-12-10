@@ -268,4 +268,6 @@ Cập nhật khi làm. Có thể tự động hóa bằng cách gắn tag `@Tag(
 |---|---|---|---|
 | FR-CHK-02 | ORD-03 Reserve tồn kho | `InventoryReservationTest`, `CheckoutConcurrencyIT` | `inventory/application/ReserveStockService.java` |
 | FR-CHK-05 | ORD-04 Idempotent đặt hàng | `IdempotencyFilterIT` | `shared/web/IdempotencyFilter.java` |
+| FR-ORD-01 | DOM-06 ✅ | `OrderNumberTest` | `ordering/domain/OrderNumber.java` |
+| FR-CHK-01 (địa chỉ, email) | DOM-06 ✅ | `ShippingAddressTest`, `EmailTest` | `ordering/domain/ShippingAddress.java`, `shared/domain/Email.java` |
 | … | … | … | … |
