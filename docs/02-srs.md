@@ -272,5 +272,6 @@ Cập nhật khi làm. Có thể tự động hóa bằng cách gắn tag `@Tag(
 | FR-ORD-02, FR-ORD-03, FR-ORD-06, FR-ORD-07, FR-CHK-09 | DOM-04 ✅ | `OrderTest` | `ordering/domain/Order.java`, `OrderStatus.java`, `OrderCharges.java` |
 | FR-CHK-09, FR-CHK-10, FR-PROMO-01, FR-PROMO-02, FR-CAT-10 | DOM-05 ✅ | `PriceCalculatorTest`, `PromoCodeTest`, `M0CheckoutScenarioTest` | `pricing/domain/PriceCalculator.java`, `PromoCode.java`, `*Rule.java` |
 | FR-CHK-02, FR-CHK-03, FR-CHK-04, NFR-CONS-01 | DOM-07 ✅ | `StockReserverTest`, `ReservationTest` | `inventory/domain/StockReserver.java`, `Reservation.java` |
+| FR-CART-01, FR-CART-02, FR-CART-04 | DOM-08 ✅ | `CartTest` | `cart/domain/Cart.java`, `CartLine.java` |
 | FR-CHK-01 (địa chỉ, email) | DOM-06 ✅ | `ShippingAddressTest`, `EmailTest` | `ordering/domain/ShippingAddress.java`, `shared/domain/Email.java` |
 | … | … | … | … |
