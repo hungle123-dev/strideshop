@@ -6,6 +6,10 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ## [Unreleased]
 
+### Added
+
+- Kế hoạch M1 — Catalog & PLP (`docs/sprints/m1-plan.md`): 3 sprint, 11 story, quyết định cần chốt (Spring Boot 4, dựng lại aggregate, PLP trong module `search`).
+
 ### Changed
 
 - Docs khớp lại với code `v0.1.1`: điều kiện hủy đơn ở docs/01 (thêm `CONFIRMED_COD`), sơ đồ Catalog ở docs/03 (kiểu của `Sku`, `Colorway`, `Product`), JUnit 6, CHANGELOG viết tay, trạng thái M0 ở docs/13–14, comment workflow CI về branch protection.
