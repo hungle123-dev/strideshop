@@ -121,7 +121,7 @@ common/
 │   ├── error/         DomainException + ValidationException (400) / ResourceNotFoundException (404) / ResourceConflictException (409)
 │   └── util/          Preconditions, StringUtils
 ├── jpa/entity/        (CAT-02) AuditEntity: createdAt, updatedAt
-└── web/               (CAT-08) GlobalExceptionHandler, PageResponse
+└── web/               GlobalExceptionHandler (lỗi → problem+json), RequestIdFilter; PageResponse ở CAT-05
 ```
 
 Chỉ đưa vào `common` thứ mà **≥ 2 module** thật sự cần.

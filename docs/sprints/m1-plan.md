@@ -6,7 +6,7 @@
 | **Lịch** | 3 sprint × 2 tuần (Sprint 4–6, ~25 giờ/sprint). Roadmap ban đầu ghi 2 sprint; backlog thực tế 42 SP nên cần 3 (xem §3, §7) |
 | **Velocity dùng để lập kế hoạch** | 12–13 SP/sprint — **ước lượng theo giờ làm của người**, không dùng tốc độ M0 (xem [retro M0 §6.1](m0-plan.md#61-số-liệu)) |
 | **Phiên bản** | `0.2.0-SNAPSHOT` → tag `v0.2.0` khi xong M1 |
-| **Trạng thái** | 🚧 Sprint 4 — INF-05 ✅, CAT-01 ✅, INF-06 ✅, INF-07 ✅, CAT-02 ✅. Tiếp theo: Sprint 5 (INV-01, CAT-08) |
+| **Trạng thái** | 🚧 Sprint 4 — INF-05 ✅, CAT-01 ✅, INF-06 ✅, INF-07 ✅, CAT-02 ✅. Sprint 5 — CAT-08 ✅; tiếp theo INV-01 |
 
 ## 1. Tiêu chí hoàn thành M1 (Exit criteria)
 
@@ -140,7 +140,10 @@ INF-05 ─► CAT-01 ─► INF-06 ─► CAT-02 ─┬─► CAT-08 ─► CAT-
   - Kết quả và số đo ghi vào `docs/perf/reserve-spike.md`; không cần API ở M1.
 - FR/NFR: FR-CAT-04, NFR-CONS-01 (mức DB).
 
-### CAT-08 — Lỗi ProblemDetail + OpenAPI (3 SP)
+### CAT-08 — Lỗi ProblemDetail + OpenAPI (3 SP) ✅
+
+> Xong: `GlobalExceptionHandler` kế thừa `ResponseEntityExceptionHandler` để lỗi của Spring MVC (JSON hỏng, sai kiểu, sai method…) cũng ra problem+json có `code`; status suy từ nhánh exception, bảng ở [06 §3](../06-api-design.md#3-định-dạng-lỗi). `RequestIdFilter` + MDC (log có `[requestId]`). springdoc 3.2.1: `/v3/api-docs` mọi profile, Swagger UI chỉ profile `local`. Test: `GlobalExceptionHandlerTest` (`@WebMvcTest`, 15 exception nghiệp vụ + lỗi kỹ thuật), `StrideShopApplicationIT`.
+
 
 - `common/web/GlobalExceptionHandler`: `DomainException` → 4xx + `code`; lỗi validate → 400 `VALIDATION_FAILED` kèm danh sách field; lỗi khác → 500 không lộ stack trace.
 - `RequestIdFilter`: header `X-Request-Id` (NFR-OBS-01, phần tối thiểu).

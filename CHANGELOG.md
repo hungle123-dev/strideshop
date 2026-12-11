@@ -8,6 +8,7 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ### Added
 
+- **Lỗi chuẩn problem+json + OpenAPI** (CAT-08): `GlobalExceptionHandler` đổi mọi lỗi (nghiệp vụ, Spring MVC, lỗi không lường trước) thành `application/problem+json` có `code`, `requestId`, `errors` cho validate; lỗi 500 không lộ chi tiết. `X-Request-Id` trên mọi response và trong log. springdoc-openapi: `/v3/api-docs`, Swagger UI ở profile `local`.
 - **Lưu catalog vào PostgreSQL** (CAT-02): JPA entity cho `product`, `colorway` (+ ảnh, badge), `sku`, `category`; `ProductPersistenceAdapter`, `CategoryPersistenceAdapter` tự map entity ↔ domain, lưu lại chỉ ghi dòng thật sự đổi. Thêm `Product.description` và aggregate `Category` (slug/path dẫn xuất từ danh mục cha). Hibernate chỉ `validate` schema, Flyway vẫn là nguồn sự thật.
 - **Luật kiến trúc** (INF-06, viết lại ở INF-07): ArchUnit kiểm tra `infrastructure → application → domain` trong từng module, domain không dùng Spring/JPA, module khác chỉ vào qua `application`.
 - **PostgreSQL + Flyway cho catalog** (CAT-01): `V1__catalog.sql` tạo schema `catalog` (`category`, `product`, `colorway`, `colorway_image`, `colorway_badge`, `sku`) với CHECK/UNIQUE khớp quy tắc domain; Docker Compose PostgreSQL 16 ở cổng `55432`; profile `local` kết nối vào đó.

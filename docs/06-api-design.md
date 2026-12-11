@@ -89,6 +89,28 @@ Dùng `application/problem+json` (RFC 9457), Spring Boot hỗ trợ sẵn `Probl
 }
 ```
 
+Cài đặt: `common/web/GlobalExceptionHandler` (CAT-08). Quy tắc điền các trường:
+
+| Trường | Giá trị |
+|---|---|
+| `code` | Mã ổn định; frontend chỉ dựa vào trường này |
+| `type` | `https://strideshop.dev/errors/` + `code` viết thường, `_` thành `-` |
+| `title` | `code` thành câu: `INSUFFICIENT_STOCK` → `Insufficient stock` |
+| `detail` | Message của exception nghiệp vụ; lỗi 500 chỉ ghi câu chung, không lộ message/stack trace |
+| `instance` | Path của request |
+| `requestId` | Giống header `X-Request-Id` (client gửi thì dùng lại nếu hợp lệ `[A-Za-z0-9._-]{1,64}`, không thì server sinh UUID) |
+| `errors` | Chỉ có khi validate sai: `[{ "field": "quantity", "message": "must be greater than 0" }]` |
+
+HTTP status suy từ loại exception, không khai báo từng mã:
+
+| Exception nghiệp vụ kế thừa | Status | Ví dụ mã |
+|---|---|---|
+| `ValidationException` | 400 | `VALIDATION_FAILED`, `INVALID_PRICE`, `CART_LINE_LIMIT_EXCEEDED`, `ORDER_TOTAL_MISMATCH`, `PROMO_CODE_INVALID`, `PROMO_CODE_EXPIRED` |
+| `ResourceNotFoundException` | 404 | `PRODUCT_NOT_FOUND`, `CART_ITEM_NOT_FOUND` |
+| `ResourceConflictException` | 409 | `PRODUCT_SLUG_TAKEN`, `DUPLICATE_COLORWAY`, `DUPLICATE_SIZE`, `PRODUCT_NOT_PUBLISHABLE`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK`, `RESERVATION_NOT_ACTIVE`, `PROMO_CODE_EXHAUSTED`, `ORDER_INVALID_TRANSITION`, `RETURN_WINDOW_EXPIRED` |
+
+Lỗi kỹ thuật (không có exception nghiệp vụ) lấy mã theo status: JSON hỏng, sai kiểu hay thiếu tham số, vi phạm `@Valid` → 400 `VALIDATION_FAILED`; không có route → 404 `NOT_FOUND`; sai method → 405 `METHOD_NOT_ALLOWED`; sai `Content-Type` → 415 `UNSUPPORTED_MEDIA_TYPE`; lỗi không lường trước → 500 `INTERNAL_ERROR`.
+
 Danh mục mã lỗi nghiệp vụ (ổn định, frontend dựa vào đây để hiển thị):
 `VALIDATION_FAILED`, `PRODUCT_NOT_FOUND`, `PRODUCT_SLUG_TAKEN`, `INVALID_PRICE`, `DUPLICATE_COLORWAY`, `DUPLICATE_SIZE`, `PRODUCT_NOT_PUBLISHABLE`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK`, `CART_LINE_LIMIT_EXCEEDED`, `CART_ITEM_NOT_FOUND`, `RESERVATION_NOT_ACTIVE`, `PROMO_CODE_INVALID`, `PROMO_CODE_EXPIRED`, `PROMO_CODE_EXHAUSTED`, `ORDER_INVALID_TRANSITION`, `ORDER_TOTAL_MISMATCH`, `RETURN_WINDOW_EXPIRED`, `IDEMPOTENCY_KEY_REUSED`, `EMAIL_ALREADY_REGISTERED`, `INVALID_CREDENTIALS`, `ACCOUNT_LOCKED`, `RATE_LIMITED`, `DROP_NOT_STARTED`, `DROP_LIMIT_REACHED`.
 
