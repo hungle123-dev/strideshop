@@ -1,0 +1,188 @@
+# Kế hoạch M3 — Checkout & Order
+
+| | |
+|---|---|
+| **Mục tiêu M3** | Guest mua được hàng end-to-end: từ giỏ → checkout 4 bước → giữ hàng 15 phút → trả COD hoặc thẻ (Stripe test mode) → đơn `CONFIRMED_COD`/`PAID`, tồn kho trừ thật. Không oversell khi nhiều người tranh một SKU, gửi lại request không tạo đơn trùng, hết giờ thì nhả hàng |
+| **Lịch** | 3 sprint × 2 tuần (Sprint 10–12, ~25 giờ/sprint), đúng roadmap ([13 §2](../13-roadmap-backlog.md)) |
+| **Velocity dùng để lập kế hoạch** | 13–15 SP/sprint (M1: 15/13/14; M2: 13/15/14 + WEB-09) |
+| **Phiên bản** | backend `0.4.0-SNAPSHOT`, frontend `0.4.0` → tag `v0.4.0` khi xong M3 |
+| **Trạng thái** | 🚧 Đang làm — §2 đã chốt (2026-12-11) |
+
+## 1. Tiêu chí hoàn thành M3 (Exit criteria)
+
+- [ ] Chạy local: giỏ → `/checkout` → nhập email + địa chỉ → chọn giao hàng → chọn COD → trang xác nhận có mã `SS-YYYY-NNNNNN`; mini-cart về 0; tồn kho SKU giảm đúng số lượng.
+- [ ] Cùng luồng với thẻ test Stripe (`4242…`): đơn `PENDING_PAYMENT` → webhook → `PAID`, reservation được commit (`on_hand` và `reserved` cùng giảm).
+- [ ] **Concurrency**: IT N luồng cùng đặt SKU chỉ còn K đơn vị → đúng K đơn vị được giữ, phần còn lại nhận 409 `INSUFFICIENT_STOCK` kèm danh sách SKU thiếu; bất biến `on_hand − reserved ≥ 0` luôn đúng (NFR-CONS-01, FR-CHK-02/03).
+- [ ] **Idempotency**: gửi lại cùng `Idempotency-Key` + cùng body → cùng đơn, không reserve lần hai; khác body → 422; đang xử lý → 409 (FR-CHK-05).
+- [ ] **Webhook**: chữ ký sai → 400; cùng sự kiện gửi hai lần → trạng thái đổi một lần (FR-CHK-07/08).
+- [ ] **Hết hạn**: đơn thẻ không thanh toán sau 15 phút → `EXPIRED`, hàng được nhả; chạy hai instance job không nhả hai lần (FR-CHK-04).
+- [ ] Tổng tiền chỉ tính ở server; request đặt hàng không có giá (FR-CHK-09); phí ship theo ngưỡng (FR-CHK-10).
+- [ ] Không secret nào trong repo; CI không cần tài khoản Stripe.
+- [ ] Ma trận truy vết [02 §8](../02-srs.md#8-ma-trận-truy-vết-mẫu): FR-CHK-01..10, FR-ORD-01..03, FR-CART-05 mức *Đầy đủ* (FR-CHK-07 phần email ghi rõ mức đạt, xem D-8).
+- [ ] CI xanh (verify, mutation, frontend); JaCoCo ≥ 80%, PIT domain ≥ 80%.
+- [ ] Tag `v0.4.0`, CHANGELOG, retro M3.
+
+## 2. Quyết định cần chốt đầu M3
+
+| # | Câu hỏi | Đề xuất | Ghi ở |
+|---|---|---|---|
+| D-1 ✅ | Lưu reservation ở đâu? `V2__inventory.sql` mới có `stock_item` + `inventory_movement`, chưa có bảng reservation nên job hết hạn và webhook không biết nhả/commit dòng nào | Thêm `inventory.reservation` (`id`, `order_id` UNIQUE, `status`, `expires_at`) + `inventory.reservation_line` (`sku_id`, `quantity`), index `(status, expires_at)` cho job. Aggregate `Reservation` (DOM-07) có sẵn, chỉ viết adapter (trả TD-06 cho inventory) | 05, ORD-01 |
+| D-2 ✅ | Sinh mã đơn `SS-YYYY-NNNNNN` thế nào? | Một PostgreSQL `SEQUENCE ordering.order_number_seq`, năm lấy từ `Clock` (UTC). Số không reset theo năm (đơn giản, vẫn duy nhất); `OrderNumber` (DOM-06) giữ định dạng | 05, ORD-01 |
+| D-3 ✅ | Lưu `Idempotency-Key` ở đâu, phạm vi nào? | Bảng `common.idempotency_key` (`key`, `endpoint`, `request_hash`, `status` IN_PROGRESS/DONE, `response_status`, `response_body jsonb`, `created_at`), khóa chính `(key, endpoint)`. Filter ở `common/infrastructure/web`, chỉ bật cho endpoint có đánh dấu (annotation). Chưa dùng Redis (M5). Xóa key > 24 h chung job với ORD-07 | 05, 06, ORD-04 |
+| D-4 ✅ | Stripe: SDK hay gọi HTTP tay? Key ở đâu? CI không có tài khoản thì sao? | **`stripe-java`** sau port `PaymentGatewayPort` (ordering, driven). Key qua env `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` (không commit, `.env.example` để trống). Không có key → adapter giả (`FakePaymentGateway`, profile `local`/test) trả `clientSecret` giả; IT webhook tự ký payload bằng secret test. Webhook local qua `stripe listen --forward-to localhost:8081/api/v1/webhooks/stripe`. **Chủ dự án tự tạo tài khoản Stripe test** và lấy key | 06, 11, ORD-05 |
+| D-5 ✅ | Phí ship và phương thức giao hàng | Cấu hình `strideshop.pricing.shipping.free-threshold` = 2.000.000 ₫, `flat-fee` = 30.000 ₫ (đổi được, không viết cứng). M3 chỉ có `STANDARD`; `EXPRESS` để sau. "Member miễn phí ship" (FR-CHK-10) chờ M4 có đăng nhập | 02, ORD-02 |
+| D-6 ✅ | Giỏ xử lý ra sao khi đặt hàng? | Giỏ **giữ nguyên** tới khi đơn `CONFIRMED_COD` hoặc `PAID`; lúc đó `cart` (infrastructure) nghe `OrderPlacedEvent`/`OrderPaidEvent` của `ordering` và xóa giỏ. Thanh toán thất bại/hết hạn → khách vẫn còn giỏ để thử lại | 03, ORD-03 |
+| D-7 ✅ | Thanh toán tới muộn (TD-07): webhook `succeeded` khi đơn đã `EXPIRED` | Hai lớp: (1) job ORD-07 **hủy PaymentIntent trước** rồi mới `expire`; Stripe báo đã `succeeded` thì không expire mà xử lý như thanh toán thành công. (2) Webhook gặp đơn `EXPIRED`/`CANCELLED` → gọi refund qua `PaymentGatewayPort`, ghi `payment.refund_status`, log cảnh báo; không đổi trạng thái đơn. Không re-reserve (hàng có thể đã bán) | ADR mới, ORD-06 |
+| D-8 ✅ | Email xác nhận (FR-CHK-07) khi M6 mới có gửi mail bất đồng bộ (FR-ORD-08) | M3 có port `OrderNotificationPort` + adapter **ghi log** (nội dung mail ra log, test kiểm tra được gọi). SMTP thật + Mailpit ở M6. Ma trận ghi FR-CHK-07 "email: Một phần" | 02 §8, ORD-06 |
+| D-9 ✅ | Mã giảm giá (TD-05): plan M2 dời `/cart/promo-code` sang M6 | M3 **không** nhận mã giảm giá; `PriceCalculator` chạy chuỗi rule như cũ, `PromoCodeRule` không có mã thì bỏ qua. TD-05 dời sang M6 cùng API mã giảm giá | 13 TD-05 |
+| D-10 ✅ | Trang xác nhận đọc đơn của guest thế nào khi `GET /orders/{orderNumber}` chỉ cho member? | `POST /checkout/orders` đặt cookie HttpOnly `order_access` (token ngẫu nhiên, băm lưu ở đơn, 1 giờ). Thêm `GET /checkout/orders/{orderNumber}` đọc được khi cookie khớp. Tra cứu đơn guest bằng mã + email là FR-ORD-05 (M4) | 06, ORD-05 |
+| D-11 ✅ | Checkout frontend: mỗi bước một route hay một trang? | Một route `/checkout` (CSR, `noindex`), 4 bước là state cục bộ (React Hook Form + Zod), bước hiện tại ở `?step=` để back/forward đúng. Xác nhận ở `/checkout/confirmation/[orderNumber]`. Feature mới `features/ordering` trùng module backend ([ADR-0009](../adr/0009-frontend-structure.md)). Địa chỉ nhập tự do (tỉnh/quận/phường là text), chưa có API hành chính | 07, WEB-10 |
+| D-12 ✅ | Đơn COD trừ kho lúc nào? ADR-0005 chỉ nói commit khi webhook thẻ thành công | **Commit ngay khi đặt** (đơn `CONFIRMED_COD` là đã bán, không có hạn 15 phút); hủy đơn COD ở M4 thì cộng lại kho (FR-ORD-06). Bổ sung vào ADR-0005 | ADR-0005, ORD-03 |
+
+## 3. Tổng quan
+
+| Sprint | Mục tiêu | Story | SP |
+|---|---|---|---|
+| 10 | Đặt được đơn COD qua API, không oversell | ORD-01, ORD-02, ORD-03, TD-08 | 14 |
+| 11 | Đặt đơn an toàn khi gửi lại; thẻ Stripe; UI checkout | ORD-04, ORD-05, WEB-10 | 15 |
+| 12 | Webhook, hết hạn, trang xác nhận; phát hành `v0.4.0` | ORD-06, ORD-07, WEB-11, REL-04 (+ CART-03 nếu kịp) | 12 (+3) |
+
+Tổng 41 SP lõi + 3 SP co giãn. So với backlog ban đầu ([13 EPIC-3](../13-roadmap-backlog.md#epic-3-checkout-m3), 39 SP):
+
+| Thay đổi | Lý do |
+|---|---|
+| **ORD-03** = reserve + **tạo đơn COD** + test concurrency | Reserve cần `orderId`, tách khỏi tạo đơn thì không test đầu-cuối được; COD không cần Stripe nên làm trước |
+| **ORD-05** chỉ còn phần thẻ: PaymentIntent + trả `clientSecret` | Phần tạo đơn đã ở ORD-03 |
+| UI checkout đổi mã **WEB-06 → WEB-10 (5) + WEB-11 (3)** | WEB-06 đã dùng cho Home ở M2; tách Stripe Elements + xác nhận ra sau để Sprint 11 không quá tải |
+| Thêm **TD-08** (1) | Retro M2 §8.4: xung đột phiên bản → 409, cần cho cả giỏ và đơn |
+| Thêm **CART-03** FR-CART-05 (3, co giãn) | DISC-01 xếp vào M3; không chặn mua hàng vì checkout đã chặn khi thiếu hàng |
+| Thêm **REL-04** (1) | Như REL-01..03 |
+| TD-07 gộp vào **ORD-06** | D-7; backlog ghi phải xử lý trước khi nhận webhook |
+| TD-05 dời sang M6 | D-9 |
+
+Thứ tự phụ thuộc:
+
+```
+ORD-01 ─┬─► ORD-02 ─┐
+        └───────────┴─► ORD-03 ─┬─► ORD-04 ─► ORD-05 ─► ORD-06 ─► ORD-07
+TD-08 (độc lập)                 └─► WEB-10 (COD) ─────► WEB-11 (thẻ + xác nhận) ─► REL-04
+CART-03 (co giãn, cần ORD-02 để tính lại giá)
+```
+
+---
+
+## 4. Sprint 10 — "Đặt được đơn"
+
+**Sprint goal**: `POST /checkout/orders` với COD tạo đơn `CONFIRMED_COD`, giữ hàng all-or-nothing, test tranh chấp trên PostgreSQL thật.
+
+### ORD-01 — Migration `ordering` + reservation (2 SP)
+
+- Chốt D-1, D-2. `V5__ordering.sql`: `ordering.orders` (snapshot địa chỉ, email, `payment_method`, tiền `bigint` + `currency`, `version`), `order_line` (snapshot tên, màu, size, giá — FR-ORD-02), `order_status_history`, `order_number_seq`. `V6__inventory_reservation.sql` theo D-1.
+- Cập nhật [05](../05-database-design.md); thêm `ordering` vào schema Flyway, Hibernate `validate` qua.
+- Acceptance: `SchemaIT` (hoặc IT hiện có) khởi động với migration mới; ràng buộc CHECK cho trạng thái và tiền không âm.
+
+### ORD-02 — `POST /checkout/quote` (3 SP)
+
+- Use case `QuoteCheckoutUseCase`: đọc giỏ theo cookie → giá hiện tại từ `catalog` (`SkuSummaryQueryUseCase`) → `PriceCalculator` (DOM-05) với `ShippingPolicy` từ cấu hình (D-5).
+- Response: dòng (giá đơn vị, thành tiền), `subtotal`, `discount`, `shipping`, `total`; giỏ rỗng → 409 `CART_EMPTY`.
+- Acceptance: bảng test ngưỡng free ship (dưới/bằng/trên); `@WebMvcTest` cho controller; IT đọc giỏ thật.
+
+### ORD-03 — Reserve all-or-nothing + tạo đơn COD (8 SP)
+
+- `PlaceOrderUseCase` (ordering/application) điều phối trong **một transaction**: quote lại ở server → `ReserveStockUseCase` (inventory, đã có từ INV-01) → `Order.place` (DOM-04, COD tự sang `CONFIRMED_COD`) → lưu đơn + reservation. COD **commit reservation ngay** (D-12).
+- Thiếu hàng → 409 `INSUFFICIENT_STOCK`, body liệt kê mọi SKU thiếu (`StockShortageException`), không giữ SKU nào (FR-CHK-03).
+- Adapter: `OrderPersistenceAdapter` (JPA, tự map, trả TD-06 cho `Order`), `ReservationPersistenceAdapter`.
+- `cart` nghe sự kiện đơn để xóa giỏ (D-6).
+- Acceptance: `CheckoutConcurrencyIT` — 20 luồng cùng đặt SKU còn 5 → đúng 5 thành công, `reserved`/`on_hand` khớp; bất biến kiểm bằng SQL sau test. ArchUnit: `ordering` chỉ gọi `inventory.application`.
+- **Phần cốt lõi**: chủ dự án tự viết thứ tự điều phối trong `PlaceOrderService` ([13 §6](../13-roadmap-backlog.md#6-dùng-ai-coding-tools-có-kiểm-soát)); AI viết adapter, migration, test boilerplate và giải thích từng bước.
+
+### TD-08 — Optimistic lock → 409 (1 SP)
+
+- `GlobalExceptionHandler` đổi `ObjectOptimisticLockingFailureException` thành 409 `CONCURRENT_MODIFICATION` (problem+json). Áp cho cả `cart` và `orders`.
+- Acceptance: IT hai transaction cùng sửa một giỏ → một bên 409.
+
+**Demo cuối sprint**: Swagger UI — thêm giỏ → quote → đặt COD → xem tồn kho giảm; chạy IT tranh chấp.
+
+---
+
+## 5. Sprint 11 — "Đặt an toàn, trả bằng thẻ"
+
+**Sprint goal**: gửi lại request không tạo đơn trùng; chọn thẻ thì nhận `clientSecret`; khách đi được 3 bước đầu checkout trên web với COD.
+
+### ORD-04 — `Idempotency-Key` (5 SP)
+
+- Chốt D-3. Filter theo thuật toán [06 §4.3](../06-api-design.md#43-checkout--orders): khóa chỗ bằng `INSERT … ON CONFLICT DO NOTHING`, hash body (SHA-256), lưu response; thiếu header → 400 `IDEMPOTENCY_KEY_REQUIRED`; khác body → 422 `IDEMPOTENCY_KEY_REUSED`; đang xử lý → 409 `REQUEST_IN_PROGRESS`. Lỗi nghiệp vụ 4xx cũng được lưu (gửi lại nhận cùng lỗi); lỗi 5xx thì xóa khóa để retry được.
+- Acceptance: `IdempotencyFilterIT` đủ 5 nhánh; IT hai request song song cùng key → một đơn, một 409.
+- **Phần cốt lõi**: chủ dự án tự viết luồng trạng thái của khóa.
+
+### ORD-05 — Thanh toán thẻ: Stripe PaymentIntent (5 SP)
+
+- Chốt D-4, D-10. `PaymentGatewayPort.createPaymentIntent(orderId, amount)` → adapter `stripe-java` (metadata `orderNumber`, idempotency key Stripe = id đơn) và `FakePaymentGateway`.
+- `paymentMethod: CARD` → đơn `PENDING_PAYMENT`, response có `clientSecret`, `reservationExpiresAt`. Bảng `ordering.payment` (provider, `provider_ref`, trạng thái) trong `V7`.
+- Cookie `order_access` + `GET /checkout/orders/{orderNumber}` (D-10).
+- Acceptance: test adapter Stripe bằng WireMock (không gọi mạng ở CI); IT luồng CARD với adapter giả.
+
+### WEB-10 — Checkout bước 1–3 + COD (5 SP)
+
+- Chốt D-11. `features/ordering`: `api/ordering.client.ts`, form email + địa chỉ (React Hook Form + Zod, lỗi tiếng Việt từ `shared/i18n`), chọn giao hàng (giá từ `/checkout/quote`), chọn COD/thẻ; tóm tắt đơn bên phải.
+- Nút "Thanh toán" ở `/cart` (retro M2). Tạo `Idempotency-Key` (UUID) một lần mỗi lượt checkout, giữ trong `sessionStorage` để retry dùng lại.
+- COD → gọi đặt hàng → chuyển sang trang xác nhận (bản tối giản, hoàn thiện ở WEB-11). 409 `INSUFFICIENT_STOCK` → quay về giỏ, đánh dấu dòng thiếu.
+- Acceptance: component test validate form; test hook đặt hàng giữ cùng key khi retry; thử tay COD trên Edge.
+
+**Demo cuối sprint**: đặt đơn COD trên web; bấm "Đặt hàng" hai lần (hoặc giả mạng chập chờn) vẫn một đơn.
+
+---
+
+## 6. Sprint 12 — "Thanh toán xong vòng"
+
+**Sprint goal**: trả bằng thẻ test tới `PAID`, đơn không trả thì hết hạn và nhả hàng; phát hành `v0.4.0`.
+
+### ORD-06 — Webhook Stripe (5 SP, gồm TD-07)
+
+- `POST /webhooks/stripe`: xác thực `Stripe-Signature` (sai → 400, không đụng DB); dedupe bằng bảng `ordering.processed_webhook_event` (`event_id` PK, `INSERT … ON CONFLICT DO NOTHING`) trong cùng transaction với đổi trạng thái (FR-CHK-08).
+- `payment_intent.succeeded` → `Order.markPaid` → commit reservation (`inventory`) → `OrderNotificationPort` (log, D-8). `payment_intent.payment_failed` → ghi nhận, đơn vẫn `PENDING_PAYMENT` để khách thử lại tới khi hết hạn.
+- TD-07 theo D-7: đơn `EXPIRED`/`CANCELLED` mà tiền về → refund + cờ, không đổi trạng thái. Viết ADR-0010 "Thanh toán tới muộn".
+- Acceptance: IT tự ký payload: hợp lệ → `PAID` + `on_hand` giảm; gửi lại cùng event → không đổi gì; chữ ký sai → 400; tiền về sau `EXPIRED` → refund được gọi.
+- **Phần cốt lõi**: dedupe + thứ tự commit do chủ dự án tự viết.
+
+### ORD-07 — Job hết hạn reservation (3 SP)
+
+- `@Scheduled` mỗi phút + **ShedLock** (JDBC, bảng `common.shedlock`): lấy reservation `ACTIVE` quá hạn bằng `FOR UPDATE SKIP LOCKED` theo lô, hủy PaymentIntent (D-7) → `release` → `Order.expire`.
+- Cùng job dọn `idempotency_key` quá 24 h (D-3).
+- Acceptance: IT dùng `Clock` giả đẩy thời gian 16 phút → đơn `EXPIRED`, `reserved` về đúng; hai lần chạy song song không nhả hai lần.
+
+### WEB-11 — Stripe Elements + trang xác nhận (3 SP)
+
+- `@stripe/react-stripe-js` Payment Element với `clientSecret`; `return_url` → `/checkout/confirmation/[orderNumber]`; trang xác nhận đọc `GET /checkout/orders/{orderNumber}` (cookie D-10), hiện trạng thái (đang chờ webhook thì tự làm mới vài lần), dòng hàng, tổng, địa chỉ.
+- Không có publishable key → bước thẻ báo "chưa cấu hình", COD vẫn chạy.
+- Acceptance: thử tay thẻ `4242 4242 4242 4242` và thẻ bị từ chối `4000 0000 0000 0002` với `stripe listen`; ghi kết quả vào PR.
+
+### CART-03 — Cảnh báo ở giỏ: hết hàng, đổi giá (3 SP, co giãn)
+
+- FR-CART-05: `GET /cart` kèm `availability` từng dòng (`GetAvailabilityUseCase`), dòng thiếu hàng bị đánh dấu và nút "Thanh toán" khóa tới khi sửa. Toast `OUT_OF_STOCK` khi Add to Bag (retro M2).
+- Trễ thì dời sang đầu M4: checkout đã chặn thiếu hàng ở ORD-03 nên không ảnh hưởng tiêu chí M3.
+
+### REL-04 — Phát hành `v0.4.0` (1 SP)
+
+- Ma trận truy vết, CHANGELOG, đo `POST /checkout/orders` sơ bộ (p95 local, ghi `docs/perf/checkout.md` làm mốc cho NFR-PERF-02; k6 thật ở M5), tag + GitHub Release, retro M3 (§8), cập nhật README và [13](../13-roadmap-backlog.md).
+
+**Demo cuối sprint**: luồng đầy đủ ở exit criteria, gồm cả đơn để hết hạn.
+
+---
+
+## 7. Rủi ro và điều chỉnh phạm vi
+
+| Rủi ro | Xử lý |
+|---|---|
+| ORD-03 (8 SP) là phần khó nhất, có thể tràn Sprint 10 | Làm ngay đầu sprint; TD-08 là phần cắt được của Sprint 10. Trượt > 30% thì dời WEB-10 sang nửa đầu Sprint 12, WEB-11 làm gọn (chỉ trang xác nhận) |
+| Phụ thuộc Stripe (tài khoản, mạng, đổi API) | Mọi gọi Stripe sau `PaymentGatewayPort`; CI chỉ dùng adapter giả + WireMock + payload tự ký. Ghim phiên bản `stripe-java` và API version |
+| Lộ secret | Key chỉ ở env; `.env.example` để trống; bật GitHub secret scanning push protection nếu chưa |
+| Transaction dài giữ khóa `stock_item` khi gọi Stripe | Gọi Stripe **sau** khi transaction reserve + tạo đơn đã commit; lỗi tạo PaymentIntent → đơn vẫn `PENDING_PAYMENT`, khách thử lại bằng cùng `Idempotency-Key`, hết hạn thì job dọn |
+| Job hết hạn chạy trùng khi scale (M5 chạy 2 instance) | ShedLock + `SKIP LOCKED` ngay từ M3 |
+| Webhook tới trước khi đơn kịp commit | Không tìm thấy đơn → trả 500 để Stripe gửi lại (Stripe retry tới 3 ngày); không ghi `processed_webhook_event` trong trường hợp này |
+| AI viết hộ phần cốt lõi ([13 §6](../13-roadmap-backlog.md#6-dùng-ai-coding-tools-có-kiểm-soát)) | M2 để AI viết cả `filters.ts` và optimistic cart, lệch quy tắc. M3 **chủ dự án tự viết**: điều phối `PlaceOrderService`, luồng khóa idempotency, dedupe + commit ở webhook. AI viết migration, adapter, controller, UI form, test boilerplate và giải thích |
+| Lệch khuôn | Backend đối chiếu A1A-T-Pro như M1–M2; frontend theo [ADR-0009](../adr/0009-frontend-structure.md) |
+
+## 8. Retro M3
+
+*(Điền khi xong M3.)*
