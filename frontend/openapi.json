@@ -9,6 +9,175 @@
     "url" : "http://localhost"
   } ],
   "paths" : {
+    "/api/v1/cart" : {
+      "get" : {
+        "operationId" : "get",
+        "parameters" : [ {
+          "in" : "cookie",
+          "name" : "cart_id",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UIApiResponseCartResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Giỏ hiện tại; chưa có cookie hoặc cookie sai thì là giỏ rỗng",
+        "tags" : [ "Cart" ]
+      }
+    },
+    "/api/v1/cart/count" : {
+      "get" : {
+        "operationId" : "count",
+        "parameters" : [ {
+          "in" : "cookie",
+          "name" : "cart_id",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UIApiResponseCartCountResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Số đơn vị trong giỏ cho mini-cart",
+        "tags" : [ "Cart" ]
+      }
+    },
+    "/api/v1/cart/items" : {
+      "post" : {
+        "operationId" : "add",
+        "parameters" : [ {
+          "in" : "cookie",
+          "name" : "cart_id",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AddCartItemRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UIApiResponseCartResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Thêm SKU vào giỏ (cộng dồn); lần đầu tạo giỏ và đặt cookie cart_id",
+        "tags" : [ "Cart" ]
+      }
+    },
+    "/api/v1/cart/items/{skuId}" : {
+      "delete" : {
+        "operationId" : "remove",
+        "parameters" : [ {
+          "in" : "cookie",
+          "name" : "cart_id",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "skuId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UIApiResponseCartResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Xóa một dòng khỏi giỏ",
+        "tags" : [ "Cart" ]
+      },
+      "patch" : {
+        "operationId" : "change",
+        "parameters" : [ {
+          "in" : "cookie",
+          "name" : "cart_id",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "skuId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ChangeCartItemRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UIApiResponseCartResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Đặt lại số lượng một dòng (1–5)",
+        "tags" : [ "Cart" ]
+      }
+    },
     "/api/v1/categories/tree" : {
       "get" : {
         "operationId" : "tree",
@@ -185,6 +354,96 @@
   },
   "components" : {
     "schemas" : {
+      "AddCartItemRequest" : {
+        "type" : "object",
+        "properties" : {
+          "quantity" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 5,
+            "minimum" : 1
+          },
+          "skuId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "quantity", "skuId" ]
+      },
+      "CartCountResponse" : {
+        "type" : "object",
+        "properties" : {
+          "count" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "CartLineResponse" : {
+        "type" : "object",
+        "properties" : {
+          "available" : {
+            "type" : "boolean"
+          },
+          "colorName" : {
+            "type" : [ "string", "null" ]
+          },
+          "colorwayCode" : {
+            "type" : [ "string", "null" ]
+          },
+          "imageUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "lineTotal" : {
+            "type" : "null",
+            "$ref" : "#/components/schemas/MoneyView"
+          },
+          "listPrice" : {
+            "type" : "null",
+            "$ref" : "#/components/schemas/MoneyView"
+          },
+          "productName" : {
+            "type" : [ "string", "null" ]
+          },
+          "productSlug" : {
+            "type" : [ "string", "null" ]
+          },
+          "quantity" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "sizeLabel" : {
+            "type" : [ "string", "null" ]
+          },
+          "skuId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "unitPrice" : {
+            "type" : "null",
+            "$ref" : "#/components/schemas/MoneyView"
+          }
+        }
+      },
+      "CartResponse" : {
+        "type" : "object",
+        "properties" : {
+          "lines" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CartLineResponse"
+            }
+          },
+          "subtotal" : {
+            "type" : "null",
+            "$ref" : "#/components/schemas/MoneyView"
+          },
+          "totalQuantity" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
       "CategoryNodeResponse" : {
         "type" : "object",
         "properties" : {
@@ -208,6 +467,18 @@
             "type" : "string"
           }
         }
+      },
+      "ChangeCartItemRequest" : {
+        "type" : "object",
+        "properties" : {
+          "quantity" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 5,
+            "minimum" : 1
+          }
+        },
+        "required" : [ "quantity" ]
       },
       "ColorwayResponse" : {
         "type" : "object",
@@ -391,6 +662,22 @@
           "skuId" : {
             "type" : "string",
             "format" : "uuid"
+          }
+        }
+      },
+      "UIApiResponseCartCountResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/CartCountResponse"
+          }
+        }
+      },
+      "UIApiResponseCartResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/CartResponse"
           }
         }
       },

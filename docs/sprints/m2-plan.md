@@ -160,7 +160,7 @@ CART-01 là backend, không phụ thuộc frontend: làm song song được nế
 
 **Sprint goal**: guest thêm sản phẩm vào giỏ từ PDP, thấy số trên mini-cart, sửa và xóa trong trang Cart; phát hành `v0.3.0`.
 
-### CART-01 — Cart API cho guest (8 SP)
+### CART-01 — Cart API cho guest (8 SP) ✅
 
 - Chốt D-5, D-6, D-7; sửa [06 §4.2](../06-api-design.md#42-cart) (`skuId`), [05](../05-database-design.md) (schema `cart`).
 - `V4__cart.sql`; module `cart` theo khuôn A1A ([14](../14-backend-structure-conventions.md), [15](../15-backend-code-templates.md)): JPA entity, `CartPersistenceAdapter` (trả TD-06 cho `Cart`), use case thêm/sửa/xóa/xem/đếm.
@@ -169,6 +169,7 @@ CART-01 là backend, không phụ thuộc frontend: làm song song được nế
 - `catalog` mở `SkuSummaryQueryUseCase` (tên, ảnh, giá hiện tại, size, mã colorway theo `skuId`); SKU không tồn tại hoặc sản phẩm chưa publish → 404 `SKU_NOT_FOUND`.
 - Không giữ hàng khi ở giỏ (BD-01); vượt 5 đơn vị → 409 `CART_LINE_LIMIT_EXCEEDED`; xóa dòng không có → 404 `CART_ITEM_NOT_FOUND`.
 - Acceptance: IT luồng cookie (lần đầu nhận cookie, lần sau dùng lại); bảng test giới hạn 1–5; ArchUnit: `cart` không import `catalog.domain`.
+- *Làm*: theo kết quả DISC-01 — `CartLineLimitExceededException` thành 409, xóa dòng không có → 404, số lượng ngoài 1–5 chặn bằng Bean Validation (400). `catalog` mở `SkuSummaryQueryUseCase` (adapter JDBC một câu SQL). `cart_line` là `@ElementCollection` + `@OrderColumn`, UNIQUE theo SKU để deferred (xem [05](../05-database-design.md#schema-cart-cart-01-v4__cartsql)). Body không trả id giỏ (chỉ nằm trong cookie HttpOnly). Lỗi optimistic lock khi hai tab cùng sửa giỏ vẫn ra 500 → TD-08.
 
 ### CART-02 — Add to Bag + mini-cart + trang Cart (5 SP)
 

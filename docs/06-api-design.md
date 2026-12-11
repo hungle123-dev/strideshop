@@ -185,6 +185,13 @@ Danh mục mã lỗi nghiệp vụ (ổn định, frontend dựa vào đây đ�
 | DELETE | `/cart/promo-code` | Bỏ mã |
 | GET | `/cart/count` | Số lượng cho mini-cart (nhẹ, cache được ở client) |
 
+Đã làm ở CART-01 (guest, M2):
+
+- Giỏ định danh bằng cookie `cart_id` (HttpOnly, `SameSite=Lax`, `Path=/`, 30 ngày, đặt lại ở mỗi lần thêm; `Secure` bật bằng `strideshop.cart.cookie-secure`). Lần thêm đầu tạo giỏ; chưa có cookie, cookie sai hoặc giỏ đã mất → giỏ rỗng (BD-07). Mọi response `Cache-Control: no-store`.
+- `GET /cart`, `POST /cart/items`, `PATCH`, `DELETE` trả `{ "data": { "lines": [...], "totalQuantity": 3, "subtotal": { "amount": 8400000, "currency": "VND" } } }`; mỗi dòng: `skuId`, `quantity`, `available`, `productSlug`, `productName`, `colorwayCode`, `colorName`, `sizeLabel`, `imageUrl`, `unitPrice` (giá hiệu lực hiện tại), `listPrice`, `lineTotal`. Sản phẩm bị gỡ: `available: false`, các trường thông tin `null`, không tính vào `subtotal`. Không trả id giỏ trong body.
+- `GET /cart/count` → `{ "data": { "count": 3 } }` (tổng đơn vị).
+- Lỗi: 400 `VALIDATION_FAILED` (thiếu `skuId`, `quantity` ngoài 1–5), 404 `SKU_NOT_FOUND` (SKU không có/chưa publish), 404 `CART_ITEM_NOT_FOUND`, 409 `CART_LINE_LIMIT_EXCEEDED` (cộng dồn vượt 5, BD-06).
+
 ### 4.3. Checkout & Orders
 
 | Method | Path | Mô tả | Auth |
