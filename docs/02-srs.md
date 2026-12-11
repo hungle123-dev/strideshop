@@ -270,17 +270,17 @@ Cập nhật khi làm. Có thể tự động hóa bằng cách gắn tag `@Tag(
 
 | Yêu cầu | Story | Mức | Test | Code |
 |---|---|---|---|---|
-| FR-CAT-02, FR-CAT-03, FR-CAT-04 | DOM-02, CAT-01 | Domain (+ schema DB) | `ProductTest`, `ColorwayTest`, `CatalogValuesTest`, `CatalogSchemaIT` | `catalog/domain/Product.java`, `Colorway.java`, `Sku.java`, `Slug.java`; `db/migration/V1__catalog.sql` |
-| FR-CAT-07 (badge, "New" 30 ngày) | DOM-02 | Domain | `ProductTest` | `catalog/domain/Product.java` (`badgesOf`, `isNew`) |
-| FR-CAT-08 (% giảm giá) | DOM-01, DOM-02 | Domain | `MoneyTest`, `ColorwayTest` | `shared/domain/Money.java` (`discountPercentFrom`), `Colorway.java` |
-| FR-CAT-06 (mức tồn kho) | DOM-03 | Domain | `StockItemTest` | `inventory/domain/StockItem.java` (`level`) |
-| NFR-CONS-01 (0 oversell, bất biến trong bộ nhớ) | DOM-03, DOM-07 | Domain | `StockItemTest`, `StockReserverTest` | `inventory/domain/StockItem.java`, `StockReserver.java` |
-| FR-ORD-01 | DOM-06 | Domain | `OrderNumberTest` | `ordering/domain/OrderNumber.java` |
-| FR-CHK-01 (địa chỉ, email) | DOM-06 | Domain | `ShippingAddressTest`, `EmailTest` | `ordering/domain/ShippingAddress.java`, `shared/domain/Email.java` |
-| FR-ORD-02, FR-ORD-03, FR-ORD-06, FR-ORD-07, FR-CHK-06, FR-CHK-07 | DOM-04 | Domain | `OrderTest` | `ordering/domain/Order.java`, `OrderStatus.java`, `OrderLine.java` |
-| FR-CHK-09, FR-CHK-10, FR-PROMO-01, FR-PROMO-02, FR-CAT-10 | DOM-05 | Domain | `PriceCalculatorTest`, `PromoCodeTest`, `M0CheckoutScenarioTest` | `pricing/domain/PriceCalculator.java`, `PromoCode.java`, `*Rule.java`; `ordering/domain/OrderCharges.java` |
-| FR-CHK-02, FR-CHK-03, FR-CHK-04 | DOM-07 | Domain | `StockReserverTest`, `ReservationTest` | `inventory/domain/StockReserver.java`, `Reservation.java` |
-| FR-CART-01, FR-CART-02, FR-CART-04 | DOM-08 | Domain | `CartTest` | `cart/domain/Cart.java`, `CartLine.java` |
+| FR-CAT-02, FR-CAT-03, FR-CAT-04 | DOM-02, CAT-01 | Domain (+ schema DB) | `ProductTest`, `ColorwayTest`, `StringUtilsTest`, `CatalogSchemaIT` | `catalog/domain/model/Product.java`, `Colorway.java`, `Sku.java`, `common/domain/util/StringUtils.java`; `db/migration/V1__catalog.sql` |
+| FR-CAT-07 (badge, "New" 30 ngày) | DOM-02 | Domain | `ProductTest` | `catalog/domain/model/Product.java` (`badgesOf`, `isNew`) |
+| FR-CAT-08 (% giảm giá) | DOM-01, DOM-02 | Domain | `MoneyTest`, `ColorwayTest` | `common/domain/model/Money.java` (`discountPercentFrom`), `catalog/domain/model/Colorway.java` |
+| FR-CAT-06 (mức tồn kho) | DOM-03 | Domain | `StockItemTest` | `inventory/domain/model/StockItem.java` (`level`) |
+| NFR-CONS-01 (0 oversell, bất biến trong bộ nhớ) | DOM-03, DOM-07 | Domain | `StockItemTest`, `StockReserverTest` | `inventory/domain/model/StockItem.java`, `service/StockReserver.java` |
+| FR-ORD-01 | DOM-06 | Domain | `OrderNumberTest` | `ordering/domain/model/OrderNumber.java` |
+| FR-CHK-01 (địa chỉ, email) | DOM-06 | Domain | `ShippingAddressTest`, `EmailTest` | `ordering/domain/model/ShippingAddress.java`, `common/domain/model/Email.java` |
+| FR-ORD-02, FR-ORD-03, FR-ORD-06, FR-ORD-07, FR-CHK-06, FR-CHK-07 | DOM-04 | Domain | `OrderTest` | `ordering/domain/model/Order.java`, `OrderStatus.java`, `OrderLine.java` |
+| FR-CHK-09, FR-CHK-10, FR-PROMO-01, FR-PROMO-02, FR-CAT-10 | DOM-05 | Domain | `PriceCalculatorTest`, `PromoCodeTest`, `M0CheckoutScenarioTest` | `pricing/domain/service/PriceCalculator.java`, `*Rule.java`, `model/PromoCode.java`; `ordering/domain/OrderCharges.java` |
+| FR-CHK-02, FR-CHK-03, FR-CHK-04 | DOM-07 | Domain | `StockReserverTest`, `ReservationTest` | `inventory/domain/service/StockReserver.java`, `model/Reservation.java` |
+| FR-CART-01, FR-CART-02, FR-CART-04 | DOM-08 | Domain | `CartTest` | `cart/domain/model/Cart.java`, `CartLine.java` |
 | NFR-MAINT-01 | INF-03, QA-01 | Đầy đủ (cho domain) | `ArchitectureTest`, JaCoCo gate 80%, PIT gate 80% | `backend/pom.xml`, `.github/workflows/backend.yml` |
 
 ### 8.2. Dự kiến (ví dụ cho các mốc sau)
@@ -288,4 +288,4 @@ Cập nhật khi làm. Có thể tự động hóa bằng cách gắn tag `@Tag(
 | Yêu cầu | Story | Mức | Test | Code |
 |---|---|---|---|---|
 | FR-CHK-02 | ORD-03 Reserve tồn kho | Đầy đủ (M3) | `InventoryReservationTest`, `CheckoutConcurrencyIT` | `inventory/application/ReserveStockService.java` |
-| FR-CHK-05 | ORD-04 Idempotent đặt hàng | Đầy đủ (M3) | `IdempotencyFilterIT` | `shared/web/IdempotencyFilter.java` |
+| FR-CHK-05 | ORD-04 Idempotent đặt hàng | Đầy đủ (M3) | `IdempotencyFilterIT` | `common/web/IdempotencyFilter.java` |

@@ -68,8 +68,8 @@ flowchart TB
 classDiagram
   class Product {
     <<Aggregate Root>>
-    ProductId id
-    Slug slug
+    UUID id
+    String slug
     String name
     ProductLine line
     UUID categoryId
@@ -87,7 +87,7 @@ classDiagram
   }
   class Colorway {
     <<Entity>>
-    ArticleCode code
+    String code
     String colorName
     Set~String~ colorFamilies
     Money listPrice
@@ -101,7 +101,7 @@ classDiagram
   }
   class Sku {
     <<Entity>>
-    SkuId id
+    UUID id
     String code
     Size size
   }
@@ -128,7 +128,7 @@ classDiagram
 classDiagram
   class StockItem {
     <<Aggregate Root>>
-    SkuId skuId
+    UUID skuId
     int onHand
     int reserved
     +available() int
@@ -141,7 +141,7 @@ classDiagram
   }
   class Reservation {
     <<Aggregate Root>>
-    ReservationId id
+    UUID id
     UUID orderId
     List~ReservationLine~ lines
     Instant createdAt
@@ -157,7 +157,7 @@ classDiagram
   }
 ```
 
-- `Reservation.orderId` là `UUID` chứ không phải `OrderId`: inventory không được phụ thuộc kiểu của module ordering.
+- Mọi id là `UUID` (không bọc thành `OrderId`, `SkuId`… — [ADR-0007](adr/0007-a1a-code-style.md)); inventory chỉ giữ `orderId` của ordering, không phụ thuộc kiểu của module đó.
 - `StockReserver` là domain service vì một thao tác đổi nhiều aggregate cùng lúc (nhiều `StockItem` + `Reservation`): kiểm tra hết rồi mới đổi (all-or-nothing), xử lý SKU theo thứ tự UUID của PostgreSQL để khóa DB không deadlock (M3).
 - `version` (optimistic locking) và lý do điều chỉnh (`adjust`) thuộc tầng persistence / sổ `inventory_movement`, thêm ở M1.
 
@@ -182,7 +182,7 @@ classDiagram
 classDiagram
   class Order {
     <<Aggregate Root>>
-    OrderId id
+    UUID id
     OrderNumber number
     UUID customerId
     Email email
@@ -193,7 +193,7 @@ classDiagram
     PaymentMethod paymentMethod
     List~StatusChange~ history
     boolean refundRequired
-    +place(NewOrder, now)$ Order
+    +place(number, customerId, email, address, lines, charges, method, now)$ Order
     +markPaid(paymentRef, now)
     +expire(now)
     +cancel(reason, now)
@@ -202,11 +202,11 @@ classDiagram
     +deliver(now)
     +requestReturn(reason, now)
     +markReturned(now)
-    +pullEvents() List~OrderEvent~
+    +pullDomainEvents() List~DomainEvent~
   }
   class OrderLine {
     <<Value Object>>
-    SkuId skuId
+    UUID skuId
     String productName
     String colorName
     String sizeLabel
@@ -237,7 +237,8 @@ classDiagram
 |---|---|
 | `Money` | Lưu `long amountMinor` (xu/cent/đồng), không dùng `double`. Cộng trừ chỉ khi cùng `Currency`. |
 | `Email` | Chuẩn hóa lowercase, kiểm tra định dạng |
-| `Slug` | `[a-z0-9-]+`, sinh từ tên |
+| Slug (`String`) | `[a-z0-9-]+`, sinh từ tên bằng `StringUtils.toSlug` (bỏ dấu tiếng Việt) |
+| Mã colorway (`String`) | `[A-Z0-9]{4,12}`, kiểm tra khi `Product.addColorway` |
 | `Size` | Nhãn hiển thị (`"40 2/3"`, `"M"`) + `sortOrder` số để sắp đúng thứ tự (39 < 40 < 40⅔). Hệ size (EU/US/UK) chưa mô hình hóa |
 | `ShippingAddress` | Tên người nhận, SĐT (chuẩn hóa số VN), dòng địa chỉ, phường/quận/tỉnh; snapshot trong đơn |
 
@@ -245,16 +246,16 @@ classDiagram
 
 | Event | Phát bởi | Ai nghe | Tác dụng |
 |---|---|---|---|
-| `ProductPublished`, `ProductUpdated` | Catalog | Search | Cập nhật index |
-| `StockChanged` | Inventory | Search, Catalog cache | Cập nhật "sold out", "low stock" |
-| `OrderPlaced` (có `paymentMethod`) | Ordering | Notification; Inventory nếu COD | Email "đã nhận đơn"; đơn **COD** trừ kho thật (commit reservation) ngay |
-| `OrderPaid` | Ordering | Inventory (commit), Notification, Loyalty | Trừ kho (đơn thẻ), mail, chuẩn bị điểm |
-| `OrderCancelled` (có `previousStatus`, `refundRequired`) | Ordering | Inventory, Payment | `previousStatus = PENDING_PAYMENT` → release; `PAID`/`CONFIRMED_COD` → restock; `refundRequired` → hoàn tiền |
-| `OrderDelivered` | Ordering | Loyalty, Review | Cộng điểm, mở quyền review |
-| `OrderReturned` | Ordering | Inventory (restock), Payment (refund) | Nhận lại hàng trả |
-| `ReservationExpired` | Inventory (job) | Ordering | Đơn → `EXPIRED` |
+| `ProductPublishedEvent`, `ProductUpdatedEvent` | Catalog | Search | Cập nhật index |
+| `StockChangedEvent` | Inventory | Search, Catalog cache | Cập nhật "sold out", "low stock" |
+| `OrderPlacedEvent` (có `paymentMethod`) | Ordering | Notification; Inventory nếu COD | Email "đã nhận đơn"; đơn **COD** trừ kho thật (commit reservation) ngay |
+| `OrderPaidEvent` | Ordering | Inventory (commit), Notification, Loyalty | Trừ kho (đơn thẻ), mail, chuẩn bị điểm |
+| `OrderCancelledEvent` (có `previousStatus`, `refundRequired`) | Ordering | Inventory, Payment | `previousStatus = PENDING_PAYMENT` → release; `PAID`/`CONFIRMED_COD` → restock; `refundRequired` → hoàn tiền |
+| `OrderDeliveredEvent` | Ordering | Loyalty, Review | Cộng điểm, mở quyền review |
+| `OrderReturnedEvent` | Ordering | Inventory (restock), Payment (refund) | Nhận lại hàng trả |
+| `ReservationExpiredEvent` | Inventory (job) | Ordering | Đơn → `EXPIRED` |
 
-Event đặt tên ở **thì quá khứ**, mang ID + dữ liệu tối thiểu và `occurredAt`; `eventId` (UUID) để consumer xử lý idempotent được gán khi ghi vào outbox (M6). Ở M0 event là `sealed interface OrderEvent` trong `ordering.domain`; khi module khác cần nghe (M3/M6), application layer chuyển chúng thành event public trong `ordering.api.event` (xem [14 §2](14-backend-structure-conventions.md#2-cấu-trúc-một-module-ví-dụ-ordering)). Ở mốc M6 dùng **Transactional Outbox** để đảm bảo event không mất ([G9.05](file:///D:/LearningSE/Lessons/gd9-system-design/05-pattern-phan-tan.md)).
+Event đặt tên ở **thì quá khứ**, mang ID + dữ liệu tối thiểu và `occurredAt`; `eventId` (UUID) để consumer xử lý idempotent được gán khi ghi vào outbox (M6). Event là record `…Event` implements `DomainEvent` trong `ordering/domain/event`; aggregate gom bằng `registerEvent`, service lấy ra bằng `pullDomainEvents()` sau khi lưu rồi publish (xem [14 §5.2](14-backend-structure-conventions.md#52-domain)). Ở mốc M6 dùng **Transactional Outbox** để đảm bảo event không mất ([G9.05](file:///D:/LearningSE/Lessons/gd9-system-design/05-pattern-phan-tan.md)).
 
 ## 4. State machine đơn hàng
 

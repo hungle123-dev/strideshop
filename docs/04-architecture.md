@@ -89,13 +89,11 @@ flowchart LR
 backend/
 └── src/main/java/com/strideshop/
     ├── StrideShopApplication.java
-    ├── shared/                      ← kernel dùng chung: Money, Email, error, web, security, outbox
+    ├── common/                      ← dùng chung: Money, Email, AggregateRoot, DomainException, Clock
     ├── catalog/
-    │   ├── api/                     ← interface + DTO public cho module khác (CatalogQueryApi)
-    │   ├── domain/                  ← Product, Colorway, Sku, rules — KHÔNG phụ thuộc Spring
-    │   ├── application/             ← use case: CreateProductService, GetProductDetailQuery
-    │   ├── infrastructure/          ← JPA entity/repository, S3 adapter
-    │   └── web/                     ← @RestController, request/response DTO
+    │   ├── domain/                  ← model/ (Product, Colorway, Sku), exception/, event/ — KHÔNG phụ thuộc Spring
+    │   ├── application/             ← dto/, port/driving (…UseCase), port/driven (…RepositoryPort), service/
+    │   └── infrastructure/          ← persistence/ (JPA entity, repository), adapter/, restapi/ (controller)
     ├── inventory/   (cùng cấu trúc)
     ├── pricing/
     ├── cart/
@@ -106,28 +104,28 @@ backend/
     ├── wishlist/
     ├── search/                      ← M1: dùng SQL; M6: adapter OpenSearch
     ├── notification/
-    └── admin/                       ← BFF cho trang admin (gọi các module qua api/)
+    └── admin/                       ← BFF cho trang admin (gọi các module qua application/)
 ```
 
 ### 4.2. Hexagonal trong mỗi module
 
 ```
             ┌──────────────── module "ordering" ────────────────┐
-  HTTP ───► │ web (Controller)                                   │
+  HTTP ───► │ infrastructure/restapi (Controller)                │
             │     │                                              │
             │     ▼                                              │
-            │ application (PlaceOrderService)  ──► port: InventoryPort ──► inventory.api (adapter)
+            │ application (PlaceOrderService)  ──► port: InventoryPort ──► inventory.application (adapter)
             │     │                             ──► port: PaymentPort  ──► payment (Stripe adapter)
-            │     ▼                             ──► port: OrderRepository ──► infrastructure (JPA)
+            │     ▼                             ──► port: OrderRepositoryPort ──► infrastructure (JPA)
             │ domain (Order, OrderStatus, rules) │                         │
             └────────────────────────────────────┴─────────────────────────┘
 ```
 
 **Luật phụ thuộc** (kiểm tra tự động bằng ArchUnit hoặc Spring Modulith):
 - `domain` không import `org.springframework.*`, `jakarta.persistence.*`.
-- `web` → `application` → `domain`; `infrastructure` → `domain` (implement port).
-- Module A chỉ được import `B.api.*`, không được import `B.domain`, `B.infrastructure`.
-- Không có chu trình phụ thuộc giữa module.
+- `infrastructure` (controller, adapter) → `application` (service, port) → `domain`.
+- Module A chỉ gọi `B.application` (use case, port), không được import `B.domain`, `B.infrastructure` (ArchUnit, [14 §7](14-backend-structure-conventions.md#7-công-cụ-kiểm-tra-tự-động); khuôn theo [ADR-0007](adr/0007-a1a-code-style.md)).
+- Tránh chu trình phụ thuộc giữa module; module cần phản ứng với module khác thì nghe domain event của nó.
 
 ```java
 @AnalyzeClasses(packages = "com.strideshop")

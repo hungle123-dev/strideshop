@@ -1,0 +1,142 @@
+package com.strideshop.cart.domain.model;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import com.strideshop.cart.domain.exception.CartItemNotFoundException;
+import com.strideshop.common.domain.model.AggregateRoot;
+import com.strideshop.common.domain.util.Preconditions;
+
+import lombok.AccessLevel;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+/**
+ * Giỏ hàng của khách vãng lai hoặc khách đã đăng nhập (FR-CART-01..04).
+ *
+ * <p>Bất biến: mỗi SKU một dòng, số lượng 1..{@link CartLine#MAX_QUANTITY}; các dòng giữ thứ tự
+ * thêm vào. Thao tác lỗi không làm đổi giỏ.
+ */
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class Cart extends AggregateRoot<UUID> {
+
+    private UUID id;
+
+    /** {@code null} với khách vãng lai. */
+    private UUID customerId;
+
+    private Map<UUID, CartLine> lines = new LinkedHashMap<>();
+    private Instant updatedAt;
+
+    @Builder
+    private static Cart rehydrate(
+            UUID id, UUID customerId, List<CartLine> lines, Instant updatedAt) {
+        Cart cart = new Cart();
+        cart.id = id;
+        cart.customerId = customerId;
+        cart.updatedAt = updatedAt;
+        if (lines != null) {
+            lines.forEach(line -> cart.lines.put(line.skuId(), line));
+        }
+        return cart;
+    }
+
+    public static Cart forGuest(Instant now) {
+        Preconditions.requireNonNull(now, "now");
+        return Cart.builder().id(UUID.randomUUID()).updatedAt(now).build();
+    }
+
+    public static Cart forCustomer(UUID customerId, Instant now) {
+        Preconditions.requireNonNull(customerId, "customerId");
+        Preconditions.requireNonNull(now, "now");
+        return Cart.builder().id(UUID.randomUUID()).customerId(customerId).updatedAt(now).build();
+    }
+
+    /** Cộng thêm vào số lượng hiện có của SKU (nếu đã có). */
+    public void addItem(UUID skuId, int quantity, Instant now) {
+        if (quantity < 1) {
+            throw new IllegalArgumentException("Quantity must be positive: " + quantity);
+        }
+        put(new CartLine(skuId, Math.addExact(quantityOf(skuId), quantity)), now);
+    }
+
+    public void changeQuantity(UUID skuId, int quantity, Instant now) {
+        if (!lines.containsKey(skuId)) {
+            throw new CartItemNotFoundException(skuId);
+        }
+        put(new CartLine(skuId, quantity), now);
+    }
+
+    /** Trả về có xoá được dòng nào không; xoá SKU không có trong giỏ thì bỏ qua. */
+    public boolean removeItem(UUID skuId, Instant now) {
+        boolean removed = lines.remove(skuId) != null;
+        if (removed) {
+            touch(now);
+        }
+        return removed;
+    }
+
+    public void clear(Instant now) {
+        lines.clear();
+        touch(now);
+    }
+
+    /**
+     * Gộp giỏ khách vãng lai vào giỏ này khi khách đăng nhập (FR-CART-04), mỗi SKU tối đa {@link
+     * CartLine#MAX_QUANTITY}. Giỏ kia không đổi. Trả về các SKU bị cắt bớt số lượng.
+     */
+    public List<UUID> mergeFrom(Cart other, Instant now) {
+        if (other.id.equals(id)) {
+            throw new IllegalArgumentException("Cannot merge a cart into itself");
+        }
+        List<UUID> capped = new ArrayList<>();
+        for (CartLine line : other.lines.values()) {
+            int wanted = quantityOf(line.skuId()) + line.quantity();
+            if (wanted > CartLine.MAX_QUANTITY) {
+                capped.add(line.skuId());
+            }
+            lines.put(
+                    line.skuId(),
+                    new CartLine(line.skuId(), Math.min(wanted, CartLine.MAX_QUANTITY)));
+        }
+        touch(now);
+        return List.copyOf(capped);
+    }
+
+    public int quantityOf(UUID skuId) {
+        CartLine line = lines.get(skuId);
+        return line == null ? 0 : line.quantity();
+    }
+
+    public int totalQuantity() {
+        return lines.values().stream().mapToInt(CartLine::quantity).sum();
+    }
+
+    public boolean isEmpty() {
+        return lines.isEmpty();
+    }
+
+    public boolean isGuest() {
+        return customerId == null;
+    }
+
+    public List<CartLine> getLines() {
+        return List.copyOf(lines.values());
+    }
+
+    private void put(CartLine line, Instant now) {
+        Preconditions.requireNonNull(now, "now");
+        lines.put(line.skuId(), line);
+        updatedAt = now;
+    }
+
+    private void touch(Instant now) {
+        updatedAt = Preconditions.requireNonNull(now, "now");
+    }
+}

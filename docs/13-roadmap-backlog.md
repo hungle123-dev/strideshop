@@ -52,6 +52,7 @@ Mỗi mốc kết thúc bằng **một bản chạy được** và một tag Git
 |---|---|---|---|
 | INF-05 | Khung Spring Boot, profile cấu hình, ADR-0006 (phiên bản Spring Boot) | — | 2 |
 | INF-06 | Testcontainers + Failsafe trong CI, ArchUnit phân tầng | NFR-MAINT-01 | 2 |
+| INF-07 | Đổi cấu trúc + cách viết backend theo khuôn A1A-T-Pro ([ADR-0007](adr/0007-a1a-code-style.md)) | NFR-MAINT-01 | 3 |
 | CAT-01 | Docker Compose Postgres + Flyway V1 catalog | — | 2 |
 | CAT-02 | JPA mapping + repository + Testcontainers test | CAT-02..04 | 5 |
 | CAT-03 | GET `/categories/tree` | CAT-01 | 2 |
@@ -108,7 +109,7 @@ Ghi lại khi cố tình đi tắt, để không quên trả.
 | TD-03 | Admin dùng chung app Next.js | Tiết kiệm thời gian | Khi cần |
 | TD-04 | `main` chỉ được bảo vệ bằng hook pre-push local, không bắt buộc CI xanh trước khi gộp | GitHub không có branch protection cho repo private gói Free | Khi repo public hoặc lên GitHub Pro |
 | TD-05 | `Order.place` không tự gọi `PromoCode.redeem`; hai aggregate phải được điều phối ở application layer trong cùng transaction | Domain các module không được phụ thuộc nhau | M3 (use case đặt hàng) |
-| TD-06 | Chưa có cách dựng lại aggregate từ DB: chỉ `StockItem` có `restore(...)`; `Product`, `Order`, `Cart`, `Reservation`, `PromoCode` luôn sinh ID mới / trạng thái đầu | M0 chưa có persistence | M1 (chọn cách mapping domain ↔ JPA) |
+| TD-06 | ~~Chưa có cách dựng lại aggregate từ DB~~ — **đã có từ INF-07**: mọi aggregate có `rehydrate` + `@Builder` ([ADR-0007](adr/0007-a1a-code-style.md)); còn lại là viết adapter cho từng module | M0 chưa có persistence | M1 (CAT-02, INV-01), M2–M3 cho module còn lại |
 | TD-07 | Thanh toán thành công tới muộn (webhook sau khi reservation hết hạn, đơn đã `EXPIRED`) không được xử lý: `EXPIRED → PAID` không hợp lệ, khách bị trừ tiền nhưng đơn không có cờ hoàn tiền | M0 chưa có thanh toán thật | M3, trước ORD-06 (webhook: hoàn tiền tự động, hoặc cho `EXPIRED → PAID` nếu reserve lại được) |
 
 ## 6. Dùng AI coding tools có kiểm soát

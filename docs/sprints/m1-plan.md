@@ -29,20 +29,20 @@ Mỗi quyết định khó đảo ngược thành một ADR trong story tương 
 | # | Câu hỏi | Đề xuất | Ghi ở |
 |---|---|---|---|
 | D-1 | Spring Boot 3.5 hay 4.x? Docs (04, README) đang ghi "3.x" | **4.x bản ổn định mới nhất** lúc bắt đầu: hỗ trợ JUnit 6 (đang dùng), Jakarta EE 11, Jackson 3; 3.5 sắp hết hỗ trợ OSS. Kiểm tra springdoc, Testcontainers, Flyway có bản tương thích trước khi chốt | ADR-0006 (INF-05) |
-| D-2 | Dựng lại aggregate từ DB thế nào (TD-06)? | Factory `restore(...)` **public** trên từng aggregate (như `StockItem.restore`), chỉ được gọi từ mapper ở `infrastructure`; không reflection, không JPA annotation trong domain | ADR-0007 (CAT-02) |
+| D-2 | Dựng lại aggregate từ DB thế nào (TD-06)? | ~~Factory `restore(...)` public trên từng aggregate~~ → **chốt ở INF-07**: `private static rehydrate(...)` có Lombok `@Builder`, adapter ở `infrastructure` gọi `X.builder()…build()`; không JPA annotation trong domain | [ADR-0007](../adr/0007-a1a-code-style.md) (INF-07) |
 | D-3 | PLP cần lọc "size còn hàng" → phải đọc cả bảng catalog và inventory, trái với nguyên tắc "không JOIN chéo module" ([05 §1](../05-database-design.md#1-nguyên-tắc)) | Truy vấn PLP đặt trong module **`search`** như một read model (CQRS): được **đọc** bảng của `catalog` và `inventory`, không ghi. Đây là ngoại lệ có chủ đích, ghi thành TD-01 mở rộng; M6 thay bằng OpenSearch | ADR-0008 (CAT-05) |
-| D-4 | Một schema hay schema riêng mỗi module? | Schema PostgreSQL riêng: `catalog`, `inventory` — ranh giới module nhìn thấy được ở DB, quyền truy cập tách được sau này | ADR-0007 hoặc ghi chú trong 05 |
+| D-4 | Một schema hay schema riêng mỗi module? | Schema PostgreSQL riêng: `catalog`, `inventory` — ranh giới module nhìn thấy được ở DB, quyền truy cập tách được sau này | ghi chú trong 05 (CAT-02) |
 | D-5 | Tiền tệ (BD-05) | **VND** (`currency char(3) DEFAULT 'VND'`), số nguyên đồng | 02 §7 |
 
 ## 3. Tổng quan
 
 | Sprint | Mục tiêu | Story | SP |
 |---|---|---|---|
-| 4 | Spring Boot + Postgres chạy, catalog ghi/đọc được | INF-05, CAT-01 (3), INF-06 (1), CAT-02 | 12 |
+| 4 | Spring Boot + Postgres chạy, catalog ghi/đọc được | INF-05, CAT-01 (3), INF-06 (1), INF-07 (3, thêm giữa sprint), CAT-02 | 15 |
 | 5 | Tồn kho có DB, API đọc catalog đầu tiên | INV-01, CAT-08, CAT-03, CAT-04 | 13 |
 | 6 | PLP đầy đủ, đo hiệu năng, phát hành `v0.2.0` | CAT-07, CAT-05, REL-02 (+ CAT-06 nếu kịp) | 14 (+3) |
 
-Tổng 42 SP, nhỉnh hơn 3 × 13. CAT-06 là phần **co giãn**: làm trong Sprint 6 nếu còn thời gian, không thì là story đầu tiên của M2 (xem §7).
+Tổng 45 SP (42 ban đầu + INF-07), nhỉnh hơn 3 × 13. CAT-06 là phần **co giãn**: làm trong Sprint 6 nếu còn thời gian, không thì là story đầu tiên của M2 (xem §7).
 
 Thứ tự phụ thuộc:
 
@@ -68,7 +68,7 @@ INF-05 ─► CAT-01 ─► INF-06 ─► CAT-02 ─┬─► CAT-08 ─► CAT-
 - Chốt D-1, viết ADR-0006; cập nhật tech stack ở [04](../04-architecture.md) và [docs/README](../README.md).
 - `pom.xml`: parent `spring-boot-starter-parent`, version `0.2.0-SNAPSHOT`; giữ nguyên Spotless, JaCoCo, PIT, ArchUnit.
 - `StrideShopApplication`, `application.yml` (mọi giá trị nhạy cảm từ biến môi trường), `application-local.yml`, `application-test.yml`.
-- `shared/config/ClockConfig` (bean `Clock` — domain nhận `now` từ đây).
+- `ClockConfig` (bean `Clock` — domain nhận `now` từ đây; nay ở `common/config`).
 - Actuator `health` + `info`.
 - Acceptance: `./mvnw verify` xanh; test `contextLoads` khởi động context; domain M0 không đổi dòng nào.
 
@@ -94,16 +94,27 @@ INF-05 ─► CAT-01 ─► INF-06 ─► CAT-02 ─┬─► CAT-08 ─► CAT-
 - ArchUnit: thêm `layeredArchitecture()` cho `web → application → domain ← infrastructure` ([14 §7](../14-backend-structure-conventions.md#7-công-cụ-kiểm-tra-tự-động)); domain không phụ thuộc `application`/`infrastructure`.
 - Acceptance: một `FlywayMigrationIT` chạy migration trên container trong job `verify` của GitHub Actions.
 
+### INF-07 — Đổi cấu trúc backend theo khuôn A1A-T-Pro (3 SP) ✅
+
+> Thêm giữa sprint. Bản CAT-02 đầu tiên (nhánh đã bỏ) sinh nhiều lớp phụ theo kiểu DDD "sách giáo khoa" (`restore` 12 tham số, mapper static, `ConstraintViolations`), khó đọc. Quyết định theo khuôn module `ems` + `common` của A1A-T-Pro ([ADR-0007](../adr/0007-a1a-code-style.md)).
+
+- Package `domain/{model,event,exception,service}`; `common/` thay `shared/`; aggregate class + Lombok, `rehydrate` + `@Builder`; id `UUID`; exception riêng từng lỗi; event `…Event` qua `AggregateRoot`.
+- ArchUnit viết lại theo kiểu `EmsArchitectureTest` (5 luật), bỏ fixture test; Spotless AOSP.
+- [14](../14-backend-structure-conventions.md) viết lại; docs 03, 04 khớp theo.
+- Acceptance: không đổi nghiệp vụ — 347 unit + 21 IT xanh, JaCoCo ≥ 80%, PIT 96%.
+
 ### CAT-02 — JPA mapping + repository cho Product (5 SP)
 
-- Chốt D-2 (+ D-4), viết ADR-0007; trả TD-06 cho `Product`.
-- Domain: `Product.restore(...)`, `Colorway`/`Sku` dựng lại qua đó; thêm `description` (FR-CAT-02); `Category` aggregate (cây, `slug`, materialized `path`).
-- `catalog/application/port/ProductRepository`, `CategoryRepository`.
-- `catalog/infrastructure/persistence/`: `…JpaEntity`, Spring Data repository, `JpaProductRepository`, `ProductPersistenceMapper`.
+- Chốt D-4; trả TD-06 cho `Product` (dựng lại qua `Product.builder()`, đã có từ INF-07).
+- Domain: thêm `description` (FR-CAT-02); `Category` aggregate (cây, `slug`, materialized `path`).
+- `catalog/application/port/driven/ProductRepositoryPort`, `CategoryRepositoryPort`.
+- `catalog/infrastructure/persistence/{entity,repository}`: `ProductJpaEntity`, `ColorwayJpaEntity`, `SkuJpaEntity`, `CategoryJpaEntity` (extends `common.jpa.BaseEntity`), Spring Data repository.
+- `catalog/infrastructure/adapter/ProductPersistenceAdapter`, `CategoryPersistenceAdapter`: tự map entity ↔ domain.
 - Acceptance:
   - IT: lưu Product có 2 colorway × 3 size → đọc lại bằng `findBySlug`/`findByColorwayCode` → bằng nhau về mọi trường, kể cả badge, ảnh, giá sale.
-  - Vi phạm unique (`slug`, mã colorway, mã SKU) trả lỗi nghiệp vụ, không lộ `DataIntegrityViolationException`.
+  - Lưu lại sau khi sửa chỉ `UPDATE` dòng đổi, không xoá rồi chèn lại colorway/SKU.
   - Domain vẫn không có annotation JPA (ArchUnit).
+  - Bắt trùng `slug`/mã colorway ở use case tạo sản phẩm (M5), không làm ở CAT-02.
 
 **Demo cuối sprint**: `docker compose up`, chạy app, IT xanh trên CI; mở DB thấy schema `catalog`.
 
@@ -118,7 +129,7 @@ INF-05 ─► CAT-01 ─► INF-06 ─► CAT-02 ─┬─► CAT-08 ─► CAT-
 ### INV-01 — Tồn kho trong DB + spike conditional UPDATE (5 SP)
 
 - `V2__inventory.sql`: schema `inventory` với `stock_item` (có `CHECK (on_hand - reserved >= 0)`) và `inventory_movement`.
-- `inventory/application/port/StockItemRepository` + adapter JPA; `inventory/api/InventoryQueryApi.availabilityOf(colorway SKUs)` cho catalog dùng.
+- `inventory/application/port/driven/StockItemRepositoryPort` + adapter JPA; use case `GetAvailabilityUseCase.availabilityOf(colorway SKUs)` cho catalog dùng.
 - **Spike** (rủi ro lớn nhất của M3, [05 §5](../05-database-design.md#5-concurrency-cho-tồn-kho-trái-tim-của-hệ-thống)): `reserve` bằng `UPDATE … WHERE on_hand - reserved >= :qty`, nhiều dòng theo thứ tự `sku_id` trong một transaction.
 - Acceptance:
   - IT concurrency: 100 virtual thread cùng reserve 1 đôi trên SKU còn 10 → đúng 10 thành công, `reserved = 10`, không deadlock.
@@ -128,7 +139,7 @@ INF-05 ─► CAT-01 ─► INF-06 ─► CAT-02 ─┬─► CAT-08 ─► CAT-
 
 ### CAT-08 — Lỗi ProblemDetail + OpenAPI (3 SP)
 
-- `shared/web/GlobalExceptionHandler`: `DomainException` → 4xx + `code`; lỗi validate → 400 `VALIDATION_FAILED` kèm danh sách field; lỗi khác → 500 không lộ stack trace.
+- `common/web/GlobalExceptionHandler`: `DomainException` → 4xx + `code`; lỗi validate → 400 `VALIDATION_FAILED` kèm danh sách field; lỗi khác → 500 không lộ stack trace.
 - `RequestIdFilter`: header `X-Request-Id` (NFR-OBS-01, phần tối thiểu).
 - springdoc-openapi: `/v3/api-docs`, Swagger UI ở profile `local`.
 - Acceptance: test MockMvc cho từng mã lỗi; [06 §3](../06-api-design.md#3-định-dạng-lỗi) có bảng mã lỗi → HTTP status.
