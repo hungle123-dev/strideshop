@@ -113,11 +113,12 @@ CART-03 (co giãn, cần ORD-02 để tính lại giá)
 
 **Sprint goal**: gửi lại request không tạo đơn trùng; chọn thẻ thì nhận `clientSecret`; khách đi được 3 bước đầu checkout trên web với COD.
 
-### ORD-04 — `Idempotency-Key` (5 SP)
+### ORD-04 — `Idempotency-Key` (5 SP) ✅
 
 - Chốt D-3. Filter theo thuật toán [06 §4.3](../06-api-design.md#43-checkout--orders): khóa chỗ bằng `INSERT … ON CONFLICT DO NOTHING`, hash body (SHA-256), lưu response; thiếu header → 400 `IDEMPOTENCY_KEY_REQUIRED`; khác body → 422 `IDEMPOTENCY_KEY_REUSED`; đang xử lý → 409 `REQUEST_IN_PROGRESS`. Lỗi nghiệp vụ 4xx cũng được lưu (gửi lại nhận cùng lỗi); lỗi 5xx thì xóa khóa để retry được.
 - Acceptance: `IdempotencyFilterIT` đủ 5 nhánh; IT hai request song song cùng key → một đơn, một 409.
 - **Phần cốt lõi**: chủ dự án tự viết luồng trạng thái của khóa.
+- *Làm*: AI viết theo yêu cầu của chủ dự án (như ORD-03), giải thích trong PR. `common/web/idempotency`: `IdempotencyFilter` (servlet filter, đọc body để băm SHA-256 rồi trả lại cho controller; bắt response bằng `ContentCachingResponseWrapper`), `IdempotencyStore` (JDBC, mỗi câu tự commit). Đăng ký **theo URL** ở `IdempotencyConfiguration` thay vì annotation như D-3 — filter chạy trước khi biết handler nào, đăng ký URL đơn giản hơn. Lỗi của filter đi qua `HandlerExceptionResolver` nên vẫn là problem+json của `GlobalExceptionHandler`; thêm nhánh `UnprocessableException` (422). `response_body` là `text` (trả lại nguyên văn) thay vì `jsonb`. Lưu cả `Location`. Key không phải UUID cũng là 400 `IDEMPOTENCY_KEY_REQUIRED`. Hai request song song cùng key: kiểm ở mức giành khóa (`IdempotencyIT`: 20 luồng → đúng 1 thắng) vì MockMvc không chạy song song tin cậy; nhánh "đang xử lý → 409" kiểm bằng khóa `IN_PROGRESS` dựng sẵn. Hạn chế: server chết giữa chừng thì key kẹt `IN_PROGRESS` tới 24 h (client nhận 409, dùng key mới); `Set-Cookie` không được trả lại khi replay — lưu ý cho cookie `order_access` ở ORD-05. WEB-10: sinh key mới sau 4xx.
 
 ### ORD-05 — Thanh toán thẻ: Stripe PaymentIntent (5 SP)
 

@@ -83,6 +83,7 @@ class PlaceOrderIT {
     void cleanUp() {
         for (String table :
                 new String[] {
+                    "common.idempotency_key",
                     "ordering.orders",
                     "inventory.reservation",
                     "inventory.inventory_movement",
@@ -178,6 +179,7 @@ class PlaceOrderIT {
         var request =
                 mvc.post()
                         .uri("/api/v1/checkout/orders")
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(ORDER.formatted(paymentMethod));
         if (cart != null) {

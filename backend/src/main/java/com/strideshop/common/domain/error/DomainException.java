@@ -6,9 +6,9 @@ import lombok.Getter;
 
 /**
  * Gốc của mọi lỗi nghiệp vụ. {@code code} là mã ổn định trả ra API (docs/06 §3), ví dụ {@code
- * INSUFFICIENT_STOCK}. Exception mới kế thừa một trong ba nhánh con để suy ra HTTP status: {@link
+ * INSUFFICIENT_STOCK}. Exception mới kế thừa một trong bốn nhánh con để suy ra HTTP status: {@link
  * ValidationException} (400), {@link ResourceNotFoundException} (404), {@link
- * ResourceConflictException} (409).
+ * ResourceConflictException} (409), {@link UnprocessableException} (422).
  */
 @Getter
 public abstract class DomainException extends RuntimeException {

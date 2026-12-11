@@ -207,6 +207,15 @@
           "schema" : {
             "type" : "string"
           }
+        }, {
+          "description" : "UUID sinh một lần cho mỗi lượt đặt; gửi lại cùng key trong 24 giờ nhận lại đúng response cũ (FR-CHK-05)",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
         } ],
         "requestBody" : {
           "content" : {

@@ -25,6 +25,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 import com.strideshop.common.domain.error.DomainException;
 import com.strideshop.common.domain.error.ResourceConflictException;
 import com.strideshop.common.domain.error.ResourceNotFoundException;
+import com.strideshop.common.domain.error.UnprocessableException;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -58,6 +59,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                     409, "CONFLICT",
                     413, "PAYLOAD_TOO_LARGE",
                     415, "UNSUPPORTED_MEDIA_TYPE",
+                    422, "UNPROCESSABLE",
                     500, "INTERNAL_ERROR",
                     503, "SERVICE_UNAVAILABLE");
 
@@ -67,6 +69,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 switch (ex) {
                     case ResourceNotFoundException e -> HttpStatus.NOT_FOUND;
                     case ResourceConflictException e -> HttpStatus.CONFLICT;
+                    case UnprocessableException e -> HttpStatus.UNPROCESSABLE_CONTENT;
                     default -> HttpStatus.BAD_REQUEST;
                 };
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, ex.getMessage());
