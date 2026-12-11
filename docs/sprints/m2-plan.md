@@ -6,20 +6,20 @@
 | **Lịch** | 3 sprint × 2 tuần (Sprint 7–9, ~25 giờ/sprint). Roadmap ghi 2 sprint; backlog ước lượng lại là 42 SP lõi + 5 SP co giãn nên cần 3, giống M1 (xem §3, §7) |
 | **Velocity dùng để lập kế hoạch** | 12–14 SP/sprint theo thực tế M1 (15/13/14). Frontend là phần mới nên SP kém chắc hơn; có đường cắt ở §7 |
 | **Phiên bản** | backend `0.3.0-SNAPSHOT`, frontend `0.3.0` → tag `v0.3.0` khi xong M2 |
-| **Trạng thái** | 🚧 Sprint 9 (Sprint 7–8 xong) |
+| **Trạng thái** | ✅ Xong — `v0.3.0` (2026-12-11) |
 
 ## 1. Tiêu chí hoàn thành M2 (Exit criteria)
 
-- [ ] Chạy local: `docker compose up` + backend (`local,seed`) + `pnpm dev` → đi hết luồng: menu → PLP → lọc → PDP → đổi màu → chọn size → Add to Bag → mini-cart tăng → trang Cart sửa số lượng/xóa dòng.
-- [ ] PLP: lọc, sắp xếp, trang nằm trên URL; chia sẻ link và back/forward ra đúng kết quả (FR-SRCH-04).
-- [ ] PLP và PDP render HTML ở server (xem nguồn trang thấy tên sản phẩm), có title/description/canonical (phần đầu NFR-SEO-01).
-- [ ] PDP: size hết hàng bị gạch và không chọn được; chưa chọn size thì không thêm vào giỏ (FR-CART-02).
-- [ ] Cart API cho guest: cookie HttpOnly `cart_id` 30 ngày (FR-CART-03), 1–5 đơn vị mỗi SKU (FR-CART-01, BD-03), `GET /cart/count` (FR-CART-06); lỗi theo problem+json; IT trên PostgreSQL thật.
-- [ ] CI frontend (lint, typecheck, Vitest, build) xanh song song CI backend; coverage/mutation backend giữ ngưỡng M1.
-- [ ] Test frontend: unit cho `filters.ts` (URL ↔ bộ lọc) và `money.ts`; component test `SizeSelector`, `ProductCard`.
-- [ ] Đo Lighthouse (mobile) cho PLP và PDP, ghi số vào `docs/perf/web-vitals.md` làm mốc cho NFR-PERF-03 (chưa chặn CI — gate ở M5).
-- [ ] Ma trận truy vết [02 §8](../02-srs.md#8-ma-trận-truy-vết-mẫu): FR-SRCH-04, FR-CART-01..03, FR-CART-06 mức *Đầy đủ*.
-- [ ] Tag `v0.3.0`, CHANGELOG, retro M2.
+- [x] Chạy local: `docker compose up` + backend (`local,seed`) + `pnpm dev` → đi hết luồng: menu → PLP → lọc → PDP → đổi màu → chọn size → Add to Bag → mini-cart tăng → trang Cart sửa số lượng/xóa dòng.
+- [x] PLP: lọc, sắp xếp, trang nằm trên URL; chia sẻ link và back/forward ra đúng kết quả (FR-SRCH-04).
+- [x] PLP và PDP render HTML ở server (xem nguồn trang thấy tên sản phẩm), có title/description/canonical (phần đầu NFR-SEO-01).
+- [x] PDP: size hết hàng bị gạch và không chọn được; chưa chọn size thì không thêm vào giỏ (FR-CART-02).
+- [x] Cart API cho guest: cookie HttpOnly `cart_id` 30 ngày (FR-CART-03), 1–5 đơn vị mỗi SKU (FR-CART-01, BD-03), `GET /cart/count` (FR-CART-06); lỗi theo problem+json; IT trên PostgreSQL thật.
+- [x] CI frontend (lint, typecheck, Vitest, build) xanh song song CI backend; coverage/mutation backend giữ ngưỡng M1.
+- [x] Test frontend: unit cho `filters.ts` (URL ↔ bộ lọc) và `money.ts`; component test `SizeSelector`, `ProductCard`.
+- [x] Đo Lighthouse (mobile) cho PLP và PDP, ghi số vào `docs/perf/web-vitals.md` làm mốc cho NFR-PERF-03 (chưa chặn CI — gate ở M5).
+- [x] Ma trận truy vết [02 §8](../02-srs.md#8-ma-trận-truy-vết-mẫu): FR-SRCH-04, FR-CART-01..03, FR-CART-06 mức *Đầy đủ*.
+- [x] Tag `v0.3.0`, CHANGELOG, retro M2.
 
 ## 2. Quyết định cần chốt đầu M2
 
@@ -188,7 +188,7 @@ CART-01 là backend, không phụ thuộc frontend: làm song song được nế
 - Bỏ viết cứng: câu chữ vào `shared/i18n`, cấu hình lọc vào `search/lib/search-config.ts`, giới hạn số lượng giỏ lấy từ API (`maxQuantityPerLine` thêm vào `CartResponse`). Tên lối vào Home lấy từ cây danh mục.
 - Đường dẫn file trong các ghi chú *Làm* ở trên là của bản trước WEB-09; bản hiện tại xem [07 §2](../07-frontend.md#2-cấu-trúc-thư-mục).
 
-### REL-03 — Phát hành `v0.3.0` (1 SP)
+### REL-03 — Phát hành `v0.3.0` (1 SP) ✅
 
 - Ma trận truy vết, CHANGELOG, `docs/perf/web-vitals.md`, tag + GitHub Release, retro M2 (§8), cập nhật [13](../13-roadmap-backlog.md).
 
@@ -211,4 +211,34 @@ CART-01 là backend, không phụ thuộc frontend: làm song song được nế
 
 ## 8. Retro M2
 
-*(Điền khi kết thúc M2.)*
+> **Bản nháp** — Claude soạn từ số liệu; phần cảm nhận cần chủ dự án tự viết lại.
+
+### 8.1. Số liệu
+
+| | Kế hoạch | Thực tế |
+|---|---|---|
+| Story | 12 (42 SP lõi + 5 co giãn) | 12 xong, cả 2 phần co giãn (WEB-04 mobile, WEB-07); thêm WEB-09 tái cấu trúc frontend (ngoài kế hoạch) |
+| Test backend | giữ ngưỡng M1 | 459 unit + 101 IT, JaCoCo ≥ 80%, PIT 96% |
+| Test frontend | `filters`, `money`, `SizeSelector`, `ProductCard` | 55 test Vitest (thêm optimistic giỏ, sheet lọc mobile, JSON-LD) |
+| Lighthouse mobile (PLP/PDP) | ghi mốc | Performance 85–89, A11y 100, SEO 92, LCP 3,8–4,2 s, CLS 0 ([web-vitals](../perf/web-vitals.md)) |
+
+### 8.2. Làm tốt
+
+- URL là nguồn sự thật của bộ lọc: một hàm `parseFilters`/`serializeFilters` thuần, test đi-rồi-về; back/forward và chia sẻ link đúng mà không cần state riêng.
+- Types frontend sinh từ OpenAPI do IT backend xuất: đổi API mà quên frontend thì CI đỏ ngay.
+- Cache Components: `connection()` trong Suspense nên `next build` không cần backend, CI frontend chạy độc lập.
+- Thử tay bằng trình duyệt headless (Playwright + Edge) bắt được chỗ test component không thấy: cookie `cart_id` qua rewrite, back/forward cần chờ điều hướng xong.
+
+### 8.3. Cần cải thiện
+
+- LCP 3,8–4,2 s chưa đạt NFR-PERF-03 (< 2,5 s); `notFound()` trả HTTP 200 (TD-09); SEO 92 vì metadata stream vào `<body>` — gom lại xử lý cùng gate M5.
+- DISC-01: phần quan sát site thật (OBS) cần chủ dự án tự làm; ở M2 mới chốt quyết định API/quy tắc giỏ.
+- PR xếp chồng nhiều tầng (WEB-06 → CART-01 → CART-02 → WEB-04 mobile → WEB-07 → REL-03): `git rebase --update-refs` sau mỗi lần merge giúp đẩy cả chồng một lệnh.
+- Cấu trúc frontend ban đầu chia theo loại file, nhiều chỗ viết cứng; phải làm lại cuối mốc (WEB-09, ADR-0009). Bài học: chốt cấu trúc và luật import ngay ở story khởi tạo (WEB-01), như ArchUnit bên backend.
+- *(Chủ dự án bổ sung: phần tự viết / AI viết ở `filters.ts` và `use-cart.ts` so với cam kết §7.)*
+
+### 8.4. Mang sang M3
+
+- Optimistic lock giỏ (TD-08) → 409 cùng lúc với xung đột ở checkout.
+- FR-CART-05 (kiểm tồn kho, đổi giá khi xem giỏ) và `OUT_OF_STOCK` ở toast Add to Bag.
+- Trang `/cart` đã có chỗ cho nút "Thanh toán" và phí vận chuyển.

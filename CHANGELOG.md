@@ -6,6 +6,10 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-11
+
+Mốc **M2 — Frontend shop**: khách duyệt cửa hàng trên web Next.js và thêm vào giỏ — mega menu, PLP lọc/sắp xếp/phân trang đồng bộ URL (có sheet lọc trên mobile), PDP chọn màu và size, mini-cart và trang giỏ; backend có Cart API cho guest. Số đo Lighthouse đầu tiên ở `docs/perf/web-vitals.md`.
+
 ### Added
 
 - **Khởi tạo frontend** (WEB-01): `frontend/` Next.js 16.5 (App Router, Cache Components, TypeScript strict), Tailwind 4, shadcn/ui (Radix), TanStack Query; layout shop (Header có chỗ cho menu và icon giỏ, Footer), design tokens; `lib/api/client.ts` bọc `fetch`, đổi problem+json thành `ApiError`; rewrite `/api/v1/*` tới backend. Types API sinh từ `frontend/openapi.json` (`pnpm gen:api`), file này do `OpenApiExportIT` của backend ghi và kiểm tra. CI `frontend.yml`: lint, format, typecheck, Vitest, build (không cần backend).
@@ -27,7 +31,11 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 - **Cấu trúc frontend** (WEB-09, [ADR-0009](docs/adr/0009-frontend-structure.md)): `src/{app,features,shared}`, feature theo module backend (`catalog`, `search`, `cart`, `devseed`) cùng một khuôn thư mục, tên file kebab-case, test trong `__tests__/`, ESLint chặn import sai chiều. URL dựng ở `shared/lib/routes.ts`, câu chữ ở `shared/i18n`, cấu hình lọc ở một file.
 - API giỏ trả thêm `maxQuantityPerLine` (giới hạn BD-06) để frontend không chép hằng số.
 - `CART_LINE_LIMIT_EXCEEDED` đổi từ 400 sang 409 (xung đột với số đã có trong giỏ, BD-06).
-- Backend `0.3.0-SNAPSHOT`; OpenAPI xuất có thứ tự khóa cố định; trường có thể `null` (`sale`, `discountPercent`, `imageUrl`, `description`) đánh dấu `nullable`.
+- Backend `0.3.0`; OpenAPI xuất có thứ tự khóa cố định; trường có thể `null` (`sale`, `discountPercent`, `imageUrl`, `description`) đánh dấu `nullable`.
+
+### Fixed
+
+- PLP: thêm `h2` ẩn trước lưới sản phẩm để thứ bậc tiêu đề không nhảy từ `h1` sang `h3` (Lighthouse accessibility 98 → 100).
 
 ## [0.2.0] - 2026-12-11
 
@@ -110,7 +118,8 @@ Mốc **M0 — Nền móng domain**: toàn bộ quy tắc nghiệp vụ cốt l�
 - Maven 3.10.2 (wrapper), JUnit 6.1.3, maven-compiler-plugin 3.16.0, maven-surefire-plugin 3.6.1.
 - `actions/checkout` v7, `actions/setup-java` v6, `actions/upload-artifact` v7.
 
-[Unreleased]: https://github.com/hungle123-dev/strideshop/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/hungle123-dev/strideshop/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/hungle123-dev/strideshop/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/hungle123-dev/strideshop/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/hungle123-dev/strideshop/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/hungle123-dev/strideshop/releases/tag/v0.1.0
