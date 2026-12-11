@@ -1,6 +1,7 @@
 # StrideShop
 
 [![backend](https://github.com/hungle123-dev/strideshop/actions/workflows/backend.yml/badge.svg?branch=main)](https://github.com/hungle123-dev/strideshop/actions/workflows/backend.yml)
+[![frontend](https://github.com/hungle123-dev/strideshop/actions/workflows/frontend.yml/badge.svg?branch=main)](https://github.com/hungle123-dev/strideshop/actions/workflows/frontend.yml)
 
 Website thương mại điện tử bán giày và đồ thể thao — project cá nhân luyện kỹ năng Software Engineer (Java Spring Boot + Next.js). Tính năng lấy cảm hứng từ các website bán lẻ thể thao lớn; không dùng thương hiệu, logo hay hình ảnh của bên nào. Dữ liệu sản phẩm là dữ liệu giả.
 
@@ -11,7 +12,7 @@ Website thương mại điện tử bán giày và đồ thể thao — project 
 ```
 strideshop/
 ├── backend/            Java 21, Maven, Spring Boot 4 — domain + API
-├── frontend/           (M2) Next.js
+├── frontend/           Next.js 16, TypeScript, Tailwind 4, shadcn/ui — web shop
 ├── infra/              (M5) Docker, K8s, Terraform
 ├── load-tests/         (M3+) k6
 ├── docs/               Tài liệu kỹ thuật: yêu cầu, kiến trúc, ADR…  → bắt đầu ở docs/README.md
@@ -41,6 +42,19 @@ cd backend
 Cổng PostgreSQL mặc định là `55432` để không trùng PostgreSQL cài sẵn trên máy; đổi bằng biến `POSTGRES_PORT` (dùng cho cả compose lẫn profile `local`).
 
 Kiểm tra nhanh: `curl localhost:8080/actuator/health` → `{"status":"UP",…}`.
+
+### Frontend
+
+Yêu cầu: Node 22 và pnpm 10 (`corepack enable`). Backend chạy ở `:8080` như trên.
+
+```bash
+cd frontend
+pnpm install         # cài và sinh types API từ openapi.json (pnpm gen:api)
+pnpm dev             # http://localhost:3000, /api/v1/* chuyển tiếp tới backend
+pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build   # những gì CI frontend chạy
+```
+
+Đổi API backend thì chạy lại `OpenApiExportIT` (hoặc `./mvnw verify`): test ghi `frontend/openapi.json` mới và đỏ một lần để nhắc commit file đó.
 
 Báo cáo coverage: `backend/target/site/jacoco/index.html`.
 Mutation testing (chậm hơn, ~1–2 phút): `./mvnw test-compile org.pitest:pitest-maven:mutationCoverage` → `backend/target/pit-reports/index.html`.

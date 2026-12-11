@@ -6,7 +6,7 @@
 | **Lịch** | 3 sprint × 2 tuần (Sprint 7–9, ~25 giờ/sprint). Roadmap ghi 2 sprint; backlog ước lượng lại là 42 SP lõi + 5 SP co giãn nên cần 3, giống M1 (xem §3, §7) |
 | **Velocity dùng để lập kế hoạch** | 12–14 SP/sprint theo thực tế M1 (15/13/14). Frontend là phần mới nên SP kém chắc hơn; có đường cắt ở §7 |
 | **Phiên bản** | backend `0.3.0-SNAPSHOT`, frontend `0.3.0` → tag `v0.3.0` khi xong M2 |
-| **Trạng thái** | 📝 Chưa bắt đầu |
+| **Trạng thái** | 🚧 Sprint 7 |
 
 ## 1. Tiêu chí hoàn thành M2 (Exit criteria)
 
@@ -25,9 +25,9 @@
 
 | # | Câu hỏi | Đề xuất | Ghi ở |
 |---|---|---|---|
-| D-1 | Next.js 15 (docs/07 đang ghi) hay bản mới hơn? | **Bản ổn định mới nhất** lúc làm WEB-01, như cách chọn Spring Boot ở M1. Kiểm tra shadcn/ui, TanStack Query, Tailwind 4 tương thích rồi mới chốt | 07 (WEB-01) |
-| D-2 | Theo T-Pro-FE tới đâu? T-Pro-FE là SPA Vite + Mantine cho ERP nội bộ | **Giữ Next.js + shadcn/ui** (shop cần SSR cho SEO, [ADR-0004](../adr/0004-nextjs-rendering.md); giao diện bán hàng tự thiết kế, Mantine mang dáng ERP). **Mượn từ T-Pro-FE** những gì trùng: TanStack Query, Zustand, React Hook Form, Tailwind 4, Vitest + Testing Library, ESLint + Prettier, pnpm, chia `api/client.ts`, `hooks/`, `stores/`. Gọi API bằng `fetch` (không axios) vì Next cache theo `fetch` | 07 (WEB-01) |
-| D-3 | Types API viết tay (`dtos/` như T-Pro-FE) hay sinh từ OpenAPI (backlog WEB-01)? | **Sinh từ OpenAPI** như backlog: backend IT xuất `openapi.json` vào repo, frontend chạy `openapi-typescript` từ file đó → CI frontend không cần backend chạy; IT báo lỗi nếu file cũ | 07 (WEB-01) |
+| D-1 ✅ | Next.js 15 (docs/07 đang ghi) hay bản mới hơn? | **Bản ổn định mới nhất** lúc làm WEB-01, như cách chọn Spring Boot ở M1. Kiểm tra shadcn/ui, TanStack Query, Tailwind 4 tương thích rồi mới chốt | 07 (WEB-01) |
+| D-2 ✅ | Theo T-Pro-FE tới đâu? T-Pro-FE là SPA Vite + Mantine cho ERP nội bộ | **Giữ Next.js + shadcn/ui** (shop cần SSR cho SEO, [ADR-0004](../adr/0004-nextjs-rendering.md); giao diện bán hàng tự thiết kế, Mantine mang dáng ERP). **Mượn từ T-Pro-FE** những gì trùng: TanStack Query, Zustand, React Hook Form, Tailwind 4, Vitest + Testing Library, ESLint + Prettier, pnpm, chia `api/client.ts`, `hooks/`, `stores/`. Gọi API bằng `fetch` (không axios) vì Next cache theo `fetch` | 07 (WEB-01) |
+| D-3 ✅ | Types API viết tay (`dtos/` như T-Pro-FE) hay sinh từ OpenAPI (backlog WEB-01)? | **Sinh từ OpenAPI** như backlog: backend IT xuất `openapi.json` vào repo, frontend chạy `openapi-typescript` từ file đó → CI frontend không cần backend chạy; IT báo lỗi nếu file cũ | 07 (WEB-01) |
 | D-4 | Ảnh sản phẩm: URL seed (`cdn.strideshop.dev/seed/…`) không tồn tại | **Ảnh SVG giữ chỗ** do frontend tự sinh theo màu colorway (hình giày/áo chung chung, không thương hiệu) ở `/seed-img/{code}/{n}.svg`; base URL ảnh seed thành cấu hình `strideshop.seed.image-base-url`. Ảnh thật để M5 (upload admin) | WEB-08 |
 | D-5 | Cart API nhận mã SKU (`"sku": "KK3189-42"`, [06 §4.2](../06-api-design.md#42-cart)) hay `skuId`? | **`skuId` (UUID)**: PDP đã trả `skuId` từng size, domain `Cart` dùng `skuId`; đổi 06 §4.2 cho khớp | 06 (CART-01) |
 | D-6 | Giỏ lấy tên, ảnh, giá, size để hiển thị từ đâu? | Module `cart` gọi **use case đọc của `catalog`** (port driving mới, ví dụ `SkuSummaryQueryUseCase`), đúng luật "module khác chỉ vào qua `application`". Giá luôn là giá hiện tại của catalog, không chụp lại; cảnh báo hết hàng/đổi giá ở giỏ là FR-CART-05 (M3) | CART-01 |
@@ -70,7 +70,7 @@ CART-01 là backend, không phụ thuộc frontend: làm song song được nế
 
 **Đọc trước**: [G0.16 Mạng](file:///D:/LearningSE/Lessons/gd0-nen-tang/16-mang-may-tinh.md), [07](../07-frontend.md), [ADR-0004](../adr/0004-nextjs-rendering.md), tài liệu Next.js App Router (Server/Client Components, caching).
 
-### WEB-01 — Khởi tạo frontend (3 SP)
+### WEB-01 — Khởi tạo frontend (3 SP) ✅
 
 - Chốt D-1, D-2, D-3; cập nhật stack ở [07](../07-frontend.md) và [docs/README](../README.md).
 - `frontend/`: Next.js (App Router, TypeScript strict), Tailwind 4, shadcn/ui, TanStack Query, ESLint + Prettier, Vitest + Testing Library; pnpm; `output: "standalone"` ([10](../10-devops.md)).

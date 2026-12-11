@@ -7,11 +7,13 @@ import java.util.UUID;
 import com.strideshop.catalog.application.dto.ProductDetailView;
 import com.strideshop.common.application.dto.MoneyView;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 /** Trang chi tiết sản phẩm (docs/06 §4.1). */
 public record ProductDetailResponse(
         String productSlug,
         String name,
-        String description,
+        @Schema(nullable = true) String description,
         String line,
         String gender,
         UUID categoryId,
@@ -52,7 +54,10 @@ public record ProductDetailResponse(
     }
 
     /** {@code sale} và {@code discountPercent} là {@code null} khi không sale. */
-    public record PriceResponse(MoneyView list, MoneyView sale, Integer discountPercent) {
+    public record PriceResponse(
+            MoneyView list,
+            @Schema(nullable = true) MoneyView sale,
+            @Schema(nullable = true) Integer discountPercent) {
 
         static PriceResponse from(ProductDetailView.PriceView view) {
             return new PriceResponse(view.list(), view.sale(), view.discountPercent());
@@ -67,7 +72,8 @@ public record ProductDetailResponse(
         }
     }
 
-    public record ColorwaySummaryResponse(String code, String colorName, String imageUrl) {
+    public record ColorwaySummaryResponse(
+            String code, String colorName, @Schema(nullable = true) String imageUrl) {
 
         static ColorwaySummaryResponse from(ProductDetailView.ColorwaySummary view) {
             return new ColorwaySummaryResponse(view.code(), view.colorName(), view.imageUrl());

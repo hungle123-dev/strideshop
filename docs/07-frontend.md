@@ -3,7 +3,8 @@
 | | |
 |---|---|
 | **Đọc trước** | [G0.16 Mạng: HTTP, HTTPS, "gõ URL thì chuyện gì xảy ra"](file:///D:/LearningSE/Lessons/gd0-nen-tang/16-mang-may-tinh.md), [ADR-0004](adr/0004-nextjs-rendering.md) |
-| **Stack** | Next.js 15 App Router, React 19, TypeScript strict, Tailwind CSS, shadcn/ui (Radix), TanStack Query, Zustand, React Hook Form + Zod, Stripe Elements |
+| **Stack** | Next.js 16.5 App Router (Cache Components), React 19, TypeScript strict, Tailwind CSS 4, shadcn/ui (Radix, preset Nova), TanStack Query 5, Zustand, React Hook Form + Zod, Stripe Elements; Vitest + Testing Library, ESLint + Prettier, pnpm |
+| **Chốt ở WEB-01** | D-1: bản ổn định mới nhất lúc làm (Next.js 16.5.1, React 19.3, Tailwind 4.3), không nâng bản lớn giữa M2. D-2: Next.js + shadcn/ui cho shop; mượn từ T-Pro-FE TanStack Query, Zustand, React Hook Form, Tailwind 4, Vitest, ESLint + Prettier (cùng `.prettierrc`), pnpm; gọi API bằng `fetch` (không axios). D-3: types sinh từ `openapi.json` ([§5](#5-gọi-api)) |
 
 ## 1. Bản đồ trang và chiến lược render
 
@@ -82,7 +83,18 @@ Thêm vào giỏ dùng **optimistic update**: tăng số ở mini-cart ngay, rol
 - **Server Components** gọi backend trực tiếp qua mạng nội bộ (`API_INTERNAL_URL`), có `next: { revalidate, tags }`.
 - **Client** gọi qua cùng domain `/api/v1/*` (reverse proxy) để cookie HttpOnly hoạt động và tránh CORS.
 - Access token giữ **trong bộ nhớ** (không localStorage); hết hạn → gọi `/auth/refresh` (cookie) tự động một lần rồi retry.
-- Types sinh từ OpenAPI: `pnpm gen:api`.
+- Types sinh từ OpenAPI (D-3): backend `OpenApiExportIT` ghi `frontend/openapi.json` (file commit vào repo; IT đỏ nếu file cũ). `pnpm install` tự chạy `pnpm gen:api` → `lib/api/schema.d.ts` (không commit). Trường record Java mặc định là bắt buộc; trường có thể `null` thì backend đánh dấu `@Schema(nullable = true)`. Tên ngắn ở `lib/api/types.ts`.
+- `lib/api/client.ts`: `apiFetch`/`apiData` bọc `fetch`, đọc `UIApiResponse`/`UIPageResponse`, lỗi problem+json → `ApiError` có `status`, `code`.
+
+### Cache với Cache Components (Next.js 16)
+
+Next.js 16 bật `cacheComponents`: không còn `export const revalidate`; cache bằng `'use cache'` + `cacheLife(...)` ở hàm lấy dữ liệu. Ánh xạ cột "Render" ở [§1](#1-bản-đồ-trang-và-chiến-lược-render):
+
+| Trong bảng §1 | Cách viết |
+|---|---|
+| ISR revalidate N giây | Hàm dữ liệu `'use cache'` + `cacheLife({ revalidate: N })`; route động (`params`) không có `generateStaticParams` thì Next render lần đầu khi có request rồi giữ trong cache |
+| SSR động | Đọc `searchParams`/`params` trong `<Suspense>` |
+| Dữ liệu dùng chung ở layout (menu) | Component trong `<Suspense>` gọi `await connection()` trước rồi mới gọi hàm `'use cache'` — để `next build` **không** gọi backend (CI frontend không có backend) |
 
 ## 6. SEO (NFR-SEO-01)
 
