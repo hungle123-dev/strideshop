@@ -1,0 +1,38 @@
+package com.strideshop.inventory.application.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import org.junit.jupiter.api.Test;
+
+import com.strideshop.inventory.application.port.driven.StockItemRepositoryPort;
+import com.strideshop.inventory.domain.model.StockItem;
+
+class GetAvailabilityServiceTest {
+
+    private final StockItemRepositoryPort stockItems = mock(StockItemRepositoryPort.class);
+    private final GetAvailabilityService service = new GetAvailabilityService(stockItems);
+
+    @Test
+    void levelsOf_answersEverySku_inRequestOrder() {
+        UUID inStock = UUID.randomUUID();
+        UUID allReserved = UUID.randomUUID();
+        UUID unknown = UUID.randomUUID();
+        StockItem reservedOut = StockItem.of(allReserved, 2);
+        reservedOut.reserve(2);
+        List<UUID> asked = List.of(unknown, inStock, allReserved);
+        when(stockItems.findBySkuIds(asked))
+                .thenReturn(List.of(StockItem.of(inStock, 1), reservedOut));
+
+        assertThat(service.levelsOf(asked))
+                .containsExactly(
+                        Map.entry(unknown, "OUT"),
+                        Map.entry(inStock, "IN_STOCK"),
+                        Map.entry(allReserved, "OUT"));
+    }
+}

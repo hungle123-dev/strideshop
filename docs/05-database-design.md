@@ -155,7 +155,7 @@ CREATE TABLE sku (
   size_order   int  NOT NULL                         -- để sort size đúng thứ tự
 );
 
--- V2__inventory.sql
+-- V2__inventory.sql (bản thật INV-01: schema `inventory`, constraint đặt tên, chưa có `reservation` — tới M3)
 CREATE TABLE stock_item (
   sku_id    uuid PRIMARY KEY,                        -- tham chiếu bằng ID, không FK chéo module (tùy chọn)
   on_hand   int NOT NULL CHECK (on_hand >= 0),

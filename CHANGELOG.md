@@ -8,6 +8,7 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ### Added
 
+- **Tồn kho trong DB + giữ hàng chống bán lố** (INV-01): `V2__inventory.sql` (`stock_item` với `CHECK (on_hand - reserved >= 0)`, `inventory_movement`); `ReserveStockUseCase` giữ hàng bằng một câu UPDATE có điều kiện mỗi dòng, khoá SKU tăng dần trong một transaction, thiếu thì báo đủ mọi dòng và rollback; `GetAvailabilityUseCase` cho catalog. Spike: 100 người tranh 10 đôi → đúng 10 thành công, không deadlock ([docs/perf/reserve-spike.md](docs/perf/reserve-spike.md)).
 - **API cây danh mục** (CAT-03): `GET /api/v1/categories/tree` trả cây Gender › Category › Sub-category, sắp theo `sort_order`, `Cache-Control: max-age=300, public`. Use case, service, controller đầu tiên của dự án theo khuôn docs/15.
 - **Lỗi chuẩn problem+json + OpenAPI** (CAT-08): `GlobalExceptionHandler` đổi mọi lỗi (nghiệp vụ, Spring MVC, lỗi không lường trước) thành `application/problem+json` có `code`, `requestId`, `errors` cho validate; lỗi 500 không lộ chi tiết. `X-Request-Id` trên mọi response và trong log. springdoc-openapi: `/v3/api-docs`, Swagger UI ở profile `local`.
 - **Lưu catalog vào PostgreSQL** (CAT-02): JPA entity cho `product`, `colorway` (+ ảnh, badge), `sku`, `category`; `ProductPersistenceAdapter`, `CategoryPersistenceAdapter` tự map entity ↔ domain, lưu lại chỉ ghi dòng thật sự đổi. Thêm `Product.description` và aggregate `Category` (slug/path dẫn xuất từ danh mục cha). Hibernate chỉ `validate` schema, Flyway vẫn là nguồn sự thật.
