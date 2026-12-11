@@ -1,7 +1,8 @@
 'use client';
 
+import { useId } from 'react';
 import { cn } from '@/lib/utils';
-import { type MultiKey, toggleFilter, updateFilters } from '@/lib/filters';
+import { type Filters, type MultiKey, toggleFilter, updateFilters } from '@/lib/filters';
 import { useFilters } from './FilterContext';
 import { COLOR_SWATCH, FILTER_TITLE, PRICE_RANGES, valueLabel } from './filter-labels';
 
@@ -13,9 +14,24 @@ export interface FilterOptions {
   size: readonly string[];
 }
 
-/** Sidebar lọc trên desktop: bấm là áp dụng ngay (docs/07 §4, OBS-05..07). */
-export function FilterPanel({ options }: { options: FilterOptions }) {
-  const { filters, apply } = useFilters();
+/**
+ * Các nhóm lọc (docs/07 §4, OBS-05..07). Mặc định đọc/ghi thẳng URL qua `useFilters` (sidebar
+ * desktop: bấm là áp dụng ngay). Sheet trên mobile truyền `value`/`onChange` để sửa một bản nháp,
+ * chỉ áp dụng khi bấm "Xem N sản phẩm".
+ */
+export function FilterPanel({
+  options,
+  value,
+  onChange,
+}: {
+  options: FilterOptions;
+  value?: Filters;
+  onChange?: (next: Filters) => void;
+}) {
+  const context = useFilters();
+  const filters = value ?? context.filters;
+  const apply = onChange ?? context.apply;
+  const priceName = useId(); // hai panel (sidebar + sheet) không được chung nhóm radio
   const priceKey = `${filters.priceMin ?? ''}-${filters.priceMax ?? ''}`;
 
   return (
@@ -97,7 +113,7 @@ export function FilterPanel({ options }: { options: FilterOptions }) {
             <label key={range.label} className="flex cursor-pointer items-center gap-2 text-sm">
               <input
                 type="radio"
-                name="price"
+                name={priceName}
                 className="size-4 accent-foreground"
                 checked={priceKey === `${range.min ?? ''}-${range.max ?? ''}`}
                 onChange={() =>

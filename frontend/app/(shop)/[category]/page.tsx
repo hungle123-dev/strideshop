@@ -5,6 +5,7 @@ import { Suspense } from 'react';
 import { AppliedFilters } from '@/components/plp/AppliedFilters';
 import { FilterProvider, PendingResults } from '@/components/plp/FilterContext';
 import { FilterPanel } from '@/components/plp/FilterPanel';
+import { MobileFilters } from '@/components/plp/MobileFilters';
 import { Pagination } from '@/components/plp/Pagination';
 import { SortSelect } from '@/components/plp/SortSelect';
 import { ProductCard } from '@/components/product/ProductCard';
@@ -89,7 +90,8 @@ async function ProductListing({ params, searchParams }: Props) {
           <div>
             <div className="flex flex-wrap items-start justify-between gap-3">
               <AppliedFilters />
-              <div className="ml-auto">
+              <div className="ml-auto flex gap-2">
+                <MobileFilters category={category} options={filterOptions(trail)} />
                 <SortSelect />
               </div>
             </div>

@@ -306,7 +306,7 @@ Cập nhật khi làm. Có thể tự động hóa bằng cách gắn tag `@Tag(
 | FR-CART-02 (bắt buộc chọn size) | WEB-05 | UI (nối API giỏ ở CART-02) | `SizeSelector.test.tsx`, `ProductPurchase.test.tsx` | `components/product/SizeSelector.tsx`, `ProductPurchase.tsx` |
 | FR-CART-01, FR-CART-02, FR-CART-06, FR-CART-08 (Add to Bag optimistic, mini-cart, trang giỏ) | CART-02 | UI | `useCart.test.tsx`, `ProductPurchase.test.tsx`; thử tay trên trình duyệt | `hooks/useCart.ts`, `components/layout/MiniCart.tsx`, `components/cart/CartView.tsx`, `app/(shop)/cart/page.tsx` |
 | FR-CAT-02..04, FR-CAT-06 trên UI (PDP: màu, size còn hàng) | WEB-05 | Đầy đủ | `SizeSelector.test.tsx`, `ProductPurchase.test.tsx` | `app/(shop)/p/[slug]/[code]/page.tsx`, `components/product/Gallery.tsx`, `ColorSwatches.tsx`, `hooks/useProductStock.ts` |
-| FR-SRCH-04 (bộ lọc ↔ URL, back/forward) | WEB-04 | Đầy đủ | `filters.test.ts` (đi rồi về, dạng chuẩn, giá trị lạ); thử tay back/forward trên trình duyệt | `lib/filters.ts`, `components/plp/FilterContext.tsx` |
+| FR-SRCH-04 (bộ lọc ↔ URL, back/forward) | WEB-04 | Đầy đủ | `filters.test.ts` (đi rồi về, dạng chuẩn, giá trị lạ); thử tay back/forward trên trình duyệt | `lib/filters.ts`, `components/plp/FilterContext.tsx`, `MobileFilters.tsx` (+ `MobileFilters.test.tsx`) |
 
 ### 8.3. Dự kiến (ví dụ cho các mốc sau)
 
