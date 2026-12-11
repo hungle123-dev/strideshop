@@ -99,10 +99,11 @@ CART-03 (co giãn, cần ORD-02 để tính lại giá)
 - **Phần cốt lõi**: chủ dự án tự viết thứ tự điều phối trong `PlaceOrderService` ([13 §6](../13-roadmap-backlog.md#6-dùng-ai-coding-tools-có-kiểm-soát)); AI viết adapter, migration, test boilerplate và giải thích từng bước.
 - *Làm*: `ReserveStockUseCase.reserve` trả `ReservationView` và lưu `Reservation` (V6) cùng transaction; `CommitReservationUseCase` trừ `on_hand` + `reserved` bằng UPDATE có điều kiện + `inventory_movement` `COMMIT`. `OrderPersistenceAdapter` (dòng đơn ghi một lần, lịch sử chỉ thêm), `OrderNumberSequenceAdapter` (`nextval` + năm từ `Clock`), `ClearCartUseCase`. Không có hạ tầng publish domain event nên D-6 làm bằng lời gọi trực tiếp `ClearCartUseCase` trong cùng transaction (COD); đơn thẻ xóa giỏ khi `PAID` cần biết `cart_id` của đơn → ORD-05/06 thêm cột. `DomainException.details()` đưa `shortages`/`skuIds` vào problem+json. Request kiểm email/số điện thoại bằng chính `Email`/`ShippingAddress` (`@AssertTrue`) để sai định dạng là 400, không 500. `PlaceOrderService` cuối cùng do AI viết theo yêu cầu của chủ dự án (lệch §7), có chú thích từng bước trong code; thứ tự: quote → ảnh chụp dòng/tiền → `Order.place` → giữ hàng → lưu đơn → COD thì commit + xóa giỏ. `CheckoutConcurrencyIT`: 20 người, 5 đôi → đúng 5 đơn, `on_hand = reserved = 0`, 5 `RESERVE` + 5 `COMMIT`.
 
-### TD-08 — Optimistic lock → 409 (1 SP)
+### TD-08 — Optimistic lock → 409 (1 SP) ✅
 
 - `GlobalExceptionHandler` đổi `ObjectOptimisticLockingFailureException` thành 409 `CONCURRENT_MODIFICATION` (problem+json). Áp cho cả `cart` và `orders`.
 - Acceptance: IT hai transaction cùng sửa một giỏ → một bên 409.
+- *Làm*: bắt `OptimisticLockingFailureException` (cha của `ObjectOptimisticLockingFailureException`), message không lộ tên entity/id. Acceptance tách hai nửa vì hai request HTTP chạy đua không tất định: `CartPersistenceAdapterIT` dựng hai transaction chồng nhau (tab chậm đọc trước, tab nhanh commit trước) → tab chậm nhận lỗi optimistic lock, thay đổi của tab nhanh được giữ; `GlobalExceptionHandlerTest` kiểm lỗi đó thành 409. Lưu ý: adapter đọc lại entity ở mỗi lần lưu nên chỉ phát hiện xung đột **trong lúc hai transaction chồng nhau**; hai request nối tiếp vẫn là "ghi sau thắng" (đúng ý cho giỏ).
 
 **Demo cuối sprint**: Swagger UI — thêm giỏ → quote → đặt COD → xem tồn kho giảm; chạy IT tranh chấp.
 

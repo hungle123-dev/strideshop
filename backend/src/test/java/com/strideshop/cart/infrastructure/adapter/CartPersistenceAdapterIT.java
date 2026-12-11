@@ -1,14 +1,20 @@
 package com.strideshop.cart.infrastructure.adapter;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Instant;
 import java.util.UUID;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.strideshop.cart.domain.model.Cart;
 import com.strideshop.cart.domain.model.CartLine;
@@ -26,6 +32,7 @@ class CartPersistenceAdapterIT {
 
     @Autowired CartPersistenceAdapter carts;
     @Autowired JdbcTemplate jdbc;
+    @Autowired TransactionTemplate transactions;
 
     private final UUID a = UUID.randomUUID();
     private final UUID b = UUID.randomUUID();
@@ -81,5 +88,48 @@ class CartPersistenceAdapterIT {
     @Test
     void findById_unknown_isEmpty() {
         assertThat(carts.findById(UUID.randomUUID())).isEmpty();
+    }
+
+    /**
+     * TD-08: two tabs change the same cart at the same time. Both read version 0; the first commit
+     * wins, the second fails with an optimistic lock error (409 at the web layer) instead of
+     * silently overwriting the first change.
+     */
+    @Test
+    void twoOverlappingTransactions_secondWriterFails_firstChangeIsKept() {
+        Cart cart = Cart.forGuest(T0);
+        cart.addItem(a, 1, T0);
+        carts.save(cart);
+
+        assertThatThrownBy(
+                        () ->
+                                transactions.executeWithoutResult(
+                                        status -> {
+                                            Cart slow = carts.findById(cart.getId()).orElseThrow();
+                                            addInOtherTab(cart.getId(), b); // commits first
+                                            slow.addItem(c, 1, T0);
+                                            carts.save(slow);
+                                        }))
+                .isInstanceOf(ObjectOptimisticLockingFailureException.class);
+
+        assertThat(carts.findById(cart.getId()).orElseThrow().getLines())
+                .containsExactly(new CartLine(a, 1), new CartLine(b, 1));
+    }
+
+    /** Its own thread, so its own transaction that commits before the caller's. */
+    private void addInOtherTab(UUID cartId, UUID sku) {
+        try (ExecutorService otherTab = Executors.newSingleThreadExecutor()) {
+            otherTab.submit(
+                            () ->
+                                    transactions.executeWithoutResult(
+                                            status -> {
+                                                Cart fast = carts.findById(cartId).orElseThrow();
+                                                fast.addItem(sku, 1, T0);
+                                                carts.save(fast);
+                                            }))
+                    .get();
+        } catch (InterruptedException | ExecutionException e) {
+            throw new IllegalStateException(e);
+        }
     }
 }
