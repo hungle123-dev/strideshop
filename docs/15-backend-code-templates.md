@@ -24,15 +24,15 @@ Ví dụ xuyên suốt: module `catalog`, luồng admin **tạo sản phẩm** (
 | 9 | Command / View | `<module>/application/dto/` | View: ✅ [`CategoryNodeView`](../backend/src/main/java/com/strideshop/catalog/application/dto/CategoryNodeView.java); Command: 📝 [§3.1](#31-command-và-view) |
 | 10 | Use case ghi (interface) | `<module>/application/port/driving/` | 📝 [§3.2](#32-use-case-interface) |
 | 11 | Use case đọc (interface) | `<module>/application/port/driving/` | ✅ [`CategoryQueryUseCase`](../backend/src/main/java/com/strideshop/catalog/application/port/driving/CategoryQueryUseCase.java) |
-| 12 | Port ra (repository, read port) | `<module>/application/port/driven/` | ✅ [`ProductRepositoryPort`](../backend/src/main/java/com/strideshop/catalog/application/port/driven/ProductRepositoryPort.java); read port: 📝 [§3.3](#33-port-ra) |
+| 12 | Port ra (repository, read port) | `<module>/application/port/driven/` | ✅ [`ProductRepositoryPort`](../backend/src/main/java/com/strideshop/catalog/application/port/driven/ProductRepositoryPort.java); read port: ✅ [`ProductListingReadPort`](../backend/src/main/java/com/strideshop/search/application/port/driven/ProductListingReadPort.java) |
 | 13 | Service | `<module>/application/service/` | Đọc: ✅ [`CategoryQueryService`](../backend/src/main/java/com/strideshop/catalog/application/service/CategoryQueryService.java); ghi: 📝 [§3.4](#34-service) |
 | 14 | Test service | `test/.../<module>/application/service/` | ✅ [`CategoryQueryServiceTest`](../backend/src/test/java/com/strideshop/catalog/application/service/CategoryQueryServiceTest.java) |
 | 15 | Base JPA entity | `common/jpa/entity/AuditEntity.java` | ✅ [`AuditEntity`](../backend/src/main/java/com/strideshop/common/jpa/entity/AuditEntity.java) |
 | 16 | JPA entity | `<module>/infrastructure/persistence/entity/` | ✅ [`ProductJpaEntity`](../backend/src/main/java/com/strideshop/catalog/infrastructure/persistence/entity/ProductJpaEntity.java), [`ColorwayJpaEntity`](../backend/src/main/java/com/strideshop/catalog/infrastructure/persistence/entity/ColorwayJpaEntity.java) (ảnh, badge, mảng text) |
 | 17 | Spring Data repository | `<module>/infrastructure/persistence/repository/` | ✅ [`ProductJpaRepository`](../backend/src/main/java/com/strideshop/catalog/infrastructure/persistence/repository/ProductJpaRepository.java) |
 | 18 | Persistence adapter | `<module>/infrastructure/adapter/` | ✅ [`ProductPersistenceAdapter`](../backend/src/main/java/com/strideshop/catalog/infrastructure/adapter/ProductPersistenceAdapter.java) (aggregate nhiều tầng), [`CategoryPersistenceAdapter`](../backend/src/main/java/com/strideshop/catalog/infrastructure/adapter/CategoryPersistenceAdapter.java) (đơn giản) |
-| 19 | JDBC read adapter | `<module>/infrastructure/adapter/` | 📝 [§4.5](#45-jdbc-read-adapter) |
-| 20 | Controller + request | `<module>/infrastructure/restapi/` (+ `uidto/`) | Controller GET: ✅ [`CategoryController`](../backend/src/main/java/com/strideshop/catalog/infrastructure/restapi/CategoryController.java); request body: 📝 [§4.6](#46-controller-và-request) |
+| 19 | JDBC read adapter | `<module>/infrastructure/adapter/` | ✅ [`ProductListingJdbcAdapter`](../backend/src/main/java/com/strideshop/search/infrastructure/adapter/ProductListingJdbcAdapter.java) (template §4.5 là bản rút gọn) |
+| 20 | Controller + request/response | `<module>/infrastructure/restapi/` (+ `uidto/`, `uidto/response/`) | ✅ [`ProductSearchController`](../backend/src/main/java/com/strideshop/search/infrastructure/restapi/ProductSearchController.java) (phân trang), [`ProductController`](../backend/src/main/java/com/strideshop/catalog/infrastructure/restapi/ProductController.java) + [`ProductDetailResponse`](../backend/src/main/java/com/strideshop/catalog/infrastructure/restapi/uidto/response/ProductDetailResponse.java); request body: 📝 [§4.6](#46-controller-và-request) |
 | 21 | Exception handler | `common/web/GlobalExceptionHandler.java` | ✅ [`GlobalExceptionHandler`](../backend/src/main/java/com/strideshop/common/web/GlobalExceptionHandler.java) (dùng chung, không cần viết thêm) |
 | 22 | Listener event module khác | `<module>/infrastructure/event/` | 📝 [§4.8](#48-publish-và-nghe-domain-event) |
 | 23 | Test adapter (IT) | `test/.../<module>/infrastructure/adapter/…IT.java` | ✅ [`ProductPersistenceAdapterIT`](../backend/src/test/java/com/strideshop/catalog/infrastructure/adapter/ProductPersistenceAdapterIT.java) (kiểm tra chỉ ghi dòng đổi bằng `xmin`) |
@@ -498,19 +498,44 @@ public class ProductController {
     private final CreateProductUseCase createProduct;
 
     @GetMapping("/api/v1/admin/products/{id}")
-    public ProductView get(@PathVariable UUID id) {
-        return productQuery.getById(id);
+    public ResponseEntity<UIApiResponse<ProductResponse>> get(@PathVariable UUID id) {
+        return ResponseEntity.ok(UIApiResponse.of(ProductResponse.from(productQuery.getById(id))));
+    }
+
+    @GetMapping("/api/v1/admin/products")
+    public ResponseEntity<UIPageResponse<ProductResponse>> list(
+            @RequestParam(defaultValue = "1") int page,          // đếm từ 1
+            @RequestParam(defaultValue = "20") int pageSize) {
+        UIPageRequestInput pr = UIPageRequestInput.of(page, pageSize);   // → đếm từ 0, kẹp trần
+        Page<ProductView> found = productQuery.list(pr.getPage(), pr.getSize());
+        return ResponseEntity.ok(
+                UIPageResponse.from(
+                        found.getContent().stream().map(ProductResponse::from).toList(), found));
     }
 
     @PostMapping("/api/v1/admin/products")
-    public ResponseEntity<ProductView> create(@Valid @RequestBody CreateProductRequest request) {
+    public ResponseEntity<UIApiResponse<ProductResponse>> create(
+            @Valid @RequestBody CreateProductRequest request) {
         ProductView view = createProduct.execute(request.toCommand());
-        return ResponseEntity.created(URI.create("/api/v1/admin/products/" + view.id())).body(view);
+        return ResponseEntity.created(URI.create("/api/v1/admin/products/" + view.id()))
+                .body(UIApiResponse.of(ProductResponse.from(view)));
     }
 }
 ```
 
-Response trả thẳng View, **không** bọc `{ "data": … }` như `UIApiResponse` của A1A; danh sách phân trang dùng `{ content, page }` theo [06 §2](06-api-design.md#2-phân-trang-lọc-sắp-xếp).
+```java
+package com.strideshop.catalog.infrastructure.restapi.uidto.response;
+
+/** JSON trả ra; đổi tên field ở View không làm đổi API. */
+public record ProductResponse(UUID id, String name, String status) {
+
+    public static ProductResponse from(ProductView view) {
+        return new ProductResponse(view.id(), view.name(), view.status());
+    }
+}
+```
+
+Như A1A: controller luôn trả `ResponseEntity`; đối tượng đơn bọc `UIApiResponse { data }`, danh sách phân trang bọc `UIPageResponse` (phẳng, `number` đếm từ 1), cả hai ở `common/web/response`. Use case danh sách trả `Page<…View>` của Spring Data; adapter JDBC tự dựng `PageImpl`. Đã có: [`UIApiResponse`](../backend/src/main/java/com/strideshop/common/web/response/UIApiResponse.java), [`UIPageResponse`](../backend/src/main/java/com/strideshop/common/web/response/UIPageResponse.java), [`UIPageRequestInput`](../backend/src/main/java/com/strideshop/common/web/request/UIPageRequestInput.java).
 
 ### 4.7. `GlobalExceptionHandler` (common)
 
@@ -616,7 +641,6 @@ class ProductControllerTest {
 |---|---|---|---|
 | Id | `Long` identity do DB sinh | `UUID` do domain sinh | Bảng V1 dùng `uuid`; có id ngay khi tạo, khỏi chờ insert |
 | `version` | Trong `AuditEntity` của mọi bảng | Chỉ bảng gốc có cột `version` (V1) | Khóa lạc quan ở mức aggregate |
-| Response thành công | Bọc `UIApiResponse { data }` | Trả thẳng View | Đã chốt ở [06](06-api-design.md) |
 | Response lỗi | `ApiError` | `ProblemDetail` + `code` | Chuẩn RFC 9457, Spring hỗ trợ sẵn ([06 §3](06-api-design.md#3-định-dạng-lỗi)) |
 | Port ghi trả về | View (`insert` trả `…View`) | Domain (`save` trả `Product`), service đổi sang View | Service test đơn giản hơn; adapter không cần biết View |
 | Mã lỗi | Exception chỉ có message | Exception có `code` ổn định | Frontend dựa vào `code` ([06](06-api-design.md)) |

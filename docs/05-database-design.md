@@ -241,7 +241,7 @@ LIMIT 48 OFFSET 0;
 | `product USING gin (attributes jsonb_path_ops)` | Lọc sport, bestFor… |
 | `sku (colorway_id, size_label)` | EXISTS size |
 
-**Bài tập**: chạy `EXPLAIN (ANALYZE, BUFFERS)` với 30.000 SKU seed, ghi plan trước/sau khi thêm index vào `docs/perf/plp-query.md` ([G4.05](file:///D:/LearningSE/Lessons/gd4-backend/05-index.md)).
+> **Đã đo (CAT-07)**, xem [perf/plp-query.md](perf/plp-query.md): với ~36.000 SKU chỉ index giá hiệu lực được planner dùng → `V3__plp_indexes.sql` chỉ tạo `ix_colorway_effective_price ((COALESCE(sale_price, list_price)), id)`. Các index còn lại trong bảng trên là ứng viên, đo lại khi dữ liệu ×10 (M6). Câu truy vấn thật chọn id của trang trong CTE rồi mới tính ảnh/badge/`sold_out` (17 ms → 2,6 ms). PLP nằm ở module `search` ([ADR-0008](adr/0008-search-read-model.md)).
 
 **Phân trang**: OFFSET đủ dùng cho UI (người dùng hiếm khi qua trang 10). API admin/export dùng **keyset pagination** (`WHERE (effective_price, id) > (?, ?)`).
 

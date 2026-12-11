@@ -28,7 +28,9 @@ backend/
     │   │   ├── pricing/                     Module: tính giá, mã giảm giá
     │   │   ├── cart/                        Module: giỏ hàng
     │   │   ├── ordering/                    Module: checkout, đơn hàng
-    │   │   ├── payment/  customer/  search/  notification/  review/  wishlist/  (dần dần)
+    │   │   ├── search/                      Module: PLP, read model đọc catalog + inventory (ADR-0008)
+    │   │   ├── devseed/                     Sinh dữ liệu giả (khuôn `dataseed` của A1A: use case + port + adapter JDBC, runner chỉ chạy ở profile `seed`); công cụ dev, không phải module nghiệp vụ
+    │   │   ├── payment/  customer/  notification/  review/  wishlist/  (dần dần)
     │   └── resources/
     │       ├── application.yml, application-local.yml
     │       └── db/migration/                Flyway: V1__catalog.sql… (chỉ thêm, không sửa)
@@ -76,8 +78,9 @@ ordering/
     ├── adapter/                  OrderPersistenceAdapter implements OrderRepositoryPort (tự map entity ↔ domain)
     │                             OrderReportJdbcAdapter — truy vấn đọc phức tạp bằng JdbcClient
     ├── event/                    Listener nghe event của module khác (chỉ import `<module khác>.domain.event`)
-    └── restapi/                  OrderController
+    └── restapi/                  OrderController (trả ResponseEntity<UIApiResponse<…>> hoặc UIPageResponse)
         └── uidto/                PlaceOrderRequest (record + Bean Validation)
+            └── response/         OrderResponse.from(view) — JSON trả ra, tách khỏi View
 ```
 
 ### Ai được phụ thuộc vào ai
@@ -113,7 +116,7 @@ Theo `com.a1a.common`:
 
 ```
 common/
-├── application/       UseCase<I, O> (interface chung cho use case ghi)
+├── application/       UseCase<I, O> (interface chung cho use case ghi); dto/MoneyView (tiền)
 ├── config/            ClockConfig (bean Clock)
 ├── domain/
 │   ├── model/         Entity, AggregateRoot (gom domain event), Money, Email
@@ -121,7 +124,8 @@ common/
 │   ├── error/         DomainException + ValidationException (400) / ResourceNotFoundException (404) / ResourceConflictException (409)
 │   └── util/          Preconditions, StringUtils
 ├── jpa/entity/        (CAT-02) AuditEntity: createdAt, updatedAt
-└── web/               GlobalExceptionHandler (lỗi → problem+json), RequestIdFilter; PageResponse ở CAT-05
+└── web/               GlobalExceptionHandler (lỗi → problem+json), RequestIdFilter;
+                       request/UIPageRequestInput (page đếm từ 1, kẹp pageSize), response/UIApiResponse, UIPageResponse (như A1A)
 ```
 
 Chỉ đưa vào `common` thứ mà **≥ 2 module** thật sự cần.

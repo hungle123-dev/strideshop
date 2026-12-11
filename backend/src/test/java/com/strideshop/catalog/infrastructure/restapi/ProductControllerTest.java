@@ -58,15 +58,17 @@ class ProductControllerTest {
                 .bodyJson()
                 .satisfies(
                         json -> {
-                            assertThat(json).extractingPath("$.productSlug").isEqualTo("samba-og");
                             assertThat(json)
-                                    .extractingPath("$.colorway.price.sale.amount")
+                                    .extractingPath("$.data.productSlug")
+                                    .isEqualTo("samba-og");
+                            assertThat(json)
+                                    .extractingPath("$.data.colorway.price.sale.amount")
                                     .isEqualTo(2_000_000);
                             assertThat(json)
-                                    .extractingPath("$.colorway.price.discountPercent")
+                                    .extractingPath("$.data.colorway.price.discountPercent")
                                     .isEqualTo(20);
                             assertThat(json)
-                                    .extractingPath("$.colorway.sizes[0].availability")
+                                    .extractingPath("$.data.colorway.sizes[0].availability")
                                     .isEqualTo("IN_STOCK");
                         });
     }

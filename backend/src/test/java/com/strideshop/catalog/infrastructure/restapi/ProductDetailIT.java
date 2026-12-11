@@ -67,17 +67,17 @@ class ProductDetailIT {
                 .bodyJson()
                 .satisfies(
                         json -> {
-                            assertThat(json).extractingPath("$.name").isEqualTo("Samba OG");
+                            assertThat(json).extractingPath("$.data.name").isEqualTo("Samba OG");
                             assertThat(json)
-                                    .extractingPath("$.colorway.sizes[*].label")
+                                    .extractingPath("$.data.colorway.sizes[*].label")
                                     .asArray()
                                     .containsExactly("40", "41");
                             assertThat(json)
-                                    .extractingPath("$.colorway.sizes[*].availability")
+                                    .extractingPath("$.data.colorway.sizes[*].availability")
                                     .asArray()
                                     .containsExactly("IN_STOCK", "OUT");
                             assertThat(json)
-                                    .extractingPath("$.colorway.price.list.amount")
+                                    .extractingPath("$.data.colorway.price.list.amount")
                                     .isEqualTo(2_500_000);
                         });
     }

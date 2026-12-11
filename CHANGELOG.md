@@ -8,6 +8,8 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ### Added
 
+- **API danh sách sản phẩm — PLP** (CAT-05, CAT-06, [ADR-0008](docs/adr/0008-search-read-model.md)): `GET /api/v1/products` lọc theo `category` (cả cây con), `gender`, `line`, `color`, `sport`, `size` (chỉ size còn hàng), `priceMin`/`priceMax` theo giá hiệu lực, `onSale`; sắp `price_asc`/`price_desc`/`newest`/`top_sellers` (luôn có `id` làm khóa phụ); phân trang `page`/`pageSize` (mặc định 48, tối đa 96), chỉ trả sản phẩm `PUBLISHED`; tham số sai → 400 `VALIDATION_FAILED`. Truy vấn nằm trong module mới `search` (read model, được đọc bảng `catalog` và `inventory`).
+- **Dữ liệu seed + index PLP** (CAT-07): profile `seed` sinh 1.500 sản phẩm (~36.000 SKU, có tồn kho, giá sale, badge, `sold_count`) qua domain, lặp lại được theo `strideshop.seed.random-seed`; `V3__plp_indexes.sql` thêm index giá hiệu lực. Đo `EXPLAIN (ANALYZE, BUFFERS)` + pgbench: p95 ở DB 3,3–7,6 ms ([docs/perf/plp-query.md](docs/perf/plp-query.md)).
 - **API trang chi tiết sản phẩm** (CAT-04): `GET /api/v1/products/{colorwayCode}` trả sản phẩm, colorway đang xem (ảnh, giá list/sale/% giảm, badge kể cả NEW, size kèm `IN_STOCK`/`OUT` từ inventory) và các colorway khác; sản phẩm chưa publish → 404 `PRODUCT_NOT_FOUND`.
 - **Tồn kho trong DB + giữ hàng chống bán lố** (INV-01): `V2__inventory.sql` (`stock_item` với `CHECK (on_hand - reserved >= 0)`, `inventory_movement`); `ReserveStockUseCase` giữ hàng bằng một câu UPDATE có điều kiện mỗi dòng, khoá SKU tăng dần trong một transaction, thiếu thì báo đủ mọi dòng và rollback; `GetAvailabilityUseCase` cho catalog. Spike: 100 người tranh 10 đôi → đúng 10 thành công, không deadlock ([docs/perf/reserve-spike.md](docs/perf/reserve-spike.md)).
 - **API cây danh mục** (CAT-03): `GET /api/v1/categories/tree` trả cây Gender › Category › Sub-category, sắp theo `sort_order`, `Cache-Control: max-age=300, public`. Use case, service, controller đầu tiên của dự án theo khuôn docs/15.
@@ -21,6 +23,9 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ### Changed
 
+- **Đồng bộ response với A1A**: API thành công bọc `{ "data": … }` (`UIApiResponse`), danh sách phân trang trả `UIPageResponse` phẳng (`number`, `size`, `totalElements`, `totalPages`, `numberOfElements`, `content`); controller đổi View sang `uidto/response/…Response`. Áp dụng cho cả `GET /categories/tree` và `GET /products/{colorwayCode}` đã có. Lỗi vẫn là `problem+json`.
+- **Phân trang theo A1A** (`UIPageRequestInput`): `page` đếm từ 1, `pageSize` vượt 96 thì kẹp về 96 thay vì báo lỗi. Tham số cỡ trang tên `pageSize`, không phải `size`, vì `size` là size giày/áo.
+- Seed tách theo khuôn `dataseed` của A1A: use case, port, adapter JDBC, runner.
 - **Backend theo khuôn A1A-T-Pro** (INF-07, [ADR-0007](docs/adr/0007-a1a-code-style.md)): package `domain/{model,event,exception,service}`, `common/` thay `shared/`; aggregate là class + Lombok (`@Getter`, `@Builder` trên `rehydrate` để dựng lại từ DB); id là `UUID` (bỏ `ProductId`, `OrderId`, `CartId`, `ReservationId`, `SkuId`); mỗi lỗi nghiệp vụ một exception class (mã lỗi giữ nguyên); domain event `…Event` qua `AggregateRoot.pullDomainEvents()`, chỉ mang kiểu thường để module khác nghe được; `Colorway` có `id`; format google-java-format AOSP. Không đổi nghiệp vụ.
 - Docs khớp lại với code `v0.1.1`: điều kiện hủy đơn ở docs/01 (thêm `CONFIRMED_COD`), sơ đồ Catalog ở docs/03 (kiểu của `Sku`, `Colorway`, `Product`), JUnit 6, CHANGELOG viết tay, trạng thái M0 ở docs/13–14, comment workflow CI về branch protection.
 - docs/14 viết lại theo khuôn mới, thêm docs/15 (template mẫu cho từng loại file): cấu trúc module, quy ước đặt tên, kiểm tra đầu vào bằng `Preconditions` chỉ ở factory, JPA cho ghi và `JdbcClient` cho truy vấn đọc phức tạp.

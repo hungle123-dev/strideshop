@@ -12,6 +12,7 @@
 | Base path | `/api/v1` (version trong URL, tăng major khi phá vỡ tương thích) |
 | Tài nguyên | Danh từ số nhiều, kebab-case: `/products`, `/cart/items`, `/order-tracking` |
 | Định dạng | JSON, `camelCase`, thời gian ISO-8601 UTC (`2026-12-10T13:58:38Z`) |
+| Vỏ response (theo A1A) | Một đối tượng hoặc danh sách không phân trang: `{ "data": … }` (`UIApiResponse`). Danh sách phân trang: `UIPageResponse` phẳng (§2). Lỗi: `problem+json`, không bọc (§3). Controller đổi View sang `uidto/response/…Response` trước khi trả |
 | Tiền | `{ "amount": 1500000, "currency": "VND" }` — số nguyên đơn vị nhỏ nhất, kèm `formatted` nếu cần hiển thị |
 | Xác thực | `Authorization: Bearer <accessToken>`; refresh token trong cookie HttpOnly `/api/v1/auth/refresh` |
 | Guest cart | Cookie HttpOnly `cart_id` |
@@ -38,11 +39,12 @@
 ```
 GET /api/v1/products?category=men-shoes&gender=MEN&size=42&color=black,white
                     &priceMin=1000000&priceMax=3000000&sport=running&onSale=true
-                    &sort=price_asc&page=0&size=48
+                    &sort=price_asc&page=1&pageSize=48
 ```
 
 ```json
 {
+  "number": 1, "size": 48, "totalElements": 1447, "totalPages": 31, "numberOfElements": 48,
   "content": [
     {
       "colorwayCode": "KK3189",
@@ -60,7 +62,6 @@ GET /api/v1/products?category=men-shoes&gender=MEN&size=42&color=black,white
       "soldOut": false
     }
   ],
-  "page": { "number": 0, "size": 48, "totalElements": 1447, "totalPages": 31 },
   "facets": {
     "size":  [{ "value": "42", "count": 812 }],
     "color": [{ "value": "black", "count": 640 }]
@@ -68,7 +69,19 @@ GET /api/v1/products?category=men-shoes&gender=MEN&size=42&color=black,white
 }
 ```
 
-`facets` chỉ có từ M6 (FR-SRCH-06). `size` tối đa 96.
+`facets` chỉ có từ M6 (FR-SRCH-06). Cài đặt ở CAT-05/CAT-06 (module `search`, [ADR-0008](adr/0008-search-read-model.md)):
+
+| Tham số | Ý nghĩa |
+|---|---|
+| `category` | Slug danh mục, lấy cả cây con (`men` gồm `men-shoes`, `men-shoes-running`…). Slug không tồn tại → danh sách rỗng |
+| `gender`, `line`, `color`, `sport`, `size` | Nhiều giá trị: `color=black,white` hoặc lặp `color=black&color=white`; trong một tham số là OR, giữa các tham số là AND. `gender`/`line` không phân biệt hoa thường, giá trị lạ → 400 |
+| `size` | **Cỡ giày/áo**, chỉ giữ colorway còn hàng (`available > 0`) ở ít nhất một size được chọn |
+| `priceMin`, `priceMax` | Theo giá hiệu lực (giá sale nếu có), số nguyên đơn vị nhỏ nhất; âm hoặc `priceMin > priceMax` → 400 |
+| `onSale` | `true` = chỉ colorway đang sale |
+| `sort` | `newest` (mặc định), `price_asc`, `price_desc`, `top_sellers`; luôn thêm id làm khoá phụ để thứ tự cố định giữa các trang. Giá trị khác → 400 |
+| `page`, `pageSize` | Trang **bắt đầu từ 1** (như A1A); `page < 1` → trang đầu. `pageSize` mặc định 48, vượt 96 thì hạ về 96, `≤ 0` thì về 20 — kẹp lại chứ không báo lỗi (`UIPageRequestInput`). Tên `pageSize` (không phải `size`) vì `size` đã là cỡ giày |
+
+Chỉ colorway của sản phẩm `PUBLISHED`. Thẻ có `badges` (badge gán tay + `NEW` nếu phát hành ≤ 30 ngày), `soldOut` (không size nào còn hàng), `rating` (lấy từ cột tổng hợp, M6 mới có review thật).
 
 ## 3. Định dạng lỗi
 
@@ -125,14 +138,14 @@ Danh mục mã lỗi nghiệp vụ (ổn định, frontend dựa vào đây đ�
 | GET | `/products/{colorwayCode}` | PDP: product + colorway hiện tại + danh sách colorway khác + size + tồn kho dạng `IN_STOCK/LOW/OUT` | CAT-02..07 |
 | GET | `/products/{colorwayCode}/related` | Sản phẩm liên quan | CAT-09 |
 
-`GET /categories/tree` trả mảng nút gốc, con sắp theo `sort_order` (bằng nhau thì theo tên), danh mục chưa có sản phẩm vẫn có mặt; header `Cache-Control: max-age=300, public`:
+`GET /categories/tree` trả `data` là mảng nút gốc, con sắp theo `sort_order` (bằng nhau thì theo tên), danh mục chưa có sản phẩm vẫn có mặt; header `Cache-Control: max-age=300, public`:
 
 ```json
-[
+{ "data": [
   { "id": "…", "slug": "men", "name": "Men", "path": "men", "children": [
     { "id": "…", "slug": "men-shoes", "name": "Shoes", "path": "men/shoes", "children": [] }
   ] }
-]
+] }
 ```
 | GET | `/products/{productSlug}/reviews?page=` | Review | REV-01 |
 | GET | `/search/suggest?q=` | Autocomplete | SRCH-07 |
@@ -143,7 +156,7 @@ Danh mục mã lỗi nghiệp vụ (ổn định, frontend dựa vào đây đ�
 `GET /products/{colorwayCode}` (CAT-04). Mã không tồn tại, sản phẩm `DRAFT` hoặc `ARCHIVED` → 404 `PRODUCT_NOT_FOUND`. Size sắp theo `sortOrder` (40 < 40 2/3 < 41); SKU chưa có tồn kho là `OUT`; `LOW` có từ M3 (FR-CAT-06). Không cache vì tồn kho đổi liên tục.
 
 ```json
-{
+{ "data": {
   "productSlug": "samba-og", "name": "Samba OG", "description": "Since 1950.",
   "line": "ORIGINALS", "gender": "UNISEX", "categoryId": "…", "attributes": { "sport": "lifestyle" },
   "colorway": {
@@ -156,7 +169,7 @@ Danh mục mã lỗi nghiệp vụ (ổn định, frontend dựa vào đây đ�
                { "skuId": "…", "label": "40 2/3", "availability": "OUT" } ]
   },
   "otherColorways": [ { "code": "B75807", "colorName": "Core Black", "imageUrl": "https://…/1.webp" } ]
-}
+} }
 ```
 
 ### 4.2. Cart
@@ -261,14 +274,14 @@ class CheckoutController {
   private final PlaceOrderUseCase placeOrder;
 
   @PostMapping("/orders")
-  ResponseEntity<PlaceOrderResponse> place(
+  ResponseEntity<UIApiResponse<PlaceOrderResponse>> place(
       @RequestHeader("Idempotency-Key") @NotBlank String idempotencyKey,
       @Valid @RequestBody PlaceOrderRequest request,
       @CurrentShopper Shopper shopper) {                     // guest (cartId) hoặc member
     var result = placeOrder.handle(request.toCommand(shopper, idempotencyKey));
     return ResponseEntity
         .created(URI.create("/api/v1/orders/" + result.orderNumber()))
-        .body(PlaceOrderResponse.from(result));
+        .body(UIApiResponse.of(PlaceOrderResponse.from(result)));
   }
 }
 ```
