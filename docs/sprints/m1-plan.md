@@ -6,7 +6,7 @@
 | **Lịch** | 3 sprint × 2 tuần (Sprint 4–6, ~25 giờ/sprint). Roadmap ban đầu ghi 2 sprint; backlog thực tế 42 SP nên cần 3 (xem §3, §7) |
 | **Velocity dùng để lập kế hoạch** | 12–13 SP/sprint — **ước lượng theo giờ làm của người**, không dùng tốc độ M0 (xem [retro M0 §6.1](m0-plan.md#61-số-liệu)) |
 | **Phiên bản** | `0.2.0-SNAPSHOT` → tag `v0.2.0` khi xong M1 |
-| **Trạng thái** | 🚧 Sprint 4 — INF-05 ✅, CAT-01 ✅, INF-06 ✅, INF-07 ✅, CAT-02 ✅. Sprint 5 ✅ (CAT-08, CAT-03, INV-01, CAT-04). Sprint 6: CAT-07 ✅, CAT-05 ✅, CAT-06 ✅ — còn REL-02 (tag `v0.2.0`) |
+| **Trạng thái** | ✅ Xong — `v0.2.0` (2026-12-11). Sprint 4 ✅ (INF-05, CAT-01, INF-06, INF-07, CAT-02), Sprint 5 ✅ (CAT-08, CAT-03, INV-01, CAT-04), Sprint 6 ✅ (CAT-07, CAT-05, CAT-06, REL-02) |
 
 ## 1. Tiêu chí hoàn thành M1 (Exit criteria)
 
@@ -20,7 +20,7 @@
 - [x] Domain vẫn không phụ thuộc framework (ArchUnit); luật phân tầng `infrastructure → application → domain` được kiểm tra.
 - [x] Coverage ≥ 80% (unit + integration gộp), mutation domain ≥ 80%.
 - [x] Ma trận truy vết [02 §8](../02-srs.md#8-ma-trận-truy-vết-mẫu) cập nhật mức *Đầy đủ* cho FR-CAT-01..04, FR-CAT-08, FR-SRCH-01..03 (lọc size của FR-SRCH-02 có thể dời sang M2, xem §7).
-- [ ] Tag `v0.2.0`, CHANGELOG, retro M1.
+- [x] Tag `v0.2.0`, CHANGELOG, retro M1 (retro còn là bản nháp, §8).
 
 ## 2. Quyết định cần chốt đầu M1
 
@@ -210,7 +210,7 @@ INF-05 ─► CAT-01 ─► INF-06 ─► CAT-02 ─┬─► CAT-08 ─► CAT-
 - FR: FR-SRCH-02 (size).
 - **Kết quả**: làm luôn trong CAT-05 (một `EXISTS` trên `sku` JOIN `inventory.stock_item`, `on_hand - reserved > 0`). Kịch bản Gherkin nằm trong `ProductSearchIT`.
 
-### REL-02 — Phát hành `v0.2.0` (1 SP)
+### REL-02 — Phát hành `v0.2.0` (1 SP) ✅
 
 - Ma trận truy vết, CHANGELOG, tag + GitHub Release, retro M1 (§8 file này), cập nhật [13](../13-roadmap-backlog.md).
 

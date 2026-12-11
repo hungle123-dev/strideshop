@@ -31,7 +31,7 @@ Mỗi mốc kết thúc bằng **một bản chạy được** và một tag Git
 
 > **Kế hoạch chi tiết và retro M0** (✅ xong, 3 sprint, `v0.1.0`/`v0.1.1`): [sprints/m0-plan.md](sprints/m0-plan.md)
 >
-> **Kế hoạch chi tiết M1** (🚧 Sprint 4–6 xong code, chờ tag `v0.2.0`): [sprints/m1-plan.md](sprints/m1-plan.md)
+> **Kế hoạch chi tiết và retro M1** (✅ xong, 3 sprint, `v0.2.0`): [sprints/m1-plan.md](sprints/m1-plan.md)
 
 ## 3. Epic và story (backlog ban đầu)
 
