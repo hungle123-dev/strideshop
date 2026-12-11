@@ -14,6 +14,7 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 - **Mega menu** (WEB-02): header lấy `GET /categories/tree` (cache 300 s, lấy khi có request nên `next build` không cần backend); desktop là NavigationMenu (rê chuột hoặc bàn phím, `aria-expanded`, Esc đóng) Men/Women/Kids › Shoes/Clothing › lá, mobile là sheet; link tới `/{slug}`. API lỗi thì header vẫn hiện, chỉ thiếu menu.
 - **PLP** (WEB-03): `/{slug danh mục}` render ở server, breadcrumb, tiêu đề kèm tổng số, lưới `ProductCard` (ảnh, rê chuột đổi ảnh 2, giá/giá sale/% giảm, số màu, badge, "Hết hàng"), phân trang `?page=` (đếm từ 1), title/description/canonical; danh sách cache 60 s. `lib/money.ts` là chỗ duy nhất format tiền.
 - API PLP: thẻ có thêm `hoverImageUrl` (ảnh thứ 2 của colorway, `null` nếu không có).
+- **Lọc và sắp xếp PLP đồng bộ URL** (WEB-04, FR-SRCH-04): `lib/filters.ts` đọc/ghi giới tính, dòng, môn, màu, size, khoảng giá, đang giảm giá, sắp xếp, trang ↔ query string (dạng chuẩn, giá trị lạ bị bỏ, đổi bộ lọc về trang 1); sidebar lọc áp dụng ngay, "Bộ lọc đang chọn" + "Xóa tất cả", chọn cách sắp xếp. Chia sẻ link, back/forward ra đúng kết quả.
 
 ### Changed
 

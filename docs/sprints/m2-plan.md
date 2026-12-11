@@ -123,13 +123,14 @@ CART-01 là backend, không phụ thuộc frontend: làm song song được nế
   - Để sau: cảnh báo hết hàng/đổi giá ở giỏ (FR-CART-05, M3), gộp giỏ khi đăng nhập (FR-CART-04, M4), dọn giỏ guest quá 30 ngày (job, M5), mã giảm giá (M6).
   - *Chưa làm*: phần tự quan sát trang Cart/Checkout/Account của website tham khảo và ghi OBS mới ([01 §6](../01-requirements-discovery.md#6-bài-tập-tự-làm-khuyến-nghị)) — là bài tập khảo sát của người làm project, Claude không bịa quan sát.
 
-### WEB-04 — FilterPanel + sort đồng bộ URL (5 SP lõi + 3 SP co giãn)
+### WEB-04 — FilterPanel + sort đồng bộ URL (5 SP lõi ✅ + 3 SP co giãn)
 
 - `lib/filters.ts`: parse/serialize `searchParams` ↔ bộ lọc (gender, line, color, sport, size, priceMin/Max, onSale, sort, page); đổi bộ lọc thì về trang 1; giá trị lạ bị bỏ qua thay vì làm vỡ trang.
 - Desktop: sidebar áp dụng ngay, "Bộ lọc đang chọn" + "Xóa tất cả"; `SortSelect`.
 - **Co giãn (3 SP)**: mobile mở bộ lọc dạng sheet, nút "Xem N sản phẩm" ([07 §4](../07-frontend.md#4-component-quan-trọng-từ-quan-sát-obs)).
 - Danh sách giá trị lọc (màu, size, sport) tạm là hằng số khớp dữ liệu seed; đếm theo giá trị (facet) là M6.
 - Acceptance: unit `filters.ts` (đi rồi về giữ nguyên, giá trị lạ, nhiều giá trị); back/forward trên trình duyệt ra đúng kết quả (FR-SRCH-04).
+- *Làm*: URL dùng chữ thường và nối phẩy (`?color=black,white&size=42&sort=price_asc`), một bộ lọc chỉ có một URL (dạng chuẩn) để trùng mục cache; giá min > max thì đổi chỗ. Sidebar chỉ hiện giá trị hợp với danh mục (size giày ở Shoes, size áo ở Clothing; giới tính của nhánh + unisex). Giá là các khoảng chọn sẵn. Checkbox đổi ngay nhờ `useOptimistic`, URL vẫn là nguồn sự thật. Đã thử trên Edge: lọc màu → size → sắp xếp → Back ×2 → Forward → "Xóa tất cả" ra đúng số kết quả.
 
 ### WEB-05 — PDP (6 SP)
 
