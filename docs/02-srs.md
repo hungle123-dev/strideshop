@@ -293,7 +293,18 @@ Cập nhật khi làm. Có thể tự động hóa bằng cách gắn tag `@Tag(
 | NFR-MAINT-01 | INF-03, QA-01 | Đầy đủ (cho domain) | `ArchitectureTest`, JaCoCo gate 80%, PIT gate 80% | `backend/pom.xml`, `.github/workflows/backend.yml` |
 | NFR-OBS-01 (phần tối thiểu) | CAT-08 | `X-Request-Id` + log có `requestId`; chưa có trace phân tán (M4) | `GlobalExceptionHandlerTest`, `StrideShopApplicationIT` | `common/web/RequestIdFilter.java` |
 
-### 8.2. Dự kiến (ví dụ cho các mốc sau)
+### 8.2. M2 — Frontend shop (đang làm, `v0.3.0`)
+
+Đường dẫn frontend tính từ `frontend/`.
+
+| Yêu cầu | Story | Mức | Test | Code |
+|---|---|---|---|---|
+| FR-CAT-01 (menu danh mục) | WEB-02 | Đầy đủ (UI) | `MegaMenu.test.tsx` | `components/layout/CategoryMenu.tsx`, `MegaMenu.tsx`, `MobileMenu.tsx`, `lib/api/catalog.ts` |
+| FR-SRCH-01 (PLP phân trang, tổng số) | WEB-03 | Đầy đủ (UI) | `ProductCard.test.tsx`, `money.test.ts`, `Pagination.test.ts`, `ProductSearchIT` (`hoverImageUrl`) | `app/(shop)/[category]/page.tsx`, `components/product/ProductCard.tsx`, `PriceTag.tsx`, `lib/money.ts` |
+| FR-SRCH-02, FR-SRCH-03 (lọc, sắp xếp trên UI) | WEB-04 | Đầy đủ (desktop; sheet mobile là phần co giãn) | `filters.test.ts` | `lib/filters.ts`, `components/plp/FilterPanel.tsx`, `SortSelect.tsx`, `AppliedFilters.tsx` |
+| FR-SRCH-04 (bộ lọc ↔ URL, back/forward) | WEB-04 | Đầy đủ | `filters.test.ts` (đi rồi về, dạng chuẩn, giá trị lạ); thử tay back/forward trên trình duyệt | `lib/filters.ts`, `components/plp/FilterContext.tsx` |
+
+### 8.3. Dự kiến (ví dụ cho các mốc sau)
 
 | Yêu cầu | Story | Mức | Test | Code |
 |---|---|---|---|---|
