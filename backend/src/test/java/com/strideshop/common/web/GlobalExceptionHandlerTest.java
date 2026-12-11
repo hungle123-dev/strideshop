@@ -2,6 +2,7 @@ package com.strideshop.common.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
@@ -21,6 +22,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -67,6 +69,11 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/test/domain")
         void domain() {
             throw next;
+        }
+
+        @GetMapping("/test/stale")
+        void stale() {
+            throw new ObjectOptimisticLockingFailureException("CartJpaEntity", UUID.randomUUID());
         }
 
         @GetMapping("/test/boom")
@@ -130,6 +137,22 @@ class GlobalExceptionHandlerTest {
                 .bodyJson()
                 .extractingPath("$.title")
                 .isEqualTo(GlobalExceptionHandler.titleOf(error.getCode()));
+    }
+
+    @Test
+    void optimisticLockFailure_isConflict_withoutLeakingEntity() throws Exception {
+        MvcTestResult result = mvc.get().uri("/test/stale").exchange();
+
+        assertThat(result)
+                .hasStatus(HttpStatus.CONFLICT)
+                .hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
+        assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("CONCURRENT_MODIFICATION");
+        assertThat(result)
+                .bodyJson()
+                .extractingPath("$.type")
+                .isEqualTo(GlobalExceptionHandler.TYPE_PREFIX + "concurrent-modification");
+        assertThat(result.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .doesNotContain("CartJpaEntity");
     }
 
     @Test

@@ -7,6 +7,7 @@ import java.util.Locale;
 import java.util.Map;
 
 import org.slf4j.MDC;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -36,6 +37,8 @@ import lombok.extern.slf4j.Slf4j;
  *   <li>Lỗi nghiệp vụ ({@link DomainException}): status theo nhánh exception, {@code code} của nó.
  *   <li>Lỗi Spring MVC (JSON hỏng, sai kiểu tham số, sai method…): kế thừa {@link
  *       ResponseEntityExceptionHandler}, {@code code} suy từ status.
+ *   <li>Hai request cùng sửa một bản ghi (optimistic lock, TD-08): 409 {@code
+ *       CONCURRENT_MODIFICATION}, client tải lại rồi thử lại.
  *   <li>Lỗi khác: 500 {@code INTERNAL_ERROR}, không lộ message hay stack trace ra ngoài.
  * </ul>
  */
@@ -70,6 +73,23 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         problem.setProperty("code", ex.getCode());
         ex.details().forEach(problem::setProperty);
         return handleExceptionInternal(ex, problem, new HttpHeaders(), status, request);
+    }
+
+    /**
+     * Cột {@code version} không còn khớp: một request khác (tab khác, webhook và job hết hạn…) đã
+     * ghi trước. Không lộ tên bảng hay id trong message.
+     */
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public ResponseEntity<Object> handleConcurrentModification(
+            OptimisticLockingFailureException ex, WebRequest request) {
+        log.info("Concurrent modification: {}", ex.getMessage());
+        ProblemDetail problem =
+                ProblemDetail.forStatusAndDetail(
+                        HttpStatus.CONFLICT,
+                        "Changed by another request at the same time; reload and try again.");
+        problem.setProperty("code", "CONCURRENT_MODIFICATION");
+        return handleExceptionInternal(
+                ex, problem, new HttpHeaders(), HttpStatus.CONFLICT, request);
     }
 
     @ExceptionHandler(Exception.class)
