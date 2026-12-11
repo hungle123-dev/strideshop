@@ -289,6 +289,7 @@ Cập nhật khi làm. Có thể tự động hóa bằng cách gắn tag `@Tag(
 | FR-ORD-02, FR-ORD-03, FR-ORD-06, FR-ORD-07, FR-CHK-06, FR-CHK-07 | DOM-04 | Domain | `OrderTest` | `ordering/domain/model/Order.java`, `OrderStatus.java`, `OrderLine.java` |
 | FR-CHK-09, FR-CHK-10, FR-PROMO-01, FR-PROMO-02, FR-CAT-10 | DOM-05 | Domain | `PriceCalculatorTest`, `PromoCodeTest`, `M0CheckoutScenarioTest` | `pricing/domain/service/PriceCalculator.java`, `*Rule.java`, `model/PromoCode.java`; `ordering/domain/OrderCharges.java` |
 | FR-CHK-02, FR-CHK-03, FR-CHK-04 | DOM-07 | Domain | `StockReserverTest`, `ReservationTest` | `inventory/domain/service/StockReserver.java`, `model/Reservation.java` |
+| FR-ORD-01, FR-ORD-02, FR-ORD-03, FR-CHK-09 (schema), FR-CHK-02..04 (bảng reservation) | ORD-01 | Mức DB | `OrderingSchemaIT`; đo index ở [perf/reservation-expiry.md](perf/reservation-expiry.md) | `db/migration/V5__ordering.sql`, `V6__inventory_reservation.sql` |
 | FR-CART-01, FR-CART-02, FR-CART-04 | DOM-08 | Domain | `CartTest` | `cart/domain/model/Cart.java`, `CartLine.java` |
 | NFR-MAINT-01 | INF-03, QA-01 | Đầy đủ (cho domain) | `ArchitectureTest`, JaCoCo gate 80%, PIT gate 80% | `backend/pom.xml`, `.github/workflows/backend.yml` |
 | NFR-OBS-01 (phần tối thiểu) | CAT-08 | `X-Request-Id` + log có `requestId`; chưa có trace phân tán (M4) | `GlobalExceptionHandlerTest`, `StrideShopApplicationIT` | `common/web/RequestIdFilter.java` |

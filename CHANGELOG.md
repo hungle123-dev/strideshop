@@ -6,6 +6,10 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ## [Unreleased]
 
+### Added
+
+- **Schema đặt hàng** (ORD-01): `V5__ordering.sql` — schema `ordering` với `orders` (địa chỉ, tiền, trạng thái chụp lại lúc đặt; CHECK `total = subtotal − discount + shipping_fee`, định dạng mã `SS-YYYY-NNNNNN`), `order_line` (snapshot tên/màu/size/ảnh/giá, 1–5 đơn vị), `order_status_history`, sequence `order_number_seq` 1..999999 không quay vòng. `V6__inventory_reservation.sql` — `inventory.reservation` (mỗi đơn một lượt giữ hàng) + `reservation_line`, index một phần cho job hết hạn (19,6 ms → 0,065 ms trên 500 nghìn dòng, `docs/perf/reservation-expiry.md`). `OrderingSchemaIT` kiểm từng ràng buộc.
+
 ## [0.3.0] - 2026-12-11
 
 Mốc **M2 — Frontend shop**: khách duyệt cửa hàng trên web Next.js và thêm vào giỏ — mega menu, PLP lọc/sắp xếp/phân trang đồng bộ URL (có sheet lọc trên mobile), PDP chọn màu và size, mini-cart và trang giỏ; backend có Cart API cho guest. Số đo Lighthouse đầu tiên ở `docs/perf/web-vitals.md`.
