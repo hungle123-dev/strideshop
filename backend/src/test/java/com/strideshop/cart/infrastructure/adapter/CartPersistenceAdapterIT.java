@@ -1,0 +1,85 @@
+package com.strideshop.cart.infrastructure.adapter;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.time.Instant;
+import java.util.UUID;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+import com.strideshop.cart.domain.model.Cart;
+import com.strideshop.cart.domain.model.CartLine;
+import com.strideshop.support.IntegrationTest;
+
+/**
+ * Cart ↔ {@code cart.cart}/{@code cart.cart_line}. Not {@code @Transactional}: every save commits,
+ * so the deferred {@code uk_cart_line_sku} is really checked when a middle line is removed and the
+ * lines after it shift up. Touches only the cart schema and cleans up after itself.
+ */
+@IntegrationTest
+class CartPersistenceAdapterIT {
+
+    private static final Instant T0 = Instant.parse("2026-12-11T00:00:00Z");
+
+    @Autowired CartPersistenceAdapter carts;
+    @Autowired JdbcTemplate jdbc;
+
+    private final UUID a = UUID.randomUUID();
+    private final UUID b = UUID.randomUUID();
+    private final UUID c = UUID.randomUUID();
+
+    @AfterEach
+    void cleanUp() {
+        jdbc.update("DELETE FROM cart.cart");
+    }
+
+    @Test
+    void save_thenFind_keepsLinesInOrderAdded() {
+        Cart cart = Cart.forGuest(T0);
+        cart.addItem(c, 1, T0);
+        cart.addItem(a, 2, T0);
+        cart.addItem(b, 3, T0);
+
+        carts.save(cart);
+        Cart found = carts.findById(cart.getId()).orElseThrow();
+
+        assertThat(found.getLines())
+                .containsExactly(new CartLine(c, 1), new CartLine(a, 2), new CartLine(b, 3));
+        assertThat(found.isGuest()).isTrue();
+        assertThat(found.getUpdatedAt()).isEqualTo(T0);
+    }
+
+    @Test
+    void save_afterRemovingMiddleLineAndChangingQuantity_storesNewState() {
+        Cart cart = Cart.forGuest(T0);
+        cart.addItem(a, 1, T0);
+        cart.addItem(b, 1, T0);
+        cart.addItem(c, 1, T0);
+        carts.save(cart);
+
+        Cart loaded = carts.findById(cart.getId()).orElseThrow();
+        Instant later = T0.plusSeconds(60);
+        loaded.removeItem(b, later);
+        loaded.changeQuantity(c, 4, later);
+        carts.save(loaded);
+
+        Cart found = carts.findById(cart.getId()).orElseThrow();
+        assertThat(found.getLines()).containsExactly(new CartLine(a, 1), new CartLine(c, 4));
+        assertThat(found.getUpdatedAt()).isEqualTo(later);
+        assertThat(
+                        jdbc.queryForList(
+                                "SELECT position FROM cart.cart_line WHERE cart_id = ?"
+                                        + " ORDER BY position",
+                                Integer.class,
+                                cart.getId()))
+                .containsExactly(0, 1);
+    }
+
+    @Test
+    void findById_unknown_isEmpty() {
+        assertThat(carts.findById(UUID.randomUUID())).isEmpty();
+    }
+}

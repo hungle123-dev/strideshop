@@ -118,6 +118,7 @@ Ghi lại khi cố tình đi tắt, để không quên trả.
 | TD-04 | `main` chỉ được bảo vệ bằng hook pre-push local, không bắt buộc CI xanh trước khi gộp | GitHub không có branch protection cho repo private gói Free | Khi repo public hoặc lên GitHub Pro |
 | TD-05 | `Order.place` không tự gọi `PromoCode.redeem`; hai aggregate phải được điều phối ở application layer trong cùng transaction | Domain các module không được phụ thuộc nhau | M3 (use case đặt hàng) |
 | TD-06 | ~~Chưa có cách dựng lại aggregate từ DB~~ — **đã có từ INF-07**: mọi aggregate có `rehydrate` + `@Builder` ([ADR-0007](adr/0007-a1a-code-style.md)); còn lại là viết adapter cho từng module | M0 chưa có persistence | M1 (CAT-02, INV-01), M2–M3 cho module còn lại |
+| TD-08 | Lỗi optimistic lock (hai tab cùng sửa một giỏ, `cart.cart.version`) chưa được `GlobalExceptionHandler` đổi thành 409, client nhận 500 | CART-01 chỉ làm phạm vi giỏ guest | M3 (cùng lúc với checkout, cũng cần 409 cho xung đột) |
 | TD-07 | Thanh toán thành công tới muộn (webhook sau khi reservation hết hạn, đơn đã `EXPIRED`) không được xử lý: `EXPIRED → PAID` không hợp lệ, khách bị trừ tiền nhưng đơn không có cờ hoàn tiền | M0 chưa có thanh toán thật | M3, trước ORD-06 (webhook: hoàn tiền tự động, hoặc cho `EXPIRED → PAID` nếu reserve lại được) |
 
 ## 6. Dùng AI coding tools có kiểm soát

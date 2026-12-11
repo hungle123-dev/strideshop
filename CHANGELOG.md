@@ -17,9 +17,11 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 - **Lọc và sắp xếp PLP đồng bộ URL** (WEB-04, FR-SRCH-04): `lib/filters.ts` đọc/ghi giới tính, dòng, môn, màu, size, khoảng giá, đang giảm giá, sắp xếp, trang ↔ query string (dạng chuẩn, giá trị lạ bị bỏ, đổi bộ lọc về trang 1); sidebar lọc áp dụng ngay, "Bộ lọc đang chọn" + "Xóa tất cả", chọn cách sắp xếp. Chia sẻ link, back/forward ra đúng kết quả.
 - **PDP** (WEB-05): `/p/{slug}/{mã}` render ở server, cache 600 s; slug sai chuyển về URL đúng, mã không có → trang không tìm thấy. Gallery (nút và phím mũi tên), chọn màu đổi URL không tải lại trang, `SizeSelector` (size hết hàng gạch và `aria-disabled`, "Chỉ còn vài size"), giá, badge, mô tả; tồn kho tải lại ở client. "Thêm vào giỏ" bắt buộc chọn size (FR-CART-02). Title, description, canonical, Open Graph.
 - **Home** (WEB-06): banner, lối vào Nam/Nữ/Trẻ em, dải "Hàng mới" 8 thẻ (`sort=newest`, cache 300 s).
+- **Cart API cho guest** (CART-01): `GET /api/v1/cart`, `POST /cart/items`, `PATCH`/`DELETE /cart/items/{skuId}`, `GET /cart/count`. Cookie `cart_id` HttpOnly, `SameSite=Lax`, 30 ngày, tạo ở lần thêm đầu; cookie sai hoặc giỏ đã mất → giỏ rỗng. Thêm lại cùng SKU thì cộng dồn, tối đa 5 (409 `CART_LINE_LIMIT_EXCEEDED`); `SKU_NOT_FOUND`, `CART_ITEM_NOT_FOUND`. Tên, ảnh, giá luôn lấy hiện tại từ catalog qua `SkuSummaryQueryUseCase`. `V4__cart.sql` (schema `cart`).
 
 ### Changed
 
+- `CART_LINE_LIMIT_EXCEEDED` đổi từ 400 sang 409 (xung đột với số đã có trong giỏ, BD-06).
 - Backend `0.3.0-SNAPSHOT`; OpenAPI xuất có thứ tự khóa cố định; trường có thể `null` (`sale`, `discountPercent`, `imageUrl`, `description`) đánh dấu `nullable`.
 
 ## [0.2.0] - 2026-12-11

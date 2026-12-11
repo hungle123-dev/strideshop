@@ -88,7 +88,7 @@ class GlobalExceptionHandlerTest {
         return Stream.of(
                 Arguments.of(new InvalidProductException("bad"), HttpStatus.BAD_REQUEST),
                 Arguments.of(new InvalidPriceException("bad"), HttpStatus.BAD_REQUEST),
-                Arguments.of(new CartLineLimitExceededException(10, 11), HttpStatus.BAD_REQUEST),
+                Arguments.of(new CartLineLimitExceededException(10, 11), HttpStatus.CONFLICT),
                 Arguments.of(new OrderTotalMismatchException("bad"), HttpStatus.BAD_REQUEST),
                 Arguments.of(new PromoCodeInvalidException("bad"), HttpStatus.BAD_REQUEST),
                 Arguments.of(new PromoCodeExpiredException("bad"), HttpStatus.BAD_REQUEST),

@@ -1,0 +1,56 @@
+package com.strideshop.cart.application.service;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.strideshop.cart.application.dto.AddCartItemCommand;
+import com.strideshop.cart.application.dto.CartView;
+import com.strideshop.cart.application.port.driven.CartRepositoryPort;
+import com.strideshop.cart.application.port.driving.AddCartItemUseCase;
+import com.strideshop.cart.domain.exception.SkuNotFoundException;
+import com.strideshop.cart.domain.model.Cart;
+import com.strideshop.catalog.application.port.driving.SkuSummaryQueryUseCase;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+/**
+ * Thêm SKU vào giỏ (FR-CART-01, BD-06): cộng dồn nếu đã có, vượt 5 thì 409 và giỏ giữ nguyên. Khách
+ * chưa có giỏ (hoặc cookie trỏ tới giỏ đã mất) thì tạo giỏ mới ở lần thêm này (BD-07). Không giữ
+ * hàng ở giỏ (BD-01).
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class AddCartItemService implements AddCartItemUseCase {
+
+    private final CartRepositoryPort carts;
+    private final SkuSummaryQueryUseCase skuSummaries;
+    private final CartViewAssembler assembler;
+    private final Clock clock;
+
+    @Override
+    @Transactional
+    public CartView execute(AddCartItemCommand command) {
+        if (skuSummaries.findPublished(List.of(command.skuId())).isEmpty()) {
+            throw new SkuNotFoundException(command.skuId());
+        }
+        Instant now = Instant.now(clock);
+        Cart cart =
+                (command.cartId() == null ? null : carts.findById(command.cartId()).orElse(null));
+        boolean created = cart == null;
+        if (created) {
+            cart = Cart.forGuest(now);
+        }
+        cart.addItem(command.skuId(), command.quantity(), now);
+        Cart saved = carts.save(cart);
+        if (created) {
+            log.info("cart.created id={}", saved.getId());
+        }
+        return assembler.toView(saved);
+    }
+}

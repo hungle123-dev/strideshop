@@ -209,6 +209,17 @@ CREATE TABLE outbox_event (
 CREATE INDEX ix_outbox_unpublished ON outbox_event (created_at) WHERE published_at IS NULL;
 ```
 
+### Schema `cart` (CART-01, `V4__cart.sql`)
+
+Giỏ guest định danh bằng cookie `cart_id` = `cart.id` (D-7). Không lưu giá (BD-08), không FK sang `catalog.sku` (ranh giới module).
+
+| Bảng | Cột chính | Ràng buộc |
+|---|---|---|
+| `cart.cart` | `id`, `customer_id` (NULL = guest, member ở M4), `created_at`, `updated_at` (từ domain, cho job dọn giỏ M5), `version` (optimistic lock) | PK `id` |
+| `cart.cart_line` | `cart_id`, `position` (thứ tự thêm), `sku_id`, `quantity` | PK (`cart_id`, `position`); `UNIQUE (cart_id, sku_id) DEFERRABLE INITIALLY DEFERRED`; `CHECK quantity BETWEEN 1 AND 5` |
+
+`cart_line` là `@ElementCollection` + `@OrderColumn(position)`: xóa dòng giữa thì các dòng sau dịch lên trong cùng transaction, nên UNIQUE theo SKU phải kiểm ở cuối transaction (deferred), nếu không sẽ trùng tạm thời giữa các câu UPDATE.
+
 ## 4. Index cho truy vấn PLP
 
 Truy vấn PLP điển hình (FR-SRCH-01..03):
