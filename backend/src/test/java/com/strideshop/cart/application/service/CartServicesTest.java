@@ -24,6 +24,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import com.strideshop.cart.application.dto.AddCartItemCommand;
+import com.strideshop.cart.application.dto.CartItemView;
 import com.strideshop.cart.application.dto.CartLineView;
 import com.strideshop.cart.application.dto.CartView;
 import com.strideshop.cart.application.dto.ChangeCartItemCommand;
@@ -179,6 +180,18 @@ class CartServicesTest {
         assertThat(query.get(lost)).isEqualTo(CartView.empty());
         assertThat(query.count(null)).isZero();
         assertThat(query.count(lost)).isZero();
+        assertThat(query.items(null)).isEmpty();
+        assertThat(query.items(lost)).isEmpty();
+    }
+
+    @Test
+    void query_items_areSkuAndQuantityInAddOrderEvenWhenWithdrawn() {
+        UUID withdrawn = UUID.randomUUID();
+        Cart cart = cartWith(PLAIN_SKU, 2);
+        cart.addItem(withdrawn, 1, NOW);
+
+        assertThat(query.items(cart.getId()))
+                .containsExactly(new CartItemView(PLAIN_SKU, 2), new CartItemView(withdrawn, 1));
     }
 
     @Test

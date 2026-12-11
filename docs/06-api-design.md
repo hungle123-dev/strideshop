@@ -126,7 +126,7 @@ HTTP status suy từ loại exception, không khai báo từng mã:
 Lỗi kỹ thuật (không có exception nghiệp vụ) lấy mã theo status: JSON hỏng, sai kiểu hay thiếu tham số, vi phạm `@Valid` → 400 `VALIDATION_FAILED`; không có route → 404 `NOT_FOUND`; sai method → 405 `METHOD_NOT_ALLOWED`; sai `Content-Type` → 415 `UNSUPPORTED_MEDIA_TYPE`; lỗi không lường trước → 500 `INTERNAL_ERROR`.
 
 Danh mục mã lỗi nghiệp vụ (ổn định, frontend dựa vào đây để hiển thị):
-`VALIDATION_FAILED`, `PRODUCT_NOT_FOUND`, `PRODUCT_SLUG_TAKEN`, `INVALID_PRICE`, `DUPLICATE_COLORWAY`, `DUPLICATE_SIZE`, `PRODUCT_NOT_PUBLISHABLE`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK`, `CART_LINE_LIMIT_EXCEEDED`, `CART_ITEM_NOT_FOUND`, `RESERVATION_NOT_ACTIVE`, `PROMO_CODE_INVALID`, `PROMO_CODE_EXPIRED`, `PROMO_CODE_EXHAUSTED`, `ORDER_INVALID_TRANSITION`, `ORDER_TOTAL_MISMATCH`, `RETURN_WINDOW_EXPIRED`, `IDEMPOTENCY_KEY_REUSED`, `EMAIL_ALREADY_REGISTERED`, `INVALID_CREDENTIALS`, `ACCOUNT_LOCKED`, `RATE_LIMITED`, `DROP_NOT_STARTED`, `DROP_LIMIT_REACHED`.
+`VALIDATION_FAILED`, `PRODUCT_NOT_FOUND`, `PRODUCT_SLUG_TAKEN`, `INVALID_PRICE`, `DUPLICATE_COLORWAY`, `DUPLICATE_SIZE`, `PRODUCT_NOT_PUBLISHABLE`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK`, `CART_LINE_LIMIT_EXCEEDED`, `CART_ITEM_NOT_FOUND`, `CART_EMPTY`, `CART_ITEM_UNAVAILABLE`, `RESERVATION_NOT_ACTIVE`, `PROMO_CODE_INVALID`, `PROMO_CODE_EXPIRED`, `PROMO_CODE_EXHAUSTED`, `ORDER_INVALID_TRANSITION`, `ORDER_TOTAL_MISMATCH`, `RETURN_WINDOW_EXPIRED`, `IDEMPOTENCY_KEY_REUSED`, `EMAIL_ALREADY_REGISTERED`, `INVALID_CREDENTIALS`, `ACCOUNT_LOCKED`, `RATE_LIMITED`, `DROP_NOT_STARTED`, `DROP_LIMIT_REACHED`.
 
 ## 4. Danh mục endpoint
 
@@ -203,6 +203,33 @@ Danh mục mã lỗi nghiệp vụ (ổn định, frontend dựa vào đây đ�
 | POST | `/orders/{orderNumber}/cancel` | Hủy đơn | Member (chủ đơn) |
 | POST | `/order-tracking` | `{ orderNumber, email }` → trạng thái (guest) | Public, rate limit |
 | POST | `/webhooks/stripe` | Nhận sự kiện Stripe, xác thực chữ ký `Stripe-Signature` | Stripe |
+
+**Tính thử tổng tiền** (ORD-02)
+
+```http
+POST /api/v1/checkout/quote
+Cookie: cart_id=…
+Content-Type: application/json
+
+{ "shippingMethod": "STANDARD" }
+```
+
+```json
+200 OK
+Cache-Control: no-store
+{ "data": {
+  "lines": [ { "skuId": "…", "productName": "Evo Runner", "colorName": "Core Black", "sizeLabel": "42",
+               "imageUrl": "…", "unitPrice": { "amount": 1000000, "currency": "VND" }, "quantity": 1,
+               "lineTotal": { "amount": 1000000, "currency": "VND" } } ],
+  "shippingMethod": "STANDARD",
+  "subtotal": { "amount": 1000000, "currency": "VND" },
+  "discount": { "amount": 0, "currency": "VND" },
+  "shippingFee": { "amount": 30000, "currency": "VND" },
+  "total": { "amount": 1030000, "currency": "VND" } } }
+```
+
+- Giỏ lấy từ cookie, giá là giá hiện tại của catalog (giá sale nếu có), phí giao hàng theo `strideshop.pricing.shipping` (miễn phí từ 2.000.000 ₫, dưới đó 30.000 ₫ — M3 plan D-5). Chưa có mã giảm giá (D-9), chưa có member (M4). M3 chỉ có `STANDARD`.
+- Lỗi: 400 `VALIDATION_FAILED` (thiếu/sai `shippingMethod`), 409 `CART_EMPTY` (không có giỏ hoặc giỏ rỗng), 409 `CART_ITEM_UNAVAILABLE` (giỏ có sản phẩm đã ngừng bán, BD-08).
 
 **Request đặt hàng**
 

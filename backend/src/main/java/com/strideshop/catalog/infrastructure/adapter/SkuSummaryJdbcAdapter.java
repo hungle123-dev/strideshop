@@ -15,7 +15,7 @@ import com.strideshop.common.application.dto.MoneyView;
 
 import lombok.RequiredArgsConstructor;
 
-/** Đọc tóm tắt SKU cho giỏ hàng bằng một câu SQL (docs/15 §4.5). */
+/** Đọc tóm tắt SKU cho giỏ hàng và checkout bằng một câu SQL (docs/15 §4.5). */
 @Component
 @RequiredArgsConstructor
 public class SkuSummaryJdbcAdapter implements SkuSummaryReadPort {
@@ -24,6 +24,7 @@ public class SkuSummaryJdbcAdapter implements SkuSummaryReadPort {
             """
             SELECT s.id, s.size_label, c.code, c.color_name,
                    c.list_price, c.sale_price, c.currency, p.slug, p.name,
+                   p.category_id, p.promotion_excluded,
                    (SELECT i.url FROM catalog.colorway_image i
                      WHERE i.colorway_id = c.id AND i.position = 0) AS image_url
             FROM catalog.sku s
@@ -55,6 +56,8 @@ public class SkuSummaryJdbcAdapter implements SkuSummaryReadPort {
                 .imageUrl(rs.getString("image_url"))
                 .listPrice(new MoneyView(rs.getLong("list_price"), currency))
                 .salePrice(sale == null ? null : new MoneyView(sale, currency))
+                .categoryId(rs.getObject("category_id", UUID.class))
+                .promotionExcluded(rs.getBoolean("promotion_excluded"))
                 .build();
     }
 }

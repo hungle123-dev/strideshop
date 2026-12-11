@@ -82,11 +82,12 @@ CART-03 (co giãn, cần ORD-02 để tính lại giá)
 - Acceptance: `SchemaIT` (hoặc IT hiện có) khởi động với migration mới; ràng buộc CHECK cho trạng thái và tiền không âm.
 - *Làm*: địa chỉ là cột phẳng `ship_*` thay vì jsonb (ERD ban đầu) để adapter JPA tự map như `cart`; thêm CHECK `total = subtotal − discount + shipping_fee` và định dạng mã đơn ở DB; sequence `NO CYCLE` dừng ở 999999. Lịch sử trạng thái và dòng đơn khóa theo (`order_id`, `position`) cho `@ElementCollection` + `@OrderColumn`. Index job hết hạn là index **một phần** `(expires_at) WHERE status = 'ACTIVE'` thay vì `(status, expires_at)` của D-1 — đo ở [perf/reservation-expiry.md](../perf/reservation-expiry.md). `OrderingSchemaIT` kiểm 16 ràng buộc. Backend lên `0.4.0-SNAPSHOT`.
 
-### ORD-02 — `POST /checkout/quote` (3 SP)
+### ORD-02 — `POST /checkout/quote` (3 SP) ✅
 
 - Use case `QuoteCheckoutUseCase`: đọc giỏ theo cookie → giá hiện tại từ `catalog` (`SkuSummaryQueryUseCase`) → `PriceCalculator` (DOM-05) với `ShippingPolicy` từ cấu hình (D-5).
 - Response: dòng (giá đơn vị, thành tiền), `subtotal`, `discount`, `shipping`, `total`; giỏ rỗng → 409 `CART_EMPTY`.
 - Acceptance: bảng test ngưỡng free ship (dưới/bằng/trên); `@WebMvcTest` cho controller; IT đọc giỏ thật.
+- *Làm*: ArchUnit cấm `ordering.application` gọi `pricing.domain`, nên `pricing` có tầng application: `QuotePriceUseCase` (lệnh/kết quả bằng `MoneyView`), `ShippingPolicy` là bean dựng từ `PricingProperties` (`strideshop.pricing.shipping.*`, env `SHIPPING_FREE_THRESHOLD`, `SHIPPING_FLAT_FEE`). `cart` mở `CartQueryUseCase.items` (chỉ SKU + số lượng) để `ordering` tự lấy giá từ catalog một lần; `SkuSummaryView` thêm `categoryId`, `promotionExcluded` cho pricing. Ngoài `CART_EMPTY`, thêm 409 `CART_ITEM_UNAVAILABLE` khi giỏ có sản phẩm đã ngừng bán (BD-08) — không thể tính giá dòng đó, bỏ qua lặng lẽ thì đơn ORD-03 sẽ thiếu hàng. Controller đọc cookie `cart_id` trực tiếp (không dùng `CartCookie` vì ArchUnit cấm infrastructure gọi infrastructure module khác). `ShippingMethod` chỉ có `STANDARD`.
 
 ### ORD-03 — Reserve all-or-nothing + tạo đơn COD (8 SP)
 
