@@ -128,6 +128,7 @@ Scenario: Lọc kết hợp size và màu
 | FR-CART-05 | Khi xem giỏ, hệ thống phải tính lại giá và kiểm tra tồn kho hiện tại; dòng nào hết hàng/thiếu hàng phải được đánh dấu. | Must | M3 |
 | FR-CART-06 | Hệ thống phải hiển thị số lượng sản phẩm trong giỏ ở header (mini-cart). | Must | M2 |
 | FR-CART-07 | Ở nơi có mã giảm giá, hệ thống phải cho áp 1 mã/đơn và hiển thị số tiền giảm. | Should | M6 |
+| FR-CART-08 | Khách phải đổi được số lượng một dòng (1–5) và xóa dòng khỏi giỏ; giỏ hiển thị tên, ảnh, màu, size, đơn giá hiện tại và tạm tính. *(thêm ở DISC-01)* | Must | M2 |
 
 ### 5.4. Thanh toán (CHK)
 
@@ -259,6 +260,9 @@ Mỗi NFR phải **đo được** (có số và cách đo).
 | BD-03 | Tối đa 5 đơn vị / SKU / giỏ | Chống đầu cơ |
 | BD-04 | Giá sale và mã giảm giá cộng dồn, trừ sản phẩm loại trừ | Đơn giản, đúng thực tế |
 | BD-05 | Một tiền tệ (VND hoặc USD, chọn 1), lưu tiền bằng số nguyên đơn vị nhỏ nhất | Tránh lỗi làm tròn số thực |
+| BD-06 | Thêm lại SKU đã có trong giỏ thì **cộng dồn** số lượng; tổng vượt 5 → từ chối (409 `CART_LINE_LIMIT_EXCEEDED`), giỏ giữ nguyên. Số lượng gửi lên ngoài 1–5 là lỗi dữ liệu (400) | Một dòng mỗi SKU (domain `Cart`); vượt giới hạn là xung đột với trạng thái giỏ, không phải dữ liệu sai *(DISC-01)* |
+| BD-07 | Giỏ guest chỉ được tạo khi thêm món đầu tiên; đọc giỏ khi chưa có cookie, cookie sai hoặc giỏ đã mất → giỏ rỗng, không lỗi | Không sinh giỏ rác cho mỗi lượt xem *(DISC-01)* |
+| BD-08 | Giỏ không lưu giá: tên, ảnh, giá luôn lấy từ catalog lúc đọc (D-6). Sản phẩm bị gỡ (không còn publish) thì dòng đó vẫn còn để khách xóa; cảnh báo hết hàng/đổi giá là FR-CART-05 (M3) | Giá ở giỏ không bao giờ cũ *(DISC-01)* |
 
 ## 8. Ma trận truy vết (mẫu)
 

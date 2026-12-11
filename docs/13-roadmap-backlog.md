@@ -82,6 +82,8 @@ Mỗi mốc kết thúc bằng **một bản chạy được** và một tag Git
 | CART-02 | Add to Bag + mini-cart (optimistic) + trang Cart | 5 |
 | REL-03 | Phát hành `v0.3.0`, retro M2 | 1 |
 
+> Từ DISC-01 cho các mốc sau: dọn giỏ guest quá 30 ngày (job, M5); FR-CART-04 gộp giỏ (M4); FR-CART-05 cảnh báo ở giỏ (M3).
+
 ### EPIC-3: Checkout (M3)
 | Story | Mô tả | FR | SP |
 |---|---|---|---|
