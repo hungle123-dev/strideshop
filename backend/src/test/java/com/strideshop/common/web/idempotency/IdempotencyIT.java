@@ -1,0 +1,267 @@
+package com.strideshop.common.web.idempotency;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Currency;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+
+import jakarta.servlet.http.Cookie;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
+
+import com.strideshop.catalog.domain.model.Category;
+import com.strideshop.catalog.domain.model.Colorway;
+import com.strideshop.catalog.domain.model.Gender;
+import com.strideshop.catalog.domain.model.Product;
+import com.strideshop.catalog.domain.model.ProductLine;
+import com.strideshop.catalog.domain.model.Size;
+import com.strideshop.catalog.infrastructure.adapter.CategoryPersistenceAdapter;
+import com.strideshop.catalog.infrastructure.adapter.ProductPersistenceAdapter;
+import com.strideshop.common.domain.model.Money;
+import com.strideshop.inventory.domain.model.StockItem;
+import com.strideshop.inventory.infrastructure.adapter.StockItemPersistenceAdapter;
+import com.strideshop.support.IntegrationTest;
+
+/**
+ * ORD-04 on PostgreSQL through {@code POST /api/v1/checkout/orders} (FR-CHK-05): sending the same
+ * order again never places a second one. Not {@code @Transactional}: the key is committed on its
+ * own, outside the order's transaction.
+ */
+@IntegrationTest
+class IdempotencyIT {
+
+    private static final Currency VND = Currency.getInstance("VND");
+    private static final String ORDER =
+            """
+            {"email": "guest@example.com",
+             "shippingAddress": {"fullName": "Nguyen Van A", "phone": "0900000000",
+                                 "line1": "1 Duong ABC", "province": "%s"},
+             "shippingMethod": "STANDARD", "paymentMethod": "CARD"}
+            """;
+    private static final String ENDPOINT = "POST /api/v1/checkout/orders";
+
+    @Autowired MockMvcTester mvc;
+    @Autowired CategoryPersistenceAdapter categories;
+    @Autowired ProductPersistenceAdapter products;
+    @Autowired StockItemPersistenceAdapter stockItems;
+    @Autowired IdempotencyStore store;
+    @Autowired JdbcClient jdbc;
+
+    private UUID sku;
+    private Cookie cart;
+
+    @BeforeEach
+    void cartWithOnePair() {
+        Category shoes = categories.save(Category.root("Shoes", 1));
+        Product evo =
+                Product.draft("Evo Runner", ProductLine.PERFORMANCE, Gender.MEN, shoes.getId());
+        Colorway black =
+                evo.addColorway("EVO1", "Core Black", Set.of("black"), Money.ofMinor(900_000, VND));
+        black.addImage("https://cdn.example/EVO1/1.webp");
+        sku = black.addSku(new Size("42", 420)).getId();
+        evo.publish(Instant.parse("2026-01-01T00:00:00Z"));
+        products.save(evo);
+        stockItems.save(StockItem.of(sku, 10));
+        MvcTestResult added =
+                mvc.post()
+                        .uri("/api/v1/cart/items")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"skuId\":\"" + sku + "\",\"quantity\":1}")
+                        .exchange();
+        cart = added.getResponse().getCookie("cart_id");
+    }
+
+    @AfterEach
+    void cleanUp() {
+        for (String table :
+                new String[] {
+                    "common.idempotency_key",
+                    "ordering.orders",
+                    "inventory.reservation",
+                    "inventory.inventory_movement",
+                    "inventory.stock_item",
+                    "cart.cart",
+                    "catalog.product",
+                    "catalog.category"
+                }) {
+            jdbc.sql("DELETE FROM " + table).update();
+        }
+    }
+
+    @Test
+    void sameKeySameBody_returnsTheSameOrder_andHoldsStockOnce() {
+        String key = UUID.randomUUID().toString();
+
+        MvcTestResult first = place(key, "Ha Noi");
+        MvcTestResult again = place(key, "Ha Noi");
+
+        assertThat(first).hasStatus(HttpStatus.CREATED);
+        assertThat(again).hasStatus(HttpStatus.CREATED);
+        assertThat(again.getResponse().getHeader("Idempotent-Replayed")).isEqualTo("true");
+        assertThat(first.getResponse().getHeader("Idempotent-Replayed")).isNull();
+        assertThat(body(again)).isEqualTo(body(first));
+        assertThat(again.getResponse().getHeader("Location"))
+                .isEqualTo(first.getResponse().getHeader("Location"));
+        assertThat(count("ordering.orders")).isOne();
+        assertThat(reserved()).isOne();
+    }
+
+    @Test
+    void sameKeyOtherBody_isUnprocessable_andPlacesNothing() {
+        String key = UUID.randomUUID().toString();
+        place(key, "Ha Noi");
+
+        MvcTestResult other = place(key, "Da Nang");
+
+        assertThat(other).hasStatus(HttpStatus.UNPROCESSABLE_CONTENT);
+        assertThat(other).hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
+        assertThat(other).bodyJson().extractingPath("$.code").isEqualTo("IDEMPOTENCY_KEY_REUSED");
+        assertThat(count("ordering.orders")).isOne();
+    }
+
+    @Test
+    void missingKey_isBadRequest_andPlacesNothing() {
+        MvcTestResult result = place(null, "Ha Noi");
+
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(result).hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
+        assertThat(result)
+                .bodyJson()
+                .extractingPath("$.code")
+                .isEqualTo("IDEMPOTENCY_KEY_REQUIRED");
+        assertThat(result).bodyJson().extractingPath("$.requestId").isNotNull();
+        assertThat(count("ordering.orders")).isZero();
+    }
+
+    @Test
+    void keyStillInProgress_isConflict_andPlacesNothing() {
+        UUID key = UUID.randomUUID();
+        Instant now = Instant.now();
+        store.claim(key, ENDPOINT, sameBodyHash(), now, now.minusSeconds(86_400));
+
+        MvcTestResult result = place(key.toString(), "Ha Noi");
+
+        assertThat(result).hasStatus(HttpStatus.CONFLICT);
+        assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("REQUEST_IN_PROGRESS");
+        assertThat(count("ordering.orders")).isZero();
+    }
+
+    @Test
+    void businessErrorIsReplayed_untilANewKeyIsUsed() {
+        jdbc.sql("UPDATE inventory.stock_item SET on_hand = 0").update(); // sold out
+        String key = UUID.randomUUID().toString();
+
+        MvcTestResult first = place(key, "Ha Noi");
+        jdbc.sql("UPDATE inventory.stock_item SET on_hand = 10").update();
+        MvcTestResult again = place(key, "Ha Noi");
+        MvcTestResult fresh = place(UUID.randomUUID().toString(), "Ha Noi");
+
+        assertThat(first).hasStatus(HttpStatus.CONFLICT);
+        assertThat(again).hasStatus(HttpStatus.CONFLICT);
+        assertThat(again.getResponse().getHeader("Idempotent-Replayed")).isEqualTo("true");
+        assertThat(fresh).hasStatus(HttpStatus.CREATED);
+    }
+
+    @Test
+    void keyOlderThan24Hours_isForgotten() {
+        UUID key = UUID.randomUUID();
+        store.claim(
+                key,
+                ENDPOINT,
+                "b".repeat(64),
+                Instant.now().minusSeconds(25 * 3600),
+                Instant.now().minusSeconds(49 * 3600));
+
+        MvcTestResult result = place(key.toString(), "Ha Noi");
+
+        assertThat(result).hasStatus(HttpStatus.CREATED);
+    }
+
+    /** The race the key exists for: many identical requests at once, exactly one wins. */
+    @Test
+    void parallelClaimsOfOneKey_exactlyOneWins() throws Exception {
+        UUID key = UUID.randomUUID();
+        CountDownLatch go = new CountDownLatch(1);
+        List<Future<Boolean>> claims = new ArrayList<>();
+        try (ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
+            for (int i = 0; i < 20; i++) {
+                claims.add(
+                        pool.submit(
+                                () -> {
+                                    go.await();
+                                    Instant now = Instant.now();
+                                    return store.claim(
+                                            key,
+                                            ENDPOINT,
+                                            "c".repeat(64),
+                                            now,
+                                            now.minusSeconds(86_400));
+                                }));
+            }
+            go.countDown();
+        }
+        int winners = 0;
+        for (Future<Boolean> claim : claims) {
+            winners += claim.get() ? 1 : 0;
+        }
+        assertThat(winners).isOne();
+    }
+
+    private MvcTestResult place(String key, String province) {
+        var request =
+                mvc.post()
+                        .uri("/api/v1/checkout/orders")
+                        .cookie(cart)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(ORDER.formatted(province));
+        if (key != null) {
+            request = request.header("Idempotency-Key", key);
+        }
+        return request.exchange();
+    }
+
+    /** What the filter stores for {@code place(key, "Ha Noi")}. */
+    private static String sameBodyHash() {
+        try {
+            byte[] body = ORDER.formatted("Ha Noi").getBytes(StandardCharsets.UTF_8);
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(body));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static String body(MvcTestResult result) {
+        return new String(result.getResponse().getContentAsByteArray(), StandardCharsets.UTF_8);
+    }
+
+    private long count(String table) {
+        return jdbc.sql("SELECT count(*) FROM " + table).query(Long.class).single();
+    }
+
+    private int reserved() {
+        return jdbc.sql("SELECT reserved FROM inventory.stock_item WHERE sku_id = ?")
+                .param(sku)
+                .query(Integer.class)
+                .single();
+    }
+}

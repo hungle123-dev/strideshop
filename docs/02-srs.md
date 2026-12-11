@@ -317,4 +317,4 @@ Cập nhật khi làm. Có thể tự động hóa bằng cách gắn tag `@Tag(
 | Yêu cầu | Story | Mức | Test | Code |
 |---|---|---|---|---|
 | FR-CHK-02 | ORD-03 Reserve tồn kho | Đầy đủ (M3) | `InventoryReservationTest`, `CheckoutConcurrencyIT` | `inventory/application/ReserveStockService.java` |
-| FR-CHK-05 | ORD-04 Idempotent đặt hàng | Đầy đủ (M3) | `IdempotencyFilterIT` | `common/web/IdempotencyFilter.java` |
+| FR-CHK-05 | ORD-04 Idempotent đặt hàng | Đầy đủ | `IdempotencyFilterTest`, `IdempotencyIT`, `GlobalExceptionHandlerTest` | `common/web/idempotency/IdempotencyFilter.java`, `IdempotencyStore.java`, `db/migration/V7__idempotency_key.sql` |

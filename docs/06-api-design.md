@@ -121,7 +121,8 @@ HTTP status suy từ loại exception, không khai báo từng mã:
 |---|---|---|
 | `ValidationException` | 400 | `VALIDATION_FAILED`, `INVALID_PRICE`, `CART_LINE_LIMIT_EXCEEDED`, `ORDER_TOTAL_MISMATCH`, `PROMO_CODE_INVALID`, `PROMO_CODE_EXPIRED` |
 | `ResourceNotFoundException` | 404 | `PRODUCT_NOT_FOUND`, `CART_ITEM_NOT_FOUND` |
-| `ResourceConflictException` | 409 | `PRODUCT_SLUG_TAKEN`, `DUPLICATE_COLORWAY`, `DUPLICATE_SIZE`, `PRODUCT_NOT_PUBLISHABLE`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK`, `RESERVATION_NOT_ACTIVE`, `PROMO_CODE_EXHAUSTED`, `ORDER_INVALID_TRANSITION`, `RETURN_WINDOW_EXPIRED` |
+| `UnprocessableException` | 422 | `IDEMPOTENCY_KEY_REUSED` |
+| `ResourceConflictException` | 409 | `REQUEST_IN_PROGRESS`, `PRODUCT_SLUG_TAKEN`, `DUPLICATE_COLORWAY`, `DUPLICATE_SIZE`, `PRODUCT_NOT_PUBLISHABLE`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK`, `RESERVATION_NOT_ACTIVE`, `PROMO_CODE_EXHAUSTED`, `ORDER_INVALID_TRANSITION`, `RETURN_WINDOW_EXPIRED` |
 
 Hai request cùng sửa một bản ghi (cột `version` không khớp, optimistic lock) → 409 `CONCURRENT_MODIFICATION`: client tải lại rồi thử lại (TD-08).
 
@@ -130,7 +131,7 @@ Lỗi kỹ thuật (không có exception nghiệp vụ) lấy mã theo status: J
 Lỗi nghiệp vụ có thể mang thêm dữ liệu cùng cấp với `code` (`DomainException.details()`), ví dụ `shortages` của `INSUFFICIENT_STOCK`, `skuIds` của `CART_ITEM_UNAVAILABLE`.
 
 Danh mục mã lỗi nghiệp vụ (ổn định, frontend dựa vào đây để hiển thị):
-`VALIDATION_FAILED`, `PRODUCT_NOT_FOUND`, `PRODUCT_SLUG_TAKEN`, `INVALID_PRICE`, `DUPLICATE_COLORWAY`, `DUPLICATE_SIZE`, `PRODUCT_NOT_PUBLISHABLE`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK`, `CART_LINE_LIMIT_EXCEEDED`, `CART_ITEM_NOT_FOUND`, `CART_EMPTY`, `CART_ITEM_UNAVAILABLE`, `CONCURRENT_MODIFICATION`, `RESERVATION_NOT_ACTIVE`, `PROMO_CODE_INVALID`, `PROMO_CODE_EXPIRED`, `PROMO_CODE_EXHAUSTED`, `ORDER_INVALID_TRANSITION`, `ORDER_TOTAL_MISMATCH`, `RETURN_WINDOW_EXPIRED`, `IDEMPOTENCY_KEY_REUSED`, `EMAIL_ALREADY_REGISTERED`, `INVALID_CREDENTIALS`, `ACCOUNT_LOCKED`, `RATE_LIMITED`, `DROP_NOT_STARTED`, `DROP_LIMIT_REACHED`.
+`VALIDATION_FAILED`, `PRODUCT_NOT_FOUND`, `PRODUCT_SLUG_TAKEN`, `INVALID_PRICE`, `DUPLICATE_COLORWAY`, `DUPLICATE_SIZE`, `PRODUCT_NOT_PUBLISHABLE`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK`, `CART_LINE_LIMIT_EXCEEDED`, `CART_ITEM_NOT_FOUND`, `CART_EMPTY`, `CART_ITEM_UNAVAILABLE`, `CONCURRENT_MODIFICATION`, `RESERVATION_NOT_ACTIVE`, `PROMO_CODE_INVALID`, `PROMO_CODE_EXPIRED`, `PROMO_CODE_EXHAUSTED`, `ORDER_INVALID_TRANSITION`, `ORDER_TOTAL_MISMATCH`, `RETURN_WINDOW_EXPIRED`, `IDEMPOTENCY_KEY_REQUIRED`, `IDEMPOTENCY_KEY_REUSED`, `REQUEST_IN_PROGRESS`, `EMAIL_ALREADY_REGISTERED`, `INVALID_CREDENTIALS`, `ACCOUNT_LOCKED`, `RATE_LIMITED`, `DROP_NOT_STARTED`, `DROP_LIMIT_REACHED`.
 
 ## 4. Danh mục endpoint
 
@@ -283,6 +284,8 @@ Bản đang chạy (ORD-03): body bọc `{ "data": … }` như mọi API; `payme
 4. Có, cùng hash, đang xử lý → 409 `REQUEST_IN_PROGRESS` (client retry sau).
 5. Có, khác hash → 422 `IDEMPOTENCY_KEY_REUSED`.
 6. Xóa key cũ hơn 24 h bằng job.
+
+Bản đang chạy (ORD-04, `common/web/idempotency/IdempotencyFilter`): đăng ký theo URL ở `IdempotencyConfiguration` (hiện chỉ `POST /api/v1/checkout/orders`). Thiếu key hoặc key không phải UUID → 400 `IDEMPOTENCY_KEY_REQUIRED`. Khóa là (`Idempotency-Key`, method + path), hash là SHA-256 của body. Mỗi thao tác trên bảng `common.idempotency_key` tự commit ngay, ngoài transaction đặt đơn, để request trùng chạy song song thấy khóa liền. Response 2xx **và 4xx** được lưu và trả lại nguyên văn (status, `Content-Type`, `Location`, body) kèm header `Idempotent-Replayed: true`; 5xx hoặc exception thì xóa khóa để gửi lại được xử lý lại. Vì 4xx cũng được lưu, client phải **sinh key mới** sau khi sửa giỏ (ví dụ sau `INSUFFICIENT_STOCK`). Key cũ hơn 24 giờ bị xóa khi có request mới cùng key; job dọn định kỳ ở ORD-07.
 
 ### 4.4. Auth & Account
 

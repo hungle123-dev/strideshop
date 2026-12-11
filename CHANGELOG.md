@@ -8,6 +8,8 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ### Added
 
+- **`Idempotency-Key` cho đặt đơn** (ORD-04, FR-CHK-05): `POST /api/v1/checkout/orders` bắt buộc header UUID; gửi lại cùng key + cùng body trong 24 giờ nhận lại đúng response cũ (header `Idempotent-Replayed: true`), không đặt thêm đơn, không giữ hàng lần hai. Khác body → 422 `IDEMPOTENCY_KEY_REUSED`; đang xử lý → 409 `REQUEST_IN_PROGRESS`; thiếu key → 400 `IDEMPOTENCY_KEY_REQUIRED`. Bảng `common.idempotency_key` (`V7`); nhánh lỗi 422 mới (`UnprocessableException`).
+
 - **Đặt đơn** (ORD-03): `POST /api/v1/checkout/orders` — giữ hàng tất cả hoặc không cho cả giỏ rồi tạo đơn trong một transaction; COD xác nhận ngay, trừ kho và xóa giỏ; thẻ chờ thanh toán 15 phút. 409 `INSUFFICIENT_STOCK` liệt kê mọi SKU thiếu (`shortages`). `inventory` lưu lượt giữ hàng (`ReservationPersistenceAdapter`) và có `CommitReservationUseCase`; `ordering` lưu đơn (`OrderPersistenceAdapter`), cấp mã `SS-YYYY-NNNNNN` từ sequence; `cart` có `ClearCartUseCase`. `CheckoutConcurrencyIT`: 20 người cùng mua 5 đôi cuối → đúng 5 đơn.
 
 - **Tính thử tổng tiền checkout** (ORD-02): `POST /api/v1/checkout/quote` — giỏ từ cookie, giá hiện tại của catalog, tạm tính / giảm giá / phí giao hàng / tổng tính ở server (FR-CHK-09); miễn phí giao hàng từ 2.000.000 ₫, dưới đó 30.000 ₫, đổi qua `strideshop.pricing.shipping.*` (FR-CHK-10). Lỗi 409 `CART_EMPTY`, `CART_ITEM_UNAVAILABLE`. `pricing` có tầng application (`QuotePriceUseCase`) để module khác không gọi thẳng domain; `cart` mở `CartQueryUseCase.items`; tóm tắt SKU của catalog thêm `categoryId`, `promotionExcluded`.

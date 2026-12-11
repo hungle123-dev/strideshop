@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.strideshop.common.web.idempotency.IdempotencyFilter;
 import com.strideshop.common.web.response.UIApiResponse;
 import com.strideshop.ordering.application.dto.PlacedOrderView;
 import com.strideshop.ordering.application.port.driving.PlaceOrderUseCase;
@@ -23,6 +24,9 @@ import com.strideshop.ordering.infrastructure.restapi.uidto.response.CheckoutQuo
 import com.strideshop.ordering.infrastructure.restapi.uidto.response.PlacedOrderResponse;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.enums.ParameterIn;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 
@@ -58,6 +62,14 @@ public class CheckoutController {
             summary =
                     "Đặt đơn từ giỏ hiện tại: giữ hàng tất cả hoặc không, COD xác nhận ngay, thẻ"
                             + " chờ thanh toán 15 phút")
+    @Parameter(
+            name = IdempotencyFilter.HEADER,
+            in = ParameterIn.HEADER,
+            required = true,
+            description =
+                    "UUID sinh một lần cho mỗi lượt đặt; gửi lại cùng key trong 24 giờ nhận lại"
+                            + " đúng response cũ (FR-CHK-05)",
+            schema = @Schema(type = "string", format = "uuid"))
     @PostMapping("/orders")
     public ResponseEntity<UIApiResponse<PlacedOrderResponse>> placeOrder(
             @CookieValue(name = CART_COOKIE, required = false) String cartId,

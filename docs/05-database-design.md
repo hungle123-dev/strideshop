@@ -183,14 +183,7 @@ CREATE TABLE reservation (
 );
 CREATE INDEX ix_reservation_active_expiry ON reservation (expires_at) WHERE status = 'ACTIVE';
 
--- Bảng của ORD-04..06 (bản thật sẽ ở V7+, schema `ordering`/`common`, xem M3 plan D-3)
-CREATE TABLE idempotency_key (
-  key           text PRIMARY KEY,
-  request_hash  text NOT NULL,          -- phát hiện cùng key nhưng body khác → 422
-  response_code int,
-  response_body jsonb,
-  created_at    timestamptz NOT NULL DEFAULT now()
-);
+-- Bảng của ORD-05..06 (bản thật ở V8+, schema `ordering`); idempotency_key: xem "Schema common" bên dưới
 
 CREATE TABLE processed_webhook_event (
   event_id    text PRIMARY KEY,         -- Stripe event id → chống xử lý trùng
@@ -227,6 +220,14 @@ Mã đơn (M3 plan D-2): `SEQUENCE ordering.order_number_seq` 1..999999, `NO CYC
 |---|---|---|
 | `inventory.reservation` | `id`, `order_id`, `status`, `created_at`, `expires_at`, `version` | `UNIQUE order_id` (mỗi đơn một lượt giữ); CHECK `status IN (ACTIVE, COMMITTED, RELEASED)`, `expires_at > created_at`; index một phần `ix_reservation_active_expiry (expires_at) WHERE status = 'ACTIVE'` — đo ở [perf/reservation-expiry.md](perf/reservation-expiry.md) |
 | `inventory.reservation_line` | `reservation_id`, `sku_id`, `quantity` | PK (`reservation_id`, `sku_id`); `quantity > 0` |
+
+### Schema `common` (ORD-04, `V7__idempotency_key.sql`)
+
+| Bảng | Cột chính | Ràng buộc |
+|---|---|---|
+| `common.idempotency_key` | `idempotency_key` (uuid), `endpoint` (`POST /api/v1/checkout/orders`), `request_hash` (SHA-256 hex của body), `status` (`IN_PROGRESS`/`DONE`), `response_status`, `response_content_type`, `response_location`, `response_body` (text, trả lại nguyên văn nên không dùng jsonb), `created_at`, `completed_at` | PK (`idempotency_key`, `endpoint`); `DONE` phải có response; hash đúng 64 ký tự hex |
+
+Không có index thêm: mọi truy vấn của filter đi theo khóa chính. Job dọn key > 24 h (ORD-07) đo rồi mới quyết định index `created_at`.
 
 ### Schema `cart` (CART-01, `V4__cart.sql`)
 

@@ -39,6 +39,9 @@ import com.strideshop.catalog.domain.exception.InvalidPriceException;
 import com.strideshop.catalog.domain.exception.InvalidProductException;
 import com.strideshop.catalog.domain.exception.ProductNotPublishableException;
 import com.strideshop.common.domain.error.DomainException;
+import com.strideshop.common.web.idempotency.IdempotencyKeyRequiredException;
+import com.strideshop.common.web.idempotency.IdempotencyKeyReusedException;
+import com.strideshop.common.web.idempotency.RequestInProgressException;
 import com.strideshop.inventory.domain.exception.InsufficientStockException;
 import com.strideshop.inventory.domain.exception.ReservationNotActiveException;
 import com.strideshop.inventory.domain.model.ReservationStatus;
@@ -114,7 +117,11 @@ class GlobalExceptionHandlerTest {
                         HttpStatus.CONFLICT),
                 Arguments.of(
                         new ReturnWindowExpiredException(Duration.ofDays(30)), HttpStatus.CONFLICT),
-                Arguments.of(new PromoCodeExhaustedException("bad"), HttpStatus.CONFLICT));
+                Arguments.of(new PromoCodeExhaustedException("bad"), HttpStatus.CONFLICT),
+                Arguments.of(new IdempotencyKeyRequiredException(), HttpStatus.BAD_REQUEST),
+                Arguments.of(new RequestInProgressException(), HttpStatus.CONFLICT),
+                Arguments.of(
+                        new IdempotencyKeyReusedException(), HttpStatus.UNPROCESSABLE_CONTENT));
     }
 
     @ParameterizedTest(name = "{0} -> {1}")
