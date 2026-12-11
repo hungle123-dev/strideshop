@@ -15,12 +15,65 @@ export default defineConfig([
       ],
     },
   },
+  // Ranh giới module (ADR-0009), giống ArchitectureTest bên backend:
+  // app → features → shared; một feature dùng feature khác chỉ qua `index.ts` hoặc `server.ts`.
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@/features/*/*', '!@/features/*/server'],
+              message:
+                'Dùng feature khác qua index.ts (hoặc server.ts), không import sâu vào bên trong.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/shared/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@/features/**', '@/app/**'],
+              message: 'shared không phụ thuộc features/app.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/features/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@/features/*/*', '!@/features/*/server'],
+              message:
+                'Dùng feature khác qua index.ts (hoặc server.ts), không import sâu vào bên trong.',
+            },
+            { group: ['@/app/**'], message: 'features không phụ thuộc app.' },
+          ],
+        },
+      ],
+    },
+  },
   globalIgnores([
     '.next/**',
     'out/**',
     'build/**',
     'coverage/**',
     'next-env.d.ts',
-    'lib/api/schema.d.ts',
+    'src/shared/lib/api-schema.d.ts',
   ]),
 ]);

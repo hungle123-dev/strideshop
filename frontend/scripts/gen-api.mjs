@@ -1,4 +1,4 @@
-// Sinh lib/api/schema.d.ts từ openapi.json (file do backend OpenApiExportIT ghi ra).
+// Sinh src/shared/lib/api-schema.d.ts từ openapi.json (file do backend OpenApiExportIT ghi ra).
 // Chạy: pnpm gen:api (tự chạy sau pnpm install).
 import { readFile, writeFile } from 'node:fs/promises';
 import openapiTS, { astToString } from 'openapi-typescript';
@@ -32,4 +32,7 @@ const ast = await openapiTS(spec, {
 });
 
 const header = '// Sinh tự động từ openapi.json bằng `pnpm gen:api`. Không sửa tay.\n\n';
-await writeFile(new URL('../lib/api/schema.d.ts', import.meta.url), header + astToString(ast));
+await writeFile(
+  new URL('../src/shared/lib/api-schema.d.ts', import.meta.url),
+  header + astToString(ast),
+);

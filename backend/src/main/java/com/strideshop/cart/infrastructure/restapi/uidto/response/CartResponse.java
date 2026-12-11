@@ -5,6 +5,7 @@ import java.util.UUID;
 
 import com.strideshop.cart.application.dto.CartLineView;
 import com.strideshop.cart.application.dto.CartView;
+import com.strideshop.cart.domain.model.CartLine;
 import com.strideshop.common.application.dto.MoneyView;
 
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -13,17 +14,20 @@ import io.swagger.v3.oas.annotations.media.Schema;
  * Giỏ trả cho frontend (docs/06 §4.2). Không có id giỏ: id chỉ nằm trong cookie HttpOnly.
  *
  * @param subtotal {@code null} khi giỏ không có dòng nào còn bán
+ * @param maxQuantityPerLine số lượng tối đa mỗi SKU (BD-06), để frontend không chép hằng số
  */
 public record CartResponse(
         List<CartLineResponse> lines,
         int totalQuantity,
-        @Schema(nullable = true) MoneyView subtotal) {
+        @Schema(nullable = true) MoneyView subtotal,
+        int maxQuantityPerLine) {
 
     public static CartResponse from(CartView view) {
         return new CartResponse(
                 view.lines().stream().map(CartLineResponse::from).toList(),
                 view.totalQuantity(),
-                view.subtotal());
+                view.subtotal(),
+                CartLine.MAX_QUANTITY);
     }
 
     /**

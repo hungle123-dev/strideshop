@@ -181,6 +181,13 @@ CART-01 là backend, không phụ thuộc frontend: làm song song được nế
 - Acceptance: component test hoàn lại khi API lỗi; luồng tay: thêm từ PDP → mini-cart → Cart → sửa → xóa.
 - *Làm*: `hooks/useCart.ts` — hai mục cache `['cart']` và `['cart','count']`; thêm vào giỏ optimistic (huỷ lần tải số đang chạy, cộng ngay, lỗi thì trả về số cũ + toast theo `code`), thành công thì lấy giỏ server trả về làm sự thật. Đổi số lượng/xóa ở `/cart` chờ server (không optimistic), lỗi thì tải lại giỏ. Toast bằng `sonner` (shadcn). Trang `/cart` `noindex`. Thử tay trên Edge: cookie `cart_id` HttpOnly đi qua rewrite, giữ sau reload.
 
+### WEB-09 — Tái cấu trúc frontend (ngoài kế hoạch) ✅
+
+- Theo yêu cầu của chủ dự án sau khi xem cấu trúc frontend M2: [ADR-0009](../adr/0009-frontend-structure.md). Feature trùng module backend (`catalog`, `search`, `cart`, `devseed`), mỗi feature cùng khuôn `api/ components/ hooks/ lib/ __tests__/ index.ts server.ts`, `app/` chỉ routing, ESLint chặn import sai chiều.
+- URL đổi: `/{slug}` → `/categories/{slug}`, `/p/{slug}/{code}` → `/products/{slug}/{code}` (chưa có người dùng thật, không redirect); đường dẫn dựng qua `shared/lib/routes.ts`.
+- Bỏ viết cứng: câu chữ vào `shared/i18n`, cấu hình lọc vào `search/lib/search-config.ts`, giới hạn số lượng giỏ lấy từ API (`maxQuantityPerLine` thêm vào `CartResponse`). Tên lối vào Home lấy từ cây danh mục.
+- Đường dẫn file trong các ghi chú *Làm* ở trên là của bản trước WEB-09; bản hiện tại xem [07 §2](../07-frontend.md#2-cấu-trúc-thư-mục).
+
 ### REL-03 — Phát hành `v0.3.0` (1 SP)
 
 - Ma trận truy vết, CHANGELOG, `docs/perf/web-vitals.md`, tag + GitHub Release, retro M2 (§8), cập nhật [13](../13-roadmap-backlog.md).

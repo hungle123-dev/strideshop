@@ -12,11 +12,11 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 - **Ảnh giữ chỗ cho dữ liệu seed** (WEB-08, D-4): route `/seed-img/{shoe|apparel}/{họ màu}/{mã}/{n}.svg` vẽ hình giày/áo chung chung theo màu colorway, cache `immutable`; seed ghi URL này theo `strideshop.seed.image-base-url` (mặc định `http://localhost:3000/seed-img`). DB đã seed trước đó chạy `infra/docker/dev-seed-images.sql`.
 - **Mega menu** (WEB-02): header lấy `GET /categories/tree` (cache 300 s, lấy khi có request nên `next build` không cần backend); desktop là NavigationMenu (rê chuột hoặc bàn phím, `aria-expanded`, Esc đóng) Men/Women/Kids › Shoes/Clothing › lá, mobile là sheet; link tới `/{slug}`. API lỗi thì header vẫn hiện, chỉ thiếu menu.
-- **PLP** (WEB-03): `/{slug danh mục}` render ở server, breadcrumb, tiêu đề kèm tổng số, lưới `ProductCard` (ảnh, rê chuột đổi ảnh 2, giá/giá sale/% giảm, số màu, badge, "Hết hàng"), phân trang `?page=` (đếm từ 1), title/description/canonical; danh sách cache 60 s. `lib/money.ts` là chỗ duy nhất format tiền.
+- **PLP** (WEB-03): `/categories/{slug}` render ở server, breadcrumb, tiêu đề kèm tổng số, lưới `ProductCard` (ảnh, rê chuột đổi ảnh 2, giá/giá sale/% giảm, số màu, badge, "Hết hàng"), phân trang `?page=` (đếm từ 1), title/description/canonical; danh sách cache 60 s. `lib/money.ts` là chỗ duy nhất format tiền.
 - API PLP: thẻ có thêm `hoverImageUrl` (ảnh thứ 2 của colorway, `null` nếu không có).
-- **Lọc và sắp xếp PLP đồng bộ URL** (WEB-04, FR-SRCH-04): `lib/filters.ts` đọc/ghi giới tính, dòng, môn, màu, size, khoảng giá, đang giảm giá, sắp xếp, trang ↔ query string (dạng chuẩn, giá trị lạ bị bỏ, đổi bộ lọc về trang 1); sidebar lọc áp dụng ngay, "Bộ lọc đang chọn" + "Xóa tất cả", chọn cách sắp xếp. Chia sẻ link, back/forward ra đúng kết quả.
+- **Lọc và sắp xếp PLP đồng bộ URL** (WEB-04, FR-SRCH-04): `search/lib/filters.ts` đọc/ghi giới tính, dòng, môn, màu, size, khoảng giá, đang giảm giá, sắp xếp, trang ↔ query string (dạng chuẩn, giá trị lạ bị bỏ, đổi bộ lọc về trang 1); sidebar lọc áp dụng ngay, "Bộ lọc đang chọn" + "Xóa tất cả", chọn cách sắp xếp. Chia sẻ link, back/forward ra đúng kết quả.
 - **Bộ lọc trên mobile** (WEB-04 co giãn): nút "Lọc (n)" mở sheet; chọn trong sheet chỉ đếm lại số kết quả, "Xem N sản phẩm" mới áp dụng.
-- **PDP** (WEB-05): `/p/{slug}/{mã}` render ở server, cache 600 s; slug sai chuyển về URL đúng, mã không có → trang không tìm thấy. Gallery (nút và phím mũi tên), chọn màu đổi URL không tải lại trang, `SizeSelector` (size hết hàng gạch và `aria-disabled`, "Chỉ còn vài size"), giá, badge, mô tả; tồn kho tải lại ở client. "Thêm vào giỏ" bắt buộc chọn size (FR-CART-02). Title, description, canonical, Open Graph.
+- **PDP** (WEB-05): `/products/{slug}/{mã}` render ở server, cache 600 s; slug sai chuyển về URL đúng, mã không có → trang không tìm thấy. Gallery (nút và phím mũi tên), chọn màu đổi URL không tải lại trang, `SizeSelector` (size hết hàng gạch và `aria-disabled`, "Chỉ còn vài size"), giá, badge, mô tả; tồn kho tải lại ở client. "Thêm vào giỏ" bắt buộc chọn size (FR-CART-02). Title, description, canonical, Open Graph.
 - **Home** (WEB-06): banner, lối vào Nam/Nữ/Trẻ em, dải "Hàng mới" 8 thẻ (`sort=newest`, cache 300 s).
 - **Cart API cho guest** (CART-01): `GET /api/v1/cart`, `POST /cart/items`, `PATCH`/`DELETE /cart/items/{skuId}`, `GET /cart/count`. Cookie `cart_id` HttpOnly, `SameSite=Lax`, 30 ngày, tạo ở lần thêm đầu; cookie sai hoặc giỏ đã mất → giỏ rỗng. Thêm lại cùng SKU thì cộng dồn, tối đa 5 (409 `CART_LINE_LIMIT_EXCEEDED`); `SKU_NOT_FOUND`, `CART_ITEM_NOT_FOUND`. Tên, ảnh, giá luôn lấy hiện tại từ catalog qua `SkuSummaryQueryUseCase`. `V4__cart.sql` (schema `cart`).
 - **SEO** (WEB-07): JSON-LD `Product` + `Offer` + `BreadcrumbList` trên PDP, `BreadcrumbList` trên PLP; `/sitemap.xml` (trang chủ, danh mục, mọi colorway, cache 1 ngày) và `/robots.txt`.
@@ -24,6 +24,8 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ### Changed
 
+- **Cấu trúc frontend** (WEB-09, [ADR-0009](docs/adr/0009-frontend-structure.md)): `src/{app,features,shared}`, feature theo module backend (`catalog`, `search`, `cart`, `devseed`) cùng một khuôn thư mục, tên file kebab-case, test trong `__tests__/`, ESLint chặn import sai chiều. URL dựng ở `shared/lib/routes.ts`, câu chữ ở `shared/i18n`, cấu hình lọc ở một file.
+- API giỏ trả thêm `maxQuantityPerLine` (giới hạn BD-06) để frontend không chép hằng số.
 - `CART_LINE_LIMIT_EXCEEDED` đổi từ 400 sang 409 (xung đột với số đã có trong giỏ, BD-06).
 - Backend `0.3.0-SNAPSHOT`; OpenAPI xuất có thứ tự khóa cố định; trường có thể `null` (`sale`, `discountPercent`, `imageUrl`, `description`) đánh dấu `nullable`.
 
