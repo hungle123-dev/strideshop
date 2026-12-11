@@ -6,7 +6,7 @@
 | **Lịch** | 3 sprint × 2 tuần (Sprint 4–6, ~25 giờ/sprint). Roadmap ban đầu ghi 2 sprint; backlog thực tế 42 SP nên cần 3 (xem §3, §7) |
 | **Velocity dùng để lập kế hoạch** | 12–13 SP/sprint — **ước lượng theo giờ làm của người**, không dùng tốc độ M0 (xem [retro M0 §6.1](m0-plan.md#61-số-liệu)) |
 | **Phiên bản** | `0.2.0-SNAPSHOT` → tag `v0.2.0` khi xong M1 |
-| **Trạng thái** | 🚧 Sprint 4 — INF-05 ✅, CAT-01 ✅, INF-06 ✅, INF-07 ✅, CAT-02 ✅. Sprint 5 — CAT-08 ✅, CAT-03 ✅; còn INV-01, CAT-04 |
+| **Trạng thái** | 🚧 Sprint 4 — INF-05 ✅, CAT-01 ✅, INF-06 ✅, INF-07 ✅, CAT-02 ✅. Sprint 5 — CAT-08 ✅, CAT-03 ✅, INV-01 ✅; còn CAT-04 |
 
 ## 1. Tiêu chí hoàn thành M1 (Exit criteria)
 
@@ -129,7 +129,10 @@ INF-05 ─► CAT-01 ─► INF-06 ─► CAT-02 ─┬─► CAT-08 ─► CAT-
 
 **Đọc trước**: [G4.01 REST](file:///D:/LearningSE/Lessons/gd4-backend/01-rest.md), [G4.06 Transaction](file:///D:/LearningSE/Lessons/gd4-backend/06-transaction.md), [G4.07 Locking](file:///D:/LearningSE/Lessons/gd4-backend/07-locking-db.md), [ADR-0005](../adr/0005-inventory-reservation.md), [06](../06-api-design.md).
 
-### INV-01 — Tồn kho trong DB + spike conditional UPDATE (5 SP)
+### INV-01 — Tồn kho trong DB + spike conditional UPDATE (5 SP) ✅
+
+> Xong: `V2__inventory.sql` (bảng `reservation` để M3), `ReserveStockUseCase` (UPDATE có điều kiện qua `StockReservationJdbcAdapter`, sắp SKU, báo đủ mọi dòng thiếu rồi rollback), `GetAvailabilityUseCase.levelsOf(skuIds)` trả `IN_STOCK`/`OUT` dạng chuỗi. Spike đạt: 10/100, không deadlock; bỏ bước sắp SKU thì PostgreSQL báo deadlock — [docs/perf/reserve-spike.md](../perf/reserve-spike.md). Lệch kế hoạch: phần lõi do AI viết theo yêu cầu, bạn review.
+
 
 - `V2__inventory.sql`: schema `inventory` với `stock_item` (có `CHECK (on_hand - reserved >= 0)`) và `inventory_movement`.
 - `inventory/application/port/driven/StockItemRepositoryPort` + adapter JPA; use case `GetAvailabilityUseCase.availabilityOf(colorway SKUs)` cho catalog dùng.

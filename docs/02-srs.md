@@ -276,6 +276,7 @@ Cập nhật khi làm. Có thể tự động hóa bằng cách gắn tag `@Tag(
 | FR-CAT-08 (% giảm giá) | DOM-01, DOM-02 | Domain | `MoneyTest`, `ColorwayTest` | `common/domain/model/Money.java` (`discountPercentFrom`), `catalog/domain/model/Colorway.java` |
 | FR-CAT-06 (mức tồn kho) | DOM-03 | Domain | `StockItemTest` | `inventory/domain/model/StockItem.java` (`level`) |
 | NFR-CONS-01 (0 oversell, bất biến trong bộ nhớ) | DOM-03, DOM-07 | Domain | `StockItemTest`, `StockReserverTest` | `inventory/domain/model/StockItem.java`, `service/StockReserver.java` |
+| NFR-CONS-01 (0 oversell ở DB, đồng thời) | INV-01 | Mức DB (checkout ở M3) | `StockReservationConcurrencyIT`, `ReserveStockServiceTest` | `db/migration/V2__inventory.sql`, `inventory/application/service/ReserveStockService.java`, `inventory/infrastructure/adapter/StockReservationJdbcAdapter.java` |
 | FR-ORD-01 | DOM-06 | Domain | `OrderNumberTest` | `ordering/domain/model/OrderNumber.java` |
 | FR-CHK-01 (địa chỉ, email) | DOM-06 | Domain | `ShippingAddressTest`, `EmailTest` | `ordering/domain/model/ShippingAddress.java`, `common/domain/model/Email.java` |
 | FR-ORD-02, FR-ORD-03, FR-ORD-06, FR-ORD-07, FR-CHK-06, FR-CHK-07 | DOM-04 | Domain | `OrderTest` | `ordering/domain/model/Order.java`, `OrderStatus.java`, `OrderLine.java` |

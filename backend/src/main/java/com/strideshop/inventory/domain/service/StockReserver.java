@@ -83,7 +83,11 @@ public class StockReserver {
         return index(stockItems, reservation.getLines());
     }
 
-    private static List<ReservationLine> mergeAndSort(List<ReservationLine> lines) {
+    /**
+     * Gộp các dòng cùng SKU và sắp theo {@link #SKU_ORDER}: mọi nơi khoá nhiều dòng tồn kho (bộ nhớ
+     * hay DB) đi theo cùng thứ tự này để không deadlock.
+     */
+    public static List<ReservationLine> mergeAndSort(List<ReservationLine> lines) {
         Map<UUID, Integer> merged = new TreeMap<>(SKU_ORDER);
         for (ReservationLine line : lines) {
             merged.merge(line.skuId(), line.quantity(), Math::addExact);
