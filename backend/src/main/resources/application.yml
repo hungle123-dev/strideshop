@@ -48,3 +48,11 @@ management:
   info:
     java:
       enabled: true
+
+strideshop:
+  pricing:
+    # FR-CHK-10, M3 plan D-5: amounts in the smallest unit of the currency (BD-05)
+    shipping:
+      currency: VND
+      free-threshold: ${SHIPPING_FREE_THRESHOLD:2000000}
+      flat-fee: ${SHIPPING_FLAT_FEE:30000}

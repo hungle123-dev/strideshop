@@ -197,6 +197,43 @@
         "tags" : [ "Catalog" ]
       }
     },
+    "/api/v1/checkout/quote" : {
+      "post" : {
+        "operationId" : "quote",
+        "parameters" : [ {
+          "in" : "cookie",
+          "name" : "cart_id",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/QuoteCheckoutRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UIApiResponseCheckoutQuoteResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Tính thử tổng tiền của giỏ hiện tại: tạm tính, phí giao hàng, tổng",
+        "tags" : [ "Checkout" ]
+      }
+    },
     "/api/v1/products" : {
       "get" : {
         "operationId" : "search",
@@ -484,6 +521,64 @@
         },
         "required" : [ "quantity" ]
       },
+      "CheckoutLineResponse" : {
+        "type" : "object",
+        "properties" : {
+          "colorName" : {
+            "type" : "string"
+          },
+          "imageUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "lineTotal" : {
+            "$ref" : "#/components/schemas/MoneyView"
+          },
+          "productName" : {
+            "type" : "string"
+          },
+          "quantity" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "sizeLabel" : {
+            "type" : "string"
+          },
+          "skuId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "unitPrice" : {
+            "$ref" : "#/components/schemas/MoneyView"
+          }
+        }
+      },
+      "CheckoutQuoteResponse" : {
+        "type" : "object",
+        "properties" : {
+          "discount" : {
+            "$ref" : "#/components/schemas/MoneyView"
+          },
+          "lines" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CheckoutLineResponse"
+            }
+          },
+          "shippingFee" : {
+            "$ref" : "#/components/schemas/MoneyView"
+          },
+          "shippingMethod" : {
+            "type" : "string",
+            "enum" : [ "STANDARD" ]
+          },
+          "subtotal" : {
+            "$ref" : "#/components/schemas/MoneyView"
+          },
+          "total" : {
+            "$ref" : "#/components/schemas/MoneyView"
+          }
+        }
+      },
       "ColorwayResponse" : {
         "type" : "object",
         "properties" : {
@@ -642,6 +737,16 @@
           }
         }
       },
+      "QuoteCheckoutRequest" : {
+        "type" : "object",
+        "properties" : {
+          "shippingMethod" : {
+            "type" : "string",
+            "enum" : [ "STANDARD" ]
+          }
+        },
+        "required" : [ "shippingMethod" ]
+      },
       "RatingResponse" : {
         "type" : "object",
         "properties" : {
@@ -682,6 +787,14 @@
         "properties" : {
           "data" : {
             "$ref" : "#/components/schemas/CartResponse"
+          }
+        }
+      },
+      "UIApiResponseCheckoutQuoteResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/CheckoutQuoteResponse"
           }
         }
       },

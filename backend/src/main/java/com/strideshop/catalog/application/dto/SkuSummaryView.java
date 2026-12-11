@@ -7,10 +7,13 @@ import com.strideshop.common.application.dto.MoneyView;
 import lombok.Builder;
 
 /**
- * Thông tin một SKU để module khác hiển thị (giỏ hàng, D-6): giá là giá hiện tại của catalog.
+ * Thông tin một SKU cho module khác (giỏ hàng D-6, checkout ORD-02): giá là giá hiện tại của
+ * catalog.
  *
  * @param salePrice {@code null} khi không sale
  * @param imageUrl ảnh đầu của colorway, {@code null} khi chưa có ảnh
+ * @param categoryId danh mục của sản phẩm, để pricing áp mã giảm giá theo danh mục
+ * @param promotionExcluded sản phẩm không nhận mã giảm giá (BD-04)
  */
 @Builder
 public record SkuSummaryView(
@@ -22,4 +25,6 @@ public record SkuSummaryView(
         String sizeLabel,
         String imageUrl,
         MoneyView listPrice,
-        MoneyView salePrice) {}
+        MoneyView salePrice,
+        UUID categoryId,
+        boolean promotionExcluded) {}

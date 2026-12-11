@@ -8,6 +8,8 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ### Added
 
+- **Tính thử tổng tiền checkout** (ORD-02): `POST /api/v1/checkout/quote` — giỏ từ cookie, giá hiện tại của catalog, tạm tính / giảm giá / phí giao hàng / tổng tính ở server (FR-CHK-09); miễn phí giao hàng từ 2.000.000 ₫, dưới đó 30.000 ₫, đổi qua `strideshop.pricing.shipping.*` (FR-CHK-10). Lỗi 409 `CART_EMPTY`, `CART_ITEM_UNAVAILABLE`. `pricing` có tầng application (`QuotePriceUseCase`) để module khác không gọi thẳng domain; `cart` mở `CartQueryUseCase.items`; tóm tắt SKU của catalog thêm `categoryId`, `promotionExcluded`.
+
 - **Schema đặt hàng** (ORD-01): `V5__ordering.sql` — schema `ordering` với `orders` (địa chỉ, tiền, trạng thái chụp lại lúc đặt; CHECK `total = subtotal − discount + shipping_fee`, định dạng mã `SS-YYYY-NNNNNN`), `order_line` (snapshot tên/màu/size/ảnh/giá, 1–5 đơn vị), `order_status_history`, sequence `order_number_seq` 1..999999 không quay vòng. `V6__inventory_reservation.sql` — `inventory.reservation` (mỗi đơn một lượt giữ hàng) + `reservation_line`, index một phần cho job hết hạn (19,6 ms → 0,065 ms trên 500 nghìn dòng, `docs/perf/reservation-expiry.md`). `OrderingSchemaIT` kiểm từng ràng buộc.
 
 ## [0.3.0] - 2026-12-11
