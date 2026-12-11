@@ -33,10 +33,10 @@ Ví dụ xuyên suốt: module `catalog`, luồng admin **tạo sản phẩm** (
 | 18 | Persistence adapter | `<module>/infrastructure/adapter/` | ✅ [`ProductPersistenceAdapter`](../backend/src/main/java/com/strideshop/catalog/infrastructure/adapter/ProductPersistenceAdapter.java) (aggregate nhiều tầng), [`CategoryPersistenceAdapter`](../backend/src/main/java/com/strideshop/catalog/infrastructure/adapter/CategoryPersistenceAdapter.java) (đơn giản) |
 | 19 | JDBC read adapter | `<module>/infrastructure/adapter/` | 📝 [§4.5](#45-jdbc-read-adapter) |
 | 20 | Controller + request | `<module>/infrastructure/restapi/` (+ `uidto/`) | 📝 [§4.6](#46-controller-và-request) |
-| 21 | Exception handler | `common/web/GlobalExceptionHandler.java` | 📝 [§4.7](#47-globalexceptionhandler-common) |
+| 21 | Exception handler | `common/web/GlobalExceptionHandler.java` | ✅ [`GlobalExceptionHandler`](../backend/src/main/java/com/strideshop/common/web/GlobalExceptionHandler.java) (dùng chung, không cần viết thêm) |
 | 22 | Listener event module khác | `<module>/infrastructure/event/` | 📝 [§4.8](#48-publish-và-nghe-domain-event) |
 | 23 | Test adapter (IT) | `test/.../<module>/infrastructure/adapter/…IT.java` | ✅ [`ProductPersistenceAdapterIT`](../backend/src/test/java/com/strideshop/catalog/infrastructure/adapter/ProductPersistenceAdapterIT.java) (kiểm tra chỉ ghi dòng đổi bằng `xmin`) |
-| 24 | Test controller | `test/.../<module>/infrastructure/restapi/…ControllerTest.java` | 📝 [§5.2](#52-test-controller) |
+| 24 | Test controller | `test/.../<module>/infrastructure/restapi/…ControllerTest.java` | 📝 [§5.2](#52-test-controller); mẫu `@WebMvcTest` có sẵn: ✅ [`GlobalExceptionHandlerTest`](../backend/src/test/java/com/strideshop/common/web/GlobalExceptionHandlerTest.java) |
 | 25 | Migration | `resources/db/migration/V<n>__<mô_tả>.sql` | ✅ [`V1__catalog.sql`](../backend/src/main/resources/db/migration/V1__catalog.sql) |
 | 26 | Use case interface chung | `common/application/UseCase.java` | ✅ [`UseCase`](../backend/src/main/java/com/strideshop/common/application/UseCase.java) |
 
@@ -514,31 +514,7 @@ Response trả thẳng View, **không** bọc `{ "data": … }` như `UIApiRespo
 
 ### 4.7. `GlobalExceptionHandler` (common)
 
-Tạo ở CAT-08. Lỗi trả dạng `ProblemDetail` + `code` theo [06 §3](06-api-design.md#3-định-dạng-lỗi), không dùng `ApiError` của A1A.
-
-```java
-package com.strideshop.common.web;
-
-@RestControllerAdvice
-public class GlobalExceptionHandler {
-
-    @ExceptionHandler(DomainException.class)
-    public ProblemDetail handleDomain(DomainException ex) {
-        HttpStatus status =
-                switch (ex) {
-                    case ResourceNotFoundException e -> HttpStatus.NOT_FOUND;
-                    case ResourceConflictException e -> HttpStatus.CONFLICT;
-                    default -> HttpStatus.BAD_REQUEST;
-                };
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, ex.getMessage());
-        problem.setProperty("code", ex.getCode());
-        return problem;
-    }
-
-    // + MethodArgumentNotValidException → 400 VALIDATION_FAILED kèm danh sách field
-    // + Exception → 500, không lộ stack trace
-}
-```
+✅ Đã có: [`GlobalExceptionHandler`](../backend/src/main/java/com/strideshop/common/web/GlobalExceptionHandler.java). Module **không** viết handler riêng: exception nghiệp vụ mới chỉ cần kế thừa đúng nhánh (`ValidationException` 400, `ResourceNotFoundException` 404, `ResourceConflictException` 409), handler tự đổi thành problem+json có `code`, `requestId` (bảng ở [06 §3](06-api-design.md#3-định-dạng-lỗi)). Khác A1A: trả `ProblemDetail`, không dùng `ApiError`.
 
 ### 4.8. Publish và nghe domain event
 

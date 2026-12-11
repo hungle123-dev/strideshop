@@ -283,6 +283,7 @@ Cập nhật khi làm. Có thể tự động hóa bằng cách gắn tag `@Tag(
 | FR-CHK-02, FR-CHK-03, FR-CHK-04 | DOM-07 | Domain | `StockReserverTest`, `ReservationTest` | `inventory/domain/service/StockReserver.java`, `model/Reservation.java` |
 | FR-CART-01, FR-CART-02, FR-CART-04 | DOM-08 | Domain | `CartTest` | `cart/domain/model/Cart.java`, `CartLine.java` |
 | NFR-MAINT-01 | INF-03, QA-01 | Đầy đủ (cho domain) | `ArchitectureTest`, JaCoCo gate 80%, PIT gate 80% | `backend/pom.xml`, `.github/workflows/backend.yml` |
+| NFR-OBS-01 (phần tối thiểu) | CAT-08 | `X-Request-Id` + log có `requestId`; chưa có trace phân tán (M4) | `GlobalExceptionHandlerTest`, `StrideShopApplicationIT` | `common/web/RequestIdFilter.java` |
 
 ### 8.2. Dự kiến (ví dụ cho các mốc sau)
 

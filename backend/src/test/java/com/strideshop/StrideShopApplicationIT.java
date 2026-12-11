@@ -8,11 +8,15 @@ import java.time.ZoneOffset;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
 import com.strideshop.support.IntegrationTest;
 
-/** The whole application context starts and exposes only the operational endpoints (INF-05). */
+/**
+ * The whole application context starts, exposes only the operational endpoints (INF-05), and
+ * answers with problem+json, {@code X-Request-Id} and OpenAPI (CAT-08).
+ */
 @IntegrationTest
 class StrideShopApplicationIT {
 
@@ -41,6 +45,36 @@ class StrideShopApplicationIT {
     void otherActuatorEndpoints_areNotExposed() {
         assertThat(mvc.get().uri("/actuator/env")).hasStatus(HttpStatus.NOT_FOUND);
         assertThat(mvc.get().uri("/actuator/beans")).hasStatus(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void everyResponse_carriesRequestId() {
+        assertThat(mvc.get().uri("/actuator/health")).headers().containsHeader("X-Request-Id");
+    }
+
+    @Test
+    void unknownApiRoute_returnsProblemJson() {
+        assertThat(mvc.get().uri("/api/v1/nothing-here"))
+                .hasStatus(HttpStatus.NOT_FOUND)
+                .hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .bodyJson()
+                .extractingPath("$.code")
+                .isEqualTo("NOT_FOUND");
+    }
+
+    @Test
+    void openApi_isGenerated() {
+        assertThat(mvc.get().uri("/v3/api-docs"))
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.openapi")
+                .asString()
+                .startsWith("3.");
+    }
+
+    @Test
+    void swaggerUi_isOnlyOnLocalProfile() {
+        assertThat(mvc.get().uri("/swagger-ui/index.html")).hasStatus(HttpStatus.NOT_FOUND);
     }
 
     @Test

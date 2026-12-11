@@ -5,6 +5,11 @@ management:
     health:
       show-details: always
 
+# Swagger UI: http://localhost:8080/swagger-ui.html
+springdoc:
+  swagger-ui:
+    enabled: true
+
 logging:
   level:
     com.strideshop: DEBUG
