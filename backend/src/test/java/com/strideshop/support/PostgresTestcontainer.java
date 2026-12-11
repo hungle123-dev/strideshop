@@ -14,12 +14,12 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @TestConfiguration(proxyBeanMethods = false)
 public class PostgresTestcontainer {
 
-  /** Same major version as docker-compose and ADR-0002. */
-  public static final String IMAGE = "postgres:16-alpine";
+    /** Same major version as docker-compose and ADR-0002. */
+    public static final String IMAGE = "postgres:16-alpine";
 
-  @Bean
-  @ServiceConnection
-  PostgreSQLContainer postgres() {
-    return new PostgreSQLContainer(IMAGE);
-  }
+    @Bean
+    @ServiceConnection
+    PostgreSQLContainer postgres() {
+        return new PostgreSQLContainer(IMAGE);
+    }
 }

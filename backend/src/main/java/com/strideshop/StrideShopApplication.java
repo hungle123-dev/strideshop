@@ -10,7 +10,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 @SpringBootApplication
 public class StrideShopApplication {
 
-  public static void main(String[] args) {
-    SpringApplication.run(StrideShopApplication.class, args);
-  }
+    public static void main(String[] args) {
+        SpringApplication.run(StrideShopApplication.class, args);
+    }
 }

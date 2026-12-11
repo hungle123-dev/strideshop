@@ -4,8 +4,9 @@
 |---|---|
 | **Đọc trước** | [04 Kiến trúc](04-architecture.md), [G1.08 Clean code](file:///D:/LearningSE/Lessons/gd1-cong-cu/08-clean-code.md), [G3.07 Kiến trúc phân tầng](file:///D:/LearningSE/Lessons/gd3-thiet-ke/07-kien-truc-phan-tang.md), [G4.03 Spring Boot](file:///D:/LearningSE/Lessons/gd4-backend/03-spring-boot.md) |
 | **Áp dụng** | Mọi code trong `backend/`. Luật nào kiểm tra được bằng công cụ thì **phải** có công cụ kiểm tra (Spotless, ArchUnit, JaCoCo, CI). |
+| **Khuôn mẫu** | Cấu trúc và cách viết lấy theo dự án A1A-T-Pro (module `ems` và `common`) — [ADR-0007](adr/0007-a1a-code-style.md). Gặp tình huống chưa có trong tài liệu này thì mở file tương ứng trong A1A làm mẫu. |
 
-Kiến trúc: **Modular Monolith**, chia module theo bounded context (DDD). Bên trong mỗi module là **Hexagonal / Ports & Adapters**.
+Kiến trúc: **Modular Monolith**, chia module theo bounded context. Bên trong mỗi module chia ba tầng `domain` / `application` / `infrastructure` theo ý tưởng Hexagonal (port & adapter). DDD và Hexagonal là **ý tưởng để mượn**, không phải luật: chỉ giữ những gì giúp code dễ đọc và dễ test.
 
 ---
 
@@ -13,195 +14,143 @@ Kiến trúc: **Modular Monolith**, chia module theo bounded context (DDD). Bên
 
 ```
 backend/
-├── pom.xml                          Khai báo dependency, plugin, version Java, ngưỡng coverage
-├── mvnw, mvnw.cmd                   Maven Wrapper: build không cần cài Maven (Linux/Mac, Windows)
-├── .mvn/wrapper/                    Cấu hình wrapper (phiên bản Maven được tải về)
-├── Dockerfile                       (M5) Build image multi-stage
+├── pom.xml                          Dependency, plugin, Java 21, ngưỡng coverage/mutation
+├── lombok.config                    Đánh dấu code Lombok sinh ra là @Generated (JaCoCo bỏ qua)
+├── mvnw, mvnw.cmd, .mvn/            Maven Wrapper
 └── src/
     ├── main/
     │   ├── java/com/strideshop/
-    │   │   ├── StrideShopApplication.java   Điểm khởi động Spring Boot (@SpringBootApplication)
-    │   │   ├── shared/                      Shared kernel + hạ tầng dùng chung (mục 3)
+    │   │   ├── StrideShopApplication.java   Điểm khởi động Spring Boot
+    │   │   ├── common/                      Dùng chung mọi module (mục 3)
     │   │   ├── catalog/                     Module: sản phẩm, danh mục
-    │   │   ├── inventory/                   Module: tồn kho, reservation
+    │   │   ├── inventory/                   Module: tồn kho, giữ hàng
     │   │   ├── pricing/                     Module: tính giá, mã giảm giá
     │   │   ├── cart/                        Module: giỏ hàng
     │   │   ├── ordering/                    Module: checkout, đơn hàng
-    │   │   ├── payment/                     Module: adapter Stripe, webhook, refund
-    │   │   ├── customer/                    Module: tài khoản, địa chỉ, xác thực
-    │   │   ├── review/  wishlist/           Module phụ
-    │   │   ├── search/                      Module: read model cho lọc/tìm kiếm
-    │   │   ├── notification/                Module: gửi email
-    │   │   └── admin/                       BFF cho trang quản trị (chỉ gọi các module qua api/)
+    │   │   ├── payment/  customer/  search/  notification/  review/  wishlist/  (dần dần)
     │   └── resources/
-    │       ├── application.yml              Cấu hình mặc định, mọi giá trị nhạy cảm lấy từ biến môi trường
-    │       ├── application-local.yml        Ghi đè cho máy dev (DB local, log dễ đọc)
-    │       ├── db/migration/                Flyway: V1__catalog.sql, V2__inventory.sql… (chỉ thêm, không sửa)
-    │       ├── db/seed/                     Dữ liệu giả cho local (profile local)
-    │       └── logback-spring.xml           Log JSON ở staging/prod, dạng text ở local
+    │       ├── application.yml, application-local.yml
+    │       └── db/migration/                Flyway: V1__catalog.sql… (chỉ thêm, không sửa)
     └── test/
         ├── java/com/strideshop/
         │   ├── ArchitectureTest.java        Luật kiến trúc (ArchUnit)
         │   ├── <module>/domain/…Test.java   Unit test domain (không Spring, không DB)
-        │   ├── <module>/application/…Test.java  Unit test use case (port được mock/fake)
+        │   ├── <module>/application/…Test.java  Unit test service (port được mock)
         │   ├── <module>/infrastructure/…IT.java Integration test với PostgreSQL thật (Testcontainers)
-        │   ├── <module>/web/…ControllerTest.java API test (MockMvc)
-        │   └── support/                     @IntegrationTest, PostgresTestcontainer, Test Data Builder, fake Clock
-        └── resources/                       application-test.yml (profile `test`), file JSON mẫu, webhook payload mẫu
+        │   └── support/                     @IntegrationTest, PostgresTestcontainer
+        └── resources/application-test.yml
 ```
 
-> Hiện tại (M1, sau INF-05): tầng `domain` của `shared`, `catalog`, `inventory`, `pricing`, `ordering`, `cart`; khung Spring Boot (`StrideShopApplication`, `shared/config/ClockConfig`, `application*.yml`). Các tầng `api`, `application`, `infrastructure`, `web` và các module còn lại xuất hiện dần trong M1.
+> Hiện tại (M1, sau INF-07): tầng `domain` của `catalog`, `inventory`, `pricing`, `ordering`, `cart` và package `common`. Tầng `application`, `infrastructure` xuất hiện dần từ CAT-02.
 
 ---
 
-## 2. Cấu trúc **một module** (ví dụ `ordering`)
+## 2. Cấu trúc **một module**
 
-Mọi module dùng **cùng một khuôn** để vào module nào cũng biết file nằm đâu.
+Mọi module dùng **cùng một khuôn** (giống `com.a1a.ems.downtime`), vào module nào cũng biết file nằm đâu:
 
 ```
 ordering/
-├── api/                                     ① Cửa duy nhất cho module khác
-│   ├── OrderingApi.java                         interface: findOrderSummary(OrderNumber)…
-│   ├── OrderSummary.java                        DTO public (record), không lộ entity domain
-│   └── event/
-│       ├── OrderPaid.java                       Event public cho module khác (record, thì quá khứ),
-│       └── OrderCancelled.java                  chuyển từ OrderEvent nội bộ của domain
+├── domain/
+│   ├── model/                    Aggregate, entity con, enum, value object nhỏ
+│   │   ├── Order.java                Aggregate root (class + Lombok), mọi đổi trạng thái đi qua đây
+│   │   ├── OrderLine.java            Giá trị nhỏ, bất biến → record
+│   │   ├── OrderStatus.java          Enum + bảng chuyển trạng thái
+│   │   └── ShippingAddress.java
+│   ├── event/                    Domain event (record, thì quá khứ): OrderPaidEvent…
+│   ├── exception/                Mỗi lỗi nghiệp vụ một class: InvalidOrderTransitionException…
+│   └── service/                  Domain service khi quy tắc cần nhiều aggregate (vd StockReserver)
 │
-├── domain/                                  ② Trái tim: quy tắc nghiệp vụ, Java thuần
-│   ├── Order.java                               Aggregate root: mọi thay đổi trạng thái đi qua đây
-│   ├── OrderLine.java                           Value object (record): snapshot tên/màu/size/giá
-│   ├── OrderStatus.java                         Enum + bảng chuyển trạng thái hợp lệ
-│   ├── OrderId.java, OrderNumber.java           Value object định danh
-│   ├── ShippingAddress.java                     Value object
-│   ├── OrderEvent.java                          Domain event nội bộ (sealed), lấy ra qua Order.pullEvents()
-│   └── InvalidOrderTransitionException.java     Lỗi nghiệp vụ, extends DomainException
+├── application/
+│   ├── dto/                      PlaceOrderCommand (input), OrderView (output) — record
+│   ├── port/
+│   │   ├── driving/              Use case: interface PlaceOrderUseCase extends UseCase<Command, View>
+│   │   └── driven/               Thứ application cần từ bên ngoài: OrderRepositoryPort, PaymentPort
+│   └── service/                  PlaceOrderService implements PlaceOrderUseCase (@Service, @Transactional)
 │
-├── application/                             ③ Use case: điều phối, transaction, không chứa quy tắc
-│   ├── PlaceOrderService.java                   Một class = một use case; @Transactional ở đây
-│   ├── PlaceOrderCommand.java                   Input của use case (record)
-│   ├── PlaceOrderResult.java                    Output (record)
-│   ├── CancelOrderService.java
-│   ├── GetOrderQuery.java                       Use case chỉ đọc (readOnly transaction)
-│   └── port/
-│       ├── OrderRepository.java                 Port ra (driven): domain cần lưu Order
-│       ├── InventoryPort.java                   Port ra: cần reserve tồn kho
-│       └── PaymentPort.java                     Port ra: cần tạo PaymentIntent
-│
-├── infrastructure/                          ④ Adapter: cài đặt port bằng công nghệ cụ thể
-│   ├── persistence/
-│   │   ├── OrderJpaEntity.java                  @Entity, chỉ ánh xạ bảng, không có logic
-│   │   ├── OrderLineJpaEntity.java
-│   │   ├── OrderJpaRepository.java              Spring Data interface
-│   │   ├── JpaOrderRepository.java              implements OrderRepository (port)
-│   │   └── OrderPersistenceMapper.java          Domain ↔ JPA entity (MapStruct)
-│   ├── inventory/
-│   │   └── InventoryApiAdapter.java             implements InventoryPort, gọi inventory.api
-│   ├── payment/
-│   │   └── StripePaymentAdapter.java            implements PaymentPort
-│   └── messaging/
-│       └── ReservationExpiredListener.java      Nghe event của inventory (job hết hạn reservation chạy bên inventory), chuyển đơn sang EXPIRED
-│
-├── web/                                     ⑤ Adapter vào (driving): HTTP
-│   ├── CheckoutController.java                  @RestController: nhận request, gọi use case, trả response
-│   ├── OrderController.java
-│   ├── dto/
-│   │   ├── PlaceOrderRequest.java               record + Bean Validation (@NotBlank, @Email…)
-│   │   └── OrderResponse.java                   record trả về client
-│   └── OrderWebMapper.java                      Request → Command, Result → Response
-│
-└── OrderingModuleConfig.java                ⑥ (tùy chọn) @Configuration: khai báo bean của module
+└── infrastructure/
+    ├── persistence/
+    │   ├── entity/               OrderJpaEntity (@Entity, Lombok @Getter @Setter, extends BaseEntity)
+    │   └── repository/           OrderJpaRepository (Spring Data)
+    ├── adapter/                  OrderPersistenceAdapter implements OrderRepositoryPort (tự map entity ↔ domain)
+    │                             OrderReportJdbcAdapter — truy vấn đọc phức tạp bằng JdbcClient
+    ├── event/                    Listener nghe event của module khác
+    └── restapi/                  OrderController
+        └── uidto/                PlaceOrderRequest (record + Bean Validation)
 ```
 
 ### Ai được phụ thuộc vào ai
 
 ```
-web ──► application ──► domain ◄── infrastructure
-             │                          ▲
-             └── port (interface) ──────┘ (infrastructure implements port)
-
-Module khác ──► ordering.api   (KHÔNG được vào ordering.domain / application / infrastructure)
+infrastructure ──► application ──► domain
+ (restapi, adapter)   (service, port)
 ```
 
 | Tầng | Được import | Không được import | Annotation Spring |
 |---|---|---|---|
-| `domain` | `shared.domain`, JDK | Spring, JPA, Jackson, tầng khác | **Không có** |
-| `application` | `domain`, `port`, `shared`, `*.api` của module khác | `web`, `infrastructure` | `@Service`, `@Transactional` |
-| `infrastructure` | `domain`, `application.port`, Spring, JPA, SDK ngoài | `web` | `@Repository`, `@Component`, `@Entity` |
-| `web` | `application`, `shared.web` | `infrastructure`, `domain` (*) | `@RestController` |
-| `api` | `shared.domain` | Mọi tầng khác của chính module | — |
+| `domain` | `common.domain`, JDK, Lombok | Spring, JPA, `application`, `infrastructure`, module khác | **Không có** |
+| `application` | `domain` của mình, `common`, `application` của module khác | `infrastructure` (của bất kỳ module nào) | `@Service`, `@Transactional` |
+| `infrastructure` | `application`, `domain` của mình, Spring, JPA, JDBC | `domain`/`infrastructure` của module khác | `@RestController`, `@Component`, `@Entity` |
 
-(*) Controller không trả entity domain ra ngoài; luôn đi qua DTO.
+Module khác chỉ gọi nhau qua **`application`** (use case hoặc port), không vào thẳng `domain`/`infrastructure` của nhau. ArchUnit kiểm tra (mục 7).
 
 ### Một request chạy qua các file thế nào
 
 `POST /api/v1/checkout/orders`
-1. `CheckoutController` nhận `PlaceOrderRequest`, Bean Validation kiểm tra định dạng.
-2. `OrderWebMapper` đổi thành `PlaceOrderCommand`.
-3. `PlaceOrderService` (transaction bắt đầu) gọi `InventoryPort.reserve(...)`, gọi `Order.place(...)` để domain kiểm tra quy tắc, gọi `OrderRepository.save(order)`.
-4. `JpaOrderRepository` dùng `OrderPersistenceMapper` đổi sang `OrderJpaEntity` và lưu.
-5. Transaction commit, rồi mới gọi `PaymentPort` (không gọi HTTP bên ngoài khi đang giữ lock).
-6. Controller trả `201 Created` + `OrderResponse`.
-7. Nếu domain ném `DomainException`, `GlobalExceptionHandler` (ở `shared/web`) đổi thành `ProblemDetail` với `code`.
+1. `CheckoutController` (`infrastructure/restapi`) nhận `PlaceOrderRequest`, Bean Validation kiểm tra định dạng, đổi thành `PlaceOrderCommand`.
+2. Controller gọi `placeOrder.execute(command)` — `placeOrder` là `PlaceOrderUseCase`.
+3. `PlaceOrderService` (`@Transactional`) lấy `now` từ `Clock`, gọi `Order.place(...)` để domain kiểm tra quy tắc, gọi `orders.save(order)` qua `OrderRepositoryPort`, rồi publish `order.pullDomainEvents()`.
+4. `OrderPersistenceAdapter` dựng `OrderJpaEntity` từ `Order` và lưu bằng `OrderJpaRepository`.
+5. Controller trả `201 Created` + `OrderView`.
+6. Domain ném lỗi nghiệp vụ → exception handler đổi thành `ProblemDetail` có `code` ([06 §3](06-api-design.md#3-định-dạng-lỗi)).
 
 ---
 
-## 3. `shared/` — dùng chung, giữ thật nhỏ
+## 3. `common/` — dùng chung, giữ nhỏ
+
+Theo `com.a1a.common`:
 
 ```
-shared/
-├── domain/            Money, Email, SkuId, DomainException, DomainEvent (Java thuần)
-├── web/               GlobalExceptionHandler, RequestIdFilter, IdempotencyFilter, PageResponse
-├── security/          SecurityConfig, JwtConfig, CurrentUser resolver
-├── persistence/       BaseJpaEntity (created_at, updated_at, version), UUID v7 generator
-├── outbox/            (M6) OutboxEvent, OutboxRelay
-└── config/            ClockConfig (inject Clock), JacksonConfig
+common/
+├── config/            ClockConfig (bean Clock)
+├── domain/
+│   ├── model/         Entity, AggregateRoot (gom domain event), Money, Email
+│   ├── event/         DomainEvent
+│   ├── error/         DomainException + ValidationException (400) / ResourceNotFoundException (404) / ResourceConflictException (409)
+│   └── util/          Preconditions, StringUtils
+├── jpa/               (CAT-02) BaseEntity: createdAt, updatedAt, @Version
+└── web/               (CAT-04) exception handler, response chung
 ```
 
-Chỉ đưa vào `shared` thứ mà **≥ 2 module** thật sự cần. Đừng biến nó thành "utils" chứa mọi thứ.
+Chỉ đưa vào `common` thứ mà **≥ 2 module** thật sự cần.
 
 ---
 
 ## 4. Quy ước đặt tên
 
-### 4.1. Package và file
-
 | Loại | Quy tắc | Ví dụ |
 |---|---|---|
-| Package | `com.strideshop.<module>.<tầng>`, chữ thường, số ít | `com.strideshop.ordering.application` |
-| Aggregate / entity | Danh từ nghiệp vụ, không hậu tố | `Order`, `Product`, `StockItem` |
-| Value object | Danh từ, thường là `record` | `Money`, `OrderNumber`, `Size` |
-| ID | `<Tên>Id` | `OrderId`, `SkuId` |
-| Lỗi nghiệp vụ | `<Vấn đề>Exception extends DomainException` | `InsufficientStockException` |
-| Use case ghi | `<Động từ><Danh từ>Service` | `PlaceOrderService`, `CancelOrderService` |
-| Use case đọc | `Get…Query`, `Search…Query` | `GetOrderQuery` |
-| Input / output use case | `…Command`, `…Result` | `PlaceOrderCommand` |
-| Port | Danh từ vai trò, không tiền tố `I` | `OrderRepository`, `PaymentPort` |
-| Adapter | `<Công nghệ><Port>` | `JpaOrderRepository`, `StripePaymentAdapter` |
-| JPA entity | `<Tên>JpaEntity` | `OrderJpaEntity` (tách khỏi `Order` domain) |
-| Controller | `<Tài nguyên>Controller` | `CheckoutController` |
-| DTO HTTP | `…Request`, `…Response` | `PlaceOrderRequest` |
-| Mapper | `<Ngữ cảnh>Mapper` | `OrderPersistenceMapper` |
-| Domain event | Thì quá khứ | `OrderPaid`, `StockChanged` |
-| Config | `…Config`, `…Properties` | `StripeProperties` |
+| Package | `com.strideshop.<module>.<tầng>.<loại>` | `com.strideshop.ordering.domain.model` |
+| Aggregate / entity | Danh từ nghiệp vụ | `Order`, `Product`, `StockItem` |
+| Id | Kiểu thường (`UUID`), **không** bọc thành `OrderId` | `UUID id`, `UUID skuId` |
+| Lỗi nghiệp vụ | `<Vấn đề>Exception` kế thừa một trong ba nhánh của `common.domain.error` | `InsufficientStockException extends ResourceConflictException` |
+| Domain event | `<Việc đã xảy ra>Event`, record | `OrderPaidEvent` |
+| Use case | `<Động từ><Danh từ>UseCase` (interface) + `…Service` (class) | `PlaceOrderUseCase`, `PlaceOrderService` |
+| Input / output use case | `…Command` / `…Query`, `…View` | `PlaceOrderCommand`, `OrderView` |
+| Port ra | `…RepositoryPort`, `…Port`, `…ReadPort` | `OrderRepositoryPort`, `PaymentPort` |
+| Adapter | `…PersistenceAdapter`, `…JdbcAdapter`, `…Adapter` | `ProductPersistenceAdapter` |
+| JPA | `…JpaEntity`, `…JpaRepository` | `ProductJpaEntity` |
+| Controller / DTO HTTP | `…Controller`, `…Request` | `ProductController`, `CreateProductRequest` |
 
-### 4.2. Method
-
-| Loại | Quy tắc | Ví dụ |
+| Method | Quy tắc | Ví dụ |
 |---|---|---|
-| Hành vi domain | Động từ nghiệp vụ, không setter | `order.markPaid(ref)`, `stock.reserve(2)` (không dùng `setStatus`) |
-| Getter | Kiểu record, không tiền tố `get` | `order.status()`, `money.amountMinor()` |
-| Boolean | `is…`, `has…`, `can…` | `isOnSale()`, `canTransitionTo()` |
-| Factory | `of`, `from`, `newId`, hoặc tên nghiệp vụ | `Money.ofMinor`, `Product.draft` |
-| Repository | `findBy…` trả `Optional`, `save`, `existsBy…` | `findByNumber(OrderNumber)` |
+| Hành vi domain | Động từ nghiệp vụ, không setter | `order.markPaid(ref, now)`, `stock.reserve(2)` |
+| Getter | Lombok `getX()` / `isX()`; record giữ `x()` | `order.getStatus()`, `money.amountMinor()` |
+| Tạo mới | Factory nghiệp vụ, tự sinh id | `Product.draft(...)`, `Order.place(...)` |
+| Dựng lại từ DB | `X.builder()...build()` (Lombok `@Builder` trên `rehydrate`) | xem mục 5.2 |
+| Tìm | `findX(...)` trả `Optional` | `product.findColorway(code)` |
 
-### 4.3. Test
-
-| Loại | Tên file | Chạy bởi |
-|---|---|---|
-| Unit | `<Class>Test.java` | Surefire (`./mvnw test`) |
-| Integration | `<Class>IT.java`, đánh dấu `@IntegrationTest` (PostgreSQL thật qua Testcontainers, dùng chung 1 context) | Failsafe (`./mvnw verify`), cần Docker |
-| Tên method | `<hànhĐộng>_<điềuKiện>_<kếtQuả>` hoặc câu ngắn | `reserve_moreThanAvailable_throws` |
-| Cấu trúc | **Arrange / Act / Assert**, cách bằng dòng trống; nhóm bằng `@Nested` | xem `StockItemTest` |
+Test: `<Class>Test` (unit, Surefire), `<Class>IT` (Testcontainers, Failsafe). Tên method `<hànhĐộng>_<điềuKiện>` hoặc câu ngắn; Arrange / Act / Assert cách bằng dòng trống; nhóm bằng `@Nested`.
 
 ---
 
@@ -209,111 +158,117 @@ Chỉ đưa vào `shared` thứ mà **≥ 2 module** thật sự cần. Đừng 
 
 ### 5.1. Định dạng
 
-- **Google Java Style**, chạy tự động bằng Spotless + google-java-format. Không tranh luận về format trong review.
-  - Sửa: `./mvnw spotless:apply`. CI fail nếu chưa format.
-- Thụt lề 2 khoảng trắng, tối đa 100 ký tự/dòng, không dùng wildcard import (`import java.util.*`).
-- File, comment code, tên biến: **tiếng Anh**. Tài liệu `docs/`: tiếng Việt.
+- google-java-format kiểu **AOSP** (thụt 4 khoảng trắng), thứ tự import `java, javax, jakarta, org, com, static` — giống A1A. Chạy `./mvnw spotless:apply`; `verify` fail nếu chưa format.
+- Tên class/biến/method: tiếng Anh. Javadoc và comment: tiếng Việt, ngắn, ghi **vì sao** và mã yêu cầu (FR-…).
 
 ### 5.2. Domain
 
+Mẫu aggregate (giống `DowntimeEvent`, `PartSwapRequest` của A1A):
+
+```java
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class Product extends AggregateRoot<UUID> {
+
+    private UUID id;
+    private String name;
+    private ProductStatus status;
+    private List<Colorway> colorways = new ArrayList<>();
+
+    @Builder
+    private static Product rehydrate(UUID id, String name, ProductStatus status, List<Colorway> colorways) {
+        Product product = new Product();
+        product.id = id;
+        // ... gán từng field, collection null → rỗng
+        return product;
+    }
+
+    public static Product draft(String name, ...) {        // tạo mới: kiểm tra đầu vào ở đây
+        Preconditions.requireNotBlank(name, "name");
+        return Product.builder().id(UUID.randomUUID()).name(name.strip()).status(DRAFT).build();
+    }
+
+    public void publish(Instant now) { ... }               // hành vi nghiệp vụ, không setter
+
+    public List<Colorway> getColorways() {                 // collection trả ra là bản read-only
+        return Collections.unmodifiableList(colorways);
+    }
+}
+```
+
 | Quy tắc | Lý do |
 |---|---|
-| Không annotation framework trong `domain` | Test nhanh, đổi công nghệ không ảnh hưởng nghiệp vụ (ArchUnit kiểm tra) |
-| Không setter public; thay đổi qua method nghiệp vụ | Bất biến luôn được kiểm tra ở một chỗ |
-| Value object là `record` bất biến, validate trong compact constructor | Không thể tạo ra object sai |
-| Collection trả ra ngoài là bản read-only (`Collections.unmodifiableList`) | Không ai sửa lén từ bên ngoài |
-| Tiền dùng `Money` (long đơn vị nhỏ nhất), không `double`/`float` | Không sai số làm tròn |
-| Thời gian: `Instant` (UTC), truyền `now`/`Clock` từ ngoài vào | Test được, không phụ thuộc giờ máy |
-| Constructor entity con để package-private; tạo qua aggregate root | `product.addColorway(...)`, không `new Colorway(...)` |
-| Comment Javadoc ghi **vì sao** và mã yêu cầu (FR-…), không lặp lại code | Truy vết yêu cầu |
-| Không dùng Lombok trong `domain`; value object là `record`, aggregate tự viết getter cần mở | `record` đã thay `@Value`/`@Getter`; aggregate cố ý không mở mọi field |
-| Không có `@Entity` trong `domain`; JPA entity tách riêng ở `infrastructure/persistence` (mục 5.2.1) | Giữ bất biến của aggregate |
+| Aggregate và entity con là **class + Lombok** (`@Getter`, `@NoArgsConstructor(PROTECTED)`, `@Builder` trên `rehydrate`) | Ít boilerplate, mọi aggregate cùng một hình dạng |
+| Giá trị nhỏ, bất biến (`Money`, `Size`, `OrderLine`, `CartLine`) là `record` | A1A cũng dùng record cho dòng con (`PartSwapRequestLine`) |
+| `builder()` chỉ dùng trong factory của chính class và trong adapter dựng lại từ DB | Code nghiệp vụ tạo object qua factory để luôn được kiểm tra |
+| Không setter public | Quy tắc nằm ở một chỗ |
+| Không Spring, không JPA trong `domain` | Test domain không cần Spring; JPA tách ra `…JpaEntity` (ArchUnit kiểm tra) |
+| Tiền dùng `Money` (long đơn vị nhỏ nhất) | Không sai số làm tròn |
+| Thời gian: service lấy `Instant.now(clock)` rồi truyền `now` vào domain | Test cố định được giờ |
+| Domain event: `registerEvent(...)` trong aggregate, service gọi `pullDomainEvents()` sau khi lưu | Như `AggregateRoot` của A1A |
 
-#### 5.2.1. Vì sao JPA entity tách khỏi domain
-
-DDD, Hexagonal và Clean Architecture là **ý tưởng để mượn**, không phải luật tuyệt đối — annotation không tự động là sai. Ranh giới ở dự án này được chọn theo **cái giá** của từng loại:
-
-| Loại annotation trong domain | Cái giá | Quyết định |
-|---|---|---|
-| Sinh code lúc biên dịch (Lombok) | Gần như không; không phụ thuộc runtime | Không cần, vì `record` đã đủ gọn |
-| Spring (`@Component`…) | Nhỏ: domain test gần Spring hơn | Không dùng; domain service tạo bằng `new` hoặc khai báo bean ở `application` |
-| JPA (`@Entity`, `@OneToMany`…) | **Lớn**: JPA đòi constructor không tham số, field không `final`, Hibernate ghi thẳng vào field khi load (bỏ qua kiểm tra), proxy lazy và `LazyInitializationException` lọt vào nghiệp vụ; `record` không làm entity được | **Tách**: `…JpaEntity` + mapper ở `infrastructure/persistence` |
-
-Cái giá của việc tách là thêm entity + mapper cho mỗi aggregate. Đáng trả với `catalog`, `inventory`, `ordering`, `pricing`, `cart` vì đây là nơi có bất biến nghiệp vụ. **Ngoại lệ được phép**: module chỉ là CRUD, không có quy tắc nghiệp vụ (ví dụ `wishlist`), có thể dùng thẳng JPA entity mà không có tầng `domain` — ghi lý do trong PR.
-
-### 5.3. Null, Optional, lỗi
+### 5.3. Kiểm tra đầu vào và lỗi
 
 | Tình huống | Cách làm |
 |---|---|
-| Tham số bắt buộc của **domain** | `Objects.requireNonNull(x, "x")` ở constructor, compact constructor của `record`, factory, hoặc khi **lưu** tham số vào field. Không kiểm tra thêm trong method nếu tham số được dùng ngay dòng sau hoặc được truyền vào constructor đã tự kiểm tra (NPE của Java 14+ đã ghi rõ biến nào null) |
-| Tham số có thể null | Không kiểm tra — việc **không** có `requireNonNull` cho biết field đó tùy chọn (ví dụ `NewOrder.customerId` của guest) |
-| Tầng `application`, `infrastructure`, `web` | Không rải `requireNonNull`: input HTTP đã qua Bean Validation, dữ liệu DB đã qua `NOT NULL`, bean Spring được inject qua constructor |
-| Giá trị có thể không có | Trả `Optional<T>`; **không** dùng `Optional` làm field hay tham số |
-| Lỗi lập trình (truyền số âm, null) | `IllegalArgumentException` / `IllegalStateException` → HTTP 500 nếu lọt ra (là bug) |
-| Vi phạm quy tắc nghiệp vụ | `DomainException` (hoặc lớp con) có `code` ổn định → HTTP 4xx |
-| Không bắt `Exception` chung chung | Trừ ở `GlobalExceptionHandler` |
-| Không nuốt lỗi | Không có `catch (…) {}` rỗng |
+| Tham số bắt buộc ở factory / method nghiệp vụ nhận dữ liệu từ ngoài | `Preconditions.requireNonNull(x, "x")`, `Preconditions.requireNotBlank(s, "s")` → `IllegalArgumentException` |
+| Còn lại (method private, `rehydrate`, tầng application/infrastructure) | **Không** rải kiểm tra null: HTTP đã qua Bean Validation, DB đã có `NOT NULL` |
+| Vi phạm quy tắc nghiệp vụ | Exception riêng trong `<module>/domain/exception`, kế thừa `ValidationException` / `ResourceNotFoundException` / `ResourceConflictException`, có `code` ổn định ([06 §3](06-api-design.md#3-định-dạng-lỗi)) |
+| Giá trị có thể không có | Getter Lombok trả `null`; method tìm kiếm trả `Optional` |
+| Không bắt `Exception` chung chung, không `catch` rỗng | Trừ exception handler |
 
-### 5.4. Spring (từ M1)
+### 5.4. Spring
 
 | Quy tắc | Ví dụ / lý do |
 |---|---|
-| Constructor injection, field `private final` (Lombok `@RequiredArgsConstructor` được phép) | Không `@Autowired` lên field |
-| `@Transactional` chỉ ở `application`; query dùng `readOnly = true` | Ranh giới transaction rõ ràng |
+| Constructor injection qua Lombok `@RequiredArgsConstructor`, field `private final` | Không `@Autowired` lên field |
+| `@Transactional` ở service của `application`; query dùng `readOnly = true` | Ranh giới transaction rõ |
 | Không gọi HTTP bên ngoài trong transaction | Tránh giữ lock lâu |
-| Controller mỏng: validate → map → gọi use case → map | Không có `if` nghiệp vụ trong controller |
-| Không trả `JpaEntity` hay domain entity ra HTTP | Luôn qua `…Response` |
-| Cấu hình qua `@ConfigurationProperties` (record) | Không rải `@Value` khắp nơi |
-| Không đặt secret trong `application*.yml` | Dùng biến môi trường `${STRIPE_SECRET_KEY}` |
-| Hạn chế Lombok: chỉ `@RequiredArgsConstructor`, `@Slf4j` | Domain dùng record thay `@Data` |
+| Controller mỏng: validate → đổi sang Command → gọi use case | Không có `if` nghiệp vụ trong controller |
+| Không trả `JpaEntity` hay domain ra HTTP | Luôn qua `…View` |
+| Cấu hình qua `@ConfigurationProperties` (record); secret từ biến môi trường | |
+| Logging: `@Slf4j`, placeholder `{}`; không log mật khẩu, token, email, địa chỉ ([11](11-observability.md)); domain không log | |
 
-### 5.5. Logging
+### 5.5. Persistence
 
-- Dùng SLF4J có placeholder: `log.info("order.placed orderNumber={} total={}", n, total)`, không nối chuỗi.
-- `INFO` cho sự kiện nghiệp vụ, `WARN` cho lỗi nghiệp vụ có thể xảy ra, `ERROR` chỉ khi cần người xử lý.
-- **Không log** mật khẩu, token, email, địa chỉ, body checkout ([11](11-observability.md)).
-- Domain không log; log ở `application`/`infrastructure`.
-
-### 5.6. Database
-
-| Quy tắc | Ví dụ |
+| Quy tắc | Ghi chú |
 |---|---|
-| Bảng, cột: `snake_case`, bảng số ít | `order_line`, `created_at` |
-| Khóa chính `id uuid`; khóa ngoại `<bảng>_id` | `product_id` |
-| Index: `ix_<bảng>_<cột>`; unique: `uk_…`; check: `ck_…` | `ix_reservation_active_expiry` |
-| Migration: `V<n>__<mô_tả>.sql`, không sửa file đã merge | `V4__add_promotion.sql` |
-| Mỗi module chỉ đọc/ghi bảng của mình | Không JOIN chéo module trong code nghiệp vụ |
+| Ghi dữ liệu qua JPA: adapter load `…JpaEntity`, set field từ domain, `save` | Như `DowntimeEventPersistenceAdapter` |
+| Adapter tự map entity ↔ domain (method `toDomain`, `toEntity` private), không có class mapper riêng | Bớt một lớp |
+| Truy vấn đọc phức tạp (lọc nhiều điều kiện, đếm theo facet, báo cáo) dùng `JdbcClient` + SQL trong adapter `…JdbcAdapter`, trả thẳng `…View` | Như `DowntimeAnalyticsJdbcAdapter` |
+| Không có hai đường cùng **ghi** một bảng (JPA và SQL tay) | Trừ câu `UPDATE … WHERE` nguyên tử cho tồn kho (ADR-0005) |
+| Bảng, cột `snake_case`, bảng số ít; constraint `pk_/fk_/uk_/ck_/ix_` | [05](05-database-design.md) |
+| Migration `V<n>__<mô_tả>.sql`, không sửa file đã merge | |
+| Mỗi module chỉ đọc/ghi schema của mình | Không JOIN chéo module |
 
-### 5.7. API
+### 5.6. API và Git
 
-Xem [06 Thiết kế API](06-api-design.md): `/api/v1`, danh từ số nhiều kebab-case, JSON camelCase, lỗi `ProblemDetail` + `code`.
-
-### 5.8. Git
-
-Xem [10 DevOps §1](10-devops.md#1-quy-trình-git): trunk-based, nhánh `feat/<STORY>-<mô-tả>`, Conventional Commits có mã yêu cầu, gộp PR bằng rebase.
+- API: [06 Thiết kế API](06-api-design.md) — `/api/v1`, JSON camelCase, lỗi `ProblemDetail` + `code`.
+- Git: [10 DevOps §1](10-devops.md#1-quy-trình-git) — nhánh `feat/<STORY>-<mô-tả>`, Conventional Commits, gộp PR bằng rebase.
 
 ---
 
 ## 6. Checklist khi thêm một tính năng
 
-1. Yêu cầu đã có mã FR trong [02](02-srs.md) và acceptance criteria?
-2. Quy tắc nghiệp vụ nằm trong `domain`, có unit test trước (TDD)?
-3. Use case mới là một class `…Service` trong `application`, có `@Transactional` đúng chỗ?
-4. Cần DB/HTTP ngoài → khai báo **port** trong `application/port`, cài đặt trong `infrastructure`?
-5. Cần gọi module khác → qua `<module>.api`, không import thẳng?
-6. Controller chỉ map, DTO có Bean Validation?
-7. Lỗi nghiệp vụ có `code` và đã thêm vào danh mục mã lỗi trong [06](06-api-design.md#3-định-dạng-lỗi)?
-8. Có migration Flyway mới nếu đổi schema?
-9. `./mvnw verify` xanh (format, ArchUnit, coverage)?
+1. Yêu cầu có mã FR trong [02](02-srs.md) và acceptance criteria?
+2. Quy tắc nghiệp vụ nằm trong `domain`, có unit test?
+3. Use case mới: `…UseCase` (interface) + `…Service`, `@Transactional` đúng chỗ?
+4. Cần DB/HTTP ngoài → port trong `application/port/driven`, cài đặt trong `infrastructure/adapter`?
+5. Gọi module khác qua `application` của module đó, không import `domain`/`infrastructure` của nó?
+6. Lỗi nghiệp vụ có exception riêng + `code`, đã thêm vào danh mục mã lỗi ở [06](06-api-design.md#3-định-dạng-lỗi)?
+7. Đổi schema → migration Flyway mới?
+8. `./mvnw verify` xanh (format, ArchUnit, coverage)?
 
 ## 7. Công cụ kiểm tra tự động
 
 | Luật | Công cụ | Trạng thái |
 |---|---|---|
-| Format Google Java Style | Spotless (`verify`) | ✅ Đang chạy |
-| Domain không phụ thuộc framework | ArchUnit `domainIsFrameworkFree` | ✅ |
-| Module chỉ gọi nhau qua `api`/`shared` | ArchUnit `modulesOnlyTalkThroughApi` | ✅ |
-| Không phụ thuộc vòng giữa module | ArchUnit `noCycles` | ✅ |
+| Format AOSP + thứ tự import | Spotless (`verify`) | ✅ |
+| Domain không dùng Spring/JPA | ArchUnit `domains_do_not_use_spring_or_jpa` | ✅ |
+| Domain không phụ thuộc `application`/`infrastructure` | ArchUnit `domains_do_not_depend_on_outer_layers` | ✅ |
+| Application không phụ thuộc `infrastructure` | ArchUnit `applications_do_not_depend_on_infrastructure` | ✅ |
+| Domain của module không dùng module khác | ArchUnit `module_domains_stay_local` | ✅ |
+| Module khác chỉ vào qua `application` | ArchUnit `cross_module_access_goes_through_application` | ✅ |
 | Coverage ≥ 80% | JaCoCo (`verify`) | ✅ |
-| Luật phân tầng web → application → domain ← infrastructure | ArchUnit `layersPointInwards` (có test bằng fixture: `LayeredArchitectureRuleTest`) | ✅ |
+| Mutation score domain ≥ 80% | PIT (job CI riêng) | ✅ |
 | Lỗi tiềm ẩn | SpotBugs / SonarCloud | ⏳ M4 |

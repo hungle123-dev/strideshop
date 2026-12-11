@@ -58,6 +58,11 @@
       <artifactId>postgresql</artifactId>
       <scope>runtime</scope>
     </dependency>
+    <dependency>
+      <groupId>org.projectlombok</groupId>
+      <artifactId>lombok</artifactId>
+      <optional>true</optional>
+    </dependency>
 
     <!-- JUnit Jupiter, AssertJ, Mockito, Spring test support -->
     <dependency>
@@ -96,8 +101,15 @@
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-compiler-plugin</artifactId>
         <configuration>
+          <annotationProcessorPaths>
+            <path>
+              <groupId>org.projectlombok</groupId>
+              <artifactId>lombok</artifactId>
+              <version>${lombok.version}</version>
+            </path>
+          </annotationProcessorPaths>
           <compilerArgs>
-            <arg>-Xlint:all</arg>
+            <arg>-Xlint:all,-processing</arg>
           </compilerArgs>
         </configuration>
       </plugin>
@@ -144,8 +156,17 @@
           <java>
             <googleJavaFormat>
               <version>${google-java-format.version}</version>
+              <style>AOSP</style>
+              <reflowLongStrings>true</reflowLongStrings>
             </googleJavaFormat>
+            <!-- Import order: java, javax, jakarta, org, com, then static -->
+            <importOrder>
+              <order>java,javax,jakarta,org,com,|#</order>
+            </importOrder>
             <removeUnusedImports/>
+            <formatAnnotations/>
+            <trimTrailingWhitespace/>
+            <endWithNewline/>
           </java>
         </configuration>
         <executions>
@@ -226,7 +247,6 @@
           </targetTests>
           <excludedTestClasses>
             <param>com.strideshop.ArchitectureTest</param>
-            <param>com.strideshop.LayeredArchitectureRuleTest</param>
             <!-- Integration tests need Docker and cover no domain code -->
             <param>com.strideshop.*IT</param>
           </excludedTestClasses>

@@ -1,88 +1,107 @@
 package com.strideshop;
 
-import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
-import static com.tngtech.archunit.library.Architectures.layeredArchitecture;
-import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
-import com.tngtech.archunit.base.DescribedPredicate;
-import com.tngtech.archunit.core.domain.JavaClass;
+import java.util.List;
+import java.util.stream.Stream;
+
+import org.junit.jupiter.api.Test;
+
+import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
-import com.tngtech.archunit.junit.AnalyzeClasses;
-import com.tngtech.archunit.junit.ArchTest;
-import com.tngtech.archunit.lang.ArchRule;
 
 /**
- * Architecture rules from docs/04-architecture.md §4 and docs/14 §2. Each top-level package under
- * com.strideshop is a module; {@code shared} is the shared kernel. Inside a module, dependencies
- * point inwards: {@code web → application → domain ← infrastructure} (hexagonal / clean).
+ * Luật kiến trúc (docs/14 §2). Mỗi package con của {@code com.strideshop} là một module, trừ {@code
+ * common} dùng chung. Trong module: {@code infrastructure → application → domain}.
  */
-@AnalyzeClasses(packages = "com.strideshop", importOptions = ImportOption.DoNotIncludeTests.class)
 class ArchitectureTest {
 
-  /** Domain code is plain Java: no framework, no persistence annotations. */
-  @ArchTest
-  static final ArchRule domainIsFrameworkFree =
-      noClasses()
-          .that()
-          .resideInAPackage("..domain..")
-          .should()
-          .dependOnClassesThat()
-          .resideInAnyPackage("org.springframework..", "jakarta..", "javax.persistence..");
+    private static final String BASE = "com.strideshop.";
 
-  /** A module may use another module only through its public {@code api} package. */
-  @ArchTest
-  static final ArchRule modulesOnlyTalkThroughApi =
-      slices()
-          .matching("com.strideshop.(*)..")
-          .namingSlices("module $1")
-          .should()
-          .notDependOnEachOther()
-          .ignoreDependency(
-              com.tngtech.archunit.base.DescribedPredicate.alwaysTrue(),
-              com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAnyPackage(
-                  "com.strideshop.shared..", "com.strideshop.*.api.."));
+    /** Thêm module mới vào đây. */
+    private static final List<String> MODULES =
+            List.of("catalog", "cart", "inventory", "ordering", "pricing");
 
-  /**
-   * Layers inside every module (docs/14 §2, "Ai được phụ thuộc vào ai"). Ports live in {@code
-   * application.port}, so infrastructure reaches application only to implement them. Layers that do
-   * not exist yet (most modules only have a domain so far) are allowed to be empty.
-   */
-  @ArchTest
-  static final ArchRule layersPointInwards =
-      layeredArchitecture()
-          .consideringOnlyDependenciesInLayers()
-          .withOptionalLayers(true)
-          .layer("Web")
-          .definedBy(moduleLayer("web"))
-          .layer("Application")
-          .definedBy(moduleLayer("application"))
-          .layer("Domain")
-          .definedBy(moduleLayer("domain"))
-          .layer("Infrastructure")
-          .definedBy(moduleLayer("infrastructure"))
-          .layer("Api")
-          .definedBy(moduleLayer("api"))
-          .whereLayer("Web")
-          .mayNotBeAccessedByAnyLayer()
-          .whereLayer("Infrastructure")
-          .mayNotBeAccessedByAnyLayer()
-          .whereLayer("Application")
-          .mayOnlyBeAccessedByLayers("Web", "Infrastructure")
-          .whereLayer("Domain")
-          .mayOnlyBeAccessedByLayers("Application", "Infrastructure")
-          .whereLayer("Api")
-          .mayOnlyBeAccessedByLayers("Application", "Infrastructure");
+    private static final JavaClasses CLASSES =
+            new ClassFileImporter()
+                    .withImportOption(new ImportOption.DoNotIncludeTests())
+                    .importPackages("com.strideshop");
 
-  @ArchTest
-  static final ArchRule noCycles =
-      slices().matching("com.strideshop.(*)..").should().beFreeOfCycles();
+    @Test
+    void domains_do_not_use_spring_or_jpa() {
+        noClasses()
+                .that()
+                .resideInAPackage(BASE + "*.domain..")
+                .should()
+                .dependOnClassesThat()
+                .resideInAnyPackage("org.springframework..", "jakarta..")
+                .check(CLASSES);
+    }
 
-  /**
-   * Classes in {@code <module>.<layer>..} of a feature module; the shared kernel is not layered.
-   */
-  private static DescribedPredicate<JavaClass> moduleLayer(String layer) {
-    return resideInAPackage("com.strideshop.*." + layer + "..")
-        .and(DescribedPredicate.not(resideInAPackage("com.strideshop.shared..")));
-  }
+    @Test
+    void domains_do_not_depend_on_outer_layers() {
+        for (String module : MODULES) {
+            noClasses()
+                    .that()
+                    .resideInAPackage(BASE + module + ".domain..")
+                    .should()
+                    .dependOnClassesThat()
+                    .resideInAnyPackage(
+                            BASE + module + ".application..", BASE + module + ".infrastructure..")
+                    .allowEmptyShould(true)
+                    .check(CLASSES);
+        }
+    }
+
+    @Test
+    void applications_do_not_depend_on_infrastructure() {
+        for (String module : MODULES) {
+            noClasses()
+                    .that()
+                    .resideInAPackage(BASE + module + ".application..")
+                    .should()
+                    .dependOnClassesThat()
+                    .resideInAnyPackage(BASE + "*.infrastructure..")
+                    .allowEmptyShould(true)
+                    .check(CLASSES);
+        }
+    }
+
+    @Test
+    void module_domains_stay_local() {
+        for (String module : MODULES) {
+            noClasses()
+                    .that()
+                    .resideInAPackage(BASE + module + ".domain..")
+                    .should()
+                    .dependOnClassesThat()
+                    .resideInAnyPackage(otherModules(module, ""))
+                    .allowEmptyShould(true)
+                    .check(CLASSES);
+        }
+    }
+
+    @Test
+    void cross_module_access_goes_through_application() {
+        for (String module : MODULES) {
+            noClasses()
+                    .that()
+                    .resideInAPackage(BASE + module + "..")
+                    .should()
+                    .dependOnClassesThat()
+                    .resideInAnyPackage(otherModules(module, ".domain..", ".infrastructure.."))
+                    .allowEmptyShould(true)
+                    .check(CLASSES);
+        }
+    }
+
+    private static String[] otherModules(String module, String... suffixes) {
+        Stream<String> others = MODULES.stream().filter(m -> !m.equals(module));
+        if (suffixes.length == 1 && suffixes[0].isEmpty()) {
+            return others.map(m -> BASE + m + "..").toArray(String[]::new);
+        }
+        return others.flatMap(m -> Stream.of(suffixes).map(s -> BASE + m + s))
+                .toArray(String[]::new);
+    }
 }

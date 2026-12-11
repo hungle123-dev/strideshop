@@ -1,0 +1,215 @@
+package com.strideshop.ordering.domain.model;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.UUID;
+
+import com.strideshop.common.domain.model.AggregateRoot;
+import com.strideshop.common.domain.model.Email;
+import com.strideshop.common.domain.model.Money;
+import com.strideshop.common.domain.util.Preconditions;
+import com.strideshop.ordering.domain.event.OrderCancelledEvent;
+import com.strideshop.ordering.domain.event.OrderDeliveredEvent;
+import com.strideshop.ordering.domain.event.OrderPaidEvent;
+import com.strideshop.ordering.domain.event.OrderPlacedEvent;
+import com.strideshop.ordering.domain.event.OrderReturnedEvent;
+import com.strideshop.ordering.domain.exception.InvalidOrderTransitionException;
+import com.strideshop.ordering.domain.exception.OrderTotalMismatchException;
+import com.strideshop.ordering.domain.exception.ReturnWindowExpiredException;
+
+import lombok.AccessLevel;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+/**
+ * Aggregate root của ordering. Mọi lần đổi trạng thái đi qua một method nghiệp vụ, được kiểm theo
+ * bảng chuyển trạng thái của {@link OrderStatus}, ghi vào lịch sử và, nếu module khác cần biết,
+ * phát domain event.
+ *
+ * <p>Bất biến: ít nhất một dòng; {@code charges.subtotal == Σ tiền các dòng}; {@code charges} cộng
+ * đúng (xem {@link OrderCharges}); chỉ yêu cầu trả hàng trong {@link #RETURN_WINDOW} sau khi giao.
+ */
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class Order extends AggregateRoot<UUID> {
+
+    /** Thời hạn yêu cầu trả hàng tính từ lúc giao. */
+    public static final Duration RETURN_WINDOW = Duration.ofDays(30);
+
+    private UUID id;
+    private OrderNumber number;
+
+    /** {@code null} với khách vãng lai (BD-02). */
+    private UUID customerId;
+
+    private Email email;
+    private ShippingAddress shippingAddress;
+    private List<OrderLine> lines;
+    private OrderCharges charges;
+    private PaymentMethod paymentMethod;
+    private Instant placedAt;
+    private OrderStatus status;
+    private String paymentRef;
+    private String trackingNo;
+    private Instant deliveredAt;
+    private boolean refundRequired;
+    private List<StatusChange> history = new ArrayList<>();
+
+    @Builder
+    private static Order rehydrate(
+            UUID id,
+            OrderNumber number,
+            UUID customerId,
+            Email email,
+            ShippingAddress shippingAddress,
+            List<OrderLine> lines,
+            OrderCharges charges,
+            PaymentMethod paymentMethod,
+            Instant placedAt,
+            OrderStatus status,
+            String paymentRef,
+            String trackingNo,
+            Instant deliveredAt,
+            boolean refundRequired,
+            List<StatusChange> history) {
+        Order order = new Order();
+        order.id = id;
+        order.number = number;
+        order.customerId = customerId;
+        order.email = email;
+        order.shippingAddress = shippingAddress;
+        order.lines = lines == null ? List.of() : List.copyOf(lines);
+        order.charges = charges;
+        order.paymentMethod = paymentMethod;
+        order.placedAt = placedAt;
+        order.status = status;
+        order.paymentRef = paymentRef;
+        order.trackingNo = trackingNo;
+        order.deliveredAt = deliveredAt;
+        order.refundRequired = refundRequired;
+        order.history = history == null ? new ArrayList<>() : new ArrayList<>(history);
+        return order;
+    }
+
+    /** Đặt đơn mới: đơn thẻ chờ thanh toán, đơn COD được xác nhận ngay. */
+    public static Order place(
+            OrderNumber number,
+            UUID customerId,
+            Email email,
+            ShippingAddress shippingAddress,
+            List<OrderLine> lines,
+            OrderCharges charges,
+            PaymentMethod paymentMethod,
+            Instant now) {
+        Preconditions.requireNonNull(number, "number");
+        Preconditions.requireNonNull(email, "email");
+        Preconditions.requireNonNull(shippingAddress, "shippingAddress");
+        Preconditions.requireNonNull(charges, "charges");
+        Preconditions.requireNonNull(paymentMethod, "paymentMethod");
+        Preconditions.requireNonNull(now, "now");
+        if (lines == null || lines.isEmpty()) {
+            throw new IllegalArgumentException("An order needs at least one line");
+        }
+        Money linesTotal =
+                lines.stream()
+                        .map(OrderLine::lineTotal)
+                        .reduce(Money.zero(charges.subtotal().currency()), Money::plus);
+        if (!linesTotal.equals(charges.subtotal())) {
+            throw new OrderTotalMismatchException(
+                    "Subtotal " + charges.subtotal() + " does not match lines total " + linesTotal);
+        }
+        Order order =
+                Order.builder()
+                        .id(UUID.randomUUID())
+                        .number(number)
+                        .customerId(customerId)
+                        .email(email)
+                        .shippingAddress(shippingAddress)
+                        .lines(lines)
+                        .charges(charges)
+                        .paymentMethod(paymentMethod)
+                        .placedAt(now)
+                        .status(OrderStatus.PENDING_PAYMENT)
+                        .build();
+        order.history.add(new StatusChange(null, OrderStatus.PENDING_PAYMENT, now, "placed"));
+        order.registerEvent(OrderPlacedEvent.of(order.id, number.value(), paymentMethod, now));
+        if (paymentMethod == PaymentMethod.COD) {
+            order.transitionTo(OrderStatus.CONFIRMED_COD, now, "cash on delivery");
+        }
+        return order;
+    }
+
+    /** Cổng thanh toán xác nhận đã trả tiền (FR-CHK-07). */
+    public void markPaid(String paymentRef, Instant now) {
+        String ref = Preconditions.requireNotBlank(paymentRef, "paymentRef").strip();
+        transitionTo(OrderStatus.PAID, now, "payment " + ref);
+        this.paymentRef = ref;
+        registerEvent(OrderPaidEvent.of(id, ref, now));
+    }
+
+    /** Giữ hàng hết hạn trước khi trả tiền (FR-CHK-04). */
+    public void expire(Instant now) {
+        transitionTo(OrderStatus.EXPIRED, now, "reservation expired");
+    }
+
+    /**
+     * Khách huỷ trước khi đơn được xử lý (FR-ORD-06). Đơn thẻ đã trả tiền thì phải hoàn tiền; đơn
+     * COD chưa trả tiền.
+     */
+    public void cancel(String reason, Instant now) {
+        OrderStatus previous = status;
+        transitionTo(OrderStatus.CANCELLED, now, reason);
+        this.refundRequired = previous == OrderStatus.PAID;
+        registerEvent(OrderCancelledEvent.of(id, previous, refundRequired, now));
+    }
+
+    public void startProcessing(Instant now) {
+        transitionTo(OrderStatus.PROCESSING, now, "picking");
+    }
+
+    public void ship(String trackingNo, Instant now) {
+        String tracking = Preconditions.requireNotBlank(trackingNo, "trackingNo").strip();
+        transitionTo(OrderStatus.SHIPPED, now, "tracking " + tracking);
+        this.trackingNo = tracking;
+    }
+
+    public void deliver(Instant now) {
+        transitionTo(OrderStatus.DELIVERED, now, "delivered");
+        this.deliveredAt = now;
+        registerEvent(OrderDeliveredEvent.of(id, now));
+    }
+
+    public void requestReturn(String reason, Instant now) {
+        if (status == OrderStatus.DELIVERED && !now.isBefore(deliveredAt.plus(RETURN_WINDOW))) {
+            throw new ReturnWindowExpiredException(RETURN_WINDOW);
+        }
+        transitionTo(OrderStatus.RETURN_REQUESTED, now, reason);
+    }
+
+    /** Đã nhận lại hàng trả. Khách đã trả tiền (thẻ hoặc COD) nên phải hoàn tiền. */
+    public void markReturned(Instant now) {
+        transitionTo(OrderStatus.RETURNED, now, "returned");
+        this.refundRequired = true;
+        registerEvent(OrderReturnedEvent.of(id, now));
+    }
+
+    public boolean isGuest() {
+        return customerId == null;
+    }
+
+    public List<StatusChange> getHistory() {
+        return Collections.unmodifiableList(history);
+    }
+
+    private void transitionTo(OrderStatus target, Instant now, String note) {
+        if (!status.canTransitionTo(target)) {
+            throw new InvalidOrderTransitionException(status, target);
+        }
+        history.add(new StatusChange(status, target, now, note));
+        status = target;
+    }
+}
