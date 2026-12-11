@@ -140,6 +140,25 @@ Danh mục mã lỗi nghiệp vụ (ổn định, frontend dựa vào đây đ�
 
 > PDP **không trả số lượng tồn kho chính xác** cho khách (tránh lộ dữ liệu kinh doanh, tránh bot), chỉ trả mức `IN_STOCK | LOW | OUT` mỗi size.
 
+`GET /products/{colorwayCode}` (CAT-04). Mã không tồn tại, sản phẩm `DRAFT` hoặc `ARCHIVED` → 404 `PRODUCT_NOT_FOUND`. Size sắp theo `sortOrder` (40 < 40 2/3 < 41); SKU chưa có tồn kho là `OUT`; `LOW` có từ M3 (FR-CAT-06). Không cache vì tồn kho đổi liên tục.
+
+```json
+{
+  "productSlug": "samba-og", "name": "Samba OG", "description": "Since 1950.",
+  "line": "ORIGINALS", "gender": "UNISEX", "categoryId": "…", "attributes": { "sport": "lifestyle" },
+  "colorway": {
+    "code": "B75806", "colorName": "Cloud White",
+    "images": ["https://cdn.strideshop.dev/p/B75806/1.webp"],
+    "price": { "list": { "amount": 2500000, "currency": "VND" },
+               "sale": { "amount": 2000000, "currency": "VND" }, "discountPercent": 20 },
+    "badges": ["NEW", "TRENDING"],
+    "sizes": [ { "skuId": "…", "label": "40", "availability": "IN_STOCK" },
+               { "skuId": "…", "label": "40 2/3", "availability": "OUT" } ]
+  },
+  "otherColorways": [ { "code": "B75807", "colorName": "Core Black", "imageUrl": "https://…/1.webp" } ]
+}
+```
+
 ### 4.2. Cart
 
 | Method | Path | Mô tả |

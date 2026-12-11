@@ -6,7 +6,7 @@
 | **Lịch** | 3 sprint × 2 tuần (Sprint 4–6, ~25 giờ/sprint). Roadmap ban đầu ghi 2 sprint; backlog thực tế 42 SP nên cần 3 (xem §3, §7) |
 | **Velocity dùng để lập kế hoạch** | 12–13 SP/sprint — **ước lượng theo giờ làm của người**, không dùng tốc độ M0 (xem [retro M0 §6.1](m0-plan.md#61-số-liệu)) |
 | **Phiên bản** | `0.2.0-SNAPSHOT` → tag `v0.2.0` khi xong M1 |
-| **Trạng thái** | 🚧 Sprint 4 — INF-05 ✅, CAT-01 ✅, INF-06 ✅, INF-07 ✅, CAT-02 ✅. Sprint 5 — CAT-08 ✅, CAT-03 ✅, INV-01 ✅; còn CAT-04 |
+| **Trạng thái** | 🚧 Sprint 4 — INF-05 ✅, CAT-01 ✅, INF-06 ✅, INF-07 ✅, CAT-02 ✅. Sprint 5 ✅ (CAT-08, CAT-03, INV-01, CAT-04). Tiếp theo: Sprint 6 (CAT-07, CAT-05) |
 
 ## 1. Tiêu chí hoàn thành M1 (Exit criteria)
 
@@ -161,7 +161,10 @@ INF-05 ─► CAT-01 ─► INF-06 ─► CAT-02 ─┬─► CAT-08 ─► CAT-
 - Acceptance: cây 3 cấp (Gender › Category › Sub-category) đúng thứ tự; danh mục rỗng vẫn trả về; `Cache-Control: max-age=300`.
 - FR: FR-CAT-01.
 
-### CAT-04 — `GET /api/v1/products/{colorwayCode}` — PDP (3 SP)
+### CAT-04 — `GET /api/v1/products/{colorwayCode}` — PDP (3 SP) ✅
+
+> Xong: `ProductQueryUseCase.getByColorwayCode` + `ProductController`; mức tồn kho lấy qua `GetAvailabilityUseCase` của inventory (lần đầu một module gọi module khác, qua `application`); `common/application/dto/MoneyView` cho tiền. Response mẫu ở [06 §4.1](../06-api-design.md#41-public--catalog--search). Không cache HTTP vì tồn kho đổi liên tục.
+
 
 - Trả product + colorway hiện tại + các colorway khác (mã, tên màu, ảnh đầu) + size kèm trạng thái `IN_STOCK`/`OUT` (lấy qua use case `GetAvailabilityUseCase` của inventory) + giá list/sale/% giảm + badge.
 - Acceptance:
