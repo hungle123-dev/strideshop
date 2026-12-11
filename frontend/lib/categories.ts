@@ -9,3 +9,13 @@ export function findCategory(tree: CategoryNode[], slug: string): CategoryNode[]
   }
   return null;
 }
+
+/** Như `findCategory` nhưng tìm theo id (PDP chỉ biết `categoryId`). */
+export function findCategoryById(tree: CategoryNode[], id: string): CategoryNode[] | null {
+  for (const node of tree) {
+    if (node.id === id) return [node];
+    const trail = findCategoryById(node.children, id);
+    if (trail) return [node, ...trail];
+  }
+  return null;
+}

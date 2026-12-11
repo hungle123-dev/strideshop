@@ -132,7 +132,7 @@ CART-01 là backend, không phụ thuộc frontend: làm song song được nế
 - Acceptance: unit `filters.ts` (đi rồi về giữ nguyên, giá trị lạ, nhiều giá trị); back/forward trên trình duyệt ra đúng kết quả (FR-SRCH-04).
 - *Làm*: URL dùng chữ thường và nối phẩy (`?color=black,white&size=42&sort=price_asc`), một bộ lọc chỉ có một URL (dạng chuẩn) để trùng mục cache; giá min > max thì đổi chỗ. Sidebar chỉ hiện giá trị hợp với danh mục (size giày ở Shoes, size áo ở Clothing; giới tính của nhánh + unisex). Giá là các khoảng chọn sẵn. Checkbox đổi ngay nhờ `useOptimistic`, URL vẫn là nguồn sự thật. Đã thử trên Edge: lọc màu → size → sắp xếp → Back ×2 → Forward → "Xóa tất cả" ra đúng số kết quả.
 
-### WEB-05 — PDP (6 SP)
+### WEB-05 — PDP (6 SP) ✅
 
 - Route `app/(shop)/p/[slug]/[code]/page.tsx`, ISR 600 s; slug sai → chuyển về URL đúng; mã không có/DRAFT → `notFound()`.
 - `Gallery` (phím mũi tên), `ColorSwatches` (đổi URL, không tải lại cả trang, OBS-15), `SizeSelector` (size hết hàng gạch + `aria-disabled`, OBS-18), giá, badge, mô tả.
@@ -140,6 +140,7 @@ CART-01 là backend, không phụ thuộc frontend: làm song song được nế
 - `generateMetadata`: title, description, canonical, Open Graph.
 - Nút "Thêm vào giỏ" bắt buộc chọn size (FR-CART-02); nối API ở CART-02.
 - Acceptance: component test `SizeSelector` không cho chọn size hết hàng; xem nguồn PDP thấy tên và giá.
+- *Làm*: "ISR 600 s" viết bằng `getProduct` `'use cache'` + `cacheLife({ revalidate: 600 })` + tag `product:{code}` (docs/07 §5). Tồn kho tải lại bằng TanStack Query với dữ liệu server làm giá trị ban đầu; size vừa hết hàng thì bỏ chọn, mọi size hết thì nút thành "Hết hàng". `SizeSelector` là radiogroup (mũi tên bỏ qua size hết hàng). Đổi màu là `next/link` (push, không tải lại trang). `metadataBase` lấy từ `SITE_URL`. Đã thử trên Edge: slug sai → URL đúng, chưa chọn size → "Vui lòng chọn size", đổi màu không reload, phím mũi tên đổi ảnh. Mã không có: nội dung 404 + `noindex`, mã HTTP 200 (như PLP, xem WEB-03).
 
 ### WEB-06 — Home (2 SP) *(mới)*
 
