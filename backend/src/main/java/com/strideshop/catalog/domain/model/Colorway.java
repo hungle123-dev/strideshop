@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
+import java.util.UUID;
 import java.util.regex.Pattern;
 
 import com.strideshop.catalog.domain.exception.DuplicateSizeException;
@@ -33,6 +34,8 @@ public class Colorway {
 
     private static final Pattern CODE_FORMAT = Pattern.compile("[A-Z0-9]{4,12}");
 
+    private UUID id;
+
     /** Mã bài viết công khai, duy nhất, ví dụ {@code KK3189}; xuất hiện trong URL trang PDP. */
     private String code;
 
@@ -49,6 +52,7 @@ public class Colorway {
 
     @Builder
     private static Colorway rehydrate(
+            UUID id,
             String code,
             String colorName,
             Set<String> colorFamilies,
@@ -58,6 +62,7 @@ public class Colorway {
             Set<Badge> badges,
             List<Sku> skus) {
         Colorway colorway = new Colorway();
+        colorway.id = id;
         colorway.code = code;
         colorway.colorName = colorName;
         colorway.colorFamilies = colorFamilies == null ? Set.of() : Set.copyOf(colorFamilies);
@@ -85,6 +90,7 @@ public class Colorway {
         }
         Colorway colorway =
                 Colorway.builder()
+                        .id(UUID.randomUUID())
                         .code(code)
                         .colorName(colorName.strip())
                         .colorFamilies(colorFamilies)

@@ -98,6 +98,7 @@ class ColorwayTest {
 
             assertThat(sku.getCode()).isEqualTo("B75806-40_2_3");
             assertThat(sku.getId()).isNotNull();
+            assertThat(colorway.getId()).isNotNull();
             assertThat(sku.getSize()).isEqualTo(new Size("40 2/3", 406));
             assertThat(sku).hasToString("B75806-40_2_3");
         }
@@ -178,6 +179,7 @@ class ColorwayTest {
 
         Colorway stored =
                 Colorway.builder()
+                        .id(UUID.randomUUID())
                         .code("B75806")
                         .colorName("White")
                         .colorFamilies(Set.of("white"))

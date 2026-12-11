@@ -99,7 +99,7 @@ INF-05 ─► CAT-01 ─► INF-06 ─► CAT-02 ─┬─► CAT-08 ─► CAT-
 > Thêm giữa sprint. Bản CAT-02 đầu tiên (nhánh đã bỏ) sinh nhiều lớp phụ theo kiểu DDD "sách giáo khoa" (`restore` 12 tham số, mapper static, `ConstraintViolations`), khó đọc. Quyết định theo khuôn module `ems` + `common` của A1A-T-Pro ([ADR-0007](../adr/0007-a1a-code-style.md)).
 
 - Package `domain/{model,event,exception,service}`; `common/` thay `shared/`; aggregate class + Lombok, `rehydrate` + `@Builder`; id `UUID`; exception riêng từng lỗi; event `…Event` qua `AggregateRoot`.
-- ArchUnit viết lại theo kiểu `EmsArchitectureTest` (5 luật), bỏ fixture test; Spotless AOSP.
+- ArchUnit viết lại theo kiểu `EmsArchitectureTest` (6 luật), bỏ fixture test; Spotless AOSP.
 - [14](../14-backend-structure-conventions.md) viết lại; docs 03, 04 khớp theo.
 - Acceptance: không đổi nghiệp vụ — 347 unit + 21 IT xanh, JaCoCo ≥ 80%, PIT 96%.
 
@@ -108,7 +108,7 @@ INF-05 ─► CAT-01 ─► INF-06 ─► CAT-02 ─┬─► CAT-08 ─► CAT-
 - Chốt D-4; trả TD-06 cho `Product` (dựng lại qua `Product.builder()`, đã có từ INF-07).
 - Domain: thêm `description` (FR-CAT-02); `Category` aggregate (cây, `slug`, materialized `path`).
 - `catalog/application/port/driven/ProductRepositoryPort`, `CategoryRepositoryPort`.
-- `catalog/infrastructure/persistence/{entity,repository}`: `ProductJpaEntity`, `ColorwayJpaEntity`, `SkuJpaEntity`, `CategoryJpaEntity` (extends `common.jpa.BaseEntity`), Spring Data repository.
+- `catalog/infrastructure/persistence/{entity,repository}`: `ProductJpaEntity`, `ColorwayJpaEntity`, `SkuJpaEntity`, `CategoryJpaEntity` (bảng gốc extends `common.jpa.entity.AuditEntity`; mẫu ở [15 §4](../15-backend-code-templates.md#4-tầng-infrastructure)), Spring Data repository.
 - `catalog/infrastructure/adapter/ProductPersistenceAdapter`, `CategoryPersistenceAdapter`: tự map entity ↔ domain.
 - Acceptance:
   - IT: lưu Product có 2 colorway × 3 size → đọc lại bằng `findBySlug`/`findByColorwayCode` → bằng nhau về mọi trường, kể cả badge, ảnh, giá sale.
@@ -152,7 +152,7 @@ INF-05 ─► CAT-01 ─► INF-06 ─► CAT-02 ─┬─► CAT-08 ─► CAT-
 
 ### CAT-04 — `GET /api/v1/products/{colorwayCode}` — PDP (3 SP)
 
-- Trả product + colorway hiện tại + các colorway khác (mã, tên màu, ảnh đầu) + size kèm trạng thái `IN_STOCK`/`OUT` (lấy qua `inventory.api`) + giá list/sale/% giảm + badge.
+- Trả product + colorway hiện tại + các colorway khác (mã, tên màu, ảnh đầu) + size kèm trạng thái `IN_STOCK`/`OUT` (lấy qua use case `GetAvailabilityUseCase` của inventory) + giá list/sale/% giảm + badge.
 - Acceptance:
   - Mã không tồn tại hoặc product chưa `PUBLISHED` → 404 `PRODUCT_NOT_FOUND`.
   - % giảm khớp `Money.discountPercentFrom` (FR-CAT-08).
