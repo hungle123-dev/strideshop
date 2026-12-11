@@ -56,6 +56,8 @@ pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build   # 
 
 Đổi API backend thì chạy lại `OpenApiExportIT` (hoặc `./mvnw verify`): test ghi `frontend/openapi.json` mới và đỏ một lần để nhắc commit file đó.
 
+DB đã seed trước `v0.3.0` có URL ảnh cũ (không tồn tại): `docker exec -i strideshop-postgres-1 psql -U app -d strideshop < infra/docker/dev-seed-images.sql`.
+
 Báo cáo coverage: `backend/target/site/jacoco/index.html`.
 Mutation testing (chậm hơn, ~1–2 phút): `./mvnw test-compile org.pitest:pitest-maven:mutationCoverage` → `backend/target/pit-reports/index.html`.
 

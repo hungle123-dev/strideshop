@@ -49,6 +49,21 @@ class DevDataSeedServiceIT {
     }
 
     @Test
+    void seed_imagesPointAtFrontendPlaceholders() {
+        seed();
+
+        List<String> urls =
+                jdbc.queryForList("SELECT url FROM catalog.colorway_image", String.class);
+        assertThat(urls)
+                .isNotEmpty()
+                .allMatch(
+                        url ->
+                                url.matches(
+                                        "http://localhost:3000/seed-img/(shoe|apparel)/[a-z]+(-[a-z]+)?"
+                                            + "/SX\\d{6}/\\d\\.svg"));
+    }
+
+    @Test
     void seed_sameSeed_sameCatalog() {
         seed();
         List<String> first = codesAndNames();

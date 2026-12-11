@@ -7,6 +7,11 @@ const nextConfig: NextConfig = {
   output: 'standalone',
   cacheComponents: true,
   partialPrefetching: true,
+  images: {
+    // Ảnh seed là SVG ở /seed-img (WEB-08): next/image tự bỏ qua tối ưu với file .svg.
+    // Ảnh thật (M5) sẽ thêm host của kho ảnh vào đây.
+    remotePatterns: [new URL('http://localhost:3000/seed-img/**')],
+  },
   turbopack: {
     rules: {
       '*.css': {
