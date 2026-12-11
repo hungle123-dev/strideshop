@@ -6,7 +6,7 @@
 | **Lịch** | 3 sprint × 2 tuần (Sprint 7–9, ~25 giờ/sprint). Roadmap ghi 2 sprint; backlog ước lượng lại là 42 SP lõi + 5 SP co giãn nên cần 3, giống M1 (xem §3, §7) |
 | **Velocity dùng để lập kế hoạch** | 12–14 SP/sprint theo thực tế M1 (15/13/14). Frontend là phần mới nên SP kém chắc hơn; có đường cắt ở §7 |
 | **Phiên bản** | backend `0.3.0-SNAPSHOT`, frontend `0.3.0` → tag `v0.3.0` khi xong M2 |
-| **Trạng thái** | 🚧 Sprint 7 |
+| **Trạng thái** | 🚧 Sprint 9 (Sprint 7–8 xong) |
 
 ## 1. Tiêu chí hoàn thành M2 (Exit criteria)
 
@@ -142,10 +142,11 @@ CART-01 là backend, không phụ thuộc frontend: làm song song được nế
 - Acceptance: component test `SizeSelector` không cho chọn size hết hàng; xem nguồn PDP thấy tên và giá.
 - *Làm*: "ISR 600 s" viết bằng `getProduct` `'use cache'` + `cacheLife({ revalidate: 600 })` + tag `product:{code}` (docs/07 §5). Tồn kho tải lại bằng TanStack Query với dữ liệu server làm giá trị ban đầu; size vừa hết hàng thì bỏ chọn, mọi size hết thì nút thành "Hết hàng". `SizeSelector` là radiogroup (mũi tên bỏ qua size hết hàng). Đổi màu là `next/link` (push, không tải lại trang). `metadataBase` lấy từ `SITE_URL`. Đã thử trên Edge: slug sai → URL đúng, chưa chọn size → "Vui lòng chọn size", đổi màu không reload, phím mũi tên đổi ảnh. Mã không có: nội dung 404 + `noindex`, mã HTTP 200 (như PLP, xem WEB-03).
 
-### WEB-06 — Home (2 SP) *(mới)*
+### WEB-06 — Home (2 SP) *(mới)* ✅
 
 - ISR 300 s: banner tĩnh, lối vào Men/Women/Kids, dải "Hàng mới" (8 thẻ từ `GET /products?sort=newest&pageSize=8`).
 - Không có API "collection" (OBS-03) và announcement bar cấu hình được (OBS-01) — để M5/M6.
+- *Làm*: banner và lối vào là tĩnh (prerender lúc build); dải "Hàng mới" lấy khi có request (`connection()`) và cache 300 s, API lỗi thì hiện thông báo thay vì vỡ trang.
 
 ### WEB-07 — JSON-LD + sitemap (2 SP, co giãn) *(tách từ WEB-05)*
 
