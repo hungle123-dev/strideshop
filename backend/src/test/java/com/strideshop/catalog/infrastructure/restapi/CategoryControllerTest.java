@@ -39,12 +39,12 @@ class CategoryControllerTest {
                 .bodyJson()
                 .satisfies(
                         json -> {
-                            assertThat(json).extractingPath("$[0].slug").isEqualTo("men");
+                            assertThat(json).extractingPath("$.data[0].slug").isEqualTo("men");
                             assertThat(json)
-                                    .extractingPath("$[0].children[0].path")
+                                    .extractingPath("$.data[0].children[0].path")
                                     .isEqualTo("men/shoes");
                             assertThat(json)
-                                    .extractingPath("$[0].children[0].children")
+                                    .extractingPath("$.data[0].children[0].children")
                                     .asArray()
                                     .isEmpty();
                         });

@@ -34,13 +34,16 @@ class CategoryTreeIT {
                 .satisfies(
                         json -> {
                             assertThat(json)
-                                    .extractingPath("$[*].slug")
+                                    .extractingPath("$.data[*].slug")
                                     .asArray()
                                     .containsExactly("men", "kids");
                             assertThat(json)
-                                    .extractingPath("$[0].children[0].children[0].slug")
+                                    .extractingPath("$.data[0].children[0].children[0].slug")
                                     .isEqualTo("men-shoes-running");
-                            assertThat(json).extractingPath("$[1].children").asArray().isEmpty();
+                            assertThat(json)
+                                    .extractingPath("$.data[1].children")
+                                    .asArray()
+                                    .isEmpty();
                         });
     }
 }

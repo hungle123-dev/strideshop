@@ -6,20 +6,20 @@
 | **Lịch** | 3 sprint × 2 tuần (Sprint 4–6, ~25 giờ/sprint). Roadmap ban đầu ghi 2 sprint; backlog thực tế 42 SP nên cần 3 (xem §3, §7) |
 | **Velocity dùng để lập kế hoạch** | 12–13 SP/sprint — **ước lượng theo giờ làm của người**, không dùng tốc độ M0 (xem [retro M0 §6.1](m0-plan.md#61-số-liệu)) |
 | **Phiên bản** | `0.2.0-SNAPSHOT` → tag `v0.2.0` khi xong M1 |
-| **Trạng thái** | 🚧 Sprint 4 — INF-05 ✅, CAT-01 ✅, INF-06 ✅, INF-07 ✅, CAT-02 ✅. Sprint 5 ✅ (CAT-08, CAT-03, INV-01, CAT-04). Tiếp theo: Sprint 6 (CAT-07, CAT-05) |
+| **Trạng thái** | 🚧 Sprint 4 — INF-05 ✅, CAT-01 ✅, INF-06 ✅, INF-07 ✅, CAT-02 ✅. Sprint 5 ✅ (CAT-08, CAT-03, INV-01, CAT-04). Sprint 6: CAT-07 ✅, CAT-05 ✅, CAT-06 ✅ — còn REL-02 (tag `v0.2.0`) |
 
 ## 1. Tiêu chí hoàn thành M1 (Exit criteria)
 
-- [ ] `docker compose up` + `./mvnw spring-boot:run -Dspring-boot.run.profiles=local` chạy được API với dữ liệu seed.
-- [ ] Flyway migration cho `catalog` và `inventory`; schema khớp [05 §3](../05-database-design.md#3-ddl-các-bảng-quan-trọng).
-- [ ] Endpoint `GET /api/v1/categories/tree`, `GET /api/v1/products/{colorwayCode}`, `GET /api/v1/products` đúng [06 §2, §4.1](../06-api-design.md#2-phân-trang-lọc-sắp-xếp); OpenAPI sinh tự động.
-- [ ] Lỗi trả `application/problem+json` có `code` ổn định; mỗi mã lỗi mới có test.
-- [ ] Integration test dùng PostgreSQL thật (Testcontainers), chạy trong CI.
-- [ ] Spike reserve bằng conditional UPDATE: test 100 luồng tranh 10 đôi → đúng 10 thành công, 0 oversell (giảm rủi ro cho M3).
-- [ ] `docs/perf/plp-query.md`: `EXPLAIN (ANALYZE, BUFFERS)` trước/sau index trên ~36.000 SKU; p95 truy vấn PLP < 100 ms ở DB (nền cho NFR-PERF-01).
-- [ ] Domain vẫn không phụ thuộc framework (ArchUnit); luật phân tầng `infrastructure → application → domain` được kiểm tra.
-- [ ] Coverage ≥ 80% (unit + integration gộp), mutation domain ≥ 80%.
-- [ ] Ma trận truy vết [02 §8](../02-srs.md#8-ma-trận-truy-vết-mẫu) cập nhật mức *Đầy đủ* cho FR-CAT-01..04, FR-CAT-08, FR-SRCH-01..03 (lọc size của FR-SRCH-02 có thể dời sang M2, xem §7).
+- [x] `docker compose up` + `./mvnw spring-boot:run -Dspring-boot.run.profiles=local,seed` chạy được API với dữ liệu seed (profile `seed` bật bộ sinh dữ liệu, xem CAT-07).
+- [x] Flyway migration cho `catalog` và `inventory`; schema khớp [05 §3](../05-database-design.md#3-ddl-các-bảng-quan-trọng).
+- [x] Endpoint `GET /api/v1/categories/tree`, `GET /api/v1/products/{colorwayCode}`, `GET /api/v1/products` đúng [06 §2, §4.1](../06-api-design.md#2-phân-trang-lọc-sắp-xếp); OpenAPI sinh tự động.
+- [x] Lỗi trả `application/problem+json` có `code` ổn định; mỗi mã lỗi mới có test.
+- [x] Integration test dùng PostgreSQL thật (Testcontainers), chạy trong CI.
+- [x] Spike reserve bằng conditional UPDATE: test 100 luồng tranh 10 đôi → đúng 10 thành công, 0 oversell (giảm rủi ro cho M3).
+- [x] `docs/perf/plp-query.md`: `EXPLAIN (ANALYZE, BUFFERS)` trước/sau index trên ~36.000 SKU; p95 truy vấn PLP < 100 ms ở DB (nền cho NFR-PERF-01).
+- [x] Domain vẫn không phụ thuộc framework (ArchUnit); luật phân tầng `infrastructure → application → domain` được kiểm tra.
+- [x] Coverage ≥ 80% (unit + integration gộp), mutation domain ≥ 80%.
+- [x] Ma trận truy vết [02 §8](../02-srs.md#8-ma-trận-truy-vết-mẫu) cập nhật mức *Đầy đủ* cho FR-CAT-01..04, FR-CAT-08, FR-SRCH-01..03 (lọc size của FR-SRCH-02 có thể dời sang M2, xem §7).
 - [ ] Tag `v0.2.0`, CHANGELOG, retro M1.
 
 ## 2. Quyết định cần chốt đầu M1
@@ -30,7 +30,7 @@ Mỗi quyết định khó đảo ngược thành một ADR trong story tương 
 |---|---|---|---|
 | D-1 | Spring Boot 3.5 hay 4.x? Docs (04, README) đang ghi "3.x" | **4.x bản ổn định mới nhất** lúc bắt đầu: hỗ trợ JUnit 6 (đang dùng), Jakarta EE 11, Jackson 3; 3.5 sắp hết hỗ trợ OSS. Kiểm tra springdoc, Testcontainers, Flyway có bản tương thích trước khi chốt | ADR-0006 (INF-05) |
 | D-2 | Dựng lại aggregate từ DB thế nào (TD-06)? | ~~Factory `restore(...)` public trên từng aggregate~~ → **chốt ở INF-07**: `private static rehydrate(...)` có Lombok `@Builder`, adapter ở `infrastructure` gọi `X.builder()…build()`; không JPA annotation trong domain | [ADR-0007](../adr/0007-a1a-code-style.md) (INF-07) |
-| D-3 | PLP cần lọc "size còn hàng" → phải đọc cả bảng catalog và inventory, trái với nguyên tắc "không JOIN chéo module" ([05 §1](../05-database-design.md#1-nguyên-tắc)) | Truy vấn PLP đặt trong module **`search`** như một read model (CQRS): được **đọc** bảng của `catalog` và `inventory`, không ghi. Đây là ngoại lệ có chủ đích, ghi thành TD-01 mở rộng; M6 thay bằng OpenSearch | ADR-0008 (CAT-05) |
+| D-3 | PLP cần lọc "size còn hàng" → phải đọc cả bảng catalog và inventory, trái với nguyên tắc "không JOIN chéo module" ([05 §1](../05-database-design.md#1-nguyên-tắc)) | Truy vấn PLP đặt trong module **`search`** như một read model (CQRS): được **đọc** bảng của `catalog` và `inventory`, không ghi. Đây là ngoại lệ có chủ đích, ghi thành TD-01 mở rộng; M6 thay bằng OpenSearch | ✅ [ADR-0008](../adr/0008-search-read-model.md) (CAT-05) |
 | D-4 | Một schema hay schema riêng mỗi module? | Schema PostgreSQL riêng: `catalog`, `inventory` — ranh giới module nhìn thấy được ở DB, quyền truy cập tách được sau này | ghi chú trong 05 (CAT-02) |
 | D-5 | Tiền tệ (BD-05) | **VND** (`currency char(3) DEFAULT 'VND'`), số nguyên đồng | 02 §7 |
 
@@ -183,29 +183,32 @@ INF-05 ─► CAT-01 ─► INF-06 ─► CAT-02 ─┬─► CAT-08 ─► CAT-
 
 **Đọc trước**: [G4.04 SQL](file:///D:/LearningSE/Lessons/gd4-backend/04-sql.md), [G4.05 Index](file:///D:/LearningSE/Lessons/gd4-backend/05-index.md), [05 §4](../05-database-design.md#4-index-cho-truy-vấn-plp).
 
-### CAT-07 — Seed 1.500 sản phẩm + đo & thêm index (5 SP)
+### CAT-07 — Seed 1.500 sản phẩm + đo & thêm index (5 SP) ✅
 
 - Bộ sinh dữ liệu giả (profile `local`, có seed cố định để lặp lại được): ~1.500 product × 3 colorway × 8 size ≈ 36.000 SKU, kèm tồn kho (có SKU hết hàng), giá sale, badge, `sold_count`.
 - Không dùng tên/ảnh thương hiệu thật.
 - Chạy `EXPLAIN (ANALYZE, BUFFERS)` cho 4–5 truy vấn PLP điển hình **trước** khi thêm index → thêm index ở [05 §4](../05-database-design.md#4-index-cho-truy-vấn-plp) bằng migration `V3__plp_indexes.sql` → đo lại.
 - Ghi `docs/perf/plp-query.md`. Có thể làm phần đo sau CAT-05 nếu query chưa xong.
 - NFR: NFR-PERF-01 (phần DB).
+- **Kết quả**: seed nằm ở `devseed/` theo khuôn `dataseed` của A1A (`DevDataSeedService` + `SeedDatabasePort` + `JdbcSeedDatabaseAdapter`, `DevSeedRunner` chạy ở profile `seed`, `strideshop.seed.products`, `strideshop.seed.random-seed`), sinh qua domain nên dữ liệu luôn hợp lệ; 1.500 product / 4.454 colorway / 35.632 SKU trong ~18 s. Đo 7 truy vấn: viết lại dạng CTE "lấy id trang trước" đưa Q1 từ 16,95 → 2,57 ms; `V3__plp_indexes.sql` chỉ thêm 1 index biểu thức giá hiệu lực (index `sold_count` và GIN `color_families` đã thử, planner không dùng → bỏ). pgbench p95: Q1 3,3 ms, Q4 7,6 ms — xa ngưỡng 100 ms. Chi tiết [plp-query.md](../perf/plp-query.md).
 
-### CAT-05 — `GET /api/v1/products` — PLP (8 SP)
+### CAT-05 — `GET /api/v1/products` — PLP (8 SP) ✅
 
 - Chốt D-3, viết ADR-0008. Truy vấn trong module `search` (read model SQL).
 - Lọc: `category` (cả cây con, theo `path`), `gender`, `color` (OR trong filter), `priceMin`/`priceMax` theo giá hiệu lực, `sport`, `line`, `onSale`; giữa các filter là AND.
 - Sắp xếp `price_asc`, `price_desc`, `newest`, `top_sellers`; luôn thêm `id` làm khóa phụ để thứ tự ổn định giữa các trang.
 - Phân trang `page`/`size` (mặc định 48, tối đa 96); trả `totalElements`, `totalPages`; response đúng [06 §2](../06-api-design.md#2-phân-trang-lọc-sắp-xếp) (chưa có `facets`).
 - Chỉ trả product `PUBLISHED`.
-- Acceptance: bảng test tham số hóa cho từng filter và từng kiểu sort trên dữ liệu seed nhỏ cố định; tham số sai (`sort=abc`, `size=500`) → 400 `VALIDATION_FAILED`.
+- Acceptance: bảng test tham số hóa cho từng filter và từng kiểu sort trên dữ liệu seed nhỏ cố định; tham số sai (`sort=abc`, `gender=ALIEN`) → 400 `VALIDATION_FAILED`. *(Đổi khi đồng bộ A1A: `page`/`pageSize` ngoài khoảng thì kẹp lại, không 400.)*
 - FR: FR-SRCH-01..03.
+- **Kết quả**: module `search` (read model) — `ProductSearchController` → `ProductSearchQueryService` → `ProductListingJdbcAdapter` (SQL viết tay bằng `JdbcClient`). Tham số trang đổi tên `size` → `pageSize` vì `size` đã là size giày/áo (CAT-06); đã sửa [06 §2](../06-api-design.md#2-phân-trang-lọc-sắp-xếp). Đồng bộ A1A trước khi merge: `page` đếm từ 1, `pageSize` vượt trần thì kẹp về 96 (`UIPageRequestInput`); response bọc `UIPageResponse` (PLP) / `UIApiResponse` (cây danh mục, PDP), controller đổi View sang `uidto/response/…Response`. Test: `ProductSearchCriteriaTest`, `ProductSearchQueryServiceTest`, `ProductSearchControllerTest`, `ProductSearchIT` (bảng 23 dòng filter + bảng sort).
 
-### CAT-06 — Lọc theo size còn hàng (3 SP)
+### CAT-06 — Lọc theo size còn hàng (3 SP) ✅
 
 - `size=42,43`: chỉ trả colorway có **ít nhất một** size trong danh sách còn `available > 0` ([02 §5.2](../02-srs.md#52-tìm-kiếm-và-lọc-srch)).
 - Acceptance: kịch bản Gherkin "Lọc kết hợp size và màu" ở 02 §5.2 thành IT.
 - FR: FR-SRCH-02 (size).
+- **Kết quả**: làm luôn trong CAT-05 (một `EXISTS` trên `sku` JOIN `inventory.stock_item`, `on_hand - reserved > 0`). Kịch bản Gherkin nằm trong `ProductSearchIT`.
 
 ### REL-02 — Phát hành `v0.2.0` (1 SP)
 
@@ -229,4 +232,28 @@ INF-05 ─► CAT-01 ─► INF-06 ─► CAT-02 ─┬─► CAT-08 ─► CAT-
 
 ## 8. Retro M1
 
-*(Điền khi kết thúc M1.)*
+> **Bản nháp** — Claude soạn từ số liệu; phần cảm nhận cần chủ dự án tự viết lại trước khi tag `v0.2.0`.
+
+### 8.1. Số liệu
+
+| | Kế hoạch | Thực tế |
+|---|---|---|
+| Story | 16 (45 SP) | 15 xong + REL-02 chờ tag; CAT-06 (co giãn) làm kịp |
+| Test | — | 438 unit + 83 IT, coverage ≥ 80%, PIT 96% |
+| PLP p95 ở DB | < 100 ms | 3,3 ms (Q1), 7,6 ms (Q4: category + size) |
+| Spike reserve | 100 luồng / 10 đôi → 10 thành công | Đúng 10, 0 oversell; bỏ sắp xếp SKU tái hiện được deadlock |
+
+### 8.2. Làm tốt
+
+- Đo trước rồi mới thêm index: chỉ giữ 1 index thực sự được dùng, 2 index "đoán" bị loại nhờ EXPLAIN.
+- IT trên PostgreSQL thật bắt được lỗi mà unit test không thấy (JPA chưa flush trước khi JDBC đọc).
+
+### 8.3. Cần cải thiện
+
+- PR xếp chồng (#27 → #28) bị đóng khi merge kèm `--delete-branch`; quy trình mới: merge base, `rebase --onto`, đổi base PR rồi mới xóa nhánh.
+- *(Chủ dự án bổ sung: tỷ lệ tự viết / AI viết ở CAT-05 và INV-01 so với cam kết ở §7.)*
+
+### 8.4. Mang sang M2
+
+- Frontend M2: tham số `pageSize` (không phải `size`), `page` đếm từ 1, mọi response thành công không phân trang nằm trong `data`.
+- Facet count và full-text để M6 (OpenSearch thay `ProductListingJdbcAdapter`, ADR-0008).
