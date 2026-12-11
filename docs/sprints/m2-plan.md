@@ -1,0 +1,193 @@
+# Kế hoạch M2 — Frontend shop
+
+| | |
+|---|---|
+| **Mục tiêu M2** | Khách duyệt được cửa hàng trên web và thêm vào giỏ: Home, menu danh mục, PLP (lọc/sắp xếp/phân trang đồng bộ URL), PDP (chọn màu, chọn size), mini-cart và trang Cart; backend có Cart API cho guest |
+| **Lịch** | 3 sprint × 2 tuần (Sprint 7–9, ~25 giờ/sprint). Roadmap ghi 2 sprint; backlog ước lượng lại là 42 SP lõi + 5 SP co giãn nên cần 3, giống M1 (xem §3, §7) |
+| **Velocity dùng để lập kế hoạch** | 12–14 SP/sprint theo thực tế M1 (15/13/14). Frontend là phần mới nên SP kém chắc hơn; có đường cắt ở §7 |
+| **Phiên bản** | backend `0.3.0-SNAPSHOT`, frontend `0.3.0` → tag `v0.3.0` khi xong M2 |
+| **Trạng thái** | 📝 Chưa bắt đầu |
+
+## 1. Tiêu chí hoàn thành M2 (Exit criteria)
+
+- [ ] Chạy local: `docker compose up` + backend (`local,seed`) + `pnpm dev` → đi hết luồng: menu → PLP → lọc → PDP → đổi màu → chọn size → Add to Bag → mini-cart tăng → trang Cart sửa số lượng/xóa dòng.
+- [ ] PLP: lọc, sắp xếp, trang nằm trên URL; chia sẻ link và back/forward ra đúng kết quả (FR-SRCH-04).
+- [ ] PLP và PDP render HTML ở server (xem nguồn trang thấy tên sản phẩm), có title/description/canonical (phần đầu NFR-SEO-01).
+- [ ] PDP: size hết hàng bị gạch và không chọn được; chưa chọn size thì không thêm vào giỏ (FR-CART-02).
+- [ ] Cart API cho guest: cookie HttpOnly `cart_id` 30 ngày (FR-CART-03), 1–5 đơn vị mỗi SKU (FR-CART-01, BD-03), `GET /cart/count` (FR-CART-06); lỗi theo problem+json; IT trên PostgreSQL thật.
+- [ ] CI frontend (lint, typecheck, Vitest, build) xanh song song CI backend; coverage/mutation backend giữ ngưỡng M1.
+- [ ] Test frontend: unit cho `filters.ts` (URL ↔ bộ lọc) và `money.ts`; component test `SizeSelector`, `ProductCard`.
+- [ ] Đo Lighthouse (mobile) cho PLP và PDP, ghi số vào `docs/perf/web-vitals.md` làm mốc cho NFR-PERF-03 (chưa chặn CI — gate ở M5).
+- [ ] Ma trận truy vết [02 §8](../02-srs.md#8-ma-trận-truy-vết-mẫu): FR-SRCH-04, FR-CART-01..03, FR-CART-06 mức *Đầy đủ*.
+- [ ] Tag `v0.3.0`, CHANGELOG, retro M2.
+
+## 2. Quyết định cần chốt đầu M2
+
+| # | Câu hỏi | Đề xuất | Ghi ở |
+|---|---|---|---|
+| D-1 | Next.js 15 (docs/07 đang ghi) hay bản mới hơn? | **Bản ổn định mới nhất** lúc làm WEB-01, như cách chọn Spring Boot ở M1. Kiểm tra shadcn/ui, TanStack Query, Tailwind 4 tương thích rồi mới chốt | 07 (WEB-01) |
+| D-2 | Theo T-Pro-FE tới đâu? T-Pro-FE là SPA Vite + Mantine cho ERP nội bộ | **Giữ Next.js + shadcn/ui** (shop cần SSR cho SEO, [ADR-0004](../adr/0004-nextjs-rendering.md); giao diện bán hàng tự thiết kế, Mantine mang dáng ERP). **Mượn từ T-Pro-FE** những gì trùng: TanStack Query, Zustand, React Hook Form, Tailwind 4, Vitest + Testing Library, ESLint + Prettier, pnpm, chia `api/client.ts`, `hooks/`, `stores/`. Gọi API bằng `fetch` (không axios) vì Next cache theo `fetch` | 07 (WEB-01) |
+| D-3 | Types API viết tay (`dtos/` như T-Pro-FE) hay sinh từ OpenAPI (backlog WEB-01)? | **Sinh từ OpenAPI** như backlog: backend IT xuất `openapi.json` vào repo, frontend chạy `openapi-typescript` từ file đó → CI frontend không cần backend chạy; IT báo lỗi nếu file cũ | 07 (WEB-01) |
+| D-4 | Ảnh sản phẩm: URL seed (`cdn.strideshop.dev/seed/…`) không tồn tại | **Ảnh SVG giữ chỗ** do frontend tự sinh theo màu colorway (hình giày/áo chung chung, không thương hiệu) ở `/seed-img/{code}/{n}.svg`; base URL ảnh seed thành cấu hình `strideshop.seed.image-base-url`. Ảnh thật để M5 (upload admin) | WEB-08 |
+| D-5 | Cart API nhận mã SKU (`"sku": "KK3189-42"`, [06 §4.2](../06-api-design.md#42-cart)) hay `skuId`? | **`skuId` (UUID)**: PDP đã trả `skuId` từng size, domain `Cart` dùng `skuId`; đổi 06 §4.2 cho khớp | 06 (CART-01) |
+| D-6 | Giỏ lấy tên, ảnh, giá, size để hiển thị từ đâu? | Module `cart` gọi **use case đọc của `catalog`** (port driving mới, ví dụ `SkuSummaryQueryUseCase`), đúng luật "module khác chỉ vào qua `application`". Giá luôn là giá hiện tại của catalog, không chụp lại; cảnh báo hết hàng/đổi giá ở giỏ là FR-CART-05 (M3) | CART-01 |
+| D-7 | Lưu giỏ guest thế nào? | Schema `cart` (`V4__cart.sql`: `cart`, `cart_line`); giỏ tạo khi thêm món đầu tiên; cookie `cart_id` HttpOnly, `SameSite=Lax`, 30 ngày, gửi qua proxy cùng domain ([07 §5](../07-frontend.md#5-gọi-api)). Dọn giỏ cũ để M5 (job) | CART-01 |
+
+## 3. Tổng quan
+
+| Sprint | Mục tiêu | Story | SP |
+|---|---|---|---|
+| 7 | Có web chạy được: khung, menu, PLP xem được | WEB-01, WEB-08, WEB-02, WEB-03 | 13 |
+| 8 | Lọc ↔ URL, PDP, Home | DISC-01, WEB-04 (desktop), WEB-05, WEB-06 | 15 |
+| 9 | Giỏ hàng, phát hành `v0.3.0` | CART-01, CART-02, REL-03 (+ WEB-04 mobile, WEB-07 nếu kịp) | 14 (+5) |
+
+Tổng 42 SP lõi + 5 SP co giãn. So với backlog ban đầu ([13 EPIC-2](../13-roadmap-backlog.md#epic-2-storefront-m2)):
+
+| Thay đổi | Lý do |
+|---|---|
+| Thêm **WEB-06** Home (2) | Roadmap M2 có Home nhưng backlog chưa có story |
+| Thêm **WEB-08** ảnh seed (2) | D-4: không có ảnh thì PLP/PDP không xem được |
+| Thêm **REL-03** (1) | Như REL-01, REL-02 |
+| **WEB-04** 8 → 5 lõi + 3 co giãn | Tách sheet lọc trên mobile ra phần co giãn |
+| **WEB-05** 8 → 6 + **WEB-07** SEO (2, co giãn) | JSON-LD + sitemap tách riêng, có thể dời |
+| **CART-01** 5 → 8 | Gồm migration, adapter, 5 endpoint, cookie, gọi sang catalog (D-6); CAT-02 + CAT-04 ở M1 tương đương đã là 10 SP |
+
+Thứ tự phụ thuộc:
+
+```
+WEB-01 ─┬─► WEB-08 ─► WEB-03 ─► WEB-04 ─► WEB-06
+        └─► WEB-02 ─┘         └─► WEB-05 ─► WEB-07 (co giãn)
+DISC-01 ─► CART-01 ─► CART-02 (cần WEB-05: nút Add to Bag) ─► REL-03
+```
+
+CART-01 là backend, không phụ thuộc frontend: làm song song được nếu Sprint 8 còn giờ.
+
+---
+
+## 4. Sprint 7 — "Web chạy được"
+
+**Sprint goal**: mở `localhost:3000`, thấy header có menu danh mục thật từ API và một trang PLP có lưới sản phẩm, có ảnh, phân trang được.
+
+**Đọc trước**: [G0.16 Mạng](file:///D:/LearningSE/Lessons/gd0-nen-tang/16-mang-may-tinh.md), [07](../07-frontend.md), [ADR-0004](../adr/0004-nextjs-rendering.md), tài liệu Next.js App Router (Server/Client Components, caching).
+
+### WEB-01 — Khởi tạo frontend (3 SP)
+
+- Chốt D-1, D-2, D-3; cập nhật stack ở [07](../07-frontend.md) và [docs/README](../README.md).
+- `frontend/`: Next.js (App Router, TypeScript strict), Tailwind 4, shadcn/ui, TanStack Query, ESLint + Prettier, Vitest + Testing Library; pnpm; `output: "standalone"` ([10](../10-devops.md)).
+- Proxy: `next.config.ts` rewrite `/api/v1/*` → backend (dev); Server Component gọi `API_INTERNAL_URL` ([07 §5](../07-frontend.md#5-gọi-api)). `lib/api/client.ts` bọc `fetch`, đọc `UIApiResponse`/`UIPageResponse` và problem+json.
+- Types: backend `OpenApiExportIT` ghi `frontend/openapi.json`; `pnpm gen:api` sinh `lib/api/schema.d.ts`.
+- Layout `(shop)`: Header (logo chữ, chỗ cho menu, icon giỏ), Footer; design tokens ([07 §9](../07-frontend.md#9-thiết-kế-giao-diện)).
+- `.github/workflows/frontend.yml`: install → lint → typecheck → vitest → build, chỉ chạy khi đổi `frontend/**`. `next build` **không** được gọi backend (trang động hoặc ISR theo yêu cầu, không pre-render lúc build).
+- Backend: version `0.3.0-SNAPSHOT`.
+- Acceptance: `pnpm dev` hiện layout; CI frontend xanh; đổi một field trong API mà không sinh lại types → typecheck đỏ.
+
+### WEB-08 — Ảnh giữ chỗ cho dữ liệu seed (2 SP) *(mới)*
+
+- Chốt D-4. Route `app/seed-img/[code]/[n]/route.ts` trả SVG: nền theo màu colorway, hình giày hoặc áo đơn giản, số thứ tự ảnh; cache lâu (`immutable`).
+- Backend: `strideshop.seed.image-base-url` (mặc định `http://localhost:3000/seed-img`); chạy lại seed.
+- Không dùng ảnh, logo, tên thương hiệu thật.
+- Acceptance: PLP và PDP có ảnh, mỗi colorway một màu khác nhau; `next/image` hiển thị được (cấu hình `remotePatterns`).
+
+### WEB-02 — Mega menu từ cây danh mục (3 SP)
+
+- Server Component lấy `GET /categories/tree` (cache 300 s, khớp `Cache-Control` của API).
+- Desktop: hover/focus mở menu Men/Women/Kids › Shoes/Clothing › lá; mobile: menu dạng sheet. Link tới `/{slug}`.
+- Bàn phím đi được hết menu, `aria-expanded` đúng ([07 §8](../07-frontend.md#8-truy-cập-nfr-a11y-01)).
+- Acceptance: component test mở/đóng menu bằng bàn phím; thêm danh mục trong DB → menu đổi sau tối đa 5 phút.
+
+### WEB-03 — PLP: lưới `ProductCard`, phân trang (5 SP)
+
+- Route `app/(shop)/[category]/page.tsx`, SSR động ([07 §1](../07-frontend.md#1-bản-đồ-trang-và-chiến-lược-render)); slug không có → `notFound()`.
+- Tiêu đề kèm tổng số (`totalElements`, OBS-04); lưới responsive; `ProductCard`: ảnh (hover đổi ảnh 2 nếu có), tên, line, `PriceTag` (giá, giá sale, % giảm), "N màu", badge, "Hết hàng".
+- `lib/money.ts` format VND một chỗ duy nhất.
+- Phân trang `?page=` (đếm từ 1, như API).
+- Acceptance: unit `money.ts`; component test `ProductCard` (có/không sale, hết hàng); `/men-shoes?page=2` khác trang 1; ảnh đầu `priority`.
+
+**Demo cuối sprint**: mở web, rê menu, vào "Men › Shoes › Running", lật trang.
+
+---
+
+## 5. Sprint 8 — "Lọc và xem chi tiết"
+
+**Sprint goal**: lọc/sắp xếp PLP bằng URL chia sẻ được; xem PDP, đổi màu, thấy size nào còn hàng.
+
+### DISC-01 — Khảo sát Cart/Checkout/Account (2 SP)
+
+- Quan sát và ghi OBS, bổ sung FR/BD còn thiếu cho giỏ, checkout, tài khoản ở [01](../01-requirements-discovery.md), [02](../02-srs.md) trước khi làm CART-01.
+- Kết quả gồm: chốt D-5, D-6, D-7; những gì cần cho M3–M4 ghi vào backlog, không làm ở M2.
+
+### WEB-04 — FilterPanel + sort đồng bộ URL (5 SP lõi + 3 SP co giãn)
+
+- `lib/filters.ts`: parse/serialize `searchParams` ↔ bộ lọc (gender, line, color, sport, size, priceMin/Max, onSale, sort, page); đổi bộ lọc thì về trang 1; giá trị lạ bị bỏ qua thay vì làm vỡ trang.
+- Desktop: sidebar áp dụng ngay, "Bộ lọc đang chọn" + "Xóa tất cả"; `SortSelect`.
+- **Co giãn (3 SP)**: mobile mở bộ lọc dạng sheet, nút "Xem N sản phẩm" ([07 §4](../07-frontend.md#4-component-quan-trọng-từ-quan-sát-obs)).
+- Danh sách giá trị lọc (màu, size, sport) tạm là hằng số khớp dữ liệu seed; đếm theo giá trị (facet) là M6.
+- Acceptance: unit `filters.ts` (đi rồi về giữ nguyên, giá trị lạ, nhiều giá trị); back/forward trên trình duyệt ra đúng kết quả (FR-SRCH-04).
+
+### WEB-05 — PDP (6 SP)
+
+- Route `app/(shop)/p/[slug]/[code]/page.tsx`, ISR 600 s; slug sai → chuyển về URL đúng; mã không có/DRAFT → `notFound()`.
+- `Gallery` (phím mũi tên), `ColorSwatches` (đổi URL, không tải lại cả trang, OBS-15), `SizeSelector` (size hết hàng gạch + `aria-disabled`, OBS-18), giá, badge, mô tả.
+- Khối size/tồn kho lấy lại ở client (TanStack Query, không cache) vì trang là ISR.
+- `generateMetadata`: title, description, canonical, Open Graph.
+- Nút "Thêm vào giỏ" bắt buộc chọn size (FR-CART-02); nối API ở CART-02.
+- Acceptance: component test `SizeSelector` không cho chọn size hết hàng; xem nguồn PDP thấy tên và giá.
+
+### WEB-06 — Home (2 SP) *(mới)*
+
+- ISR 300 s: banner tĩnh, lối vào Men/Women/Kids, dải "Hàng mới" (8 thẻ từ `GET /products?sort=newest&pageSize=8`).
+- Không có API "collection" (OBS-03) và announcement bar cấu hình được (OBS-01) — để M5/M6.
+
+### WEB-07 — JSON-LD + sitemap (2 SP, co giãn) *(tách từ WEB-05)*
+
+- JSON-LD `Product` + `Offer` + `BreadcrumbList` trên PDP; `sitemap.ts`, `robots.ts` ([07 §6](../07-frontend.md#6-seo-nfr-seo-01)).
+
+**Demo cuối sprint**: lọc "Men › Shoes, size 42, màu đen, giá tăng dần", gửi link cho người khác mở ra đúng kết quả; vào PDP đổi màu.
+
+---
+
+## 6. Sprint 9 — "Giỏ hàng"
+
+**Sprint goal**: guest thêm sản phẩm vào giỏ từ PDP, thấy số trên mini-cart, sửa và xóa trong trang Cart; phát hành `v0.3.0`.
+
+### CART-01 — Cart API cho guest (8 SP)
+
+- Chốt D-5, D-6, D-7; sửa [06 §4.2](../06-api-design.md#42-cart) (`skuId`), [05](../05-database-design.md) (schema `cart`).
+- `V4__cart.sql`; module `cart` theo khuôn A1A ([14](../14-backend-structure-conventions.md), [15](../15-backend-code-templates.md)): JPA entity, `CartPersistenceAdapter` (trả TD-06 cho `Cart`), use case thêm/sửa/xóa/xem/đếm.
+- Endpoint: `GET /cart`, `POST /cart/items`, `PATCH /cart/items/{skuId}`, `DELETE /cart/items/{skuId}`, `GET /cart/count`; response bọc `UIApiResponse`. Mã giảm giá (`/cart/promo-code`) để M6.
+- Cookie `cart_id` đặt ở lần thêm đầu tiên; cookie sai/hết hạn → coi như giỏ rỗng.
+- `catalog` mở `SkuSummaryQueryUseCase` (tên, ảnh, giá hiện tại, size, mã colorway theo `skuId`); SKU không tồn tại hoặc sản phẩm chưa publish → 404 `SKU_NOT_FOUND`.
+- Không giữ hàng khi ở giỏ (BD-01); vượt 5 đơn vị → 409 `CART_LINE_LIMIT_EXCEEDED`; xóa dòng không có → 404 `CART_ITEM_NOT_FOUND`.
+- Acceptance: IT luồng cookie (lần đầu nhận cookie, lần sau dùng lại); bảng test giới hạn 1–5; ArchUnit: `cart` không import `catalog.domain`.
+
+### CART-02 — Add to Bag + mini-cart + trang Cart (5 SP)
+
+- PDP: "Thêm vào giỏ" gọi `POST /cart/items`, **optimistic** tăng mini-cart ngay, lỗi thì hoàn lại + toast ([07 §3](../07-frontend.md#3-quản-lý-state)).
+- `MiniCart` (client component trong header) đọc `GET /cart/count`.
+- `/cart` (CSR): danh sách dòng (ảnh, tên, màu, size, giá), đổi số lượng 1–5, xóa, tạm tính.
+- Acceptance: component test hoàn lại khi API lỗi; luồng tay: thêm từ PDP → mini-cart → Cart → sửa → xóa.
+
+### REL-03 — Phát hành `v0.3.0` (1 SP)
+
+- Ma trận truy vết, CHANGELOG, `docs/perf/web-vitals.md`, tag + GitHub Release, retro M2 (§8), cập nhật [13](../13-roadmap-backlog.md).
+
+**Demo cuối sprint**: luồng đầy đủ ở exit criteria trên máy local.
+
+---
+
+## 7. Rủi ro và điều chỉnh phạm vi
+
+| Rủi ro | Xử lý |
+|---|---|
+| 42 SP lõi > 3 × 13 | **Đường cắt**: WEB-04 mobile sheet và WEB-07 SEO làm cuối, trễ thì dời sang đầu M3. Tag `v0.3.0` không chờ hai phần này |
+| Frontend là phần mới, ước lượng kém chắc | Đo giờ thật từng story ở Sprint 7; nếu vượt > 30% thì cắt sớm ở Sprint 8, không đợi cuối mốc |
+| Next.js/shadcn/Tailwind đổi bản lớn | Chốt bản ở WEB-01 (D-1), ghi lại; không nâng cấp giữa mốc |
+| `next build` cần backend chạy (pre-render) làm CI đỏ | Trang dùng dữ liệu đều động hoặc ISR theo yêu cầu; CI frontend chỉ cần `openapi.json` |
+| Cookie `cart_id` mất khi đi qua proxy | Client luôn gọi cùng domain qua rewrite; test cookie ở IT backend và thử tay trên trình duyệt ở CART-02 |
+| Types frontend lệch API | D-3: types sinh từ `openapi.json`; IT backend báo khi file cũ |
+| AI viết hộ phần cốt lõi ([13 §6](../13-roadmap-backlog.md#6-dùng-ai-coding-tools-có-kiểm-soát)) | Tự viết: `filters.ts` (URL ↔ bộ lọc) và optimistic Add to Bag. AI dùng cho khung trang, component giao diện, test boilerplate |
+| Lệch khuôn có sẵn (bài học M1) | Trước mỗi story frontend, đối chiếu T-Pro-FE (D-2); backend `cart` đối chiếu A1A như M1 |
+
+## 8. Retro M2
+
+*(Điền khi kết thúc M2.)*
