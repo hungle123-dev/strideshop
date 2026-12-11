@@ -95,13 +95,14 @@ CART-01 là backend, không phụ thuộc frontend: làm song song được nế
 - Bàn phím đi được hết menu, `aria-expanded` đúng ([07 §8](../07-frontend.md#8-truy-cập-nfr-a11y-01)).
 - Acceptance: component test mở/đóng menu bằng bàn phím; thêm danh mục trong DB → menu đổi sau tối đa 5 phút.
 
-### WEB-03 — PLP: lưới `ProductCard`, phân trang (5 SP)
+### WEB-03 — PLP: lưới `ProductCard`, phân trang (5 SP) ✅
 
 - Route `app/(shop)/[category]/page.tsx`, SSR động ([07 §1](../07-frontend.md#1-bản-đồ-trang-và-chiến-lược-render)); slug không có → `notFound()`.
 - Tiêu đề kèm tổng số (`totalElements`, OBS-04); lưới responsive; `ProductCard`: ảnh (hover đổi ảnh 2 nếu có), tên, line, `PriceTag` (giá, giá sale, % giảm), "N màu", badge, "Hết hàng".
 - `lib/money.ts` format VND một chỗ duy nhất.
 - Phân trang `?page=` (đếm từ 1, như API).
 - Acceptance: unit `money.ts`; component test `ProductCard` (có/không sale, hết hàng); `/men-shoes?page=2` khác trang 1; ảnh đầu `priority`.
+- *Làm*: API PLP thêm `hoverImageUrl` (ảnh thứ 2, `null` nếu không có) để thẻ đổi ảnh khi rê chuột. Next.js 16 bỏ `priority`, ảnh đầu dùng `preload` + `fetchPriority="high"`. Slug sai: phần đọc tham số nằm trong `<Suspense>` (bắt buộc với Cache Components) nên trang đã bắt đầu stream, `notFound()` trả nội dung 404 kèm `noindex` nhưng mã HTTP vẫn 200 — chấp nhận ở M2, ghi để xem lại khi làm SEO (WEB-07).
 
 **Demo cuối sprint**: mở web, rê menu, vào "Men › Shoes › Running", lật trang.
 

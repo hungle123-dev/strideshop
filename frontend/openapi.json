@@ -302,6 +302,9 @@
           "gender" : {
             "type" : "string"
           },
+          "hoverImageUrl" : {
+            "type" : [ "string", "null" ]
+          },
           "imageUrl" : {
             "type" : [ "string", "null" ]
           },

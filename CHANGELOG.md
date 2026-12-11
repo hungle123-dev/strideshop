@@ -12,6 +12,8 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 - **Ảnh giữ chỗ cho dữ liệu seed** (WEB-08, D-4): route `/seed-img/{shoe|apparel}/{họ màu}/{mã}/{n}.svg` vẽ hình giày/áo chung chung theo màu colorway, cache `immutable`; seed ghi URL này theo `strideshop.seed.image-base-url` (mặc định `http://localhost:3000/seed-img`). DB đã seed trước đó chạy `infra/docker/dev-seed-images.sql`.
 - **Mega menu** (WEB-02): header lấy `GET /categories/tree` (cache 300 s, lấy khi có request nên `next build` không cần backend); desktop là NavigationMenu (rê chuột hoặc bàn phím, `aria-expanded`, Esc đóng) Men/Women/Kids › Shoes/Clothing › lá, mobile là sheet; link tới `/{slug}`. API lỗi thì header vẫn hiện, chỉ thiếu menu.
+- **PLP** (WEB-03): `/{slug danh mục}` render ở server, breadcrumb, tiêu đề kèm tổng số, lưới `ProductCard` (ảnh, rê chuột đổi ảnh 2, giá/giá sale/% giảm, số màu, badge, "Hết hàng"), phân trang `?page=` (đếm từ 1), title/description/canonical; danh sách cache 60 s. `lib/money.ts` là chỗ duy nhất format tiền.
+- API PLP: thẻ có thêm `hoverImageUrl` (ảnh thứ 2 của colorway, `null` nếu không có).
 
 ### Changed
 
