@@ -42,7 +42,7 @@ backend/
         └── resources/application-test.yml
 ```
 
-> Hiện tại (M1, sau INF-07): tầng `domain` của `catalog`, `inventory`, `pricing`, `ordering`, `cart` và package `common`. Tầng `application`, `infrastructure` xuất hiện dần từ CAT-02.
+> Hiện tại (M1, sau CAT-02): tầng `domain` của `catalog`, `inventory`, `pricing`, `ordering`, `cart` và package `common`; `catalog` có thêm port ra (`application/port/driven`) và persistence (`infrastructure/{persistence,adapter}`). Service, controller xuất hiện từ CAT-03/CAT-04.
 
 ---
 

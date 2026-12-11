@@ -24,18 +24,18 @@ Ví dụ xuyên suốt: module `catalog`, luồng admin **tạo sản phẩm** (
 | 9 | Command / View | `<module>/application/dto/` | 📝 [§3.1](#31-command-và-view) |
 | 10 | Use case ghi (interface) | `<module>/application/port/driving/` | 📝 [§3.2](#32-use-case-interface) |
 | 11 | Use case đọc (interface) | `<module>/application/port/driving/` | 📝 [§3.2](#32-use-case-interface) |
-| 12 | Port ra (repository, read port) | `<module>/application/port/driven/` | 📝 [§3.3](#33-port-ra) |
+| 12 | Port ra (repository, read port) | `<module>/application/port/driven/` | ✅ [`ProductRepositoryPort`](../backend/src/main/java/com/strideshop/catalog/application/port/driven/ProductRepositoryPort.java); read port: 📝 [§3.3](#33-port-ra) |
 | 13 | Service | `<module>/application/service/` | 📝 [§3.4](#34-service) |
 | 14 | Test service | `test/.../<module>/application/service/` | 📝 [§3.5](#35-test-service) |
-| 15 | Base JPA entity | `common/jpa/entity/AuditEntity.java` | 📝 [§4.1](#41-auditentity-common) |
-| 16 | JPA entity | `<module>/infrastructure/persistence/entity/` | 📝 [§4.2](#42-jpa-entity) |
-| 17 | Spring Data repository | `<module>/infrastructure/persistence/repository/` | 📝 [§4.3](#43-spring-data-repository) |
-| 18 | Persistence adapter | `<module>/infrastructure/adapter/` | 📝 [§4.4](#44-persistence-adapter) |
+| 15 | Base JPA entity | `common/jpa/entity/AuditEntity.java` | ✅ [`AuditEntity`](../backend/src/main/java/com/strideshop/common/jpa/entity/AuditEntity.java) |
+| 16 | JPA entity | `<module>/infrastructure/persistence/entity/` | ✅ [`ProductJpaEntity`](../backend/src/main/java/com/strideshop/catalog/infrastructure/persistence/entity/ProductJpaEntity.java), [`ColorwayJpaEntity`](../backend/src/main/java/com/strideshop/catalog/infrastructure/persistence/entity/ColorwayJpaEntity.java) (ảnh, badge, mảng text) |
+| 17 | Spring Data repository | `<module>/infrastructure/persistence/repository/` | ✅ [`ProductJpaRepository`](../backend/src/main/java/com/strideshop/catalog/infrastructure/persistence/repository/ProductJpaRepository.java) |
+| 18 | Persistence adapter | `<module>/infrastructure/adapter/` | ✅ [`ProductPersistenceAdapter`](../backend/src/main/java/com/strideshop/catalog/infrastructure/adapter/ProductPersistenceAdapter.java) (aggregate nhiều tầng), [`CategoryPersistenceAdapter`](../backend/src/main/java/com/strideshop/catalog/infrastructure/adapter/CategoryPersistenceAdapter.java) (đơn giản) |
 | 19 | JDBC read adapter | `<module>/infrastructure/adapter/` | 📝 [§4.5](#45-jdbc-read-adapter) |
 | 20 | Controller + request | `<module>/infrastructure/restapi/` (+ `uidto/`) | 📝 [§4.6](#46-controller-và-request) |
 | 21 | Exception handler | `common/web/GlobalExceptionHandler.java` | 📝 [§4.7](#47-globalexceptionhandler-common) |
 | 22 | Listener event module khác | `<module>/infrastructure/event/` | 📝 [§4.8](#48-publish-và-nghe-domain-event) |
-| 23 | Test adapter (IT) | `test/.../<module>/infrastructure/adapter/…IT.java` | 📝 [§5.1](#51-it-cho-adapter); mẫu DB có sẵn: ✅ [`CatalogSchemaIT`](../backend/src/test/java/com/strideshop/catalog/infrastructure/persistence/CatalogSchemaIT.java) |
+| 23 | Test adapter (IT) | `test/.../<module>/infrastructure/adapter/…IT.java` | ✅ [`ProductPersistenceAdapterIT`](../backend/src/test/java/com/strideshop/catalog/infrastructure/adapter/ProductPersistenceAdapterIT.java) (kiểm tra chỉ ghi dòng đổi bằng `xmin`) |
 | 24 | Test controller | `test/.../<module>/infrastructure/restapi/…ControllerTest.java` | 📝 [§5.2](#52-test-controller) |
 | 25 | Migration | `resources/db/migration/V<n>__<mô_tả>.sql` | ✅ [`V1__catalog.sql`](../backend/src/main/resources/db/migration/V1__catalog.sql) |
 | 26 | Use case interface chung | `common/application/UseCase.java` | ✅ [`UseCase`](../backend/src/main/java/com/strideshop/common/application/UseCase.java) |
@@ -379,6 +379,7 @@ public class ProductPersistenceAdapter implements ProductRepositoryPort {
     private final ProductJpaRepository products;
 
     @Override
+    @Transactional                     // adapter tự mở transaction; service có transaction thì nhập chung
     public Product save(Product product) {
         ProductJpaEntity entity =
                 products.findById(product.getId()).orElseGet(ProductJpaEntity::new);
@@ -387,11 +388,13 @@ public class ProductPersistenceAdapter implements ProductRepositoryPort {
     }
 
     @Override
+    @Transactional(readOnly = true)    // open-in-view tắt: phải đọc hết collection lazy trong transaction
     public Optional<Product> findById(UUID id) {
         return products.findById(id).map(this::toDomain);
     }
 
     @Override
+    @Transactional(readOnly = true)    // open-in-view tắt: phải đọc hết collection lazy trong transaction
     public Optional<Product> findBySlug(String slug) {
         return products.findBySlug(slug).map(this::toDomain);
     }
@@ -401,21 +404,27 @@ public class ProductPersistenceAdapter implements ProductRepositoryPort {
         return products.existsBySlug(slug);
     }
 
-    /** Domain → entity. Dòng con đồng bộ theo id: giữ dòng cũ, thêm dòng mới, xoá dòng không còn. */
+    /** Domain → entity. Dòng con đồng bộ theo id: xoá dòng không còn, sửa tại chỗ, thêm dòng mới. */
     private void apply(Product product, ProductJpaEntity entity) {
         entity.setId(product.getId());
         entity.setSlug(product.getSlug());
         entity.setStatus(product.getStatus());
-        entity.setAttributes(new LinkedHashMap<>(product.getAttributes()));
-        Map<UUID, ColorwayJpaEntity> existing =
-                entity.getColorways().stream().collect(toMap(ColorwayJpaEntity::getId, c -> c));
-        entity.getColorways().clear();
+        entity.setAttributes(product.getAttributes());
+        Set<UUID> wanted = product.getColorways().stream().map(Colorway::getId).collect(toSet());
+        entity.getColorways().removeIf(row -> !wanted.contains(row.getId()));   // orphanRemoval → DELETE
+        Map<UUID, ColorwayJpaEntity> rows =
+                entity.getColorways().stream().collect(toMap(ColorwayJpaEntity::getId, row -> row));
         for (Colorway colorway : product.getColorways()) {
-            ColorwayJpaEntity row = existing.getOrDefault(colorway.getId(), new ColorwayJpaEntity());
-            // ... set từng field, row.setProduct(entity)
-            entity.getColorways().add(row);
+            ColorwayJpaEntity row = rows.get(colorway.getId());
+            if (row == null) {                                                  // mới → INSERT
+                row = new ColorwayJpaEntity();
+                row.setProduct(entity);
+                entity.getColorways().add(row);
+            }
+            // ... set từng field; giá trị không đổi thì Hibernate không UPDATE
         }
     }
+    // Không dùng entity.getColorways().clear() rồi thêm lại: Hibernate sẽ DELETE + INSERT mọi dòng con.
 
     /** Entity → domain: luôn qua builder (rehydrate), không qua factory. */
     private Product toDomain(ProductJpaEntity entity) {
