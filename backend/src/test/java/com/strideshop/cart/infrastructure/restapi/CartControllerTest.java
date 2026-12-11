@@ -61,6 +61,7 @@ class CartControllerTest {
         assertThat(result).hasStatusOk();
         assertThat(result).bodyJson().extractingPath("$.data.totalQuantity").isEqualTo(1);
         assertThat(result).bodyJson().doesNotHavePath("$.data.id");
+        assertThat(result).bodyJson().extractingPath("$.data.maxQuantityPerLine").isEqualTo(5);
         String setCookie = result.getResponse().getHeader(HttpHeaders.SET_COOKIE);
         assertThat(setCookie)
                 .startsWith("cart_id=" + CART)

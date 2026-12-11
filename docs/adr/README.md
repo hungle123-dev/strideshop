@@ -12,6 +12,7 @@
 | [0006](0006-spring-boot-4.md) | Spring Boot 4.x làm nền tảng backend | Accepted |
 | [0007](0007-a1a-code-style.md) | Cấu trúc và cách viết backend theo khuôn A1A-T-Pro | Accepted |
 | [0008](0008-search-read-model.md) | PLP là module `search` đọc thẳng bảng catalog + inventory | Accepted |
+| [0009](0009-frontend-structure.md) | Frontend chia theo module nghiệp vụ, khuôn thư mục cố định | Accepted |
 
 ## Mẫu
 

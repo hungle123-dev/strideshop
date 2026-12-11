@@ -1,0 +1,107 @@
+'use client';
+
+import { Trash2 } from 'lucide-react';
+import Image from 'next/image';
+import Link from 'next/link';
+import { routes } from '@/shared/lib/routes';
+import { t } from '@/shared/i18n';
+import { formatMoney } from '@/shared/lib/money';
+import { Button } from '@/shared/ui/button';
+import type { CartLine } from '../lib/types';
+
+/** Một dòng giỏ: ảnh, tên, màu, size, giá, chọn số lượng, xóa. Dòng đã ngừng bán chỉ còn nút xóa. */
+export function CartLineItem({
+  line,
+  maxQuantity,
+  disabled,
+  onQuantity,
+  onRemove,
+}: {
+  line: CartLine;
+  maxQuantity: number;
+  disabled: boolean;
+  onQuantity: (quantity: number) => void;
+  onRemove: () => void;
+}) {
+  const name = line.productName ?? t.cart.unavailableName;
+  const href =
+    line.productSlug && line.colorwayCode
+      ? routes.product(line.productSlug, line.colorwayCode)
+      : null;
+  const onSale = line.unitPrice && line.listPrice && line.unitPrice.amount < line.listPrice.amount;
+
+  return (
+    <li className="flex gap-4 py-4">
+      <div className="relative size-24 shrink-0 overflow-hidden rounded bg-muted">
+        {line.imageUrl && (
+          <Image src={line.imageUrl} alt="" fill sizes="96px" className="object-cover" />
+        )}
+      </div>
+      <div className="flex flex-1 flex-col gap-1">
+        <div className="flex justify-between gap-4">
+          <p className="font-medium">
+            {href ? (
+              <Link href={href} className="hover:underline">
+                {name}
+              </Link>
+            ) : (
+              name
+            )}
+          </p>
+          {line.lineTotal && <p className="font-medium">{formatMoney(line.lineTotal)}</p>}
+        </div>
+        {line.available ? (
+          <>
+            <p className="text-sm text-muted-foreground">
+              {t.cart.colorAndSize(line.colorName, line.sizeLabel)}
+            </p>
+            {line.unitPrice && (
+              <p className="text-sm">
+                <span className={onSale ? 'text-sale' : undefined}>
+                  {formatMoney(line.unitPrice)}
+                </span>
+                {onSale && line.listPrice && (
+                  <s className="ml-2 text-muted-foreground">
+                    <span className="sr-only">{t.product.originalPrice}</span>
+                    {formatMoney(line.listPrice)}
+                  </s>
+                )}
+              </p>
+            )}
+          </>
+        ) : (
+          <p className="text-sm text-sale">{t.cart.unavailableLine}</p>
+        )}
+        <div className="mt-auto flex items-center gap-3 pt-2">
+          {line.available && (
+            <label className="flex items-center gap-2 text-sm">
+              {t.cart.quantity}
+              <select
+                className="rounded border bg-background px-2 py-1"
+                value={line.quantity}
+                disabled={disabled}
+                onChange={(e) => onQuantity(Number(e.target.value))}
+              >
+                {Array.from({ length: maxQuantity }, (_, i) => i + 1).map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={disabled}
+            onClick={onRemove}
+            aria-label={t.cart.removeLine(name)}
+          >
+            <Trash2 />
+            {t.cart.remove}
+          </Button>
+        </div>
+      </div>
+    </li>
+  );
+}

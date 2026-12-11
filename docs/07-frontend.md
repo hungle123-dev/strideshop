@@ -13,8 +13,8 @@ Nguyên tắc: **trang càng công khai, càng cần SEO và càng ít thay đ�
 | Route | Trang | Render | Lý do |
 |---|---|---|---|
 | `/` | Home | **ISR** (revalidate 300s) | Nội dung campaign đổi theo giờ, cần nhanh |
-| `/[category]` ví dụ `/men-shoes` | PLP | **SSR động** (dùng `searchParams`) + cache fetch 60s | Tổ hợp filter vô hạn, vẫn cần SEO cho trang không filter |
-| `/p/[slug]/[code]` | PDP | **ISR** (revalidate 600s) + on-demand revalidate khi admin sửa; khối tồn kho/size là **client** fetch | Phần lớn tĩnh; tồn kho thay đổi liên tục |
+| `/categories/[slug]` ví dụ `/categories/men-shoes` | PLP | **SSR động** (dùng `searchParams`) + cache fetch 60s | Tổ hợp filter vô hạn, vẫn cần SEO cho trang không filter |
+| `/products/[slug]/[code]` | PDP | **ISR** (revalidate 600s) + on-demand revalidate khi admin sửa; khối tồn kho/size là **client** fetch | Phần lớn tĩnh; tồn kho thay đổi liên tục |
 | `/search?q=` | Kết quả tìm | SSR, `noindex` | — |
 | `/cart` | Giỏ | **CSR** | Riêng tư, không SEO |
 | `/checkout/*` | Thanh toán | CSR, `noindex` | Riêng tư, Stripe Elements |
@@ -25,35 +25,40 @@ Nguyên tắc: **trang càng công khai, càng cần SEO và càng ít thay đ�
 
 ## 2. Cấu trúc thư mục
 
+Theo [ADR-0009](adr/0009-frontend-structure.md): feature trùng tên module backend, mỗi feature cùng một khuôn, `app/` chỉ là routing.
+
 ```
 frontend/
-├── app/
-│   ├── (shop)/
-│   │   ├── layout.tsx              Header (menu, search, mini-cart), Footer, AnnouncementBar
-│   │   ├── page.tsx                Home
-│   │   ├── [category]/page.tsx     PLP
-│   │   ├── p/[slug]/[code]/page.tsx PDP + generateMetadata
-│   │   ├── cart/page.tsx
-│   │   └── checkout/…
-│   ├── (account)/account/…
-│   ├── admin/…
-│   ├── api/revalidate/route.ts     On-demand ISR (gọi từ backend khi ProductUpdated)
-│   ├── sitemap.ts, robots.ts
-│   └── not-found.tsx, error.tsx
-├── components/
-│   ├── ui/                         Button, Sheet, Dialog… (shadcn)
-│   ├── product/                    ProductCard, PriceTag, BadgeList, SizeSelector, ColorSwatches, Gallery
-│   ├── plp/                        FilterPanel, SortSelect, AppliedFilters, Pagination
-│   └── layout/                     Header, MegaMenu, MiniCart, SearchOverlay
-├── lib/
-│   ├── api/                        client fetch có retry, types sinh từ OpenAPI
-│   ├── filters.ts                  parse/serialize filter ↔ URL
-│   └── money.ts                    format tiền
-├── stores/                         Zustand: ui (menu mở/đóng), wishlist guest
-├── hooks/                          useCart, useWishlist, useStock (TanStack Query)
-├── middleware.ts                   bảo vệ /account, /admin
-└── tests/ (Playwright e2e)
+├── src/
+│   ├── app/
+│   │   ├── layout.tsx, providers.tsx, globals.css
+│   │   ├── (shop)/
+│   │   │   ├── layout.tsx                       Header (menu, mini-cart), Footer
+│   │   │   ├── page.tsx                         Home
+│   │   │   ├── categories/[slug]/page.tsx       PLP
+│   │   │   ├── products/[slug]/[code]/page.tsx  PDP
+│   │   │   └── cart/page.tsx
+│   │   ├── seed-img/…/route.ts                  ảnh giữ chỗ cho dữ liệu seed (devseed)
+│   │   └── sitemap.ts, robots.ts
+│   ├── features/
+│   │   ├── catalog/   danh mục (menu, banner, lối vào), PDP (gallery, màu, size, JSON-LD Product)
+│   │   ├── search/    PLP: bộ lọc ↔ URL, sắp xếp, phân trang, thẻ sản phẩm, "Hàng mới"
+│   │   ├── cart/      giỏ guest: hook optimistic, mini-cart, trang giỏ
+│   │   └── devseed/   SVG giữ chỗ
+│   │       (mỗi feature: api/<module>.server.ts · api/<module>.client.ts · components/ · hooks/ · lib/ · __tests__/ · index.ts · server.ts)
+│   └── shared/
+│       ├── ui/          shadcn
+│       ├── components/  breadcrumb (+ JSON-LD BreadcrumbList), json-ld, price-tag
+│       ├── lib/         api-client, api-types (+ api-schema.d.ts sinh từ OpenAPI), money, routes, site, structured-data, utils
+│       └── i18n/        vi.ts
+└── tests/               setup Vitest, renderWithQueryClient; e2e Playwright (M5)
 ```
+
+Luật (ESLint `no-restricted-imports`, chạy trong `pnpm lint`):
+- `app → features → shared`; `shared` không import `features`/`app`.
+- Feature dùng feature khác chỉ qua `index.ts` (dùng được ở client) hoặc `server.ts` (fetch có `'use cache'`, Server Component, metadata).
+- Tên file kebab-case; hậu tố chỉ `.server.ts`, `.client.ts`, `.test.ts(x)`.
+- URL dựng qua `shared/lib/routes.ts`; câu chữ ở `shared/i18n`; cấu hình lọc ở `search/lib/search-config.ts`.
 
 ## 3. Quản lý state
 
@@ -64,7 +69,7 @@ frontend/
 | UI state toàn cục | Zustand | Mega menu, search overlay, mini-cart drawer |
 | Form state | React Hook Form + Zod | Địa chỉ, đăng ký |
 
-Thêm vào giỏ dùng **optimistic update**: tăng số ở mini-cart ngay, rollback + toast nếu API từ chối (`CART_LINE_LIMIT_EXCEEDED`, `SKU_NOT_FOUND`, lỗi mạng; `OUT_OF_STOCK` khi M3 kiểm tồn ở giỏ). Cài đặt ở `hooks/useCart.ts` (CART-02): cache `['cart','count']` cho mini-cart, `['cart']` cho trang `/cart`; mọi mutation trả giỏ mới nhất và ghi đè cả hai. Đổi số lượng/xóa ở trang giỏ không optimistic (chờ server, khóa ô chọn trong lúc chờ). Toast dùng `sonner`.
+Thêm vào giỏ dùng **optimistic update**: tăng số ở mini-cart ngay, rollback + toast nếu API từ chối (`CART_LINE_LIMIT_EXCEEDED`, `SKU_NOT_FOUND`, lỗi mạng; `OUT_OF_STOCK` khi M3 kiểm tồn ở giỏ). Cài đặt ở `features/cart/hooks/use-cart.ts` (CART-02): cache `['cart','count']` cho mini-cart, `['cart']` cho trang `/cart`; mọi mutation trả giỏ mới nhất và ghi đè cả hai. Đổi số lượng/xóa ở trang giỏ không optimistic (chờ server, khóa ô chọn trong lúc chờ). Toast dùng `sonner`.
 
 ## 4. Component quan trọng (từ quan sát OBS)
 
@@ -73,7 +78,7 @@ Thêm vào giỏ dùng **optimistic update**: tăng số ở mini-cart ngay, rol
 | `ProductCard` | Ảnh (hover đổi ảnh thứ 2), wishlist toggle, giá/giá sale/% giảm, "N colors", badge, rating | 09–13 |
 | `FilterPanel` | Desktop: sidebar áp dụng ngay; Mobile: sheet, "Applied filters" + "Clear all", nút "Show N items" | 05–07 |
 | `SizeSelector` | Lưới size; size hết hàng bị gạch, không chọn được; thông báo "Only a few sizes left"; bắt buộc chọn trước khi Add to Bag | 18 |
-| `ColorSwatches` | Đổi colorway → đổi URL (`/p/slug/CODE`), không reload toàn trang | 15 |
+| `ColorSwatches` | Đổi colorway → đổi URL (`/products/slug/CODE`), không reload toàn trang | 15 |
 | `PriceTag` | Một nguồn format tiền duy nhất | 09 |
 | `MiniCart` | Client component riêng trong header, cập nhật sau mutation | 02, 25 |
 | `AnnouncementBar` | Xoay vòng thông điệp, cấu hình từ CMS/admin | 01 |
@@ -83,8 +88,8 @@ Thêm vào giỏ dùng **optimistic update**: tăng số ở mini-cart ngay, rol
 - **Server Components** gọi backend trực tiếp qua mạng nội bộ (`API_INTERNAL_URL`), có `next: { revalidate, tags }`.
 - **Client** gọi qua cùng domain `/api/v1/*` (reverse proxy) để cookie HttpOnly hoạt động và tránh CORS.
 - Access token giữ **trong bộ nhớ** (không localStorage); hết hạn → gọi `/auth/refresh` (cookie) tự động một lần rồi retry.
-- Types sinh từ OpenAPI (D-3): backend `OpenApiExportIT` ghi `frontend/openapi.json` (file commit vào repo; IT đỏ nếu file cũ). `pnpm install` tự chạy `pnpm gen:api` → `lib/api/schema.d.ts` (không commit). Trường record Java mặc định là bắt buộc; trường có thể `null` thì backend đánh dấu `@Schema(nullable = true)`. Tên ngắn ở `lib/api/types.ts`.
-- `lib/api/client.ts`: `apiFetch`/`apiData` bọc `fetch`, đọc `UIApiResponse`/`UIPageResponse`, lỗi problem+json → `ApiError` có `status`, `code`.
+- Types sinh từ OpenAPI (D-3): backend `OpenApiExportIT` ghi `frontend/openapi.json` (file commit vào repo; IT đỏ nếu file cũ). `pnpm install` tự chạy `pnpm gen:api` → `src/shared/lib/api-schema.d.ts` (không commit). Trường record Java mặc định là bắt buộc; trường có thể `null` thì backend đánh dấu `@Schema(nullable = true)`. Tên ngắn ở `lib/types.ts` của từng feature (phần chung ở `shared/lib/api-types.ts`).
+- `shared/lib/api-client.ts`: `apiFetch`/`apiData` bọc `fetch`, đọc `UIApiResponse`/`UIPageResponse`, lỗi problem+json → `ApiError` có `status`, `code`.
 
 ### Cache với Cache Components (Next.js 16)
 
@@ -99,7 +104,7 @@ Next.js 16 bật `cacheComponents`: không còn `export const revalidate`; cache
 ## 6. SEO (NFR-SEO-01)
 
 - `generateMetadata` cho PLP/PDP: title, description, `canonical` (bỏ tham số filter/sort khỏi canonical), Open Graph image.
-- JSON-LD `Product` + `Offer` (giá, availability) + `AggregateRating`; `BreadcrumbList`. *WEB-07*: `lib/seo.ts` + `components/seo/JsonLd.tsx`; `AggregateRating` thêm khi có review thật.
+- JSON-LD `Product` + `Offer` (giá, availability) + `AggregateRating`; `BreadcrumbList`. *WEB-07*: `catalog/lib/product-structured-data.ts`, `shared/lib/structured-data.ts` (breadcrumb), `shared/components/json-ld.tsx`; `AggregateRating` thêm khi có review thật.
 - `sitemap.ts` sinh từ API (category + product đã publish). *WEB-07*: mỗi colorway một URL (canonical riêng), lấy hết qua `/products` cỡ 96, cache 1 ngày; trên ~50.000 URL thì chia nhiều sitemap (`generateSitemaps`). `robots.ts` chặn `/cart`, `/api/`.
 - URL thân thiện, ổn định. Đổi slug → 301 redirect.
 

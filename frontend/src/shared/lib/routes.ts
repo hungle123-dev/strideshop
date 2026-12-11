@@ -1,0 +1,16 @@
+/**
+ * Mọi đường dẫn của shop dựng ở đây (ADR-0009): đổi cấu trúc URL chỉ sửa một file, không còn
+ * chuỗi `/products/...` ghép tay rải rác trong component.
+ */
+export const routes = {
+  home: '/',
+  cart: '/cart',
+  category: (slug: string) => `/categories/${slug}`,
+  product: (slug: string, code: string) => `/products/${slug}/${code}`,
+} as const;
+
+/** Thêm query string (đã chuẩn hóa) vào đường dẫn; rỗng thì giữ nguyên. */
+export function withQuery(path: string, query: URLSearchParams | string): string {
+  const q = query.toString();
+  return q ? `${path}?${q}` : path;
+}

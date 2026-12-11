@@ -1,4 +1,4 @@
-/** Giống T-Pro-FE (D-2). @type {import("prettier").Config} */
+/** @type {import("prettier").Config} */
 const config = {
   semi: true,
   singleQuote: true,
@@ -7,7 +7,7 @@ const config = {
   tabWidth: 2,
   endOfLine: 'lf',
   plugins: ['prettier-plugin-tailwindcss'],
-  tailwindStylesheet: './app/globals.css',
+  tailwindStylesheet: './src/app/globals.css',
 };
 
 export default config;

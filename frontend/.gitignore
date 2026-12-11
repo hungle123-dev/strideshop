@@ -41,5 +41,5 @@ yarn-error.log*
 next-env.d.ts
 
 # generated from openapi.json by `pnpm gen:api`
-/lib/api/schema.d.ts
+/src/shared/lib/api-schema.d.ts
 !.env.example
