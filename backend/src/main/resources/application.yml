@@ -23,6 +23,9 @@ spring:
 springdoc:
   swagger-ui:
     enabled: false
+  # Stable output: frontend/openapi.json is generated from it and diffed in OpenApiExportIT.
+  writer-with-order-by-keys: true
+  writer-with-default-pretty-printer: true
 
 logging:
   pattern:

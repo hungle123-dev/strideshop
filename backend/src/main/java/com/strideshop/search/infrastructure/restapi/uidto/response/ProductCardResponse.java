@@ -6,6 +6,8 @@ import java.util.List;
 import com.strideshop.common.application.dto.MoneyView;
 import com.strideshop.search.application.dto.ProductCardView;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 /** Một thẻ trên PLP (docs/06 §2). */
 public record ProductCardResponse(
         String colorwayCode,
@@ -13,7 +15,7 @@ public record ProductCardResponse(
         String name,
         String line,
         String gender,
-        String imageUrl,
+        @Schema(nullable = true) String imageUrl,
         PriceResponse price,
         int colorCount,
         List<String> badges,
@@ -36,7 +38,10 @@ public record ProductCardResponse(
     }
 
     /** {@code sale} và {@code discountPercent} là {@code null} khi không sale. */
-    public record PriceResponse(MoneyView list, MoneyView sale, Integer discountPercent) {
+    public record PriceResponse(
+            MoneyView list,
+            @Schema(nullable = true) MoneyView sale,
+            @Schema(nullable = true) Integer discountPercent) {
 
         static PriceResponse from(ProductCardView.PriceView view) {
             return new PriceResponse(view.list(), view.sale(), view.discountPercent());

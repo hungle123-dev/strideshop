@@ -50,7 +50,7 @@ Bộ tài liệu này đi theo đúng thứ tự một kỹ sư làm một sản
 
 | Lớp | Công nghệ |
 |---|---|
-| Frontend | Next.js 15 (App Router), TypeScript, Tailwind CSS, TanStack Query, Zustand |
+| Frontend | Next.js 16 (App Router, Cache Components), TypeScript, Tailwind CSS 4, shadcn/ui, TanStack Query, Zustand; Vitest |
 | Backend | Java 21, Spring Boot 4.x, Spring Web, Spring Data JPA, Spring Security, Bean Validation |
 | Dữ liệu | PostgreSQL 16, Redis 7, Flyway; (mốc sau) Elasticsearch/OpenSearch, Kafka hoặc RabbitMQ |
 | Thanh toán | Stripe (test mode) hoặc VNPay sandbox |

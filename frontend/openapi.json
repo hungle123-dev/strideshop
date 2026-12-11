@@ -1,0 +1,446 @@
+{
+  "openapi" : "3.1.0",
+  "info" : {
+    "title" : "OpenAPI definition",
+    "version" : "v0"
+  },
+  "servers" : [ {
+    "description" : "Generated server url",
+    "url" : "http://localhost"
+  } ],
+  "paths" : {
+    "/api/v1/categories/tree" : {
+      "get" : {
+        "operationId" : "tree",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UIApiResponseListCategoryNodeResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Cây danh mục cho menu: Gender › Category › Sub-category",
+        "tags" : [ "Catalog" ]
+      }
+    },
+    "/api/v1/products" : {
+      "get" : {
+        "operationId" : "search",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "category",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "gender",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }, {
+          "in" : "query",
+          "name" : "line",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }, {
+          "in" : "query",
+          "name" : "color",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }, {
+          "in" : "query",
+          "name" : "sport",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }, {
+          "in" : "query",
+          "name" : "priceMin",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "priceMax",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "onSale",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "in" : "query",
+          "name" : "sort",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "newest"
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 1
+          }
+        }, {
+          "in" : "query",
+          "name" : "pageSize",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 48
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UIPageResponseProductCardResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Danh sách sản phẩm (PLP): lọc, sắp xếp, phân trang",
+        "tags" : [ "Search" ]
+      }
+    },
+    "/api/v1/products/{colorwayCode}" : {
+      "get" : {
+        "operationId" : "detail",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "colorwayCode",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UIApiResponseProductDetailResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Trang chi tiết sản phẩm theo mã colorway",
+        "tags" : [ "Catalog" ]
+      }
+    }
+  },
+  "components" : {
+    "schemas" : {
+      "CategoryNodeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "children" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CategoryNodeResponse"
+            }
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "path" : {
+            "type" : "string"
+          },
+          "slug" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ColorwayResponse" : {
+        "type" : "object",
+        "properties" : {
+          "badges" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "colorName" : {
+            "type" : "string"
+          },
+          "images" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "price" : {
+            "$ref" : "#/components/schemas/PriceResponse"
+          },
+          "sizes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SizeResponse"
+            }
+          }
+        }
+      },
+      "ColorwaySummaryResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "colorName" : {
+            "type" : "string"
+          },
+          "imageUrl" : {
+            "type" : [ "string", "null" ]
+          }
+        }
+      },
+      "MoneyView" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "currency" : {
+            "type" : "string"
+          }
+        }
+      },
+      "PriceResponse" : {
+        "type" : "object",
+        "properties" : {
+          "discountPercent" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "list" : {
+            "$ref" : "#/components/schemas/MoneyView"
+          },
+          "sale" : {
+            "type" : "null",
+            "$ref" : "#/components/schemas/MoneyView"
+          }
+        }
+      },
+      "ProductCardResponse" : {
+        "type" : "object",
+        "properties" : {
+          "badges" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "colorCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "colorwayCode" : {
+            "type" : "string"
+          },
+          "gender" : {
+            "type" : "string"
+          },
+          "imageUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "line" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "price" : {
+            "$ref" : "#/components/schemas/PriceResponse"
+          },
+          "productSlug" : {
+            "type" : "string"
+          },
+          "rating" : {
+            "$ref" : "#/components/schemas/RatingResponse"
+          },
+          "soldOut" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ProductDetailResponse" : {
+        "type" : "object",
+        "properties" : {
+          "attributes" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            }
+          },
+          "categoryId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "colorway" : {
+            "$ref" : "#/components/schemas/ColorwayResponse"
+          },
+          "description" : {
+            "type" : [ "string", "null" ]
+          },
+          "gender" : {
+            "type" : "string"
+          },
+          "line" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "otherColorways" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ColorwaySummaryResponse"
+            }
+          },
+          "productSlug" : {
+            "type" : "string"
+          }
+        }
+      },
+      "RatingResponse" : {
+        "type" : "object",
+        "properties" : {
+          "average" : {
+            "type" : "number"
+          },
+          "count" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "SizeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "availability" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "skuId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
+      "UIApiResponseListCategoryNodeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CategoryNodeResponse"
+            }
+          }
+        }
+      },
+      "UIApiResponseProductDetailResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ProductDetailResponse"
+          }
+        }
+      },
+      "UIPageResponseProductCardResponse" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ProductCardResponse"
+            }
+          },
+          "number" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "numberOfElements" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      }
+    }
+  }
+}
