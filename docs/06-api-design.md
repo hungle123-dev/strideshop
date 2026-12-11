@@ -125,6 +125,8 @@ HTTP status suy từ loại exception, không khai báo từng mã:
 
 Lỗi kỹ thuật (không có exception nghiệp vụ) lấy mã theo status: JSON hỏng, sai kiểu hay thiếu tham số, vi phạm `@Valid` → 400 `VALIDATION_FAILED`; không có route → 404 `NOT_FOUND`; sai method → 405 `METHOD_NOT_ALLOWED`; sai `Content-Type` → 415 `UNSUPPORTED_MEDIA_TYPE`; lỗi không lường trước → 500 `INTERNAL_ERROR`.
 
+Lỗi nghiệp vụ có thể mang thêm dữ liệu cùng cấp với `code` (`DomainException.details()`), ví dụ `shortages` của `INSUFFICIENT_STOCK`, `skuIds` của `CART_ITEM_UNAVAILABLE`.
+
 Danh mục mã lỗi nghiệp vụ (ổn định, frontend dựa vào đây để hiển thị):
 `VALIDATION_FAILED`, `PRODUCT_NOT_FOUND`, `PRODUCT_SLUG_TAKEN`, `INVALID_PRICE`, `DUPLICATE_COLORWAY`, `DUPLICATE_SIZE`, `PRODUCT_NOT_PUBLISHABLE`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK`, `CART_LINE_LIMIT_EXCEEDED`, `CART_ITEM_NOT_FOUND`, `CART_EMPTY`, `CART_ITEM_UNAVAILABLE`, `RESERVATION_NOT_ACTIVE`, `PROMO_CODE_INVALID`, `PROMO_CODE_EXPIRED`, `PROMO_CODE_EXHAUSTED`, `ORDER_INVALID_TRANSITION`, `ORDER_TOTAL_MISMATCH`, `RETURN_WINDOW_EXPIRED`, `IDEMPOTENCY_KEY_REUSED`, `EMAIL_ALREADY_REGISTERED`, `INVALID_CREDENTIALS`, `ACCOUNT_LOCKED`, `RATE_LIMITED`, `DROP_NOT_STARTED`, `DROP_LIMIT_REACHED`.
 
@@ -259,6 +261,17 @@ Location: /api/v1/orders/SS-2026-000123
   "reservationExpiresAt": "2026-12-10T14:15:00Z",
   "payment": { "provider": "STRIPE", "clientSecret": "pi_..._secret_..." }
 }
+```
+
+Bản đang chạy (ORD-03): body bọc `{ "data": … }` như mọi API; `payment` đến ở ORD-05, `Idempotency-Key` ở ORD-04. COD trả `status: "CONFIRMED_COD"`, `reservationExpiresAt: null` (hàng trừ ngay, M3 plan D-12) và xóa giỏ; thẻ trả `PENDING_PAYMENT`, giữ hàng 15 phút, giỏ còn nguyên tới khi trả tiền (D-6). Lỗi:
+
+- 400 `VALIDATION_FAILED`: thiếu trường, email sai, số điện thoại không phải số Việt Nam 10–11 chữ số, trường dài quá 100 ký tự, `paymentMethod` không phải `CARD`/`COD`.
+- 409 `CART_EMPTY`, `CART_ITEM_UNAVAILABLE` (kèm `skuIds`) như `/checkout/quote`.
+- 409 `INSUFFICIENT_STOCK`: không SKU nào được giữ, không đơn nào được tạo (FR-CHK-03); body liệt kê mọi dòng thiếu:
+
+```json
+{ "type": "about:blank", "title": "Conflict", "status": 409, "code": "INSUFFICIENT_STOCK",
+  "shortages": [ { "skuId": "…", "requested": 2, "available": 1 } ] }
 ```
 
 **Thuật toán Idempotency**

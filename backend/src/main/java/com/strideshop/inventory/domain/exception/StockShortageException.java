@@ -1,6 +1,7 @@
 package com.strideshop.inventory.domain.exception;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -33,5 +34,11 @@ public class StockShortageException extends ResourceConflictException {
                                                 + ")")
                         .collect(Collectors.joining(", ", "Not enough stock for ", "")));
         this.shortages = List.copyOf(shortages);
+    }
+
+    /** Client đánh dấu từng dòng thiếu trong giỏ (FR-CHK-03). */
+    @Override
+    public Map<String, Object> details() {
+        return Map.of("shortages", shortages);
     }
 }

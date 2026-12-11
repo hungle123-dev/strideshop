@@ -197,6 +197,43 @@
         "tags" : [ "Catalog" ]
       }
     },
+    "/api/v1/checkout/orders" : {
+      "post" : {
+        "operationId" : "placeOrder",
+        "parameters" : [ {
+          "in" : "cookie",
+          "name" : "cart_id",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PlaceOrderRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UIApiResponsePlacedOrderResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Đặt đơn từ giỏ hiện tại: giữ hàng tất cả hoặc không, COD xác nhận ngay, thẻ chờ thanh toán 15 phút",
+        "tags" : [ "Checkout" ]
+      }
+    },
     "/api/v1/checkout/quote" : {
       "post" : {
         "operationId" : "quote",
@@ -406,6 +443,47 @@
           }
         },
         "required" : [ "quantity", "skuId" ]
+      },
+      "Address" : {
+        "type" : "object",
+        "properties" : {
+          "district" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "fullName" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "line1" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "line2" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "phone" : {
+            "type" : "string",
+            "maxLength" : 30,
+            "minLength" : 0
+          },
+          "province" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "ward" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "fullName", "line1", "phone", "province" ]
       },
       "CartCountResponse" : {
         "type" : "object",
@@ -637,6 +715,47 @@
           }
         }
       },
+      "PlaceOrderRequest" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string",
+            "maxLength" : 254,
+            "minLength" : 0
+          },
+          "paymentMethod" : {
+            "type" : "string",
+            "enum" : [ "CARD", "COD" ]
+          },
+          "shippingAddress" : {
+            "$ref" : "#/components/schemas/Address"
+          },
+          "shippingMethod" : {
+            "type" : "string",
+            "enum" : [ "STANDARD" ]
+          }
+        },
+        "required" : [ "email", "paymentMethod", "shippingAddress", "shippingMethod" ]
+      },
+      "PlacedOrderResponse" : {
+        "type" : "object",
+        "properties" : {
+          "orderNumber" : {
+            "type" : "string"
+          },
+          "reservationExpiresAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PENDING_PAYMENT", "CONFIRMED_COD", "PAID", "PROCESSING", "SHIPPED", "DELIVERED", "RETURN_REQUESTED", "RETURNED", "CANCELLED", "EXPIRED" ]
+          },
+          "total" : {
+            "$ref" : "#/components/schemas/MoneyView"
+          }
+        }
+      },
       "PriceResponse" : {
         "type" : "object",
         "properties" : {
@@ -806,6 +925,14 @@
             "items" : {
               "$ref" : "#/components/schemas/CategoryNodeResponse"
             }
+          }
+        }
+      },
+      "UIApiResponsePlacedOrderResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/PlacedOrderResponse"
           }
         }
       },

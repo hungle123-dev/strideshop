@@ -1,0 +1,21 @@
+package com.strideshop.ordering.application.dto;
+
+import java.util.UUID;
+
+import com.strideshop.common.domain.model.Email;
+import com.strideshop.ordering.domain.model.PaymentMethod;
+import com.strideshop.ordering.domain.model.ShippingAddress;
+import com.strideshop.ordering.domain.model.ShippingMethod;
+
+/**
+ * Đặt đơn từ giỏ hiện tại (FR-CHK-01). Không có dòng hàng hay giá: server lấy từ giỏ và tự tính
+ * (FR-CHK-09).
+ *
+ * @param cartId giỏ của khách (cookie {@code cart_id}); {@code null} khi chưa có giỏ
+ */
+public record PlaceOrderCommand(
+        UUID cartId,
+        Email email,
+        ShippingAddress shippingAddress,
+        ShippingMethod shippingMethod,
+        PaymentMethod paymentMethod) {}

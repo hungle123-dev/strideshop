@@ -172,6 +172,19 @@ class CartServicesTest {
     }
 
     @Test
+    void clear_emptiesCart_andIgnoresMissingCart() {
+        Cart cart = cartWith(PLAIN_SKU, 2);
+        ClearCartService clear = new ClearCartService(carts, CLOCK);
+
+        clear.clear(cart.getId());
+        clear.clear(UUID.randomUUID());
+        clear.clear(null);
+
+        assertThat(cart.isEmpty()).isTrue();
+        verify(carts).save(cart);
+    }
+
+    @Test
     void query_noCart_isEmpty() {
         UUID lost = UUID.randomUUID();
         when(carts.findById(lost)).thenReturn(Optional.empty());

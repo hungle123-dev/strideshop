@@ -6,6 +6,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -14,6 +15,7 @@ import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.HttpHeaders;
@@ -23,11 +25,17 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
 import com.strideshop.common.application.dto.MoneyView;
+import com.strideshop.inventory.domain.exception.StockShortageException;
 import com.strideshop.ordering.application.dto.CheckoutLineView;
 import com.strideshop.ordering.application.dto.CheckoutQuoteView;
+import com.strideshop.ordering.application.dto.PlaceOrderCommand;
+import com.strideshop.ordering.application.dto.PlacedOrderView;
 import com.strideshop.ordering.application.dto.QuoteCheckoutCommand;
+import com.strideshop.ordering.application.port.driving.PlaceOrderUseCase;
 import com.strideshop.ordering.application.port.driving.QuoteCheckoutUseCase;
 import com.strideshop.ordering.domain.exception.CartEmptyException;
+import com.strideshop.ordering.domain.model.OrderStatus;
+import com.strideshop.ordering.domain.model.PaymentMethod;
 import com.strideshop.ordering.domain.model.ShippingMethod;
 
 @WebMvcTest(CheckoutController.class)
@@ -39,6 +47,15 @@ class CheckoutControllerTest {
 
     @Autowired MockMvcTester mvc;
     @MockitoBean QuoteCheckoutUseCase quoteCheckout;
+    @MockitoBean PlaceOrderUseCase placeOrder;
+
+    private static final String ORDER =
+            """
+            {"email": " Guest@Example.com ",
+             "shippingAddress": {"fullName": "Nguyen Van A", "phone": "+84 900 000 000",
+                                 "line1": "1 Duong ABC", "province": "Ha Noi"},
+             "shippingMethod": "STANDARD", "paymentMethod": "%s"}
+            """;
 
     @Test
     void quote_readsCartCookie_andReturnsServerTotals() {
@@ -98,6 +115,87 @@ class CheckoutControllerTest {
 
         assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
         verifyNoInteractions(quoteCheckout);
+    }
+
+    @Test
+    void placeOrder_isCreatedWithLocation_andPassesNormalisedDetails() {
+        when(placeOrder.place(any()))
+                .thenReturn(
+                        new PlacedOrderView(
+                                "SS-2026-000123",
+                                OrderStatus.PENDING_PAYMENT,
+                                vnd(1_830_000),
+                                Instant.parse("2026-12-11T10:15:00Z")));
+
+        var result =
+                mvc.post()
+                        .uri("/api/v1/checkout/orders")
+                        .cookie(new Cookie("cart_id", CART.toString()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(ORDER.formatted("CARD"))
+                        .exchange();
+
+        assertThat(result).hasStatus(HttpStatus.CREATED);
+        assertThat(result.getResponse().getHeader(HttpHeaders.LOCATION))
+                .isEqualTo("/api/v1/orders/SS-2026-000123");
+        var json = assertThat(result).bodyJson();
+        json.extractingPath("$.data.orderNumber").isEqualTo("SS-2026-000123");
+        json.extractingPath("$.data.status").isEqualTo("PENDING_PAYMENT");
+        json.extractingPath("$.data.total.amount").isEqualTo(1_830_000);
+        json.extractingPath("$.data.reservationExpiresAt").isEqualTo("2026-12-11T10:15:00Z");
+        ArgumentCaptor<PlaceOrderCommand> sent = ArgumentCaptor.forClass(PlaceOrderCommand.class);
+        verify(placeOrder).place(sent.capture());
+        assertThat(sent.getValue().cartId()).isEqualTo(CART);
+        assertThat(sent.getValue().email().value()).isEqualTo("guest@example.com");
+        assertThat(sent.getValue().shippingAddress().phone()).isEqualTo("0900000000");
+        assertThat(sent.getValue().paymentMethod()).isEqualTo(PaymentMethod.CARD);
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "\"email\": \" Guest@Example.com \"|\"email\": \"not-an-email\"",
+                "+84 900 000 000|12345",
+                "\"line1\": \"1 Duong ABC\", |",
+                "\"%s\"|\"PAYPAL\"",
+            })
+    void placeOrder_invalidDetails_isBadRequest(String replacement) {
+        String[] parts = replacement.split("\\|", -1);
+        String body = ORDER.replace(parts[0], parts[1]).replace("%s", "COD");
+
+        var result =
+                mvc.post()
+                        .uri("/api/v1/checkout/orders")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body)
+                        .exchange();
+
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("VALIDATION_FAILED");
+        verifyNoInteractions(placeOrder);
+    }
+
+    @Test
+    void placeOrder_shortStock_listsEveryShortSku() {
+        when(placeOrder.place(any()))
+                .thenThrow(
+                        new StockShortageException(
+                                List.of(new StockShortageException.Shortage(SKU, 2, 1))));
+
+        var result =
+                mvc.post()
+                        .uri("/api/v1/checkout/orders")
+                        .cookie(new Cookie("cart_id", CART.toString()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(ORDER.formatted("COD"))
+                        .exchange();
+
+        assertThat(result).hasStatus(HttpStatus.CONFLICT);
+        var json = assertThat(result).bodyJson();
+        json.extractingPath("$.code").isEqualTo("INSUFFICIENT_STOCK");
+        json.extractingPath("$.shortages[0].skuId").isEqualTo(SKU.toString());
+        json.extractingPath("$.shortages[0].requested").isEqualTo(2);
+        json.extractingPath("$.shortages[0].available").isEqualTo(1);
     }
 
     private static CheckoutQuoteView quote() {

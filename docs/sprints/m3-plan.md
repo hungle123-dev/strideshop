@@ -89,7 +89,7 @@ CART-03 (co giãn, cần ORD-02 để tính lại giá)
 - Acceptance: bảng test ngưỡng free ship (dưới/bằng/trên); `@WebMvcTest` cho controller; IT đọc giỏ thật.
 - *Làm*: ArchUnit cấm `ordering.application` gọi `pricing.domain`, nên `pricing` có tầng application: `QuotePriceUseCase` (lệnh/kết quả bằng `MoneyView`), `ShippingPolicy` là bean dựng từ `PricingProperties` (`strideshop.pricing.shipping.*`, env `SHIPPING_FREE_THRESHOLD`, `SHIPPING_FLAT_FEE`). `cart` mở `CartQueryUseCase.items` (chỉ SKU + số lượng) để `ordering` tự lấy giá từ catalog một lần; `SkuSummaryView` thêm `categoryId`, `promotionExcluded` cho pricing. Ngoài `CART_EMPTY`, thêm 409 `CART_ITEM_UNAVAILABLE` khi giỏ có sản phẩm đã ngừng bán (BD-08) — không thể tính giá dòng đó, bỏ qua lặng lẽ thì đơn ORD-03 sẽ thiếu hàng. Controller đọc cookie `cart_id` trực tiếp (không dùng `CartCookie` vì ArchUnit cấm infrastructure gọi infrastructure module khác). `ShippingMethod` chỉ có `STANDARD`.
 
-### ORD-03 — Reserve all-or-nothing + tạo đơn COD (8 SP)
+### ORD-03 — Reserve all-or-nothing + tạo đơn COD (8 SP) ✅
 
 - `PlaceOrderUseCase` (ordering/application) điều phối trong **một transaction**: quote lại ở server → `ReserveStockUseCase` (inventory, đã có từ INV-01) → `Order.place` (DOM-04, COD tự sang `CONFIRMED_COD`) → lưu đơn + reservation. COD **commit reservation ngay** (D-12).
 - Thiếu hàng → 409 `INSUFFICIENT_STOCK`, body liệt kê mọi SKU thiếu (`StockShortageException`), không giữ SKU nào (FR-CHK-03).
@@ -97,6 +97,7 @@ CART-03 (co giãn, cần ORD-02 để tính lại giá)
 - `cart` nghe sự kiện đơn để xóa giỏ (D-6).
 - Acceptance: `CheckoutConcurrencyIT` — 20 luồng cùng đặt SKU còn 5 → đúng 5 thành công, `reserved`/`on_hand` khớp; bất biến kiểm bằng SQL sau test. ArchUnit: `ordering` chỉ gọi `inventory.application`.
 - **Phần cốt lõi**: chủ dự án tự viết thứ tự điều phối trong `PlaceOrderService` ([13 §6](../13-roadmap-backlog.md#6-dùng-ai-coding-tools-có-kiểm-soát)); AI viết adapter, migration, test boilerplate và giải thích từng bước.
+- *Làm*: `ReserveStockUseCase.reserve` trả `ReservationView` và lưu `Reservation` (V6) cùng transaction; `CommitReservationUseCase` trừ `on_hand` + `reserved` bằng UPDATE có điều kiện + `inventory_movement` `COMMIT`. `OrderPersistenceAdapter` (dòng đơn ghi một lần, lịch sử chỉ thêm), `OrderNumberSequenceAdapter` (`nextval` + năm từ `Clock`), `ClearCartUseCase`. Không có hạ tầng publish domain event nên D-6 làm bằng lời gọi trực tiếp `ClearCartUseCase` trong cùng transaction (COD); đơn thẻ xóa giỏ khi `PAID` cần biết `cart_id` của đơn → ORD-05/06 thêm cột. `DomainException.details()` đưa `shortages`/`skuIds` vào problem+json. Request kiểm email/số điện thoại bằng chính `Email`/`ShippingAddress` (`@AssertTrue`) để sai định dạng là 400, không 500. `PlaceOrderService` cuối cùng do AI viết theo yêu cầu của chủ dự án (lệch §7), có chú thích từng bước trong code; thứ tự: quote → ảnh chụp dòng/tiền → `Order.place` → giữ hàng → lưu đơn → COD thì commit + xóa giỏ. `CheckoutConcurrencyIT`: 20 người, 5 đôi → đúng 5 đơn, `on_hand = reserved = 0`, 5 `RESERVE` + 5 `COMMIT`.
 
 ### TD-08 — Optimistic lock → 409 (1 SP)
 
