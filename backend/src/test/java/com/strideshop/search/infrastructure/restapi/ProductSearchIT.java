@@ -217,6 +217,9 @@ class ProductSearchIT {
                                     .extractingPath("$.content[0].imageUrl")
                                     .isEqualTo("https://cdn.example/EVO1/1.webp");
                             assertThat(json)
+                                    .extractingPath("$.content[0].hoverImageUrl")
+                                    .isEqualTo("https://cdn.example/EVO1/2.webp");
+                            assertThat(json)
                                     .extractingPath("$.content[0].price.list.amount")
                                     .isEqualTo(3_500_000);
                             assertThat(json)
@@ -252,6 +255,7 @@ class ProductSearchIT {
                                     .extractingPath("$.content[0].colorwayCode")
                                     .isEqualTo("LUX2");
                             assertThat(json).extractingPath("$.content[0].soldOut").isEqualTo(true);
+                            assertThat(json).extractingPath("$.content[0].hoverImageUrl").isNull();
                             assertThat(json).extractingPath("$.content[0].price.sale").isNull();
                             assertThat(json)
                                     .extractingPath("$.content[0].price.discountPercent")

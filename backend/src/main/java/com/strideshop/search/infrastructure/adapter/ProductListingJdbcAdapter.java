@@ -46,6 +46,8 @@ public class ProductListingJdbcAdapter implements ProductListingReadPort {
                    c.list_price, c.sale_price, c.currency,
                    (SELECT i.url FROM catalog.colorway_image i
                      WHERE i.colorway_id = c.id AND i.position = 0) AS image_url,
+                   (SELECT i.url FROM catalog.colorway_image i
+                     WHERE i.colorway_id = c.id AND i.position = 1) AS hover_image_url,
                    (SELECT count(*) FROM catalog.colorway o WHERE o.product_id = p.id) AS color_count,
                    ARRAY(SELECT b.badge FROM catalog.colorway_badge b
                           WHERE b.colorway_id = c.id) AS badges,
@@ -183,6 +185,7 @@ public class ProductListingJdbcAdapter implements ProductListingReadPort {
                 rs.getString("line"),
                 rs.getString("gender"),
                 rs.getString("image_url"),
+                rs.getString("hover_image_url"),
                 new PriceView(
                         MoneyView.from(list),
                         MoneyView.from(sale),

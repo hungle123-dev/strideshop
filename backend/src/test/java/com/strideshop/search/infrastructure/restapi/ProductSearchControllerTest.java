@@ -113,6 +113,7 @@ class ProductSearchControllerTest {
                         "ORIGINALS",
                         "MEN",
                         "https://cdn/1.webp",
+                        "https://cdn/2.webp",
                         new ProductCardView.PriceView(
                                 new MoneyView(2_500_000, "VND"),
                                 new MoneyView(2_000_000, "VND"),

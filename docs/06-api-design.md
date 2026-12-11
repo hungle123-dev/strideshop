@@ -53,6 +53,7 @@ GET /api/v1/products?category=men-shoes&gender=MEN&size=42&color=black,white
       "line": "PERFORMANCE",
       "gender": "MEN",
       "imageUrl": "https://cdn.strideshop.dev/p/KK3189/1.webp",
+      "hoverImageUrl": "https://cdn.strideshop.dev/p/KK3189/2.webp",
       "price": { "list": { "amount": 3500000, "currency": "VND" },
                  "sale": { "amount": 2800000, "currency": "VND" },
                  "discountPercent": 20 },

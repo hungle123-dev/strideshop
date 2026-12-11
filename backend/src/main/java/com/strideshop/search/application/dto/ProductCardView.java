@@ -5,7 +5,10 @@ import java.util.List;
 
 import com.strideshop.common.application.dto.MoneyView;
 
-/** Một thẻ trên PLP: một colorway của một sản phẩm đã publish (docs/06 §2). */
+/**
+ * Một thẻ trên PLP: một colorway của một sản phẩm đã publish (docs/06 §2). {@code imageUrl} là ảnh
+ * đầu, {@code hoverImageUrl} ảnh thứ hai để đổi khi rê chuột (WEB-03); không có thì {@code null}.
+ */
 public record ProductCardView(
         String colorwayCode,
         String productSlug,
@@ -13,6 +16,7 @@ public record ProductCardView(
         String line,
         String gender,
         String imageUrl,
+        String hoverImageUrl,
         PriceView price,
         int colorCount,
         List<String> badges,
