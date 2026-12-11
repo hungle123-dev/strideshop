@@ -149,9 +149,10 @@ CART-01 là backend, không phụ thuộc frontend: làm song song được nế
 - Không có API "collection" (OBS-03) và announcement bar cấu hình được (OBS-01) — để M5/M6.
 - *Làm*: banner và lối vào là tĩnh (prerender lúc build); dải "Hàng mới" lấy khi có request (`connection()`) và cache 300 s, API lỗi thì hiện thông báo thay vì vỡ trang.
 
-### WEB-07 — JSON-LD + sitemap (2 SP, co giãn) *(tách từ WEB-05)*
+### WEB-07 — JSON-LD + sitemap (2 SP, co giãn) *(tách từ WEB-05)* ✅
 
 - JSON-LD `Product` + `Offer` + `BreadcrumbList` trên PDP; `sitemap.ts`, `robots.ts` ([07 §6](../07-frontend.md#6-seo-nfr-seo-01)).
+- *Làm*: `lib/seo.ts` (hàm thuần, có test) + `<JsonLd>`; PLP có `BreadcrumbList`. Chưa có `AggregateRating` vì PDP chưa có đánh giá thật (review ở mốc sau). `sitemap.xml` lấy khi có request (build không cần backend): trang chủ, 33 danh mục, 4.316 colorway (45 lần gọi `/products` cỡ 96, cache 1 ngày). `robots.txt` chặn `/cart`, `/api/`. `notFound()` trong Suspense vẫn trả HTTP 200 → TD-09.
 
 **Demo cuối sprint**: lọc "Men › Shoes, size 42, màu đen, giá tăng dần", gửi link cho người khác mở ra đúng kết quả; vào PDP đổi màu.
 

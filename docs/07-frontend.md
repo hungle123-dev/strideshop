@@ -99,8 +99,8 @@ Next.js 16 bật `cacheComponents`: không còn `export const revalidate`; cache
 ## 6. SEO (NFR-SEO-01)
 
 - `generateMetadata` cho PLP/PDP: title, description, `canonical` (bỏ tham số filter/sort khỏi canonical), Open Graph image.
-- JSON-LD `Product` + `Offer` (giá, availability) + `AggregateRating`; `BreadcrumbList`.
-- `sitemap.ts` sinh từ API (category + product đã publish).
+- JSON-LD `Product` + `Offer` (giá, availability) + `AggregateRating`; `BreadcrumbList`. *WEB-07*: `lib/seo.ts` + `components/seo/JsonLd.tsx`; `AggregateRating` thêm khi có review thật.
+- `sitemap.ts` sinh từ API (category + product đã publish). *WEB-07*: mỗi colorway một URL (canonical riêng), lấy hết qua `/products` cỡ 96, cache 1 ngày; trên ~50.000 URL thì chia nhiều sitemap (`generateSitemaps`). `robots.ts` chặn `/cart`, `/api/`.
 - URL thân thiện, ổn định. Đổi slug → 301 redirect.
 
 ## 7. Hiệu năng (NFR-PERF-03)
