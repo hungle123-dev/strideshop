@@ -64,7 +64,7 @@ frontend/
 | UI state toàn cục | Zustand | Mega menu, search overlay, mini-cart drawer |
 | Form state | React Hook Form + Zod | Địa chỉ, đăng ký |
 
-Thêm vào giỏ dùng **optimistic update**: tăng số ở mini-cart ngay, rollback + toast nếu API trả `OUT_OF_STOCK`.
+Thêm vào giỏ dùng **optimistic update**: tăng số ở mini-cart ngay, rollback + toast nếu API từ chối (`CART_LINE_LIMIT_EXCEEDED`, `SKU_NOT_FOUND`, lỗi mạng; `OUT_OF_STOCK` khi M3 kiểm tồn ở giỏ). Cài đặt ở `hooks/useCart.ts` (CART-02): cache `['cart','count']` cho mini-cart, `['cart']` cho trang `/cart`; mọi mutation trả giỏ mới nhất và ghi đè cả hai. Đổi số lượng/xóa ở trang giỏ không optimistic (chờ server, khóa ô chọn trong lúc chờ). Toast dùng `sonner`.
 
 ## 4. Component quan trọng (từ quan sát OBS)
 

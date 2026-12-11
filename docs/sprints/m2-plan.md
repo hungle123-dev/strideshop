@@ -171,12 +171,13 @@ CART-01 là backend, không phụ thuộc frontend: làm song song được nế
 - Acceptance: IT luồng cookie (lần đầu nhận cookie, lần sau dùng lại); bảng test giới hạn 1–5; ArchUnit: `cart` không import `catalog.domain`.
 - *Làm*: theo kết quả DISC-01 — `CartLineLimitExceededException` thành 409, xóa dòng không có → 404, số lượng ngoài 1–5 chặn bằng Bean Validation (400). `catalog` mở `SkuSummaryQueryUseCase` (adapter JDBC một câu SQL). `cart_line` là `@ElementCollection` + `@OrderColumn`, UNIQUE theo SKU để deferred (xem [05](../05-database-design.md#schema-cart-cart-01-v4__cartsql)). Body không trả id giỏ (chỉ nằm trong cookie HttpOnly). Lỗi optimistic lock khi hai tab cùng sửa giỏ vẫn ra 500 → TD-08.
 
-### CART-02 — Add to Bag + mini-cart + trang Cart (5 SP)
+### CART-02 — Add to Bag + mini-cart + trang Cart (5 SP) ✅
 
 - PDP: "Thêm vào giỏ" gọi `POST /cart/items`, **optimistic** tăng mini-cart ngay, lỗi thì hoàn lại + toast ([07 §3](../07-frontend.md#3-quản-lý-state)).
 - `MiniCart` (client component trong header) đọc `GET /cart/count`.
 - `/cart` (CSR): danh sách dòng (ảnh, tên, màu, size, giá), đổi số lượng 1–5, xóa, tạm tính.
 - Acceptance: component test hoàn lại khi API lỗi; luồng tay: thêm từ PDP → mini-cart → Cart → sửa → xóa.
+- *Làm*: `hooks/useCart.ts` — hai mục cache `['cart']` và `['cart','count']`; thêm vào giỏ optimistic (huỷ lần tải số đang chạy, cộng ngay, lỗi thì trả về số cũ + toast theo `code`), thành công thì lấy giỏ server trả về làm sự thật. Đổi số lượng/xóa ở `/cart` chờ server (không optimistic), lỗi thì tải lại giỏ. Toast bằng `sonner` (shadcn). Trang `/cart` `noindex`. Thử tay trên Edge: cookie `cart_id` HttpOnly đi qua rewrite, giữ sau reload.
 
 ### REL-03 — Phát hành `v0.3.0` (1 SP)
 

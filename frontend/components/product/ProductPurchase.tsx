@@ -2,24 +2,24 @@
 
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { useAddToCart } from '@/hooks/useCart';
 import { useProductStock } from '@/hooks/useProductStock';
 import type { ProductSize } from '@/lib/api/types';
 import { SizeSelector } from './SizeSelector';
 
 /**
  * Chọn size + "Thêm vào giỏ". Bắt buộc chọn size trước (FR-CART-02); size vừa hết hàng sau khi tải
- * lại tồn kho thì coi như chưa chọn. Gọi API giỏ ở CART-02 qua `onAdd`.
+ * lại tồn kho thì coi như chưa chọn. Thêm vào giỏ là optimistic (`useAddToCart`, CART-02).
  */
 export function ProductPurchase({
   code,
   sizes: initialSizes,
-  onAdd,
 }: {
   code: string;
   sizes: ProductSize[];
-  onAdd?: (skuId: string) => void;
 }) {
   const sizes = useProductStock(code, initialSizes);
+  const addToCart = useAddToCart();
   const [chosen, setChosen] = useState<string | null>(null);
   const [missingSize, setMissingSize] = useState(false);
   const selected = sizes.some((s) => s.skuId === chosen && s.availability !== 'OUT')
@@ -47,7 +47,7 @@ export function ProductPurchase({
             setMissingSize(true);
             return;
           }
-          onAdd?.(selected);
+          addToCart.mutate({ skuId: selected, quantity: 1 });
         }}
       >
         {soldOut ? 'Hết hàng' : 'Thêm vào giỏ'}

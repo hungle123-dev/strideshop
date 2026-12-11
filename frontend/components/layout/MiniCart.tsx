@@ -1,0 +1,30 @@
+'use client';
+
+import { ShoppingBag } from 'lucide-react';
+import Link from 'next/link';
+import { useCartCount } from '@/hooks/useCart';
+
+/** Icon giỏ có số lượng trong header (FR-CART-06, OBS-02, OBS-25): client component riêng. */
+export function MiniCart() {
+  const { data: count = 0 } = useCartCount();
+  const label = count > 0 ? `Giỏ hàng, ${count} sản phẩm` : 'Giỏ hàng';
+
+  return (
+    <Link
+      href="/cart"
+      aria-label={label}
+      className="relative inline-flex size-10 items-center justify-center rounded-full hover:bg-muted"
+    >
+      <ShoppingBag className="size-5" />
+      {count > 0 && (
+        <span
+          aria-hidden
+          data-testid="cart-count"
+          className="absolute -top-0.5 -right-0.5 flex min-w-5 items-center justify-center rounded-full bg-brand px-1 text-xs font-bold text-brand-foreground"
+        >
+          {count > 99 ? '99+' : count}
+        </span>
+      )}
+    </Link>
+  );
+}
