@@ -14,3 +14,10 @@ export async function searchProducts(query: string): Promise<PageResponse<Produc
   cacheLife({ stale: 30, revalidate: 60, expire: 600 });
   return apiFetch<PageResponse<ProductCard>>(`/products?${query}`);
 }
+
+/** 8 sản phẩm mới nhất cho Home (WEB-06), cache 300 s. */
+export async function newArrivals(): Promise<ProductCard[]> {
+  'use cache';
+  cacheLife({ stale: 60, revalidate: 300, expire: 3600 });
+  return (await apiFetch<PageResponse<ProductCard>>('/products?sort=newest&pageSize=8')).content;
+}
