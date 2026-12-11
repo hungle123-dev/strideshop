@@ -270,7 +270,7 @@ Cập nhật khi làm. Có thể tự động hóa bằng cách gắn tag `@Tag(
 
 | Yêu cầu | Story | Mức | Test | Code |
 |---|---|---|---|---|
-| FR-CAT-01 (cây danh mục) | CAT-01, CAT-02 | Domain + lưu DB (API ở CAT-03) | `CategoryTest`, `CategoryPersistenceAdapterIT` | `catalog/domain/model/Category.java`, `catalog/infrastructure/adapter/CategoryPersistenceAdapter.java` |
+| FR-CAT-01 (cây danh mục) | CAT-01, CAT-02, CAT-03 | Đầy đủ (`GET /api/v1/categories/tree`) | `CategoryTest`, `CategoryQueryServiceTest`, `CategoryControllerTest`, `CategoryPersistenceAdapterIT`, `CategoryTreeIT` | `catalog/domain/model/Category.java`, `catalog/application/service/CategoryQueryService.java`, `catalog/infrastructure/restapi/CategoryController.java` |
 | FR-CAT-02, FR-CAT-03, FR-CAT-04 | DOM-02, CAT-01, CAT-02 | Domain + lưu DB (API ở CAT-04) | `ProductTest`, `ColorwayTest`, `StringUtilsTest`, `CatalogSchemaIT`, `ProductPersistenceAdapterIT` | `catalog/domain/model/Product.java`, `Colorway.java`, `Sku.java`, `common/domain/util/StringUtils.java`; `db/migration/V1__catalog.sql`; `catalog/infrastructure/adapter/ProductPersistenceAdapter.java` |
 | FR-CAT-07 (badge, "New" 30 ngày) | DOM-02 | Domain | `ProductTest` | `catalog/domain/model/Product.java` (`badgesOf`, `isNew`) |
 | FR-CAT-08 (% giảm giá) | DOM-01, DOM-02 | Domain | `MoneyTest`, `ColorwayTest` | `common/domain/model/Money.java` (`discountPercentFrom`), `catalog/domain/model/Colorway.java` |

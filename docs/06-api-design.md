@@ -124,6 +124,16 @@ Danh mục mã lỗi nghiệp vụ (ổn định, frontend dựa vào đây đ�
 | GET | `/products` | PLP: lọc, sắp xếp, phân trang | SRCH-01..04 |
 | GET | `/products/{colorwayCode}` | PDP: product + colorway hiện tại + danh sách colorway khác + size + tồn kho dạng `IN_STOCK/LOW/OUT` | CAT-02..07 |
 | GET | `/products/{colorwayCode}/related` | Sản phẩm liên quan | CAT-09 |
+
+`GET /categories/tree` trả mảng nút gốc, con sắp theo `sort_order` (bằng nhau thì theo tên), danh mục chưa có sản phẩm vẫn có mặt; header `Cache-Control: max-age=300, public`:
+
+```json
+[
+  { "id": "…", "slug": "men", "name": "Men", "path": "men", "children": [
+    { "id": "…", "slug": "men-shoes", "name": "Shoes", "path": "men/shoes", "children": [] }
+  ] }
+]
+```
 | GET | `/products/{productSlug}/reviews?page=` | Review | REV-01 |
 | GET | `/search/suggest?q=` | Autocomplete | SRCH-07 |
 | GET | `/collections/{slug}` | Bộ sưu tập (Top Gifts, Holiday…) | OBS-03 |

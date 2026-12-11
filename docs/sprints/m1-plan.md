@@ -6,7 +6,7 @@
 | **Lịch** | 3 sprint × 2 tuần (Sprint 4–6, ~25 giờ/sprint). Roadmap ban đầu ghi 2 sprint; backlog thực tế 42 SP nên cần 3 (xem §3, §7) |
 | **Velocity dùng để lập kế hoạch** | 12–13 SP/sprint — **ước lượng theo giờ làm của người**, không dùng tốc độ M0 (xem [retro M0 §6.1](m0-plan.md#61-số-liệu)) |
 | **Phiên bản** | `0.2.0-SNAPSHOT` → tag `v0.2.0` khi xong M1 |
-| **Trạng thái** | 🚧 Sprint 4 — INF-05 ✅, CAT-01 ✅, INF-06 ✅, INF-07 ✅, CAT-02 ✅. Sprint 5 — CAT-08 ✅; tiếp theo INV-01 |
+| **Trạng thái** | 🚧 Sprint 4 — INF-05 ✅, CAT-01 ✅, INF-06 ✅, INF-07 ✅, CAT-02 ✅. Sprint 5 — CAT-08 ✅, CAT-03 ✅; còn INV-01, CAT-04 |
 
 ## 1. Tiêu chí hoàn thành M1 (Exit criteria)
 
@@ -150,9 +150,11 @@ INF-05 ─► CAT-01 ─► INF-06 ─► CAT-02 ─┬─► CAT-08 ─► CAT-
 - springdoc-openapi: `/v3/api-docs`, Swagger UI ở profile `local`.
 - Acceptance: test MockMvc cho từng mã lỗi; [06 §3](../06-api-design.md#3-định-dạng-lỗi) có bảng mã lỗi → HTTP status.
 
-### CAT-03 — `GET /api/v1/categories/tree` (2 SP)
+### CAT-03 — `GET /api/v1/categories/tree` (2 SP) ✅
 
-- Use case `GetCategoryTreeQuery`; trả cây lồng nhau theo `sort_order`.
+> Xong: `CategoryQueryUseCase.getTree()` (đặt tên theo khuôn A1A thay cho `GetCategoryTreeQuery`) đọc mọi danh mục một lần rồi dựng cây trong bộ nhớ; anh em sắp theo `sort_order`, bằng nhau theo tên. Response mẫu ở [06 §4.1](../06-api-design.md#41-public--catalog--search). Cache Redis để M6.
+
+- Use case trả cây lồng nhau theo `sort_order`.
 - Acceptance: cây 3 cấp (Gender › Category › Sub-category) đúng thứ tự; danh mục rỗng vẫn trả về; `Cache-Control: max-age=300`.
 - FR: FR-CAT-01.
 

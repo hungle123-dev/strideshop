@@ -1,5 +1,6 @@
 package com.strideshop.catalog.infrastructure.adapter;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -43,6 +44,12 @@ public class CategoryPersistenceAdapter implements CategoryRepositoryPort {
     @Transactional(readOnly = true)
     public Optional<Category> findBySlug(String slug) {
         return categories.findBySlug(slug).map(this::toDomain);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Category> findAll() {
+        return categories.findAll().stream().map(this::toDomain).toList();
     }
 
     private Category toDomain(CategoryJpaEntity entity) {
