@@ -6,23 +6,35 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 
+import com.strideshop.inventory.application.dto.ReservationView;
 import com.strideshop.inventory.application.dto.ReserveStockCommand;
 import com.strideshop.inventory.application.dto.ReserveStockCommand.Line;
+import com.strideshop.inventory.application.port.driven.ReservationRepositoryPort;
 import com.strideshop.inventory.application.port.driven.StockItemRepositoryPort;
 import com.strideshop.inventory.application.port.driven.StockReservationPort;
 import com.strideshop.inventory.domain.exception.StockShortageException;
 import com.strideshop.inventory.domain.exception.StockShortageException.Shortage;
+import com.strideshop.inventory.domain.model.Reservation;
+import com.strideshop.inventory.domain.model.ReservationLine;
+import com.strideshop.inventory.domain.model.ReservationStatus;
 import com.strideshop.inventory.domain.model.StockItem;
 
 class ReserveStockServiceTest {
@@ -32,7 +44,10 @@ class ReserveStockServiceTest {
     private static final UUID MID = UUID.fromString("80000000-0000-0000-0000-000000000000");
     private static final UUID HIGH = UUID.fromString("f0000000-0000-0000-0000-000000000000");
 
+    private static final Instant NOW = Instant.parse("2026-12-11T10:00:00Z");
+
     private final UUID orderId = UUID.randomUUID();
+    private ReservationRepositoryPort reservationRepository;
     private StockReservationPort reservations;
     private StockItemRepositoryPort stockItems;
     private ReserveStockService service;
@@ -41,8 +56,15 @@ class ReserveStockServiceTest {
     void setUp() {
         reservations = mock(StockReservationPort.class);
         stockItems = mock(StockItemRepositoryPort.class);
-        service = new ReserveStockService(reservations, stockItems);
+        reservationRepository = mock(ReservationRepositoryPort.class);
+        service =
+                new ReserveStockService(
+                        reservations,
+                        stockItems,
+                        reservationRepository,
+                        Clock.fixed(NOW, ZoneOffset.UTC));
         when(reservations.tryReserve(any(), anyInt(), any())).thenReturn(true);
+        when(reservationRepository.save(any())).thenAnswer(call -> call.getArgument(0));
     }
 
     @Test
@@ -56,6 +78,23 @@ class ReserveStockServiceTest {
         order.verify(reservations).tryReserve(HIGH, 4, orderId);
         order.verifyNoMoreInteractions();
         verifyNoInteractions(stockItems);
+    }
+
+    @Test
+    void reserve_savesActiveHoldForFifteenMinutes_withMergedLines() {
+        ReservationView view =
+                service.reserve(
+                        new ReserveStockCommand(
+                                orderId, List.of(new Line(HIGH, 1), new Line(HIGH, 2))));
+
+        ArgumentCaptor<Reservation> saved = ArgumentCaptor.forClass(Reservation.class);
+        verify(reservationRepository).save(saved.capture());
+        Reservation hold = saved.getValue();
+        assertThat(hold.getOrderId()).isEqualTo(orderId);
+        assertThat(hold.getStatus()).isEqualTo(ReservationStatus.ACTIVE);
+        assertThat(hold.getLines()).containsExactly(new ReservationLine(HIGH, 3));
+        assertThat(hold.getExpiresAt()).isEqualTo(NOW.plus(Duration.ofMinutes(15)));
+        assertThat(view).isEqualTo(new ReservationView(hold.getId(), hold.getExpiresAt()));
     }
 
     @Test
@@ -84,6 +123,7 @@ class ReserveStockServiceTest {
         order.verify(reservations).tryReserve(LOW, 5, orderId);
         order.verify(reservations).tryReserve(MID, 1, orderId);
         order.verify(reservations).tryReserve(HIGH, 1, orderId);
+        verify(reservationRepository, never()).save(any());
     }
 
     @Test

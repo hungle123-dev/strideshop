@@ -34,6 +34,20 @@ public class StockReservationJdbcAdapter implements StockReservationPort {
             VALUES (:skuId, 0, :qty, 'RESERVE', :orderId)
             """;
 
+    private static final String COMMIT =
+            """
+            UPDATE inventory.stock_item
+            SET on_hand = on_hand - :qty, reserved = reserved - :qty, version = version + 1
+            WHERE sku_id = :skuId AND reserved >= :qty
+            """;
+
+    private static final String RECORD_COMMIT =
+            """
+            INSERT INTO inventory.inventory_movement
+              (sku_id, delta_on_hand, delta_reserved, reason, ref_id)
+            VALUES (:skuId, -:qty, -:qty, 'COMMIT', :orderId)
+            """;
+
     private final JdbcClient jdbc;
 
     /** Bắt buộc chạy trong transaction của service: dòng phải còn khoá tới khi cả đơn xong. */
@@ -45,6 +59,22 @@ public class StockReservationJdbcAdapter implements StockReservationPort {
             return false;
         }
         jdbc.sql(RECORD_MOVEMENT)
+                .param("skuId", skuId)
+                .param("qty", quantity)
+                .param("orderId", orderId)
+                .update();
+        return true;
+    }
+
+    /** {@code reserved >= qty} kéo theo {@code on_hand >= qty} vì {@code on_hand >= reserved}. */
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean commit(UUID skuId, int quantity, UUID orderId) {
+        int updated = jdbc.sql(COMMIT).param("qty", quantity).param("skuId", skuId).update();
+        if (updated == 0) {
+            return false;
+        }
+        jdbc.sql(RECORD_COMMIT)
                 .param("skuId", skuId)
                 .param("qty", quantity)
                 .param("orderId", orderId)

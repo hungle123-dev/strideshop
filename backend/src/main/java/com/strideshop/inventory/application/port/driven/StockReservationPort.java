@@ -16,4 +16,12 @@ public interface StockReservationPort {
      * @return {@code false} nếu không đủ hàng (hoặc SKU không có tồn kho); không đổi gì cả
      */
     boolean tryReserve(UUID skuId, int quantity, UUID orderId);
+
+    /**
+     * Trừ {@code quantity} khỏi cả {@code on_hand} và {@code reserved} (hàng giữ thành hàng bán),
+     * kèm một dòng {@code inventory_movement} lý do {@code COMMIT}.
+     *
+     * @return {@code false} nếu SKU không còn giữ đủ {@code quantity}; không đổi gì cả
+     */
+    boolean commit(UUID skuId, int quantity, UUID orderId);
 }

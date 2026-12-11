@@ -1,0 +1,235 @@
+package com.strideshop.ordering.infrastructure.restapi;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.Currency;
+import java.util.Set;
+import java.util.UUID;
+
+import jakarta.servlet.http.Cookie;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
+
+import com.jayway.jsonpath.JsonPath;
+import com.strideshop.catalog.domain.model.Category;
+import com.strideshop.catalog.domain.model.Colorway;
+import com.strideshop.catalog.domain.model.Gender;
+import com.strideshop.catalog.domain.model.Product;
+import com.strideshop.catalog.domain.model.ProductLine;
+import com.strideshop.catalog.domain.model.Size;
+import com.strideshop.catalog.infrastructure.adapter.CategoryPersistenceAdapter;
+import com.strideshop.catalog.infrastructure.adapter.ProductPersistenceAdapter;
+import com.strideshop.common.domain.model.Money;
+import com.strideshop.inventory.domain.model.StockItem;
+import com.strideshop.inventory.infrastructure.adapter.StockItemPersistenceAdapter;
+import com.strideshop.support.IntegrationTest;
+
+/**
+ * ORD-03 end to end on PostgreSQL, through HTTP: cart → {@code POST /checkout/orders}. Not
+ * {@code @Transactional}: a failed checkout must really roll back, so every test commits and {@link
+ * #cleanUp()} deletes what it wrote.
+ */
+@IntegrationTest
+class PlaceOrderIT {
+
+    private static final Currency VND = Currency.getInstance("VND");
+    private static final String ORDER =
+            """
+            {"email": "guest@example.com",
+             "shippingAddress": {"fullName": "Nguyen Van A", "phone": "0900000000",
+                                 "line1": "1 Duong ABC", "province": "Ha Noi"},
+             "shippingMethod": "STANDARD", "paymentMethod": "%s"}
+            """;
+
+    @Autowired MockMvcTester mvc;
+    @Autowired CategoryPersistenceAdapter categories;
+    @Autowired ProductPersistenceAdapter products;
+    @Autowired StockItemPersistenceAdapter stockItems;
+    @Autowired JdbcClient jdbc;
+
+    private UUID size42;
+    private UUID size43;
+
+    @BeforeEach
+    void catalog() {
+        Category shoes =
+                categories.save(
+                        Category.childOf(categories.save(Category.root("Men", 1)), "Shoes", 1));
+        Product evo =
+                Product.draft("Evo Runner", ProductLine.PERFORMANCE, Gender.MEN, shoes.getId());
+        Colorway black =
+                evo.addColorway("EVO1", "Core Black", Set.of("black"), Money.ofMinor(900_000, VND));
+        black.addImage("https://cdn.example/EVO1/1.webp");
+        size42 = black.addSku(new Size("42", 420)).getId();
+        size43 = black.addSku(new Size("43", 430)).getId();
+        evo.publish(Instant.parse("2026-01-01T00:00:00Z"));
+        products.save(evo);
+        stockItems.save(StockItem.of(size42, 5));
+        stockItems.save(StockItem.of(size43, 1));
+    }
+
+    @AfterEach
+    void cleanUp() {
+        for (String table :
+                new String[] {
+                    "ordering.orders",
+                    "inventory.reservation",
+                    "inventory.inventory_movement",
+                    "inventory.stock_item",
+                    "cart.cart",
+                    "catalog.product",
+                    "catalog.category"
+                }) {
+            jdbc.sql("DELETE FROM " + table).update();
+        }
+    }
+
+    @Test
+    void cod_isConfirmed_stockIsTakenAtOnce_andCartIsEmptied() {
+        Cookie cart = addToCart(null, size42, 2);
+
+        MvcTestResult result = place(cart, "COD");
+
+        assertThat(result).hasStatus(HttpStatus.CREATED);
+        String number = read(result, "$.data.orderNumber");
+        assertThat(number).matches("SS-\\d{4}-\\d{6}");
+        assertThat(result.getResponse().getHeader(HttpHeaders.LOCATION))
+                .isEqualTo("/api/v1/orders/" + number);
+        var json = assertThat(result).bodyJson();
+        json.extractingPath("$.data.status").isEqualTo("CONFIRMED_COD");
+        json.extractingPath("$.data.total.amount").isEqualTo(1_830_000);
+        json.extractingPath("$.data.reservationExpiresAt").isNull();
+
+        assertThat(orderRow(number)).isEqualTo("CONFIRMED_COD|1830000|2");
+        assertThat(stock(size42)).isEqualTo("3|0"); // on_hand|reserved: sold right away (D-12)
+        assertThat(holdStatus(number)).isEqualTo("COMMITTED");
+        assertThat(cartCount(cart)).isZero();
+    }
+
+    @Test
+    void card_waitsForPayment_stockIsHeld_andCartIsKept() {
+        Cookie cart = addToCart(null, size42, 1);
+
+        MvcTestResult result = place(cart, "CARD");
+
+        assertThat(result).hasStatus(HttpStatus.CREATED);
+        String number = read(result, "$.data.orderNumber");
+        assertThat(result).bodyJson().extractingPath("$.data.status").isEqualTo("PENDING_PAYMENT");
+        assertThat(result).bodyJson().extractingPath("$.data.reservationExpiresAt").isNotNull();
+        assertThat(stock(size42)).isEqualTo("5|1");
+        assertThat(holdStatus(number)).isEqualTo("ACTIVE");
+        assertThat(cartCount(cart)).isEqualTo(1);
+    }
+
+    @Test
+    void oneShortLine_rollsBackEverything_andListsTheShortSku() {
+        Cookie cart = addToCart(null, size42, 1);
+        addToCart(cart, size43, 2); // only 1 on hand
+
+        MvcTestResult result = place(cart, "COD");
+
+        assertThat(result).hasStatus(HttpStatus.CONFLICT);
+        var json = assertThat(result).bodyJson();
+        json.extractingPath("$.code").isEqualTo("INSUFFICIENT_STOCK");
+        json.extractingPath("$.shortages[0].skuId").isEqualTo(size43.toString());
+        json.extractingPath("$.shortages[0].available").isEqualTo(1);
+        // FR-CHK-03: the line that had enough is not held either; no order, cart untouched
+        assertThat(stock(size42)).isEqualTo("5|0");
+        assertThat(count("ordering.orders")).isZero();
+        assertThat(count("inventory.reservation")).isZero();
+        assertThat(cartCount(cart)).isEqualTo(3);
+    }
+
+    @Test
+    void noCart_isConflictCartEmpty() {
+        MvcTestResult result = place(null, "COD");
+
+        assertThat(result).hasStatus(HttpStatus.CONFLICT);
+        assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("CART_EMPTY");
+    }
+
+    private Cookie addToCart(Cookie cart, UUID sku, int quantity) {
+        var request =
+                mvc.post()
+                        .uri("/api/v1/cart/items")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"skuId\":\"" + sku + "\",\"quantity\":" + quantity + "}");
+        if (cart != null) {
+            request = request.cookie(cart);
+        }
+        MvcTestResult result = request.exchange();
+        assertThat(result).hasStatusOk();
+        Cookie issued = result.getResponse().getCookie("cart_id");
+        return issued != null ? issued : cart;
+    }
+
+    private MvcTestResult place(Cookie cart, String paymentMethod) {
+        var request =
+                mvc.post()
+                        .uri("/api/v1/checkout/orders")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(ORDER.formatted(paymentMethod));
+        if (cart != null) {
+            request = request.cookie(cart);
+        }
+        return request.exchange();
+    }
+
+    private int cartCount(Cookie cart) {
+        MvcTestResult result = mvc.get().uri("/api/v1/cart/count").cookie(cart).exchange();
+        return Integer.parseInt(read(result, "$.data.count"));
+    }
+
+    private static String read(MvcTestResult result, String path) {
+        Object value =
+                JsonPath.read(
+                        new String(
+                                result.getResponse().getContentAsByteArray(),
+                                StandardCharsets.UTF_8),
+                        path);
+        return String.valueOf(value);
+    }
+
+    private String orderRow(String number) {
+        return jdbc.sql(
+                        "SELECT o.status || '|' || o.total || '|' || sum(l.quantity) FROM"
+                                + " ordering.orders o JOIN ordering.order_line l ON l.order_id ="
+                                + " o.id WHERE o.order_number = ? GROUP BY o.status, o.total")
+                .param(number)
+                .query(String.class)
+                .single();
+    }
+
+    private String holdStatus(String number) {
+        return jdbc.sql(
+                        "SELECT r.status FROM inventory.reservation r JOIN ordering.orders o ON"
+                                + " o.id = r.order_id WHERE o.order_number = ?")
+                .param(number)
+                .query(String.class)
+                .single();
+    }
+
+    private String stock(UUID sku) {
+        return jdbc.sql(
+                        "SELECT on_hand || '|' || reserved FROM inventory.stock_item WHERE"
+                                + " sku_id = ?")
+                .param(sku)
+                .query(String.class)
+                .single();
+    }
+
+    private long count(String table) {
+        return jdbc.sql("SELECT count(*) FROM " + table).query(Long.class).single();
+    }
+}

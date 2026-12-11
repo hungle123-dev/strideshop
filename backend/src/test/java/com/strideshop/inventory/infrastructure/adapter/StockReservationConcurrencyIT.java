@@ -22,7 +22,9 @@ import org.springframework.transaction.IllegalTransactionStateException;
 
 import com.strideshop.inventory.application.dto.ReserveStockCommand;
 import com.strideshop.inventory.application.dto.ReserveStockCommand.Line;
+import com.strideshop.inventory.application.port.driving.CommitReservationUseCase;
 import com.strideshop.inventory.application.port.driving.ReserveStockUseCase;
+import com.strideshop.inventory.domain.exception.ReservationNotActiveException;
 import com.strideshop.inventory.domain.exception.StockShortageException;
 import com.strideshop.inventory.domain.exception.StockShortageException.Shortage;
 import com.strideshop.inventory.domain.model.StockItem;
@@ -39,12 +41,14 @@ class StockReservationConcurrencyIT {
     private static final int THREADS = 100;
 
     @Autowired ReserveStockUseCase reserveStock;
+    @Autowired CommitReservationUseCase commitReservation;
     @Autowired StockItemPersistenceAdapter stockItems;
     @Autowired StockReservationJdbcAdapter reservations;
     @Autowired JdbcClient jdbc;
 
     @AfterEach
     void cleanUp() {
+        jdbc.sql("DELETE FROM inventory.reservation").update();
         jdbc.sql("DELETE FROM inventory.inventory_movement").update();
         jdbc.sql("DELETE FROM inventory.stock_item").update();
     }
@@ -113,6 +117,24 @@ class StockReservationConcurrencyIT {
                         e ->
                                 assertThat(e.getShortages())
                                         .containsExactly(new Shortage(unknown, 1, 0)));
+    }
+
+    @Test
+    void reserve_savesHold_andCommitTakesItOutOfStock() {
+        UUID sku = stock(5);
+        UUID orderId = UUID.randomUUID();
+        reserveStock.reserve(new ReserveStockCommand(orderId, List.of(new Line(sku, 2))));
+
+        assertThat(holdStatus(orderId)).isEqualTo("ACTIVE");
+        commitReservation.commit(orderId);
+
+        StockItem item = stockItems.findBySkuId(sku).orElseThrow();
+        assertThat(item.getOnHand()).isEqualTo(3);
+        assertThat(item.getReserved()).isZero();
+        assertThat(holdStatus(orderId)).isEqualTo("COMMITTED");
+        assertThat(movements(sku)).isEqualTo(2);
+        assertThatThrownBy(() -> commitReservation.commit(orderId))
+                .isInstanceOf(ReservationNotActiveException.class);
     }
 
     @Test
@@ -192,6 +214,13 @@ class StockReservationConcurrencyIT {
         UUID sku = UUID.randomUUID();
         stockItems.save(StockItem.of(sku, onHand));
         return sku;
+    }
+
+    private String holdStatus(UUID orderId) {
+        return jdbc.sql("SELECT status FROM inventory.reservation WHERE order_id = ?")
+                .param(orderId)
+                .query(String.class)
+                .single();
     }
 
     private int reserved(UUID sku) {

@@ -68,6 +68,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 };
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, ex.getMessage());
         problem.setProperty("code", ex.getCode());
+        ex.details().forEach(problem::setProperty);
         return handleExceptionInternal(ex, problem, new HttpHeaders(), status, request);
     }
 

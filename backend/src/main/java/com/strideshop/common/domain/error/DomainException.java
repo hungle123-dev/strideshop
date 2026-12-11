@@ -1,5 +1,7 @@
 package com.strideshop.common.domain.error;
 
+import java.util.Map;
+
 import lombok.Getter;
 
 /**
@@ -16,5 +18,13 @@ public abstract class DomainException extends RuntimeException {
     protected DomainException(String code, String message) {
         super(message);
         this.code = code;
+    }
+
+    /**
+     * Dữ liệu thêm cho client, thành thuộc tính cùng cấp với {@code code} trong problem+json (ví dụ
+     * danh sách SKU thiếu hàng). Mặc định không có.
+     */
+    public Map<String, Object> details() {
+        return Map.of();
     }
 }

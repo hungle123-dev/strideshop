@@ -1,0 +1,191 @@
+package com.strideshop.ordering.infrastructure.restapi;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Currency;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.RepeatedTest;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.simple.JdbcClient;
+
+import com.strideshop.cart.application.dto.AddCartItemCommand;
+import com.strideshop.cart.application.port.driving.AddCartItemUseCase;
+import com.strideshop.catalog.domain.model.Category;
+import com.strideshop.catalog.domain.model.Colorway;
+import com.strideshop.catalog.domain.model.Gender;
+import com.strideshop.catalog.domain.model.Product;
+import com.strideshop.catalog.domain.model.ProductLine;
+import com.strideshop.catalog.domain.model.Size;
+import com.strideshop.catalog.infrastructure.adapter.CategoryPersistenceAdapter;
+import com.strideshop.catalog.infrastructure.adapter.ProductPersistenceAdapter;
+import com.strideshop.common.domain.model.Email;
+import com.strideshop.common.domain.model.Money;
+import com.strideshop.inventory.domain.exception.StockShortageException;
+import com.strideshop.inventory.domain.model.StockItem;
+import com.strideshop.inventory.infrastructure.adapter.StockItemPersistenceAdapter;
+import com.strideshop.ordering.application.dto.PlaceOrderCommand;
+import com.strideshop.ordering.application.port.driving.PlaceOrderUseCase;
+import com.strideshop.ordering.domain.model.PaymentMethod;
+import com.strideshop.ordering.domain.model.ShippingAddress;
+import com.strideshop.ordering.domain.model.ShippingMethod;
+import com.strideshop.support.IntegrationTest;
+
+/**
+ * ORD-03 acceptance (FR-CHK-02/03, NFR-CONS-01): {@value #BUYERS} guests check out the last {@value
+ * #PAIRS} pairs at the same instant, each from their own cart. Exactly {@value #PAIRS} orders exist
+ * afterwards, everybody else gets {@code INSUFFICIENT_STOCK}, and stock adds up.
+ */
+@IntegrationTest
+class CheckoutConcurrencyIT {
+
+    private static final int BUYERS = 20;
+    private static final int PAIRS = 5;
+    private static final Currency VND = Currency.getInstance("VND");
+
+    @Autowired PlaceOrderUseCase placeOrder;
+    @Autowired AddCartItemUseCase addToCart;
+    @Autowired CategoryPersistenceAdapter categories;
+    @Autowired ProductPersistenceAdapter products;
+    @Autowired StockItemPersistenceAdapter stockItems;
+    @Autowired JdbcClient jdbc;
+
+    private UUID sku;
+
+    @BeforeEach
+    void lastPairs() {
+        Category shoes = categories.save(Category.root("Shoes", 1));
+        Product evo =
+                Product.draft("Evo Runner", ProductLine.PERFORMANCE, Gender.MEN, shoes.getId());
+        Colorway black =
+                evo.addColorway("EVO1", "Core Black", Set.of("black"), Money.ofMinor(900_000, VND));
+        black.addImage("https://cdn.example/EVO1/1.webp");
+        sku = black.addSku(new Size("42", 420)).getId();
+        evo.publish(Instant.parse("2026-01-01T00:00:00Z"));
+        products.save(evo);
+        stockItems.save(StockItem.of(sku, PAIRS));
+    }
+
+    @AfterEach
+    void cleanUp() {
+        for (String table :
+                new String[] {
+                    "ordering.orders",
+                    "inventory.reservation",
+                    "inventory.inventory_movement",
+                    "inventory.stock_item",
+                    "cart.cart",
+                    "catalog.product",
+                    "catalog.category"
+                }) {
+            jdbc.sql("DELETE FROM " + table).update();
+        }
+    }
+
+    @RepeatedTest(3)
+    void lastFivePairs_twentyBuyers_exactlyFiveOrders() throws Exception {
+        List<UUID> carts = new ArrayList<>();
+        for (int i = 0; i < BUYERS; i++) {
+            carts.add(addToCart.execute(new AddCartItemCommand(null, sku, 1)).id());
+        }
+
+        List<Outcome> outcomes = checkOutAtOnce(carts, PaymentMethod.COD);
+
+        assertThat(outcomes).filteredOn(o -> o == Outcome.PLACED).hasSize(PAIRS);
+        assertThat(outcomes).filteredOn(o -> o == Outcome.SHORT).hasSize(BUYERS - PAIRS);
+        assertThat(count("SELECT count(*) FROM ordering.orders")).isEqualTo(PAIRS);
+        assertThat(stock()).isEqualTo("0|0");
+        // the audit trail explains every unit: 5 held, 5 sold, nothing else
+        assertThat(
+                        count(
+                                "SELECT count(*) FROM inventory.inventory_movement WHERE reason ="
+                                        + " 'RESERVE'"))
+                .isEqualTo(PAIRS);
+        assertThat(
+                        count(
+                                "SELECT count(*) FROM inventory.inventory_movement WHERE reason ="
+                                        + " 'COMMIT'"))
+                .isEqualTo(PAIRS);
+    }
+
+    @RepeatedTest(3)
+    void cardBuyers_holdNeverExceedsStock() throws Exception {
+        List<UUID> carts = new ArrayList<>();
+        for (int i = 0; i < BUYERS; i++) {
+            carts.add(addToCart.execute(new AddCartItemCommand(null, sku, 1)).id());
+        }
+
+        List<Outcome> outcomes = checkOutAtOnce(carts, PaymentMethod.CARD);
+
+        assertThat(outcomes).filteredOn(o -> o == Outcome.PLACED).hasSize(PAIRS);
+        assertThat(stock()).isEqualTo(PAIRS + "|" + PAIRS);
+        assertThat(count("SELECT count(*) FROM inventory.reservation WHERE status = 'ACTIVE'"))
+                .isEqualTo(PAIRS);
+    }
+
+    private enum Outcome {
+        PLACED,
+        SHORT
+    }
+
+    /** Every buyer starts at the same instant on a virtual thread; any other error fails. */
+    private List<Outcome> checkOutAtOnce(List<UUID> carts, PaymentMethod paymentMethod)
+            throws Exception {
+        CountDownLatch go = new CountDownLatch(1);
+        List<Future<Outcome>> futures = new ArrayList<>();
+        try (ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
+            for (UUID cart : carts) {
+                futures.add(
+                        pool.submit(
+                                () -> {
+                                    go.await();
+                                    try {
+                                        placeOrder.place(command(cart, paymentMethod));
+                                        return Outcome.PLACED;
+                                    } catch (StockShortageException e) {
+                                        return Outcome.SHORT;
+                                    }
+                                }));
+            }
+            go.countDown();
+        }
+        List<Outcome> outcomes = new ArrayList<>();
+        for (Future<Outcome> future : futures) {
+            outcomes.add(future.get());
+        }
+        return outcomes;
+    }
+
+    private static PlaceOrderCommand command(UUID cart, PaymentMethod paymentMethod) {
+        return new PlaceOrderCommand(
+                cart,
+                new Email("guest@example.com"),
+                new ShippingAddress(
+                        "Nguyen Van A", "0900000000", "1 Duong ABC", null, null, null, "Ha Noi"),
+                ShippingMethod.STANDARD,
+                paymentMethod);
+    }
+
+    private String stock() {
+        return jdbc.sql(
+                        "SELECT on_hand || '|' || reserved FROM inventory.stock_item WHERE"
+                                + " sku_id = ?")
+                .param(sku)
+                .query(String.class)
+                .single();
+    }
+
+    private long count(String sql) {
+        return jdbc.sql(sql).query(Long.class).single();
+    }
+}
