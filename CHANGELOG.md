@@ -16,9 +16,9 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ### Changed
 
-- **Backend theo khuôn A1A-T-Pro** (INF-07, [ADR-0007](docs/adr/0007-a1a-code-style.md)): package `domain/{model,event,exception,service}`, `common/` thay `shared/`; aggregate là class + Lombok (`@Getter`, `@Builder` trên `rehydrate` để dựng lại từ DB); id là `UUID` (bỏ `ProductId`, `OrderId`, `CartId`, `ReservationId`, `SkuId`); mỗi lỗi nghiệp vụ một exception class (mã lỗi giữ nguyên); domain event `…Event` qua `AggregateRoot.pullDomainEvents()`; format google-java-format AOSP. Không đổi nghiệp vụ.
+- **Backend theo khuôn A1A-T-Pro** (INF-07, [ADR-0007](docs/adr/0007-a1a-code-style.md)): package `domain/{model,event,exception,service}`, `common/` thay `shared/`; aggregate là class + Lombok (`@Getter`, `@Builder` trên `rehydrate` để dựng lại từ DB); id là `UUID` (bỏ `ProductId`, `OrderId`, `CartId`, `ReservationId`, `SkuId`); mỗi lỗi nghiệp vụ một exception class (mã lỗi giữ nguyên); domain event `…Event` qua `AggregateRoot.pullDomainEvents()`, chỉ mang kiểu thường để module khác nghe được; `Colorway` có `id`; format google-java-format AOSP. Không đổi nghiệp vụ.
 - Docs khớp lại với code `v0.1.1`: điều kiện hủy đơn ở docs/01 (thêm `CONFIRMED_COD`), sơ đồ Catalog ở docs/03 (kiểu của `Sku`, `Colorway`, `Product`), JUnit 6, CHANGELOG viết tay, trạng thái M0 ở docs/13–14, comment workflow CI về branch protection.
-- docs/14 viết lại theo khuôn mới: cấu trúc module, quy ước đặt tên, kiểm tra đầu vào bằng `Preconditions` chỉ ở factory, JPA cho ghi và `JdbcClient` cho truy vấn đọc phức tạp.
+- docs/14 viết lại theo khuôn mới, thêm docs/15 (template mẫu cho từng loại file): cấu trúc module, quy ước đặt tên, kiểm tra đầu vào bằng `Preconditions` chỉ ở factory, JPA cho ghi và `JdbcClient` cho truy vấn đọc phức tạp.
 - Thêm nợ kỹ thuật TD-07: thanh toán tới muộn sau khi đơn đã `EXPIRED`.
 
 ## [0.1.1] - 2026-12-10
@@ -35,7 +35,6 @@ Phát hiện khi review lại toàn bộ M0:
 
 ### Changed
 
-- **Backend theo khuôn A1A-T-Pro** (INF-07, [ADR-0007](docs/adr/0007-a1a-code-style.md)): package `domain/{model,event,exception,service}`, `common/` thay `shared/`; aggregate là class + Lombok (`@Getter`, `@Builder` trên `rehydrate` để dựng lại từ DB); id là `UUID` (bỏ `ProductId`, `OrderId`, `CartId`, `ReservationId`, `SkuId`); mỗi lỗi nghiệp vụ một exception class (mã lỗi giữ nguyên); domain event `…Event` qua `AggregateRoot.pullDomainEvents()`; format google-java-format AOSP. Không đổi nghiệp vụ.
 - Docs khớp lại với code: FR-ORD-06/07 gồm `CONFIRMED_COD`; sơ đồ `Order`, `Reservation`, `StockItem`, chuỗi tính giá, bảng domain event ở docs/03; cấu trúc module ở docs/14; nợ kỹ thuật TD-06 (dựng lại aggregate từ DB).
 
 ## [0.1.0] - 2026-12-10

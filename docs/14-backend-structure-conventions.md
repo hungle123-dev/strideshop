@@ -4,7 +4,8 @@
 |---|---|
 | **Đọc trước** | [04 Kiến trúc](04-architecture.md), [G1.08 Clean code](file:///D:/LearningSE/Lessons/gd1-cong-cu/08-clean-code.md), [G3.07 Kiến trúc phân tầng](file:///D:/LearningSE/Lessons/gd3-thiet-ke/07-kien-truc-phan-tang.md), [G4.03 Spring Boot](file:///D:/LearningSE/Lessons/gd4-backend/03-spring-boot.md) |
 | **Áp dụng** | Mọi code trong `backend/`. Luật nào kiểm tra được bằng công cụ thì **phải** có công cụ kiểm tra (Spotless, ArchUnit, JaCoCo, CI). |
-| **Khuôn mẫu** | Cấu trúc và cách viết lấy theo dự án A1A-T-Pro (module `ems` và `common`) — [ADR-0007](adr/0007-a1a-code-style.md). Gặp tình huống chưa có trong tài liệu này thì mở file tương ứng trong A1A làm mẫu. |
+| **Khuôn mẫu** | Cấu trúc và cách viết lấy theo dự án A1A-T-Pro (module `ems` và `common`) — [ADR-0007](adr/0007-a1a-code-style.md). |
+| **Template từng file** | [15 Template mẫu backend](15-backend-code-templates.md): mỗi loại file (aggregate, use case, adapter, controller, test…) một mẫu để chép. Những chỗ cố ý khác A1A ở [15 §6](15-backend-code-templates.md#6-những-chỗ-cố-ý-khác-a1a). |
 
 Kiến trúc: **Modular Monolith**, chia module theo bounded context. Bên trong mỗi module chia ba tầng `domain` / `application` / `infrastructure` theo ý tưởng Hexagonal (port & adapter). DDD và Hexagonal là **ý tưởng để mượn**, không phải luật: chỉ giữ những gì giúp code dễ đọc và dễ test.
 
@@ -70,11 +71,11 @@ ordering/
 │
 └── infrastructure/
     ├── persistence/
-    │   ├── entity/               OrderJpaEntity (@Entity, Lombok @Getter @Setter, extends BaseEntity)
+    │   ├── entity/               OrderJpaEntity (@Entity, Lombok @Getter @Setter, extends AuditEntity)
     │   └── repository/           OrderJpaRepository (Spring Data)
     ├── adapter/                  OrderPersistenceAdapter implements OrderRepositoryPort (tự map entity ↔ domain)
     │                             OrderReportJdbcAdapter — truy vấn đọc phức tạp bằng JdbcClient
-    ├── event/                    Listener nghe event của module khác
+    ├── event/                    Listener nghe event của module khác (chỉ import `<module khác>.domain.event`)
     └── restapi/                  OrderController
         └── uidto/                PlaceOrderRequest (record + Bean Validation)
 ```
@@ -90,9 +91,9 @@ infrastructure ──► application ──► domain
 |---|---|---|---|
 | `domain` | `common.domain`, JDK, Lombok | Spring, JPA, `application`, `infrastructure`, module khác | **Không có** |
 | `application` | `domain` của mình, `common`, `application` của module khác | `infrastructure` (của bất kỳ module nào) | `@Service`, `@Transactional` |
-| `infrastructure` | `application`, `domain` của mình, Spring, JPA, JDBC | `domain`/`infrastructure` của module khác | `@RestController`, `@Component`, `@Entity` |
+| `infrastructure` | `application`, `domain` của mình, `domain.event` của module khác (listener), Spring, JPA, JDBC | `domain.model`/`exception`/`service` và `infrastructure` của module khác | `@RestController`, `@Component`, `@Entity` |
 
-Module khác chỉ gọi nhau qua **`application`** (use case hoặc port), không vào thẳng `domain`/`infrastructure` của nhau. ArchUnit kiểm tra (mục 7).
+Module khác chỉ gọi nhau qua **`application`** (use case hoặc port), không vào thẳng `domain`/`infrastructure` của nhau. Ngoại lệ duy nhất: listener trong `infrastructure/event` được nghe domain event của module khác — vì vậy event **chỉ mang kiểu thường** (UUID, String, số; enum đổi thành `name()`). ArchUnit kiểm tra (mục 7).
 
 ### Một request chạy qua các file thế nào
 
@@ -112,14 +113,15 @@ Theo `com.a1a.common`:
 
 ```
 common/
+├── application/       UseCase<I, O> (interface chung cho use case ghi)
 ├── config/            ClockConfig (bean Clock)
 ├── domain/
 │   ├── model/         Entity, AggregateRoot (gom domain event), Money, Email
 │   ├── event/         DomainEvent
 │   ├── error/         DomainException + ValidationException (400) / ResourceNotFoundException (404) / ResourceConflictException (409)
 │   └── util/          Preconditions, StringUtils
-├── jpa/               (CAT-02) BaseEntity: createdAt, updatedAt, @Version
-└── web/               (CAT-04) exception handler, response chung
+├── jpa/entity/        (CAT-02) AuditEntity: createdAt, updatedAt
+└── web/               (CAT-08) GlobalExceptionHandler, PageResponse
 ```
 
 Chỉ đưa vào `common` thứ mà **≥ 2 module** thật sự cần.
@@ -268,7 +270,8 @@ public class Product extends AggregateRoot<UUID> {
 | Domain không phụ thuộc `application`/`infrastructure` | ArchUnit `domains_do_not_depend_on_outer_layers` | ✅ |
 | Application không phụ thuộc `infrastructure` | ArchUnit `applications_do_not_depend_on_infrastructure` | ✅ |
 | Domain của module không dùng module khác | ArchUnit `module_domains_stay_local` | ✅ |
-| Module khác chỉ vào qua `application` | ArchUnit `cross_module_access_goes_through_application` | ✅ |
+| Application chỉ dùng module khác qua `application` của nó | ArchUnit `applications_use_other_modules_only_through_their_application` | ✅ |
+| Infrastructure chỉ được nghe `domain.event` của module khác | ArchUnit `infrastructure_may_listen_to_other_modules_domain_events_only` | ✅ |
 | Coverage ≥ 80% | JaCoCo (`verify`) | ✅ |
 | Mutation score domain ≥ 80% | PIT (job CI riêng) | ✅ |
 | Lỗi tiềm ẩn | SpotBugs / SonarCloud | ⏳ M4 |

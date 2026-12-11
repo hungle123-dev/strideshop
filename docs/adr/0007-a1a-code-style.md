@@ -20,9 +20,10 @@ Chọn (3). Cụ thể (chi tiết ở [14](../14-backend-structure-conventions.
 - Aggregate là class + Lombok `@Getter`, `@NoArgsConstructor(PROTECTED)`, `@Builder` trên `private static rehydrate(...)`; factory nghiệp vụ dùng lại builder. Giá trị nhỏ bất biến vẫn là `record`.
 - Id kiểu `UUID`, bỏ các record bọc id. Kiểm tra đầu vào bằng `Preconditions` chỉ ở factory / method nghiệp vụ.
 - Lỗi nghiệp vụ: mỗi lỗi một class trong `domain/exception`, kế thừa `ValidationException` / `ResourceNotFoundException` / `ResourceConflictException` của `common`, giữ nguyên mã lỗi ở [06](../06-api-design.md).
-- Domain event: record `…Event` implements `DomainEvent`, gom qua `AggregateRoot.registerEvent` / `pullDomainEvents`.
+- Domain event: record `…Event` implements `DomainEvent`, gom qua `AggregateRoot.registerEvent` / `pullDomainEvents`. Event chỉ mang kiểu thường (UUID, String, số) để listener ở module khác nghe được mà không import `domain.model`; ArchUnit cho phép `infrastructure` import `domain.event` của module khác và chặn phần còn lại.
+- Template cho từng loại file: [docs/15](../15-backend-code-templates.md).
 - Persistence: adapter tự map entity ↔ domain, không class mapper; truy vấn đọc phức tạp dùng `JdbcClient`.
-- ArchUnit viết theo kiểu `EmsArchitectureTest`: vòng qua danh sách module, 5 luật; bỏ fixture test của luật.
+- ArchUnit viết theo kiểu `EmsArchitectureTest`: vòng qua danh sách module, 6 luật; bỏ fixture test của luật.
 - Format AOSP (4 khoảng trắng), thứ tự import như A1A.
 
 ## Hệ quả

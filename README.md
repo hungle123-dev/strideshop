@@ -32,7 +32,7 @@ git config core.hooksPath .githooks
 docker compose -f infra/docker/docker-compose.yml up -d   # PostgreSQL 16 ở localhost:55432
 cd backend
 ./mvnw verify            # build + unit test + integration test (Docker) + ArchUnit + coverage + format
-./mvnw spotless:apply    # tự format code theo Google Java Style
+./mvnw spotless:apply    # tự format code (google-java-format kiểu AOSP, docs/14 §5.1)
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=local   # chạy API ở http://localhost:8080, Flyway tự migrate
 ```
 

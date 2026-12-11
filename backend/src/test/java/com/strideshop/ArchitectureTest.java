@@ -83,25 +83,44 @@ class ArchitectureTest {
     }
 
     @Test
-    void cross_module_access_goes_through_application() {
+    void applications_use_other_modules_only_through_their_application() {
         for (String module : MODULES) {
             noClasses()
                     .that()
-                    .resideInAPackage(BASE + module + "..")
+                    .resideInAPackage(BASE + module + ".application..")
                     .should()
                     .dependOnClassesThat()
-                    .resideInAnyPackage(otherModules(module, ".domain..", ".infrastructure.."))
+                    .resideInAnyPackage(otherModules(module, ".domain", ".infrastructure"))
                     .allowEmptyShould(true)
                     .check(CLASSES);
         }
     }
 
-    private static String[] otherModules(String module, String... suffixes) {
-        Stream<String> others = MODULES.stream().filter(m -> !m.equals(module));
-        if (suffixes.length == 1 && suffixes[0].isEmpty()) {
-            return others.map(m -> BASE + m + "..").toArray(String[]::new);
+    /** Listener ở infrastructure được nghe {@code domain.event} của module khác, không hơn. */
+    @Test
+    void infrastructure_may_listen_to_other_modules_domain_events_only() {
+        for (String module : MODULES) {
+            noClasses()
+                    .that()
+                    .resideInAPackage(BASE + module + ".infrastructure..")
+                    .should()
+                    .dependOnClassesThat()
+                    .resideInAnyPackage(
+                            otherModules(
+                                    module,
+                                    ".domain.model",
+                                    ".domain.exception",
+                                    ".domain.service",
+                                    ".infrastructure"))
+                    .allowEmptyShould(true)
+                    .check(CLASSES);
         }
-        return others.flatMap(m -> Stream.of(suffixes).map(s -> BASE + m + s))
+    }
+
+    private static String[] otherModules(String module, String... layers) {
+        return MODULES.stream()
+                .filter(m -> !m.equals(module))
+                .flatMap(m -> Stream.of(layers).map(layer -> BASE + m + layer + ".."))
                 .toArray(String[]::new);
     }
 }

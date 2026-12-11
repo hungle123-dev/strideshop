@@ -1,0 +1,639 @@
+# 15 — Template mẫu cho từng loại file backend
+
+| | |
+|---|---|
+| **Đọc trước** | [14 Cấu trúc source và convention](14-backend-structure-conventions.md), [ADR-0007](adr/0007-a1a-code-style.md) |
+| **Cách dùng** | Thêm file mới thì tìm đúng loại file ở bảng mục 1, mở file mẫu (đã có trong repo) hoặc chép template ở mục tương ứng rồi đổi tên. Không tự nghĩ ra hình dạng khác. |
+
+Ví dụ xuyên suốt: module `catalog`, luồng admin **tạo sản phẩm** (ghi) và **xem sản phẩm theo id** (đọc). Những file đánh dấu ✅ **đã có trong repo**, đọc thẳng file đó. Những file đánh dấu 📝 chưa có (xuất hiện từ CAT-02 trở đi), dùng template trong tài liệu này.
+
+---
+
+## 1. Bảng tra: loại file → nằm đâu → mẫu
+
+| # | Loại file | Đường dẫn | Mẫu |
+|---|---|---|---|
+| 1 | Aggregate root | `<module>/domain/model/X.java` | ✅ [`Product`](../backend/src/main/java/com/strideshop/catalog/domain/model/Product.java), [`Order`](../backend/src/main/java/com/strideshop/ordering/domain/model/Order.java) |
+| 2 | Entity con trong aggregate | `<module>/domain/model/` | ✅ [`Colorway`](../backend/src/main/java/com/strideshop/catalog/domain/model/Colorway.java), [`Sku`](../backend/src/main/java/com/strideshop/catalog/domain/model/Sku.java) |
+| 3 | Giá trị nhỏ bất biến (record) | `<module>/domain/model/` | ✅ [`Size`](../backend/src/main/java/com/strideshop/catalog/domain/model/Size.java), [`OrderLine`](../backend/src/main/java/com/strideshop/ordering/domain/model/OrderLine.java), [`Money`](../backend/src/main/java/com/strideshop/common/domain/model/Money.java) |
+| 4 | Enum (có / không có quy tắc) | `<module>/domain/model/` | ✅ [`ProductStatus`](../backend/src/main/java/com/strideshop/catalog/domain/model/ProductStatus.java), [`OrderStatus`](../backend/src/main/java/com/strideshop/ordering/domain/model/OrderStatus.java) |
+| 5 | Exception nghiệp vụ | `<module>/domain/exception/` | ✅ [`DuplicateColorwayException`](../backend/src/main/java/com/strideshop/catalog/domain/exception/DuplicateColorwayException.java), [`InsufficientStockException`](../backend/src/main/java/com/strideshop/inventory/domain/exception/InsufficientStockException.java) (có field) |
+| 6 | Domain event | `<module>/domain/event/` | ✅ [`OrderPaidEvent`](../backend/src/main/java/com/strideshop/ordering/domain/event/OrderPaidEvent.java) |
+| 7 | Domain service | `<module>/domain/service/` | ✅ [`StockReserver`](../backend/src/main/java/com/strideshop/inventory/domain/service/StockReserver.java), [`PriceCalculator`](../backend/src/main/java/com/strideshop/pricing/domain/service/PriceCalculator.java) |
+| 8 | Test domain | `test/.../<module>/domain/model/XTest.java` | ✅ [`ProductTest`](../backend/src/test/java/com/strideshop/catalog/domain/model/ProductTest.java) |
+| 9 | Command / View | `<module>/application/dto/` | 📝 [§3.1](#31-command-và-view) |
+| 10 | Use case ghi (interface) | `<module>/application/port/driving/` | 📝 [§3.2](#32-use-case-interface) |
+| 11 | Use case đọc (interface) | `<module>/application/port/driving/` | 📝 [§3.2](#32-use-case-interface) |
+| 12 | Port ra (repository, read port) | `<module>/application/port/driven/` | 📝 [§3.3](#33-port-ra) |
+| 13 | Service | `<module>/application/service/` | 📝 [§3.4](#34-service) |
+| 14 | Test service | `test/.../<module>/application/service/` | 📝 [§3.5](#35-test-service) |
+| 15 | Base JPA entity | `common/jpa/entity/AuditEntity.java` | 📝 [§4.1](#41-auditentity-common) |
+| 16 | JPA entity | `<module>/infrastructure/persistence/entity/` | 📝 [§4.2](#42-jpa-entity) |
+| 17 | Spring Data repository | `<module>/infrastructure/persistence/repository/` | 📝 [§4.3](#43-spring-data-repository) |
+| 18 | Persistence adapter | `<module>/infrastructure/adapter/` | 📝 [§4.4](#44-persistence-adapter) |
+| 19 | JDBC read adapter | `<module>/infrastructure/adapter/` | 📝 [§4.5](#45-jdbc-read-adapter) |
+| 20 | Controller + request | `<module>/infrastructure/restapi/` (+ `uidto/`) | 📝 [§4.6](#46-controller-và-request) |
+| 21 | Exception handler | `common/web/GlobalExceptionHandler.java` | 📝 [§4.7](#47-globalexceptionhandler-common) |
+| 22 | Listener event module khác | `<module>/infrastructure/event/` | 📝 [§4.8](#48-publish-và-nghe-domain-event) |
+| 23 | Test adapter (IT) | `test/.../<module>/infrastructure/adapter/…IT.java` | 📝 [§5.1](#51-it-cho-adapter); mẫu DB có sẵn: ✅ [`CatalogSchemaIT`](../backend/src/test/java/com/strideshop/catalog/infrastructure/persistence/CatalogSchemaIT.java) |
+| 24 | Test controller | `test/.../<module>/infrastructure/restapi/…ControllerTest.java` | 📝 [§5.2](#52-test-controller) |
+| 25 | Migration | `resources/db/migration/V<n>__<mô_tả>.sql` | ✅ [`V1__catalog.sql`](../backend/src/main/resources/db/migration/V1__catalog.sql) |
+| 26 | Use case interface chung | `common/application/UseCase.java` | ✅ [`UseCase`](../backend/src/main/java/com/strideshop/common/application/UseCase.java) |
+
+Thứ tự tạo file khi làm một tính năng: **migration → domain + test → dto → port → service + test → entity → repository → adapter + IT → controller + test**.
+
+---
+
+## 2. Tầng `domain` — tóm tắt khuôn (file mẫu đã có)
+
+```java
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class Product extends AggregateRoot<UUID> {        // entity con: không extends gì
+
+    private UUID id;                                       // id là UUID, domain tự sinh
+    private String name;
+    private ProductStatus status;
+    private List<Colorway> colorways = new ArrayList<>();  // collection luôn khởi tạo
+
+    @Builder                                               // builder() chỉ dùng trong factory + adapter
+    private static Product rehydrate(UUID id, String name, ProductStatus status, List<Colorway> colorways) {
+        Product product = new Product();
+        product.id = id;
+        product.name = name;
+        product.status = status;
+        product.colorways = colorways == null ? new ArrayList<>() : new ArrayList<>(colorways);
+        return product;
+    }
+
+    public static Product draft(String name, ...) {        // factory: kiểm tra đầu vào ở đây
+        Preconditions.requireNotBlank(name, "name");
+        return Product.builder().id(UUID.randomUUID()).name(name.strip()).status(ProductStatus.DRAFT).build();
+    }
+
+    public void publish(Instant now) {                     // hành vi: động từ nghiệp vụ, nhận now từ ngoài
+        if (...) {
+            throw new ProductNotPublishableException(slug); // lỗi nghiệp vụ: exception riêng
+        }
+        status = ProductStatus.PUBLISHED;
+    }
+
+    public List<Colorway> getColorways() {                 // ghi đè getter Lombok cho collection
+        return Collections.unmodifiableList(colorways);
+    }
+}
+```
+
+Exception:
+
+```java
+public class DuplicateColorwayException extends ResourceConflictException {   // 409; 400 = ValidationException; 404 = ResourceNotFoundException
+
+    public DuplicateColorwayException(String productSlug, String colorwayCode) {
+        super("DUPLICATE_COLORWAY", "Product " + productSlug + " already has colorway " + colorwayCode);
+    }
+}
+```
+
+Mã lỗi mới phải thêm vào danh mục ở [06 §3](06-api-design.md#3-định-dạng-lỗi).
+
+Domain event (đi ra module khác nên **chỉ mang kiểu thường**, enum đổi thành `name()`):
+
+```java
+public record OrderPaidEvent(UUID eventId, Instant occurredAt, UUID orderId, String paymentRef)
+        implements DomainEvent {
+
+    public static OrderPaidEvent of(UUID orderId, String paymentRef, Instant occurredAt) {
+        return new OrderPaidEvent(UUID.randomUUID(), occurredAt, orderId, paymentRef);
+    }
+}
+// trong aggregate:  registerEvent(OrderPaidEvent.of(id, ref, now));
+```
+
+---
+
+## 3. Tầng `application`
+
+### 3.1. Command và View
+
+```java
+package com.strideshop.catalog.application.dto;
+
+/** Input của use case tạo sản phẩm. Command được dùng enum của chính module. */
+public record CreateProductCommand(String name, ProductLine line, Gender gender, UUID categoryId) {}
+```
+
+```java
+package com.strideshop.catalog.application.dto;
+
+/**
+ * Sản phẩm trả ra ngoài module. Enum đổi thành String, tiền thành số + mã tiền: View không mang kiểu
+ * của {@code domain.model}, vì module khác và controller đều dùng nó.
+ */
+@Builder
+public record ProductView(
+        UUID id, String slug, String name, String line, String gender, String status, Instant releasedAt) {
+
+    public static ProductView from(Product product) {
+        return ProductView.builder()
+                .id(product.getId())
+                .slug(product.getSlug())
+                .name(product.getName())
+                .line(product.getLine().name())
+                .gender(product.getGender().name())
+                .status(product.getStatus().name())
+                .releasedAt(product.getReleasedAt())
+                .build();
+    }
+}
+```
+
+### 3.2. Use case interface
+
+Use case **ghi**: một interface cho mỗi thao tác, kế thừa `UseCase<Command, View>`.
+
+```java
+package com.strideshop.catalog.application.port.driving;
+
+public interface CreateProductUseCase extends UseCase<CreateProductCommand, ProductView> {}
+```
+
+Use case **đọc**: gom các truy vấn của một tài nguyên vào một interface có nhiều method, như `DowntimeQueryUseCase` của A1A.
+
+```java
+package com.strideshop.catalog.application.port.driving;
+
+public interface ProductQueryUseCase {
+
+    ProductView getById(UUID id);
+}
+```
+
+### 3.3. Port ra
+
+Port **ghi** nhận và trả **domain**. Port **đọc phức tạp** (danh sách, lọc, báo cáo) trả thẳng **View**, không dựng aggregate.
+
+```java
+package com.strideshop.catalog.application.port.driven;
+
+public interface ProductRepositoryPort {
+
+    Product save(Product product);
+
+    Optional<Product> findById(UUID id);
+
+    Optional<Product> findBySlug(String slug);
+
+    boolean existsBySlug(String slug);
+}
+```
+
+```java
+package com.strideshop.catalog.application.port.driven;
+
+public interface ProductListingReadPort {
+
+    List<ProductCardView> findPublished(int limit);
+}
+```
+
+### 3.4. Service
+
+Service ghi (một class cho mỗi use case ghi):
+
+```java
+package com.strideshop.catalog.application.service;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class CreateProductService implements CreateProductUseCase {
+
+    private final ProductRepositoryPort products;
+    private final Clock clock;                       // cần giờ thì Instant.now(clock), không Instant.now()
+
+    @Override
+    @Transactional
+    public ProductView execute(CreateProductCommand command) {
+        Product product =
+                Product.draft(command.name(), command.line(), command.gender(), command.categoryId());
+        if (products.existsBySlug(product.getSlug())) {
+            throw new ProductSlugTakenException(product.getSlug());   // 409 PRODUCT_SLUG_TAKEN: kiểm tra cần DB thì đặt ở service
+        }
+        Product saved = products.save(product);
+        log.info("product.created id={} slug={}", saved.getId(), saved.getSlug());
+        return ProductView.from(saved);
+    }
+}
+```
+
+Service đọc (một class cho cả interface query, `readOnly`):
+
+```java
+@Service
+@RequiredArgsConstructor
+public class ProductQueryService implements ProductQueryUseCase {
+
+    private final ProductRepositoryPort products;
+
+    @Override
+    @Transactional(readOnly = true)
+    public ProductView getById(UUID id) {
+        return products.findById(id)
+                .map(ProductView::from)
+                .orElseThrow(() -> new ProductNotFoundException(id));     // code PRODUCT_NOT_FOUND
+    }
+}
+```
+
+Nếu aggregate có domain event: sau `save` gọi `eventPublisher.publishAll(saved.pullDomainEvents())` (§4.8).
+
+### 3.5. Test service
+
+Unit test, không Spring: mock port bằng Mockito, cố định giờ bằng `Clock.fixed`.
+
+```java
+class CreateProductServiceTest {
+
+    private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-11T00:00:00Z"), ZoneOffset.UTC);
+
+    private ProductRepositoryPort products;
+    private CreateProductService service;
+
+    @BeforeEach
+    void setUp() {
+        products = mock(ProductRepositoryPort.class);
+        service = new CreateProductService(products, CLOCK);
+    }
+
+    @Test
+    void execute_savesDraft() {
+        when(products.existsBySlug("samba-og")).thenReturn(false);
+        when(products.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ProductView view =
+                service.execute(new CreateProductCommand("Samba OG", ProductLine.ORIGINALS, Gender.UNISEX, UUID.randomUUID()));
+
+        assertThat(view.slug()).isEqualTo("samba-og");
+        assertThat(view.status()).isEqualTo("DRAFT");
+    }
+
+    @Test
+    void execute_slugTaken_isRejected() {
+        when(products.existsBySlug("samba-og")).thenReturn(true);
+
+        assertThatThrownBy(() -> service.execute(new CreateProductCommand("Samba OG", ProductLine.ORIGINALS, Gender.UNISEX, UUID.randomUUID())))
+                .isInstanceOf(ProductSlugTakenException.class);
+        verify(products, never()).save(any());
+    }
+}
+```
+
+---
+
+## 4. Tầng `infrastructure`
+
+### 4.1. `AuditEntity` (common)
+
+Tạo ở CAT-02 cùng dependency `spring-boot-starter-data-jpa`. Id **không** nằm ở đây vì domain tự sinh `UUID`, mỗi entity tự khai báo `@Id`.
+
+```java
+package com.strideshop.common.jpa.entity;
+
+@Getter
+@Setter
+@MappedSuperclass
+public abstract class AuditEntity {
+
+    @CreationTimestamp
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
+
+    @UpdateTimestamp
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
+}
+```
+
+### 4.2. JPA entity
+
+```java
+package com.strideshop.catalog.infrastructure.persistence.entity;
+
+@Entity
+@Table(name = "product", schema = "catalog")
+@Getter
+@Setter
+@NoArgsConstructor
+public class ProductJpaEntity extends AuditEntity {
+
+    @Id
+    private UUID id;                                   // gán từ domain, không @GeneratedValue
+
+    @Version
+    private Long version;                              // Long, không long: null = bản ghi mới → persist
+
+    @Column(name = "slug", nullable = false)
+    private String slug;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false)
+    private ProductStatus status;                      // entity được dùng enum domain của chính module
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "attributes", nullable = false)
+    private Map<String, String> attributes = new LinkedHashMap<>();
+
+    @OneToMany(mappedBy = "product", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("sortOrder")
+    private List<ColorwayJpaEntity> colorways = new ArrayList<>();
+}
+```
+
+Quy tắc: tên cột viết rõ trong `@Column(name = …)`; `spring.jpa.hibernate.ddl-auto=validate` (schema do Flyway quản lý); không có logic trong entity; bảng con không có `created_at` thì không kế thừa `AuditEntity`.
+
+### 4.3. Spring Data repository
+
+```java
+package com.strideshop.catalog.infrastructure.persistence.repository;
+
+public interface ProductJpaRepository extends JpaRepository<ProductJpaEntity, UUID> {
+
+    Optional<ProductJpaEntity> findBySlug(String slug);
+
+    boolean existsBySlug(String slug);
+}
+```
+
+### 4.4. Persistence adapter
+
+Adapter tự map hai chiều bằng method private, như `DowntimeEventPersistenceAdapter` của A1A. Không có class mapper riêng.
+
+```java
+package com.strideshop.catalog.infrastructure.adapter;
+
+@Component
+@RequiredArgsConstructor
+public class ProductPersistenceAdapter implements ProductRepositoryPort {
+
+    private final ProductJpaRepository products;
+
+    @Override
+    public Product save(Product product) {
+        ProductJpaEntity entity =
+                products.findById(product.getId()).orElseGet(ProductJpaEntity::new);
+        apply(product, entity);
+        return toDomain(products.save(entity));
+    }
+
+    @Override
+    public Optional<Product> findById(UUID id) {
+        return products.findById(id).map(this::toDomain);
+    }
+
+    @Override
+    public Optional<Product> findBySlug(String slug) {
+        return products.findBySlug(slug).map(this::toDomain);
+    }
+
+    @Override
+    public boolean existsBySlug(String slug) {
+        return products.existsBySlug(slug);
+    }
+
+    /** Domain → entity. Dòng con đồng bộ theo id: giữ dòng cũ, thêm dòng mới, xoá dòng không còn. */
+    private void apply(Product product, ProductJpaEntity entity) {
+        entity.setId(product.getId());
+        entity.setSlug(product.getSlug());
+        entity.setStatus(product.getStatus());
+        entity.setAttributes(new LinkedHashMap<>(product.getAttributes()));
+        Map<UUID, ColorwayJpaEntity> existing =
+                entity.getColorways().stream().collect(toMap(ColorwayJpaEntity::getId, c -> c));
+        entity.getColorways().clear();
+        for (Colorway colorway : product.getColorways()) {
+            ColorwayJpaEntity row = existing.getOrDefault(colorway.getId(), new ColorwayJpaEntity());
+            // ... set từng field, row.setProduct(entity)
+            entity.getColorways().add(row);
+        }
+    }
+
+    /** Entity → domain: luôn qua builder (rehydrate), không qua factory. */
+    private Product toDomain(ProductJpaEntity entity) {
+        return Product.builder()
+                .id(entity.getId())
+                .slug(entity.getSlug())
+                .status(entity.getStatus())
+                .attributes(entity.getAttributes())
+                .colorways(entity.getColorways().stream().map(this::toDomain).toList())
+                .build();
+    }
+}
+```
+
+### 4.5. JDBC read adapter
+
+Truy vấn đọc phức tạp: SQL viết tay bằng `JdbcClient`, trả thẳng View, như `DowntimeAnalyticsJdbcAdapter`. **Không ghi** qua adapter này.
+
+```java
+package com.strideshop.catalog.infrastructure.adapter;
+
+@Component
+@RequiredArgsConstructor
+public class ProductListingJdbcAdapter implements ProductListingReadPort {
+
+    private static final String FIND_PUBLISHED =
+            """
+            SELECT p.slug, p.name, c.code AS colorway_code, c.list_price, c.sale_price, c.currency
+            FROM catalog.product p
+            JOIN catalog.colorway c ON c.product_id = p.id
+            WHERE p.status = 'PUBLISHED'
+            ORDER BY p.released_at DESC, c.sort_order
+            LIMIT :limit
+            """;
+
+    private final JdbcClient jdbc;
+
+    @Override
+    public List<ProductCardView> findPublished(int limit) {
+        return jdbc.sql(FIND_PUBLISHED).param("limit", limit).query(ProductCardView.class).list();
+    }
+}
+```
+
+### 4.6. Controller và request
+
+```java
+package com.strideshop.catalog.infrastructure.restapi.uidto;
+
+/** Body HTTP: kiểm tra định dạng bằng Bean Validation, quy tắc nghiệp vụ để domain kiểm. */
+public record CreateProductRequest(
+        @NotBlank @Size(max = 200) String name,
+        @NotNull ProductLine line,
+        @NotNull Gender gender,
+        @NotNull UUID categoryId) {
+
+    public CreateProductCommand toCommand() {
+        return new CreateProductCommand(name, line, gender, categoryId);
+    }
+}
+```
+
+```java
+package com.strideshop.catalog.infrastructure.restapi;
+
+@RestController
+@RequiredArgsConstructor
+public class ProductController {
+
+    private final ProductQueryUseCase productQuery;      // controller phụ thuộc interface use case
+    private final CreateProductUseCase createProduct;
+
+    @GetMapping("/api/v1/admin/products/{id}")
+    public ProductView get(@PathVariable UUID id) {
+        return productQuery.getById(id);
+    }
+
+    @PostMapping("/api/v1/admin/products")
+    public ResponseEntity<ProductView> create(@Valid @RequestBody CreateProductRequest request) {
+        ProductView view = createProduct.execute(request.toCommand());
+        return ResponseEntity.created(URI.create("/api/v1/admin/products/" + view.id())).body(view);
+    }
+}
+```
+
+Response trả thẳng View, **không** bọc `{ "data": … }` như `UIApiResponse` của A1A; danh sách phân trang dùng `{ content, page }` theo [06 §2](06-api-design.md#2-phân-trang-lọc-sắp-xếp).
+
+### 4.7. `GlobalExceptionHandler` (common)
+
+Tạo ở CAT-08. Lỗi trả dạng `ProblemDetail` + `code` theo [06 §3](06-api-design.md#3-định-dạng-lỗi), không dùng `ApiError` của A1A.
+
+```java
+package com.strideshop.common.web;
+
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+    @ExceptionHandler(DomainException.class)
+    public ProblemDetail handleDomain(DomainException ex) {
+        HttpStatus status =
+                switch (ex) {
+                    case ResourceNotFoundException e -> HttpStatus.NOT_FOUND;
+                    case ResourceConflictException e -> HttpStatus.CONFLICT;
+                    default -> HttpStatus.BAD_REQUEST;
+                };
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, ex.getMessage());
+        problem.setProperty("code", ex.getCode());
+        return problem;
+    }
+
+    // + MethodArgumentNotValidException → 400 VALIDATION_FAILED kèm danh sách field
+    // + Exception → 500, không lộ stack trace
+}
+```
+
+### 4.8. Publish và nghe domain event
+
+Tạo khi lần đầu cần (M3, đặt hàng). Port nằm ở `common`, adapter dùng `ApplicationEventPublisher` của Spring; M6 thay bằng outbox.
+
+```java
+// common/domain/event/DomainEventPublisher.java
+public interface DomainEventPublisher {
+
+    void publish(DomainEvent event);
+
+    default void publishAll(Collection<? extends DomainEvent> events) {
+        events.forEach(this::publish);
+    }
+}
+```
+
+Listener ở module khác, trong `infrastructure/event`. Được import `ordering.domain.event`, **không** được import `ordering.domain.model` (ArchUnit). Listener chỉ gọi use case của module mình.
+
+```java
+package com.strideshop.inventory.infrastructure.event;
+
+@Component
+@RequiredArgsConstructor
+public class OrderPaidListener {
+
+    private final CommitReservationUseCase commitReservation;
+
+    @TransactionalEventListener
+    public void on(OrderPaidEvent event) {
+        commitReservation.execute(new CommitReservationCommand(event.orderId()));
+    }
+}
+```
+
+---
+
+## 5. Test tầng infrastructure
+
+### 5.1. IT cho adapter
+
+PostgreSQL thật qua Testcontainers, dùng chung một context: đánh dấu `@IntegrationTest`, rollback sau mỗi test bằng `@Transactional`.
+
+```java
+@IntegrationTest
+@Transactional
+class ProductPersistenceAdapterIT {
+
+    @Autowired ProductPersistenceAdapter adapter;
+    @Autowired JdbcClient jdbc;
+
+    @Test
+    void save_thenFindBySlug_returnsSameProduct() {
+        Product product = Product.draft("Samba OG", ProductLine.ORIGINALS, Gender.UNISEX, existingCategoryId());
+        product.addColorway("B75806", "White", Set.of("white"), Money.ofMinor(2_500_000, Currency.getInstance("VND")));
+
+        adapter.save(product);
+
+        assertThat(adapter.findBySlug("samba-og"))
+                .get()
+                .usingRecursiveComparison()
+                .ignoringFields("domainEvents")
+                .isEqualTo(product);
+    }
+}
+```
+
+### 5.2. Test controller
+
+Chỉ dựng tầng web (`@WebMvcTest`), mock use case. Package của Boot 4: `org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest`.
+
+```java
+@WebMvcTest(ProductController.class)
+class ProductControllerTest {
+
+    @Autowired MockMvcTester mvc;
+    @MockitoBean ProductQueryUseCase productQuery;
+    @MockitoBean CreateProductUseCase createProduct;
+
+    @Test
+    void get_unknownId_returns404WithCode() {
+        UUID id = UUID.randomUUID();
+        when(productQuery.getById(id)).thenThrow(new ProductNotFoundException(id));
+
+        assertThat(mvc.get().uri("/api/v1/admin/products/{id}", id))
+                .hasStatus(HttpStatus.NOT_FOUND)
+                .bodyJson()
+                .extractingPath("$.code")
+                .isEqualTo("PRODUCT_NOT_FOUND");
+    }
+}
+```
+
+---
+
+## 6. Những chỗ cố ý khác A1A
+
+| Chủ đề | A1A | StrideShop | Lý do |
+|---|---|---|---|
+| Id | `Long` identity do DB sinh | `UUID` do domain sinh | Bảng V1 dùng `uuid`; có id ngay khi tạo, khỏi chờ insert |
+| `version` | Trong `AuditEntity` của mọi bảng | Chỉ bảng gốc có cột `version` (V1) | Khóa lạc quan ở mức aggregate |
+| Response thành công | Bọc `UIApiResponse { data }` | Trả thẳng View | Đã chốt ở [06](06-api-design.md) |
+| Response lỗi | `ApiError` | `ProblemDetail` + `code` | Chuẩn RFC 9457, Spring hỗ trợ sẵn ([06 §3](06-api-design.md#3-định-dạng-lỗi)) |
+| Port ghi trả về | View (`insert` trả `…View`) | Domain (`save` trả `Product`), service đổi sang View | Service test đơn giản hơn; adapter không cần biết View |
+| Mã lỗi | Exception chỉ có message | Exception có `code` ổn định | Frontend dựa vào `code` ([06](06-api-design.md)) |
+| Domain event mang | Kiểu bất kỳ | Chỉ kiểu thường (UUID, String…) | Để module khác nghe mà không import `domain.model` |
+| Lọc danh sách | RSQL (`RsqlSpecifications`) | Tham số query rõ ràng + `JdbcClient` | API công khai ([06 §2](06-api-design.md#2-phân-trang-lọc-sắp-xếp)), không cần ngôn ngữ lọc tự do |
