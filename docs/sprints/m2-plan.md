@@ -29,9 +29,9 @@
 | D-2 ✅ | Theo T-Pro-FE tới đâu? T-Pro-FE là SPA Vite + Mantine cho ERP nội bộ | **Giữ Next.js + shadcn/ui** (shop cần SSR cho SEO, [ADR-0004](../adr/0004-nextjs-rendering.md); giao diện bán hàng tự thiết kế, Mantine mang dáng ERP). **Mượn từ T-Pro-FE** những gì trùng: TanStack Query, Zustand, React Hook Form, Tailwind 4, Vitest + Testing Library, ESLint + Prettier, pnpm, chia `api/client.ts`, `hooks/`, `stores/`. Gọi API bằng `fetch` (không axios) vì Next cache theo `fetch` | 07 (WEB-01) |
 | D-3 ✅ | Types API viết tay (`dtos/` như T-Pro-FE) hay sinh từ OpenAPI (backlog WEB-01)? | **Sinh từ OpenAPI** như backlog: backend IT xuất `openapi.json` vào repo, frontend chạy `openapi-typescript` từ file đó → CI frontend không cần backend chạy; IT báo lỗi nếu file cũ | 07 (WEB-01) |
 | D-4 ✅ | Ảnh sản phẩm: URL seed (`cdn.strideshop.dev/seed/…`) không tồn tại | **Ảnh SVG giữ chỗ** do frontend tự sinh theo màu colorway (hình giày/áo chung chung, không thương hiệu) ở `/seed-img/{code}/{n}.svg`; base URL ảnh seed thành cấu hình `strideshop.seed.image-base-url`. Ảnh thật để M5 (upload admin) | WEB-08 |
-| D-5 | Cart API nhận mã SKU (`"sku": "KK3189-42"`, [06 §4.2](../06-api-design.md#42-cart)) hay `skuId`? | **`skuId` (UUID)**: PDP đã trả `skuId` từng size, domain `Cart` dùng `skuId`; đổi 06 §4.2 cho khớp | 06 (CART-01) |
-| D-6 | Giỏ lấy tên, ảnh, giá, size để hiển thị từ đâu? | Module `cart` gọi **use case đọc của `catalog`** (port driving mới, ví dụ `SkuSummaryQueryUseCase`), đúng luật "module khác chỉ vào qua `application`". Giá luôn là giá hiện tại của catalog, không chụp lại; cảnh báo hết hàng/đổi giá ở giỏ là FR-CART-05 (M3) | CART-01 |
-| D-7 | Lưu giỏ guest thế nào? | Schema `cart` (`V4__cart.sql`: `cart`, `cart_line`); giỏ tạo khi thêm món đầu tiên; cookie `cart_id` HttpOnly, `SameSite=Lax`, 30 ngày, gửi qua proxy cùng domain ([07 §5](../07-frontend.md#5-gọi-api)). Dọn giỏ cũ để M5 (job) | CART-01 |
+| D-5 ✅ | Cart API nhận mã SKU (`"sku": "KK3189-42"`, [06 §4.2](../06-api-design.md#42-cart)) hay `skuId`? | **`skuId` (UUID)**: PDP đã trả `skuId` từng size, domain `Cart` dùng `skuId`; đổi 06 §4.2 cho khớp | 06 (CART-01) |
+| D-6 ✅ | Giỏ lấy tên, ảnh, giá, size để hiển thị từ đâu? | Module `cart` gọi **use case đọc của `catalog`** (port driving mới, ví dụ `SkuSummaryQueryUseCase`), đúng luật "module khác chỉ vào qua `application`". Giá luôn là giá hiện tại của catalog, không chụp lại; cảnh báo hết hàng/đổi giá ở giỏ là FR-CART-05 (M3) | CART-01 |
+| D-7 ✅ | Lưu giỏ guest thế nào? | Schema `cart` (`V4__cart.sql`: `cart`, `cart_line`); giỏ tạo khi thêm món đầu tiên; cookie `cart_id` HttpOnly, `SameSite=Lax`, 30 ngày, gửi qua proxy cùng domain ([07 §5](../07-frontend.md#5-gọi-api)). Dọn giỏ cũ để M5 (job) | CART-01 |
 
 ## 3. Tổng quan
 
@@ -112,10 +112,16 @@ CART-01 là backend, không phụ thuộc frontend: làm song song được nế
 
 **Sprint goal**: lọc/sắp xếp PLP bằng URL chia sẻ được; xem PDP, đổi màu, thấy size nào còn hàng.
 
-### DISC-01 — Khảo sát Cart/Checkout/Account (2 SP)
+### DISC-01 — Khảo sát Cart/Checkout/Account (2 SP) ✅
 
 - Quan sát và ghi OBS, bổ sung FR/BD còn thiếu cho giỏ, checkout, tài khoản ở [01](../01-requirements-discovery.md), [02](../02-srs.md) trước khi làm CART-01.
 - Kết quả gồm: chốt D-5, D-6, D-7; những gì cần cho M3–M4 ghi vào backlog, không làm ở M2.
+- **Kết quả**:
+  - Chốt D-5 (`skuId`), D-6 (`catalog` mở use case đọc SKU), D-7 (schema `cart`, cookie) như đề xuất; [06 §4.2](../06-api-design.md#42-cart) đổi sang `skuId`.
+  - Thêm [FR-CART-08](../02-srs.md#53-giỏ-hàng-cart) (sửa số lượng, xóa dòng — trước đây chỉ có "thêm") và [BD-06..08](../02-srs.md#7-quyết-định-nghiệp-vụ) (cộng dồn khi thêm lại, giỏ chỉ tạo khi thêm món đầu, giỏ không lưu giá).
+  - Đối chiếu domain `Cart` có sẵn (DOM-08) với kế hoạch, hai chỗ phải sửa ở CART-01: `CartLineLimitExceededException` đang là 400 (`ValidationException`) → đổi sang 409 (`ResourceConflictException`) theo BD-06; `Cart.removeItem` bỏ qua SKU không có → use case trả 404 `CART_ITEM_NOT_FOUND`. Số lượng ngoài 1–5 ở request chặn bằng Bean Validation (400) trước khi vào domain (domain ném `IllegalArgumentException` → sẽ thành 500 nếu lọt vào).
+  - Để sau: cảnh báo hết hàng/đổi giá ở giỏ (FR-CART-05, M3), gộp giỏ khi đăng nhập (FR-CART-04, M4), dọn giỏ guest quá 30 ngày (job, M5), mã giảm giá (M6).
+  - *Chưa làm*: phần tự quan sát trang Cart/Checkout/Account của website tham khảo và ghi OBS mới ([01 §6](../01-requirements-discovery.md#6-bài-tập-tự-làm-khuyến-nghị)) — là bài tập khảo sát của người làm project, Claude không bịa quan sát.
 
 ### WEB-04 — FilterPanel + sort đồng bộ URL (5 SP lõi + 3 SP co giãn)
 

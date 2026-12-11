@@ -177,10 +177,10 @@ Danh mục mã lỗi nghiệp vụ (ổn định, frontend dựa vào đây đ�
 
 | Method | Path | Mô tả |
 |---|---|---|
-| GET | `/cart` | Giỏ hiện tại, giá tính lại, cờ cảnh báo từng dòng |
-| POST | `/cart/items` | `{ "sku": "KK3189-42", "quantity": 1 }` |
-| PATCH | `/cart/items/{sku}` | `{ "quantity": 2 }` |
-| DELETE | `/cart/items/{sku}` | Xóa dòng |
+| GET | `/cart` | Giỏ hiện tại, giá tính lại (cờ cảnh báo từng dòng: M3, FR-CART-05) |
+| POST | `/cart/items` | `{ "skuId": "<uuid>", "quantity": 1 }` — cộng dồn nếu đã có (BD-06) |
+| PATCH | `/cart/items/{skuId}` | `{ "quantity": 2 }` — đặt lại số lượng 1–5 |
+| DELETE | `/cart/items/{skuId}` | Xóa dòng; không có → 404 `CART_ITEM_NOT_FOUND` |
 | POST | `/cart/promo-code` | Áp mã |
 | DELETE | `/cart/promo-code` | Bỏ mã |
 | GET | `/cart/count` | Số lượng cho mini-cart (nhẹ, cache được ở client) |
