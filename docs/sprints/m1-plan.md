@@ -6,7 +6,7 @@
 | **Lịch** | 3 sprint × 2 tuần (Sprint 4–6, ~25 giờ/sprint). Roadmap ban đầu ghi 2 sprint; backlog thực tế 42 SP nên cần 3 (xem §3, §7) |
 | **Velocity dùng để lập kế hoạch** | 12–13 SP/sprint — **ước lượng theo giờ làm của người**, không dùng tốc độ M0 (xem [retro M0 §6.1](m0-plan.md#61-số-liệu)) |
 | **Phiên bản** | `0.2.0-SNAPSHOT` → tag `v0.2.0` khi xong M1 |
-| **Trạng thái** | 🚧 Sprint 4 đang làm — INF-05 ✅, CAT-01 ✅, INF-06 ✅ |
+| **Trạng thái** | 🚧 Sprint 4 — INF-05 ✅, CAT-01 ✅, INF-06 ✅, INF-07 ✅, CAT-02 ✅. Tiếp theo: Sprint 5 (INV-01, CAT-08) |
 
 ## 1. Tiêu chí hoàn thành M1 (Exit criteria)
 
@@ -17,7 +17,7 @@
 - [ ] Integration test dùng PostgreSQL thật (Testcontainers), chạy trong CI.
 - [ ] Spike reserve bằng conditional UPDATE: test 100 luồng tranh 10 đôi → đúng 10 thành công, 0 oversell (giảm rủi ro cho M3).
 - [ ] `docs/perf/plp-query.md`: `EXPLAIN (ANALYZE, BUFFERS)` trước/sau index trên ~36.000 SKU; p95 truy vấn PLP < 100 ms ở DB (nền cho NFR-PERF-01).
-- [ ] Domain vẫn không phụ thuộc framework (ArchUnit); luật phân tầng `web → application → domain` được kiểm tra.
+- [ ] Domain vẫn không phụ thuộc framework (ArchUnit); luật phân tầng `infrastructure → application → domain` được kiểm tra.
 - [ ] Coverage ≥ 80% (unit + integration gộp), mutation domain ≥ 80%.
 - [ ] Ma trận truy vết [02 §8](../02-srs.md#8-ma-trận-truy-vết-mẫu) cập nhật mức *Đầy đủ* cho FR-CAT-01..04, FR-CAT-08, FR-SRCH-01..03 (lọc size của FR-SRCH-02 có thể dời sang M2, xem §7).
 - [ ] Tag `v0.2.0`, CHANGELOG, retro M1.
@@ -84,14 +84,14 @@ INF-05 ─► CAT-01 ─► INF-06 ─► CAT-02 ─┬─► CAT-08 ─► CAT-
 
 ### INF-06 — Integration test trong CI (2 → 1 SP) ✅
 
-> Xong: luật ArchUnit `layersPointInwards` + `LayeredArchitectureRuleTest` (fixture chứng minh luật bắt được web → infrastructure, domain → application, web → domain). Gộp thêm: quy ước null-check, Lombok, lý do tách JPA trong [14 §5.2–5.3](../14-backend-structure-conventions.md#52-domain); bỏ 6 `requireNonNull` thừa trong domain.
+> Xong: luật ArchUnit phân tầng (sau này viết lại ở INF-07). Gộp thêm: quy ước null-check, Lombok, lý do tách JPA trong [14 §5.2–5.3](../14-backend-structure-conventions.md#52-domain); bỏ 6 `requireNonNull` thừa trong domain.
 
 > Testcontainers + Failsafe đã làm trong CAT-01; JaCoCo đã tính cả IT (cùng file `jacoco.exec`). Còn lại: luật ArchUnit phân tầng và xác nhận báo cáo IT được upload trong CI.
 
 
 - Testcontainers PostgreSQL 16 + Failsafe (`*IT.java` chạy ở `verify`); base class trong `test/.../support/` dùng chung container (singleton) cho nhanh.
 - JaCoCo gộp kết quả unit + IT trước khi kiểm tra ngưỡng 80%.
-- ArchUnit: thêm `layeredArchitecture()` cho `web → application → domain ← infrastructure` ([14 §7](../14-backend-structure-conventions.md#7-công-cụ-kiểm-tra-tự-động)); domain không phụ thuộc `application`/`infrastructure`.
+- ArchUnit: luật phân tầng ([14 §7](../14-backend-structure-conventions.md#7-công-cụ-kiểm-tra-tự-động)); domain không phụ thuộc `application`/`infrastructure`.
 - Acceptance: một `FlywayMigrationIT` chạy migration trên container trong job `verify` của GitHub Actions.
 
 ### INF-07 — Đổi cấu trúc backend theo khuôn A1A-T-Pro (3 SP) ✅
@@ -103,7 +103,10 @@ INF-05 ─► CAT-01 ─► INF-06 ─► CAT-02 ─┬─► CAT-08 ─► CAT-
 - [14](../14-backend-structure-conventions.md) viết lại; docs 03, 04 khớp theo.
 - Acceptance: không đổi nghiệp vụ — 347 unit + 21 IT xanh, JaCoCo ≥ 80%, PIT 96%.
 
-### CAT-02 — JPA mapping + repository cho Product (5 SP)
+### CAT-02 — JPA mapping + repository cho Product (5 SP) ✅
+
+> Xong: `Product.description` + `describe()`, aggregate `Category` (slug = slug cha + "-" + tên, path = path cha + "/" + tên), `AuditEntity`, 4 JPA entity + 2 adapter tự map. `ddl-auto: validate`, `open-in-view: false`, batch fetch 50. IT so `xmin` của từng dòng để chứng minh lưu lại chỉ ghi dòng đổi. Domain chưa mang `version` nên khoá lạc quan giữa hai request chưa có tác dụng: để M5 (admin sửa sản phẩm, `If-Match`).
+
 
 - Chốt D-4; trả TD-06 cho `Product` (dựng lại qua `Product.builder()`, đã có từ INF-07).
 - Domain: thêm `description` (FR-CAT-02); `Category` aggregate (cây, `slug`, materialized `path`).

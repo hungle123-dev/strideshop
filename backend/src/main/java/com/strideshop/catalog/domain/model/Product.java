@@ -41,6 +41,10 @@ public class Product extends AggregateRoot<UUID> {
     private UUID id;
     private String slug;
     private String name;
+
+    /** Mô tả dài trên trang PDP; {@code null} khi chưa viết. */
+    private String description;
+
     private ProductLine line;
     private Gender gender;
     private UUID categoryId;
@@ -58,6 +62,7 @@ public class Product extends AggregateRoot<UUID> {
             UUID id,
             String slug,
             String name,
+            String description,
             ProductLine line,
             Gender gender,
             UUID categoryId,
@@ -70,6 +75,7 @@ public class Product extends AggregateRoot<UUID> {
         product.id = id;
         product.slug = slug;
         product.name = name;
+        product.description = description;
         product.line = line;
         product.gender = gender;
         product.categoryId = categoryId;
@@ -125,6 +131,11 @@ public class Product extends AggregateRoot<UUID> {
         if (releasedAt == null) {
             releasedAt = now;
         }
+    }
+
+    /** Đặt mô tả; chuỗi rỗng hoặc toàn khoảng trắng nghĩa là bỏ mô tả. */
+    public void describe(String text) {
+        description = StringUtils.trimToNull(text);
     }
 
     public void archive() {

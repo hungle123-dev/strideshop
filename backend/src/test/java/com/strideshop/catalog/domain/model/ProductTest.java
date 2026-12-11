@@ -95,6 +95,24 @@ class ProductTest {
 
             assertThat(product.isPromotionExcluded()).isTrue();
         }
+
+        @Test
+        void describe_stripsText() {
+            assertThat(product.getDescription()).isNull();
+
+            product.describe("  Lightweight road runner.  ");
+
+            assertThat(product.getDescription()).isEqualTo("Lightweight road runner.");
+        }
+
+        @Test
+        void describe_withBlankText_clearsDescription() {
+            product.describe("Lightweight road runner.");
+
+            product.describe("   ");
+
+            assertThat(product.getDescription()).isNull();
+        }
     }
 
     @Nested
@@ -254,6 +272,7 @@ class ProductTest {
                         .id(id)
                         .slug("samba-og")
                         .name("Samba OG")
+                        .description("Since 1950.")
                         .line(ProductLine.ORIGINALS)
                         .gender(Gender.UNISEX)
                         .categoryId(CATEGORY_ID)
@@ -265,6 +284,7 @@ class ProductTest {
                         .build();
 
         assertThat(stored.getId()).isEqualTo(id);
+        assertThat(stored.getDescription()).isEqualTo("Since 1950.");
         assertThat(stored.getAttributes()).containsEntry("sport", "lifestyle");
         assertThat(stored.isPromotionExcluded()).isTrue();
         assertThat(stored.findColorway("KK3189")).containsSame(colorway);

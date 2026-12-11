@@ -9,6 +9,15 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+  jpa:
+    # Flyway owns the schema; Hibernate only checks that entities match it.
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        # Loads child collections (colorways, SKUs, images) in batches instead of one query each.
+        default_batch_fetch_size: 50
 
 server:
   port: ${PORT:8080}
