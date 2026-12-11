@@ -18,7 +18,7 @@ Mỗi mốc kết thúc bằng **một bản chạy được** và một tag Git
 |---|---|---|---|---|
 | **M0** Nền móng domain | Domain thuần Java, TDD, không framework | `Money`, `Product/Colorway/Sku`, `StockItem`, `OrderStatus`, `PricingRule` + 100% test; repo, CI build | G0.01–G0.07, G1.01–G1.05, G3.01, G5.01–G5.02 | 2 sprint |
 | **M1** Catalog & PLP (backend) | Spring Boot + Postgres + Flyway, API catalog, lọc/sort/phân trang, seed 1.500 sp | `/products`, `/products/{code}`, `/categories/tree`; EXPLAIN tối ưu | G2.03–G2.04, G4.01, G4.03–G4.05, G4.08 | 3 sprint (ban đầu 2) |
-| **M2** Frontend shop | Next.js: Home, PLP (filter ↔ URL), PDP, mini-cart; Cart API | Duyệt và thêm giỏ được trên web | G0.16, ADR-0004 | 2 sprint |
+| **M2** Frontend shop | Next.js: Home, PLP (filter ↔ URL), PDP, mini-cart; Cart API | Duyệt và thêm giỏ được trên web | G0.16, ADR-0004 | 3 sprint (ban đầu 2) |
 | **M3** Checkout & Order | Reserve tồn kho, idempotency, Stripe test, webhook, state machine, job hết hạn | Mua được hàng end-to-end; test concurrency pass | G4.06, G4.07, G4.12, G0.15, G3.05 | 3 sprint |
 | **M4** Tài khoản & chất lượng | Đăng ký/đăng nhập, gộp giỏ, lịch sử/hủy đơn, wishlist; Testcontainers, Playwright | E2E-01..05 xanh | G5.03–G5.06, G8.02 | 2 sprint |
 | **M5** Triển khai | Docker, CI/CD, staging, Admin cơ bản | URL staging; deploy tự động; admin CRUD | G6.01–G6.04, G6.06 | 2 sprint |
@@ -32,6 +32,8 @@ Mỗi mốc kết thúc bằng **một bản chạy được** và một tag Git
 > **Kế hoạch chi tiết và retro M0** (✅ xong, 3 sprint, `v0.1.0`/`v0.1.1`): [sprints/m0-plan.md](sprints/m0-plan.md)
 >
 > **Kế hoạch chi tiết và retro M1** (✅ xong, 3 sprint, `v0.2.0`): [sprints/m1-plan.md](sprints/m1-plan.md)
+>
+> **Kế hoạch chi tiết M2** (📝 Sprint 7–9): [sprints/m2-plan.md](sprints/m2-plan.md)
 
 ## 3. Epic và story (backlog ban đầu)
 
@@ -71,10 +73,14 @@ Mỗi mốc kết thúc bằng **một bản chạy được** và một tag Git
 | WEB-01 | Khởi tạo Next.js, Tailwind, shadcn, layout Header/Footer, sinh types từ OpenAPI | 3 |
 | WEB-02 | Mega menu từ category tree | 3 |
 | WEB-03 | PLP: grid `ProductCard`, phân trang | 5 |
-| WEB-04 | FilterPanel + sort đồng bộ URL (desktop & mobile sheet) | 8 |
-| WEB-05 | PDP: gallery, ColorSwatches, SizeSelector, metadata + JSON-LD | 8 |
-| CART-01 | Cart API (guest cookie) + `/cart/count` | 5 |
+| WEB-04 | FilterPanel + sort đồng bộ URL (desktop 5; mobile sheet 3 co giãn) | 8 |
+| WEB-05 | PDP: gallery, ColorSwatches, SizeSelector, metadata | 6 |
+| WEB-06 | Home: banner, lối vào danh mục, dải hàng mới | 2 |
+| WEB-07 | JSON-LD + sitemap (co giãn, tách từ WEB-05) | 2 |
+| WEB-08 | Ảnh SVG giữ chỗ cho dữ liệu seed | 2 |
+| CART-01 | Cart API (guest cookie) + `/cart/count` (ước lượng lại từ 5) | 8 |
 | CART-02 | Add to Bag + mini-cart (optimistic) + trang Cart | 5 |
+| REL-03 | Phát hành `v0.3.0`, retro M2 | 1 |
 
 ### EPIC-3: Checkout (M3)
 | Story | Mô tả | FR | SP |
