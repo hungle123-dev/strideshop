@@ -88,7 +88,7 @@ CART-01 là backend, không phụ thuộc frontend: làm song song được nế
 - Không dùng ảnh, logo, tên thương hiệu thật.
 - Acceptance: PLP và PDP có ảnh, mỗi colorway một màu khác nhau; `next/image` hiển thị được (cấu hình `remotePatterns`).
 
-### WEB-02 — Mega menu từ cây danh mục (3 SP)
+### WEB-02 — Mega menu từ cây danh mục (3 SP) ✅
 
 - Server Component lấy `GET /categories/tree` (cache 300 s, khớp `Cache-Control` của API).
 - Desktop: hover/focus mở menu Men/Women/Kids › Shoes/Clothing › lá; mobile: menu dạng sheet. Link tới `/{slug}`.

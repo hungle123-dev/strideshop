@@ -11,6 +11,7 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 - **Khởi tạo frontend** (WEB-01): `frontend/` Next.js 16.5 (App Router, Cache Components, TypeScript strict), Tailwind 4, shadcn/ui (Radix), TanStack Query; layout shop (Header có chỗ cho menu và icon giỏ, Footer), design tokens; `lib/api/client.ts` bọc `fetch`, đổi problem+json thành `ApiError`; rewrite `/api/v1/*` tới backend. Types API sinh từ `frontend/openapi.json` (`pnpm gen:api`), file này do `OpenApiExportIT` của backend ghi và kiểm tra. CI `frontend.yml`: lint, format, typecheck, Vitest, build (không cần backend).
 
 - **Ảnh giữ chỗ cho dữ liệu seed** (WEB-08, D-4): route `/seed-img/{shoe|apparel}/{họ màu}/{mã}/{n}.svg` vẽ hình giày/áo chung chung theo màu colorway, cache `immutable`; seed ghi URL này theo `strideshop.seed.image-base-url` (mặc định `http://localhost:3000/seed-img`). DB đã seed trước đó chạy `infra/docker/dev-seed-images.sql`.
+- **Mega menu** (WEB-02): header lấy `GET /categories/tree` (cache 300 s, lấy khi có request nên `next build` không cần backend); desktop là NavigationMenu (rê chuột hoặc bàn phím, `aria-expanded`, Esc đóng) Men/Women/Kids › Shoes/Clothing › lá, mobile là sheet; link tới `/{slug}`. API lỗi thì header vẫn hiện, chỉ thiếu menu.
 
 ### Changed
 
