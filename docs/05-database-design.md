@@ -155,7 +155,7 @@ CREATE TABLE sku (
   size_order   int  NOT NULL                         -- để sort size đúng thứ tự
 );
 
--- V2__inventory.sql (bản thật INV-01: schema `inventory`, constraint đặt tên, chưa có `reservation` — tới M3)
+-- V2__inventory.sql (bản thật INV-01: schema `inventory`, constraint đặt tên); `reservation` ở V6 (ORD-01)
 CREATE TABLE stock_item (
   sku_id    uuid PRIMARY KEY,                        -- tham chiếu bằng ID, không FK chéo module (tùy chọn)
   on_hand   int NOT NULL CHECK (on_hand >= 0),
@@ -183,7 +183,7 @@ CREATE TABLE reservation (
 );
 CREATE INDEX ix_reservation_active_expiry ON reservation (expires_at) WHERE status = 'ACTIVE';
 
--- V3__ordering.sql
+-- Bảng của ORD-04..06 (bản thật sẽ ở V7+, schema `ordering`/`common`, xem M3 plan D-3)
 CREATE TABLE idempotency_key (
   key           text PRIMARY KEY,
   request_hash  text NOT NULL,          -- phát hiện cùng key nhưng body khác → 422
@@ -208,6 +208,25 @@ CREATE TABLE outbox_event (
 );
 CREATE INDEX ix_outbox_unpublished ON outbox_event (created_at) WHERE published_at IS NULL;
 ```
+
+### Schema `ordering` (ORD-01, `V5__ordering.sql`)
+
+Đơn lưu **ảnh chụp** lúc đặt (FR-ORD-02): địa chỉ là cột phẳng `ship_*` (không jsonb, adapter JPA tự map như `cart`), dòng hàng chép tên/màu/size/ảnh/giá. Không FK sang `catalog`/`inventory`.
+
+| Bảng | Cột chính | Ràng buộc |
+|---|---|---|
+| `ordering.orders` | `id`, `order_number`, `customer_id` (NULL = guest), `email`, `ship_full_name`, `ship_phone`, `ship_line1`, `ship_line2`/`ship_ward`/`ship_district` (`''` khi trống), `ship_province`, `currency`, `subtotal`, `discount`, `shipping_fee`, `total`, `payment_method`, `status`, `payment_ref`, `tracking_no`, `refund_required`, `placed_at`, `delivered_at`, `version` | `UNIQUE order_number` + CHECK định dạng `SS-YYYY-NNNNNN`; tiền ≥ 0, `discount ≤ subtotal`, `total = subtotal − discount + shipping_fee` (FR-CHK-09); CHECK enum `payment_method`, `status` |
+| `ordering.order_line` | `order_id`, `position`, `sku_id`, `product_name`, `color_name`, `size_label`, `image_url`, `unit_price`, `quantity` | PK (`order_id`, `position`); `UNIQUE (order_id, sku_id)`; `quantity` 1–5 |
+| `ordering.order_status_history` | `order_id`, `position`, `from_status` (NULL ở dòng đầu), `to_status`, `changed_at`, `note` | PK (`order_id`, `position`) — FR-ORD-03 |
+
+Mã đơn (M3 plan D-2): `SEQUENCE ordering.order_number_seq` 1..999999, `NO CYCLE` (hết số thì lỗi, không quay lại số cũ); năm lấy từ `Clock`, số không reset theo năm.
+
+### Reservation (ORD-01, `V6__inventory_reservation.sql`)
+
+| Bảng | Cột chính | Ràng buộc |
+|---|---|---|
+| `inventory.reservation` | `id`, `order_id`, `status`, `created_at`, `expires_at`, `version` | `UNIQUE order_id` (mỗi đơn một lượt giữ); CHECK `status IN (ACTIVE, COMMITTED, RELEASED)`, `expires_at > created_at`; index một phần `ix_reservation_active_expiry (expires_at) WHERE status = 'ACTIVE'` — đo ở [perf/reservation-expiry.md](perf/reservation-expiry.md) |
+| `inventory.reservation_line` | `reservation_id`, `sku_id`, `quantity` | PK (`reservation_id`, `sku_id`); `quantity > 0` |
 
 ### Schema `cart` (CART-01, `V4__cart.sql`)
 

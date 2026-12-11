@@ -75,11 +75,12 @@ CART-03 (co giãn, cần ORD-02 để tính lại giá)
 
 **Sprint goal**: `POST /checkout/orders` với COD tạo đơn `CONFIRMED_COD`, giữ hàng all-or-nothing, test tranh chấp trên PostgreSQL thật.
 
-### ORD-01 — Migration `ordering` + reservation (2 SP)
+### ORD-01 — Migration `ordering` + reservation (2 SP) ✅
 
 - Chốt D-1, D-2. `V5__ordering.sql`: `ordering.orders` (snapshot địa chỉ, email, `payment_method`, tiền `bigint` + `currency`, `version`), `order_line` (snapshot tên, màu, size, giá — FR-ORD-02), `order_status_history`, `order_number_seq`. `V6__inventory_reservation.sql` theo D-1.
 - Cập nhật [05](../05-database-design.md); thêm `ordering` vào schema Flyway, Hibernate `validate` qua.
 - Acceptance: `SchemaIT` (hoặc IT hiện có) khởi động với migration mới; ràng buộc CHECK cho trạng thái và tiền không âm.
+- *Làm*: địa chỉ là cột phẳng `ship_*` thay vì jsonb (ERD ban đầu) để adapter JPA tự map như `cart`; thêm CHECK `total = subtotal − discount + shipping_fee` và định dạng mã đơn ở DB; sequence `NO CYCLE` dừng ở 999999. Lịch sử trạng thái và dòng đơn khóa theo (`order_id`, `position`) cho `@ElementCollection` + `@OrderColumn`. Index job hết hạn là index **một phần** `(expires_at) WHERE status = 'ACTIVE'` thay vì `(status, expires_at)` của D-1 — đo ở [perf/reservation-expiry.md](../perf/reservation-expiry.md). `OrderingSchemaIT` kiểm 16 ràng buộc. Backend lên `0.4.0-SNAPSHOT`.
 
 ### ORD-02 — `POST /checkout/quote` (3 SP)
 
