@@ -8,6 +8,7 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ### Added
 
+- **API cây danh mục** (CAT-03): `GET /api/v1/categories/tree` trả cây Gender › Category › Sub-category, sắp theo `sort_order`, `Cache-Control: max-age=300, public`. Use case, service, controller đầu tiên của dự án theo khuôn docs/15.
 - **Lỗi chuẩn problem+json + OpenAPI** (CAT-08): `GlobalExceptionHandler` đổi mọi lỗi (nghiệp vụ, Spring MVC, lỗi không lường trước) thành `application/problem+json` có `code`, `requestId`, `errors` cho validate; lỗi 500 không lộ chi tiết. `X-Request-Id` trên mọi response và trong log. springdoc-openapi: `/v3/api-docs`, Swagger UI ở profile `local`.
 - **Lưu catalog vào PostgreSQL** (CAT-02): JPA entity cho `product`, `colorway` (+ ảnh, badge), `sku`, `category`; `ProductPersistenceAdapter`, `CategoryPersistenceAdapter` tự map entity ↔ domain, lưu lại chỉ ghi dòng thật sự đổi. Thêm `Product.description` và aggregate `Category` (slug/path dẫn xuất từ danh mục cha). Hibernate chỉ `validate` schema, Flyway vẫn là nguồn sự thật.
 - **Luật kiến trúc** (INF-06, viết lại ở INF-07): ArchUnit kiểm tra `infrastructure → application → domain` trong từng module, domain không dùng Spring/JPA, module khác chỉ vào qua `application`.

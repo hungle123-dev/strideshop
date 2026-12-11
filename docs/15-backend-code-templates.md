@@ -21,22 +21,22 @@ Ví dụ xuyên suốt: module `catalog`, luồng admin **tạo sản phẩm** (
 | 6 | Domain event | `<module>/domain/event/` | ✅ [`OrderPaidEvent`](../backend/src/main/java/com/strideshop/ordering/domain/event/OrderPaidEvent.java) |
 | 7 | Domain service | `<module>/domain/service/` | ✅ [`StockReserver`](../backend/src/main/java/com/strideshop/inventory/domain/service/StockReserver.java), [`PriceCalculator`](../backend/src/main/java/com/strideshop/pricing/domain/service/PriceCalculator.java) |
 | 8 | Test domain | `test/.../<module>/domain/model/XTest.java` | ✅ [`ProductTest`](../backend/src/test/java/com/strideshop/catalog/domain/model/ProductTest.java) |
-| 9 | Command / View | `<module>/application/dto/` | 📝 [§3.1](#31-command-và-view) |
+| 9 | Command / View | `<module>/application/dto/` | View: ✅ [`CategoryNodeView`](../backend/src/main/java/com/strideshop/catalog/application/dto/CategoryNodeView.java); Command: 📝 [§3.1](#31-command-và-view) |
 | 10 | Use case ghi (interface) | `<module>/application/port/driving/` | 📝 [§3.2](#32-use-case-interface) |
-| 11 | Use case đọc (interface) | `<module>/application/port/driving/` | 📝 [§3.2](#32-use-case-interface) |
+| 11 | Use case đọc (interface) | `<module>/application/port/driving/` | ✅ [`CategoryQueryUseCase`](../backend/src/main/java/com/strideshop/catalog/application/port/driving/CategoryQueryUseCase.java) |
 | 12 | Port ra (repository, read port) | `<module>/application/port/driven/` | ✅ [`ProductRepositoryPort`](../backend/src/main/java/com/strideshop/catalog/application/port/driven/ProductRepositoryPort.java); read port: 📝 [§3.3](#33-port-ra) |
-| 13 | Service | `<module>/application/service/` | 📝 [§3.4](#34-service) |
-| 14 | Test service | `test/.../<module>/application/service/` | 📝 [§3.5](#35-test-service) |
+| 13 | Service | `<module>/application/service/` | Đọc: ✅ [`CategoryQueryService`](../backend/src/main/java/com/strideshop/catalog/application/service/CategoryQueryService.java); ghi: 📝 [§3.4](#34-service) |
+| 14 | Test service | `test/.../<module>/application/service/` | ✅ [`CategoryQueryServiceTest`](../backend/src/test/java/com/strideshop/catalog/application/service/CategoryQueryServiceTest.java) |
 | 15 | Base JPA entity | `common/jpa/entity/AuditEntity.java` | ✅ [`AuditEntity`](../backend/src/main/java/com/strideshop/common/jpa/entity/AuditEntity.java) |
 | 16 | JPA entity | `<module>/infrastructure/persistence/entity/` | ✅ [`ProductJpaEntity`](../backend/src/main/java/com/strideshop/catalog/infrastructure/persistence/entity/ProductJpaEntity.java), [`ColorwayJpaEntity`](../backend/src/main/java/com/strideshop/catalog/infrastructure/persistence/entity/ColorwayJpaEntity.java) (ảnh, badge, mảng text) |
 | 17 | Spring Data repository | `<module>/infrastructure/persistence/repository/` | ✅ [`ProductJpaRepository`](../backend/src/main/java/com/strideshop/catalog/infrastructure/persistence/repository/ProductJpaRepository.java) |
 | 18 | Persistence adapter | `<module>/infrastructure/adapter/` | ✅ [`ProductPersistenceAdapter`](../backend/src/main/java/com/strideshop/catalog/infrastructure/adapter/ProductPersistenceAdapter.java) (aggregate nhiều tầng), [`CategoryPersistenceAdapter`](../backend/src/main/java/com/strideshop/catalog/infrastructure/adapter/CategoryPersistenceAdapter.java) (đơn giản) |
 | 19 | JDBC read adapter | `<module>/infrastructure/adapter/` | 📝 [§4.5](#45-jdbc-read-adapter) |
-| 20 | Controller + request | `<module>/infrastructure/restapi/` (+ `uidto/`) | 📝 [§4.6](#46-controller-và-request) |
+| 20 | Controller + request | `<module>/infrastructure/restapi/` (+ `uidto/`) | Controller GET: ✅ [`CategoryController`](../backend/src/main/java/com/strideshop/catalog/infrastructure/restapi/CategoryController.java); request body: 📝 [§4.6](#46-controller-và-request) |
 | 21 | Exception handler | `common/web/GlobalExceptionHandler.java` | ✅ [`GlobalExceptionHandler`](../backend/src/main/java/com/strideshop/common/web/GlobalExceptionHandler.java) (dùng chung, không cần viết thêm) |
 | 22 | Listener event module khác | `<module>/infrastructure/event/` | 📝 [§4.8](#48-publish-và-nghe-domain-event) |
 | 23 | Test adapter (IT) | `test/.../<module>/infrastructure/adapter/…IT.java` | ✅ [`ProductPersistenceAdapterIT`](../backend/src/test/java/com/strideshop/catalog/infrastructure/adapter/ProductPersistenceAdapterIT.java) (kiểm tra chỉ ghi dòng đổi bằng `xmin`) |
-| 24 | Test controller | `test/.../<module>/infrastructure/restapi/…ControllerTest.java` | 📝 [§5.2](#52-test-controller); mẫu `@WebMvcTest` có sẵn: ✅ [`GlobalExceptionHandlerTest`](../backend/src/test/java/com/strideshop/common/web/GlobalExceptionHandlerTest.java) |
+| 24 | Test controller | `test/.../<module>/infrastructure/restapi/…ControllerTest.java` | ✅ [`CategoryControllerTest`](../backend/src/test/java/com/strideshop/catalog/infrastructure/restapi/CategoryControllerTest.java); IT xuyên DB → HTTP: ✅ [`CategoryTreeIT`](../backend/src/test/java/com/strideshop/catalog/infrastructure/restapi/CategoryTreeIT.java) |
 | 25 | Migration | `resources/db/migration/V<n>__<mô_tả>.sql` | ✅ [`V1__catalog.sql`](../backend/src/main/resources/db/migration/V1__catalog.sql) |
 | 26 | Use case interface chung | `common/application/UseCase.java` | ✅ [`UseCase`](../backend/src/main/java/com/strideshop/common/application/UseCase.java) |
 
