@@ -43,7 +43,6 @@ public final class Colorway {
 
   /** Sets list price and optional sale price ({@code null} = not on sale). */
   public void changePrice(Money newListPrice, Money newSalePrice) {
-    Objects.requireNonNull(newListPrice, "listPrice");
     if (newListPrice.isZero()) {
       throw new DomainException("INVALID_PRICE", "List price must be positive");
     }

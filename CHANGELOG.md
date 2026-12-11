@@ -8,6 +8,7 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ### Added
 
+- **Luật kiến trúc phân tầng** (INF-06): ArchUnit `layersPointInwards` kiểm tra `web → application → domain ← infrastructure` trong mọi module, kèm test bằng fixture chứng minh luật bắt được vi phạm.
 - **PostgreSQL + Flyway cho catalog** (CAT-01): `V1__catalog.sql` tạo schema `catalog` (`category`, `product`, `colorway`, `colorway_image`, `colorway_badge`, `sku`) với CHECK/UNIQUE khớp quy tắc domain; Docker Compose PostgreSQL 16 ở cổng `55432`; profile `local` kết nối vào đó.
 - **Integration test trên PostgreSQL thật**: Testcontainers 2 + Failsafe (`*IT`), annotation `@IntegrationTest` dùng chung một context/container; `./mvnw verify` giờ cần Docker.
 - **Khung Spring Boot 4.2** (INF-05, [ADR-0006](docs/adr/0006-spring-boot-4.md)): `StrideShopApplication`, cấu hình theo profile (`local`, `test`), bean `Clock` UTC dùng chung, Actuator `health`/`info` (chỉ mở hai endpoint này), virtual threads, lỗi dạng `ProblemDetail`. Version `0.2.0-SNAPSHOT`.
@@ -16,6 +17,7 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 ### Changed
 
 - Docs khớp lại với code `v0.1.1`: điều kiện hủy đơn ở docs/01 (thêm `CONFIRMED_COD`), sơ đồ Catalog ở docs/03 (kiểu của `Sku`, `Colorway`, `Product`), JUnit 6, CHANGELOG viết tay, trạng thái M0 ở docs/13–14, comment workflow CI về branch protection.
+- Quy ước kiểm tra null trong domain (chỉ ở constructor/record/factory hoặc khi lưu vào field), không dùng Lombok trong domain, lý do tách JPA entity khỏi domain (docs/14 §5.2–5.3); bỏ 6 `requireNonNull` thừa.
 - Thêm nợ kỹ thuật TD-07: thanh toán tới muộn sau khi đơn đã `EXPIRED`.
 
 ## [0.1.1] - 2026-12-10

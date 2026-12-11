@@ -40,7 +40,6 @@ public final class Cart {
 
   /** Adds to the existing quantity of the SKU, if any. */
   public void addItem(SkuId skuId, int quantity, Instant now) {
-    Objects.requireNonNull(skuId, "skuId");
     if (quantity < 1) {
       throw new IllegalArgumentException("Quantity must be positive: " + quantity);
     }
@@ -73,7 +72,6 @@ public final class Cart {
    * SKU at the limit. The other cart is not changed. Returns the SKUs that were capped.
    */
   public List<SkuId> mergeFrom(Cart other, Instant now) {
-    Objects.requireNonNull(other, "other");
     if (other.id.equals(id)) {
       throw new IllegalArgumentException("Cannot merge a cart into itself");
     }

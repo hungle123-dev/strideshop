@@ -226,12 +226,28 @@ Chỉ đưa vào `shared` thứ mà **≥ 2 module** thật sự cần. Đừng 
 | Thời gian: `Instant` (UTC), truyền `now`/`Clock` từ ngoài vào | Test được, không phụ thuộc giờ máy |
 | Constructor entity con để package-private; tạo qua aggregate root | `product.addColorway(...)`, không `new Colorway(...)` |
 | Comment Javadoc ghi **vì sao** và mã yêu cầu (FR-…), không lặp lại code | Truy vết yêu cầu |
+| Không dùng Lombok trong `domain`; value object là `record`, aggregate tự viết getter cần mở | `record` đã thay `@Value`/`@Getter`; aggregate cố ý không mở mọi field |
+| Không có `@Entity` trong `domain`; JPA entity tách riêng ở `infrastructure/persistence` (mục 5.2.1) | Giữ bất biến của aggregate |
+
+#### 5.2.1. Vì sao JPA entity tách khỏi domain
+
+DDD, Hexagonal và Clean Architecture là **ý tưởng để mượn**, không phải luật tuyệt đối — annotation không tự động là sai. Ranh giới ở dự án này được chọn theo **cái giá** của từng loại:
+
+| Loại annotation trong domain | Cái giá | Quyết định |
+|---|---|---|
+| Sinh code lúc biên dịch (Lombok) | Gần như không; không phụ thuộc runtime | Không cần, vì `record` đã đủ gọn |
+| Spring (`@Component`…) | Nhỏ: domain test gần Spring hơn | Không dùng; domain service tạo bằng `new` hoặc khai báo bean ở `application` |
+| JPA (`@Entity`, `@OneToMany`…) | **Lớn**: JPA đòi constructor không tham số, field không `final`, Hibernate ghi thẳng vào field khi load (bỏ qua kiểm tra), proxy lazy và `LazyInitializationException` lọt vào nghiệp vụ; `record` không làm entity được | **Tách**: `…JpaEntity` + mapper ở `infrastructure/persistence` |
+
+Cái giá của việc tách là thêm entity + mapper cho mỗi aggregate. Đáng trả với `catalog`, `inventory`, `ordering`, `pricing`, `cart` vì đây là nơi có bất biến nghiệp vụ. **Ngoại lệ được phép**: module chỉ là CRUD, không có quy tắc nghiệp vụ (ví dụ `wishlist`), có thể dùng thẳng JPA entity mà không có tầng `domain` — ghi lý do trong PR.
 
 ### 5.3. Null, Optional, lỗi
 
 | Tình huống | Cách làm |
 |---|---|
-| Tham số bắt buộc | `Objects.requireNonNull(x, "x")` ở constructor/factory |
+| Tham số bắt buộc của **domain** | `Objects.requireNonNull(x, "x")` ở constructor, compact constructor của `record`, factory, hoặc khi **lưu** tham số vào field. Không kiểm tra thêm trong method nếu tham số được dùng ngay dòng sau hoặc được truyền vào constructor đã tự kiểm tra (NPE của Java 14+ đã ghi rõ biến nào null) |
+| Tham số có thể null | Không kiểm tra — việc **không** có `requireNonNull` cho biết field đó tùy chọn (ví dụ `NewOrder.customerId` của guest) |
+| Tầng `application`, `infrastructure`, `web` | Không rải `requireNonNull`: input HTTP đã qua Bean Validation, dữ liệu DB đã qua `NOT NULL`, bean Spring được inject qua constructor |
 | Giá trị có thể không có | Trả `Optional<T>`; **không** dùng `Optional` làm field hay tham số |
 | Lỗi lập trình (truyền số âm, null) | `IllegalArgumentException` / `IllegalStateException` → HTTP 500 nếu lọt ra (là bug) |
 | Vi phạm quy tắc nghiệp vụ | `DomainException` (hoặc lớp con) có `code` ổn định → HTTP 4xx |
@@ -299,5 +315,5 @@ Xem [10 DevOps §1](10-devops.md#1-quy-trình-git): trunk-based, nhánh `feat/<S
 | Module chỉ gọi nhau qua `api`/`shared` | ArchUnit `modulesOnlyTalkThroughApi` | ✅ |
 | Không phụ thuộc vòng giữa module | ArchUnit `noCycles` | ✅ |
 | Coverage ≥ 80% | JaCoCo (`verify`) | ✅ |
-| Luật phân tầng web → application → domain | ArchUnit `layeredArchitecture()` | ⏳ Thêm ở M1 khi có các tầng |
+| Luật phân tầng web → application → domain ← infrastructure | ArchUnit `layersPointInwards` (có test bằng fixture: `LayeredArchitectureRuleTest`) | ✅ |
 | Lỗi tiềm ẩn | SpotBugs / SonarCloud | ⏳ M4 |

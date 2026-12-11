@@ -90,7 +90,6 @@ public record Money(long amountMinor, Currency currency) implements Comparable<M
   }
 
   private void requireSameCurrency(Money other) {
-    Objects.requireNonNull(other, "other");
     if (!currency.equals(other.currency)) {
       throw new IllegalArgumentException(
           "Cannot combine different currency: " + currency + " vs " + other.currency);
