@@ -13,6 +13,8 @@ const heading = Barlow_Condensed({
 });
 
 export const metadata: Metadata = {
+  // canonical, Open Graph cần URL tuyệt đối
+  metadataBase: new URL(process.env.SITE_URL ?? 'http://localhost:3000'),
   title: { default: 'StrideShop — Giày và đồ thể thao', template: '%s | StrideShop' },
   description: 'Giày chạy bộ, giày tập, quần áo thể thao cho nam, nữ và trẻ em.',
 };
