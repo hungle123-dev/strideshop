@@ -12,7 +12,9 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,6 +41,10 @@ import lombok.extern.slf4j.Slf4j;
  *
  * <p>Sản phẩm dựng qua domain nên luôn hợp lệ. Ngày phát hành tính lùi từ hôm nay để luôn có sản
  * phẩm NEW. Tên, ảnh đều bịa, không dùng thương hiệu thật.
+ *
+ * <p>Ảnh là SVG giữ chỗ do frontend vẽ (WEB-08, D-4): {@code
+ * {image-base-url}/{shoe|apparel}/{màu}/{mã colorway}/{n}.svg}, {@code màu} là các họ màu của
+ * colorway nối bằng {@code -} theo thứ tự chữ cái (ví dụ {@code black-white}).
  *
  * <p>Công cụ dev, không phải module nghiệp vụ: được đọc domain của catalog và ghi bảng của catalog
  * lẫn inventory.
@@ -80,6 +86,9 @@ public class DevDataSeedService implements SeedDevDataUseCase {
     private final SeedDatabasePort database;
     private final Clock clock;
 
+    @Value("${strideshop.seed.image-base-url:http://localhost:3000/seed-img}")
+    private String imageBaseUrl;
+
     @Override
     @Transactional
     public SeedReport seed(int productCount, long randomSeed) {
@@ -114,6 +123,12 @@ public class DevDataSeedService implements SeedDevDataUseCase {
                 skus,
                 millis);
         return new SeedReport(false, productCount, colorways, skus, millis);
+    }
+
+    String imageUrl(boolean shoes, Set<String> colorFamilies, String code, int n) {
+        String colors = colorFamilies.stream().sorted().collect(Collectors.joining("-"));
+        return "%s/%s/%s/%s/%d.svg"
+                .formatted(imageBaseUrl, shoes ? "shoe" : "apparel", colors, code, n);
     }
 
     /** Danh mục lá sản phẩm được gắn vào, kèm thông tin để chọn size và sport. */
@@ -182,7 +197,7 @@ public class DevDataSeedService implements SeedDevDataUseCase {
             }
             int images = 2 + random.nextInt(3);
             for (int n = 1; n <= images; n++) {
-                colorway.addImage("https://cdn.strideshop.dev/seed/" + code + "/" + n + ".webp");
+                colorway.addImage(imageUrl(leaf.shoes(), color.getValue(), code, n));
             }
             if (random.nextInt(10) == 0) {
                 colorway.addBadge(Badge.BEST_SELLER);

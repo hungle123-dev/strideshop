@@ -28,7 +28,7 @@
 | D-1 ✅ | Next.js 15 (docs/07 đang ghi) hay bản mới hơn? | **Bản ổn định mới nhất** lúc làm WEB-01, như cách chọn Spring Boot ở M1. Kiểm tra shadcn/ui, TanStack Query, Tailwind 4 tương thích rồi mới chốt | 07 (WEB-01) |
 | D-2 ✅ | Theo T-Pro-FE tới đâu? T-Pro-FE là SPA Vite + Mantine cho ERP nội bộ | **Giữ Next.js + shadcn/ui** (shop cần SSR cho SEO, [ADR-0004](../adr/0004-nextjs-rendering.md); giao diện bán hàng tự thiết kế, Mantine mang dáng ERP). **Mượn từ T-Pro-FE** những gì trùng: TanStack Query, Zustand, React Hook Form, Tailwind 4, Vitest + Testing Library, ESLint + Prettier, pnpm, chia `api/client.ts`, `hooks/`, `stores/`. Gọi API bằng `fetch` (không axios) vì Next cache theo `fetch` | 07 (WEB-01) |
 | D-3 ✅ | Types API viết tay (`dtos/` như T-Pro-FE) hay sinh từ OpenAPI (backlog WEB-01)? | **Sinh từ OpenAPI** như backlog: backend IT xuất `openapi.json` vào repo, frontend chạy `openapi-typescript` từ file đó → CI frontend không cần backend chạy; IT báo lỗi nếu file cũ | 07 (WEB-01) |
-| D-4 | Ảnh sản phẩm: URL seed (`cdn.strideshop.dev/seed/…`) không tồn tại | **Ảnh SVG giữ chỗ** do frontend tự sinh theo màu colorway (hình giày/áo chung chung, không thương hiệu) ở `/seed-img/{code}/{n}.svg`; base URL ảnh seed thành cấu hình `strideshop.seed.image-base-url`. Ảnh thật để M5 (upload admin) | WEB-08 |
+| D-4 ✅ | Ảnh sản phẩm: URL seed (`cdn.strideshop.dev/seed/…`) không tồn tại | **Ảnh SVG giữ chỗ** do frontend tự sinh theo màu colorway (hình giày/áo chung chung, không thương hiệu) ở `/seed-img/{code}/{n}.svg`; base URL ảnh seed thành cấu hình `strideshop.seed.image-base-url`. Ảnh thật để M5 (upload admin) | WEB-08 |
 | D-5 | Cart API nhận mã SKU (`"sku": "KK3189-42"`, [06 §4.2](../06-api-design.md#42-cart)) hay `skuId`? | **`skuId` (UUID)**: PDP đã trả `skuId` từng size, domain `Cart` dùng `skuId`; đổi 06 §4.2 cho khớp | 06 (CART-01) |
 | D-6 | Giỏ lấy tên, ảnh, giá, size để hiển thị từ đâu? | Module `cart` gọi **use case đọc của `catalog`** (port driving mới, ví dụ `SkuSummaryQueryUseCase`), đúng luật "module khác chỉ vào qua `application`". Giá luôn là giá hiện tại của catalog, không chụp lại; cảnh báo hết hàng/đổi giá ở giỏ là FR-CART-05 (M3) | CART-01 |
 | D-7 | Lưu giỏ guest thế nào? | Schema `cart` (`V4__cart.sql`: `cart`, `cart_line`); giỏ tạo khi thêm món đầu tiên; cookie `cart_id` HttpOnly, `SameSite=Lax`, 30 ngày, gửi qua proxy cùng domain ([07 §5](../07-frontend.md#5-gọi-api)). Dọn giỏ cũ để M5 (job) | CART-01 |
@@ -81,10 +81,10 @@ CART-01 là backend, không phụ thuộc frontend: làm song song được nế
 - Backend: version `0.3.0-SNAPSHOT`.
 - Acceptance: `pnpm dev` hiện layout; CI frontend xanh; đổi một field trong API mà không sinh lại types → typecheck đỏ.
 
-### WEB-08 — Ảnh giữ chỗ cho dữ liệu seed (2 SP) *(mới)*
+### WEB-08 — Ảnh giữ chỗ cho dữ liệu seed (2 SP) *(mới)* ✅
 
-- Chốt D-4. Route `app/seed-img/[code]/[n]/route.ts` trả SVG: nền theo màu colorway, hình giày hoặc áo đơn giản, số thứ tự ảnh; cache lâu (`immutable`).
-- Backend: `strideshop.seed.image-base-url` (mặc định `http://localhost:3000/seed-img`); chạy lại seed.
+- Chốt D-4. Route `app/seed-img/[kind]/[colors]/[code]/[n]/route.ts` trả SVG (*làm*: thêm `kind` và họ màu vào path vì route không có cách nào khác biết màu; tham số phải nằm trong path chứ không ở query để URL kết thúc bằng `.svg` và `next/image` tự bỏ qua tối ưu): nền theo màu colorway, hình giày hoặc áo đơn giản, số thứ tự ảnh; cache lâu (`immutable`).
+- Backend: `strideshop.seed.image-base-url` (mặc định `http://localhost:3000/seed-img`); chạy lại seed. DB đã seed trước đó: `infra/docker/dev-seed-images.sql` đổi URL tại chỗ.
 - Không dùng ảnh, logo, tên thương hiệu thật.
 - Acceptance: PLP và PDP có ảnh, mỗi colorway một màu khác nhau; `next/image` hiển thị được (cấu hình `remotePatterns`).
 
