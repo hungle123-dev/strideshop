@@ -37,7 +37,6 @@ public final class StockReserver {
       Collection<StockItem> stockItems,
       Instant now,
       Duration ttl) {
-    Objects.requireNonNull(lines, "lines");
     List<ReservationLine> sorted = mergeAndSort(lines);
     Map<SkuId, StockItem> stock = index(stockItems, sorted);
 

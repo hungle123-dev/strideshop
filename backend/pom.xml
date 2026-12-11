@@ -226,6 +226,7 @@
           </targetTests>
           <excludedTestClasses>
             <param>com.strideshop.ArchitectureTest</param>
+            <param>com.strideshop.LayeredArchitectureRuleTest</param>
             <!-- Integration tests need Docker and cover no domain code -->
             <param>com.strideshop.*IT</param>
           </excludedTestClasses>

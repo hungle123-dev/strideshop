@@ -6,7 +6,7 @@
 | **Lịch** | 3 sprint × 2 tuần (Sprint 4–6, ~25 giờ/sprint). Roadmap ban đầu ghi 2 sprint; backlog thực tế 42 SP nên cần 3 (xem §3, §7) |
 | **Velocity dùng để lập kế hoạch** | 12–13 SP/sprint — **ước lượng theo giờ làm của người**, không dùng tốc độ M0 (xem [retro M0 §6.1](m0-plan.md#61-số-liệu)) |
 | **Phiên bản** | `0.2.0-SNAPSHOT` → tag `v0.2.0` khi xong M1 |
-| **Trạng thái** | 🚧 Sprint 4 đang làm — INF-05 ✅, CAT-01 ✅ |
+| **Trạng thái** | 🚧 Sprint 4 đang làm — INF-05 ✅, CAT-01 ✅, INF-06 ✅ |
 
 ## 1. Tiêu chí hoàn thành M1 (Exit criteria)
 
@@ -82,7 +82,9 @@ INF-05 ─► CAT-01 ─► INF-06 ─► CAT-02 ─┬─► CAT-08 ─► CAT-
 - README: cách chạy local bằng Docker Compose.
 - FR: FR-CAT-01..04 (schema).
 
-### INF-06 — Integration test trong CI (2 → 1 SP)
+### INF-06 — Integration test trong CI (2 → 1 SP) ✅
+
+> Xong: luật ArchUnit `layersPointInwards` + `LayeredArchitectureRuleTest` (fixture chứng minh luật bắt được web → infrastructure, domain → application, web → domain). Gộp thêm: quy ước null-check, Lombok, lý do tách JPA trong [14 §5.2–5.3](../14-backend-structure-conventions.md#52-domain); bỏ 6 `requireNonNull` thừa trong domain.
 
 > Testcontainers + Failsafe đã làm trong CAT-01; JaCoCo đã tính cả IT (cùng file `jacoco.exec`). Còn lại: luật ArchUnit phân tầng và xác nhận báo cáo IT được upload trong CI.
 

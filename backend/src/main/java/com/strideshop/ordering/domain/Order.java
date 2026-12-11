@@ -144,7 +144,6 @@ public final class Order {
   }
 
   private void transitionTo(OrderStatus target, Instant now, String note) {
-    Objects.requireNonNull(now, "now");
     if (!status.canTransitionTo(target)) {
       throw new InvalidOrderTransitionException(status, target);
     }
