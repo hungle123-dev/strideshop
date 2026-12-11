@@ -6,6 +6,7 @@ import { AppliedFilters } from '@/components/plp/AppliedFilters';
 import { FilterProvider, PendingResults } from '@/components/plp/FilterContext';
 import { FilterPanel } from '@/components/plp/FilterPanel';
 import { MobileFilters } from '@/components/plp/MobileFilters';
+import { JsonLd } from '@/components/seo/JsonLd';
 import { Pagination } from '@/components/plp/Pagination';
 import { SortSelect } from '@/components/plp/SortSelect';
 import { ProductCard } from '@/components/product/ProductCard';
@@ -14,6 +15,7 @@ import { PLP_PAGE_SIZE, searchProducts } from '@/lib/api/search';
 import { findCategory } from '@/lib/categories';
 import { filtersQuery, parseFilters, toApiQuery, updateFilters } from '@/lib/filters';
 import { filterOptions } from '@/lib/plp-options';
+import { breadcrumbJsonLd, siteUrl } from '@/lib/seo';
 
 type Props = PageProps<'/[category]'>;
 
@@ -60,6 +62,7 @@ async function ProductListing({ params, searchParams }: Props) {
   return (
     <FilterProvider filters={filters}>
       <div className="mx-auto max-w-7xl px-4 py-6">
+        <JsonLd data={breadcrumbJsonLd(siteUrl(), trail)} />
         <nav aria-label="Breadcrumb" className="text-sm text-muted-foreground">
           <ol className="flex flex-wrap gap-1">
             <li>

@@ -8,7 +8,9 @@ import { Gallery } from '@/components/product/Gallery';
 import { PriceTag } from '@/components/product/PriceTag';
 import { ProductPurchase } from '@/components/product/ProductPurchase';
 import { getCategoryTree, getProduct } from '@/lib/api/catalog';
+import { JsonLd } from '@/components/seo/JsonLd';
 import { findCategoryById } from '@/lib/categories';
+import { breadcrumbJsonLd, productJsonLd, siteUrl } from '@/lib/seo';
 
 type Props = PageProps<'/p/[slug]/[code]'>;
 
@@ -48,9 +50,12 @@ async function ProductDetailView({ params }: Props) {
   // slug sai (gõ tay, slug đã đổi) → URL đúng, để mỗi sản phẩm chỉ có một địa chỉ (docs/07 §6)
   if (slug !== product.productSlug) permanentRedirect(`/p/${product.productSlug}/${colorway.code}`);
   const trail = findCategoryById(await getCategoryTree(), product.categoryId) ?? [];
+  const url = `${siteUrl()}/p/${product.productSlug}/${colorway.code}`;
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6">
+      <JsonLd data={productJsonLd(product, url)} />
+      <JsonLd data={breadcrumbJsonLd(siteUrl(), trail, { name: product.name, url })} />
       <nav aria-label="Breadcrumb" className="text-sm text-muted-foreground">
         <ol className="flex flex-wrap gap-1">
           <li>

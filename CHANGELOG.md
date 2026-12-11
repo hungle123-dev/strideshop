@@ -19,6 +19,7 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 - **PDP** (WEB-05): `/p/{slug}/{mã}` render ở server, cache 600 s; slug sai chuyển về URL đúng, mã không có → trang không tìm thấy. Gallery (nút và phím mũi tên), chọn màu đổi URL không tải lại trang, `SizeSelector` (size hết hàng gạch và `aria-disabled`, "Chỉ còn vài size"), giá, badge, mô tả; tồn kho tải lại ở client. "Thêm vào giỏ" bắt buộc chọn size (FR-CART-02). Title, description, canonical, Open Graph.
 - **Home** (WEB-06): banner, lối vào Nam/Nữ/Trẻ em, dải "Hàng mới" 8 thẻ (`sort=newest`, cache 300 s).
 - **Cart API cho guest** (CART-01): `GET /api/v1/cart`, `POST /cart/items`, `PATCH`/`DELETE /cart/items/{skuId}`, `GET /cart/count`. Cookie `cart_id` HttpOnly, `SameSite=Lax`, 30 ngày, tạo ở lần thêm đầu; cookie sai hoặc giỏ đã mất → giỏ rỗng. Thêm lại cùng SKU thì cộng dồn, tối đa 5 (409 `CART_LINE_LIMIT_EXCEEDED`); `SKU_NOT_FOUND`, `CART_ITEM_NOT_FOUND`. Tên, ảnh, giá luôn lấy hiện tại từ catalog qua `SkuSummaryQueryUseCase`. `V4__cart.sql` (schema `cart`).
+- **SEO** (WEB-07): JSON-LD `Product` + `Offer` + `BreadcrumbList` trên PDP, `BreadcrumbList` trên PLP; `/sitemap.xml` (trang chủ, danh mục, mọi colorway, cache 1 ngày) và `/robots.txt`.
 - **Add to Bag, mini-cart, trang giỏ** (CART-02): "Thêm vào giỏ" ở PDP tăng số mini-cart ngay (optimistic), API từ chối thì trả số về và báo lỗi bằng toast; header có `MiniCart` đọc `GET /cart/count`; `/cart` liệt kê dòng (ảnh, tên, màu, size, giá), đổi số lượng 1–5, xóa, tạm tính, giỏ trống; dòng sản phẩm đã ngừng bán vẫn hiện để xóa.
 
 ### Changed
