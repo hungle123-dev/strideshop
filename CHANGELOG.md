@@ -6,6 +6,10 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-11
+
+Mốc **M1 — Catalog & PLP (backend)**: domain M0 chạy trong Spring Boot 4 + PostgreSQL; API cây danh mục, trang chi tiết và danh sách sản phẩm (lọc, sắp xếp, phân trang) trên 1.500 sản phẩm seed; giữ hàng chống bán lố ở mức DB.
+
 ### Added
 
 - **API danh sách sản phẩm — PLP** (CAT-05, CAT-06, [ADR-0008](docs/adr/0008-search-read-model.md)): `GET /api/v1/products` lọc theo `category` (cả cây con), `gender`, `line`, `color`, `sport`, `size` (chỉ size còn hàng), `priceMin`/`priceMax` theo giá hiệu lực, `onSale`; sắp `price_asc`/`price_desc`/`newest`/`top_sellers` (luôn có `id` làm khóa phụ); phân trang `page`/`pageSize` (mặc định 48, tối đa 96), chỉ trả sản phẩm `PUBLISHED`; tham số sai → 400 `VALIDATION_FAILED`. Truy vấn nằm trong module mới `search` (read model, được đọc bảng `catalog` và `inventory`).
@@ -83,6 +87,7 @@ Mốc **M0 — Nền móng domain**: toàn bộ quy tắc nghiệp vụ cốt l�
 - Maven 3.10.2 (wrapper), JUnit 6.1.3, maven-compiler-plugin 3.16.0, maven-surefire-plugin 3.6.1.
 - `actions/checkout` v7, `actions/setup-java` v6, `actions/upload-artifact` v7.
 
-[Unreleased]: https://github.com/hungle123-dev/strideshop/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/hungle123-dev/strideshop/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/hungle123-dev/strideshop/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/hungle123-dev/strideshop/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/hungle123-dev/strideshop/releases/tag/v0.1.0
