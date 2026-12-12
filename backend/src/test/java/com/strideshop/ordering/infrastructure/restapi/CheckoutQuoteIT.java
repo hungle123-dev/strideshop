@@ -28,6 +28,8 @@ import com.strideshop.catalog.domain.model.Size;
 import com.strideshop.catalog.infrastructure.adapter.CategoryPersistenceAdapter;
 import com.strideshop.catalog.infrastructure.adapter.ProductPersistenceAdapter;
 import com.strideshop.common.domain.model.Money;
+import com.strideshop.inventory.domain.model.StockItem;
+import com.strideshop.inventory.infrastructure.adapter.StockItemPersistenceAdapter;
 import com.strideshop.support.IntegrationTest;
 
 /**
@@ -43,6 +45,7 @@ class CheckoutQuoteIT {
     @Autowired MockMvcTester mvc;
     @Autowired CategoryPersistenceAdapter categories;
     @Autowired ProductPersistenceAdapter products;
+    @Autowired StockItemPersistenceAdapter stockItems;
     @Autowired EntityManager entityManager;
 
     private UUID size42;
@@ -56,12 +59,13 @@ class CheckoutQuoteIT {
                 Product.draft("Evo Runner", ProductLine.PERFORMANCE, Gender.MEN, shoes.getId());
         Colorway black =
                 evo.addColorway(
-                        "EVO1", "Core Black", Set.of("black"), Money.ofMinor(1_200_000, VND));
+                        "EVO1", "Midnight Black", Set.of("black"), Money.ofMinor(1_200_000, VND));
         black.changePrice(Money.ofMinor(1_200_000, VND), Money.ofMinor(1_000_000, VND));
         black.addImage("https://cdn.example/EVO1/1.webp");
         size42 = black.addSku(new Size("42", 420)).getId();
         evo.publish(Instant.parse("2026-01-01T00:00:00Z"));
         products.save(evo);
+        stockItems.save(StockItem.of(size42, 10));
         entityManager.flush();
     }
 

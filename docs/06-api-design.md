@@ -17,7 +17,7 @@
 | Xác thực | `Authorization: Bearer <accessToken>`; refresh token trong cookie HttpOnly `/api/v1/auth/refresh` |
 | Guest cart | Cookie HttpOnly `cart_id` |
 | Tracing | Request có thể gửi `X-Request-Id`; response luôn trả `X-Request-Id` |
-| Idempotency | Header `Idempotency-Key` (UUID) bắt buộc cho `POST /checkout/orders`, `POST /payments/*/refunds` |
+| Idempotency | Header `Idempotency-Key` (UUID) bắt buộc cho `POST /checkout/orders`. Hoàn tiền (M5) là thao tác của admin trên đơn, dùng idempotency key của Stripe (= id đơn), không cần header này |
 | Concurrency | Tài nguyên admin trả `ETag`; cập nhật gửi `If-Match` → 412 nếu đã bị người khác sửa |
 
 ### Mã HTTP
@@ -47,13 +47,13 @@ GET /api/v1/products?category=men-shoes&gender=MEN&size=42&color=black,white
   "number": 1, "size": 48, "totalElements": 1447, "totalPages": 31, "numberOfElements": 48,
   "content": [
     {
-      "colorwayCode": "KK3189",
+      "colorwayCode": "TC3189",
       "productSlug": "evo-runner-2",
       "name": "Evo Runner 2",
       "line": "PERFORMANCE",
       "gender": "MEN",
-      "imageUrl": "https://cdn.strideshop.dev/p/KK3189/1.webp",
-      "hoverImageUrl": "https://cdn.strideshop.dev/p/KK3189/2.webp",
+      "imageUrl": "https://cdn.strideshop.dev/p/TC3189/1.webp",
+      "hoverImageUrl": "https://cdn.strideshop.dev/p/TC3189/2.webp",
       "price": { "list": { "amount": 3500000, "currency": "VND" },
                  "sale": { "amount": 2800000, "currency": "VND" },
                  "discountPercent": 20 },
@@ -98,7 +98,7 @@ Dùng `application/problem+json` (RFC 9457), Spring Boot hỗ trợ sẵn `Probl
   "code": "INSUFFICIENT_STOCK",
   "requestId": "01JF6Z...",
   "errors": [
-    { "sku": "KK3189-42", "requested": 2, "available": 1 }
+    { "sku": "TC3189-42", "requested": 2, "available": 1 }
   ]
 }
 ```
@@ -122,7 +122,8 @@ HTTP status suy từ loại exception, không khai báo từng mã:
 | `ValidationException` | 400 | `VALIDATION_FAILED`, `INVALID_PRICE`, `CART_LINE_LIMIT_EXCEEDED`, `ORDER_TOTAL_MISMATCH`, `PROMO_CODE_INVALID`, `PROMO_CODE_EXPIRED` |
 | `ResourceNotFoundException` | 404 | `PRODUCT_NOT_FOUND`, `CART_ITEM_NOT_FOUND`, `ORDER_NOT_FOUND` |
 | `UnprocessableException` | 422 | `IDEMPOTENCY_KEY_REUSED` |
-| `ResourceConflictException` | 409 | `REQUEST_IN_PROGRESS`, `PRODUCT_SLUG_TAKEN`, `DUPLICATE_COLORWAY`, `DUPLICATE_SIZE`, `PRODUCT_NOT_PUBLISHABLE`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK`, `RESERVATION_NOT_ACTIVE`, `PROMO_CODE_EXHAUSTED`, `ORDER_INVALID_TRANSITION`, `RETURN_WINDOW_EXPIRED` |
+| `ResourceConflictException` | 409 | `REQUEST_IN_PROGRESS`, `PRODUCT_SLUG_TAKEN`, `DUPLICATE_COLORWAY`, `DUPLICATE_SIZE`, `PRODUCT_NOT_PUBLISHABLE`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK`, `RESERVATION_NOT_ACTIVE`, `PROMO_CODE_EXHAUSTED`, `ORDER_INVALID_TRANSITION`, `ORDER_NOT_PAYABLE`, `RETURN_WINDOW_EXPIRED` |
+| `ServiceUnavailableException` | 503 | `PAYMENT_PROVIDER_UNAVAILABLE` (cổng thanh toán lỗi/quá giờ; gọi lại sau) |
 
 Hai request cùng sửa một bản ghi (cột `version` không khớp, optimistic lock) → 409 `CONCURRENT_MODIFICATION`: client tải lại rồi thử lại (TD-08).
 
@@ -131,7 +132,7 @@ Lỗi kỹ thuật (không có exception nghiệp vụ) lấy mã theo status: J
 Lỗi nghiệp vụ có thể mang thêm dữ liệu cùng cấp với `code` (`DomainException.details()`), ví dụ `shortages` của `INSUFFICIENT_STOCK`, `skuIds` của `CART_ITEM_UNAVAILABLE`.
 
 Danh mục mã lỗi nghiệp vụ (ổn định, frontend dựa vào đây để hiển thị):
-`VALIDATION_FAILED`, `PRODUCT_NOT_FOUND`, `PRODUCT_SLUG_TAKEN`, `INVALID_PRICE`, `DUPLICATE_COLORWAY`, `DUPLICATE_SIZE`, `PRODUCT_NOT_PUBLISHABLE`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK`, `CART_LINE_LIMIT_EXCEEDED`, `CART_ITEM_NOT_FOUND`, `CART_EMPTY`, `CART_ITEM_UNAVAILABLE`, `CONCURRENT_MODIFICATION`, `RESERVATION_NOT_ACTIVE`, `PROMO_CODE_INVALID`, `PROMO_CODE_EXPIRED`, `PROMO_CODE_EXHAUSTED`, `ORDER_INVALID_TRANSITION`, `ORDER_TOTAL_MISMATCH`, `RETURN_WINDOW_EXPIRED`, `IDEMPOTENCY_KEY_REQUIRED`, `IDEMPOTENCY_KEY_REUSED`, `REQUEST_IN_PROGRESS`, `EMAIL_ALREADY_REGISTERED`, `INVALID_CREDENTIALS`, `ACCOUNT_LOCKED`, `RATE_LIMITED`, `DROP_NOT_STARTED`, `DROP_LIMIT_REACHED`.
+`VALIDATION_FAILED`, `PRODUCT_NOT_FOUND`, `PRODUCT_SLUG_TAKEN`, `INVALID_PRICE`, `DUPLICATE_COLORWAY`, `DUPLICATE_SIZE`, `PRODUCT_NOT_PUBLISHABLE`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK`, `CART_LINE_LIMIT_EXCEEDED`, `CART_ITEM_NOT_FOUND`, `CART_EMPTY`, `CART_ITEM_UNAVAILABLE`, `CONCURRENT_MODIFICATION`, `RESERVATION_NOT_ACTIVE`, `PROMO_CODE_INVALID`, `PROMO_CODE_EXPIRED`, `PROMO_CODE_EXHAUSTED`, `ORDER_INVALID_TRANSITION`, `ORDER_TOTAL_MISMATCH`, `ORDER_NOT_PAYABLE`, `PAYMENT_PROVIDER_UNAVAILABLE`, `RETURN_WINDOW_EXPIRED`, `IDEMPOTENCY_KEY_REQUIRED`, `IDEMPOTENCY_KEY_REUSED`, `REQUEST_IN_PROGRESS`, `EMAIL_ALREADY_REGISTERED`, `INVALID_CREDENTIALS`, `ACCOUNT_LOCKED`, `RATE_LIMITED`, `DROP_NOT_STARTED`, `DROP_LIMIT_REACHED`.
 
 ## 4. Danh mục endpoint
 
@@ -163,18 +164,18 @@ Danh mục mã lỗi nghiệp vụ (ổn định, frontend dựa vào đây đ�
 
 ```json
 { "data": {
-  "productSlug": "samba-og", "name": "Samba OG", "description": "Since 1950.",
-  "line": "ORIGINALS", "gender": "UNISEX", "categoryId": "…", "attributes": { "sport": "lifestyle" },
+  "productSlug": "mesa-classic", "name": "Mesa Classic", "description": "Đế cao su, mũi da lộn.",
+  "line": "HERITAGE", "gender": "UNISEX", "categoryId": "…", "attributes": { "sport": "lifestyle" },
   "colorway": {
-    "code": "B75806", "colorName": "Cloud White",
-    "images": ["https://cdn.strideshop.dev/p/B75806/1.webp"],
+    "code": "TC75806", "colorName": "Arctic White",
+    "images": ["https://cdn.strideshop.dev/p/TC75806/1.webp"],
     "price": { "list": { "amount": 2500000, "currency": "VND" },
                "sale": { "amount": 2000000, "currency": "VND" }, "discountPercent": 20 },
     "badges": ["NEW", "TRENDING"],
     "sizes": [ { "skuId": "…", "label": "40", "availability": "IN_STOCK" },
                { "skuId": "…", "label": "40 2/3", "availability": "OUT" } ]
   },
-  "otherColorways": [ { "code": "B75807", "colorName": "Core Black", "imageUrl": "https://…/1.webp" } ]
+  "otherColorways": [ { "code": "TC75807", "colorName": "Midnight Black", "imageUrl": "https://…/1.webp" } ]
 } }
 ```
 
@@ -182,7 +183,7 @@ Danh mục mã lỗi nghiệp vụ (ổn định, frontend dựa vào đây đ�
 
 | Method | Path | Mô tả |
 |---|---|---|
-| GET | `/cart` | Giỏ hiện tại, giá tính lại (cờ cảnh báo từng dòng: M3, FR-CART-05) |
+| GET | `/cart` | Giỏ hiện tại, giá tính lại (cờ cảnh báo từng dòng: M4, FR-CART-05 — dời ở DISC-02) |
 | POST | `/cart/items` | `{ "skuId": "<uuid>", "quantity": 1 }` — cộng dồn nếu đã có (BD-06) |
 | PATCH | `/cart/items/{skuId}` | `{ "quantity": 2 }` — đặt lại số lượng 1–5 |
 | DELETE | `/cart/items/{skuId}` | Xóa dòng; không có → 404 `CART_ITEM_NOT_FOUND` |
@@ -192,17 +193,18 @@ Danh mục mã lỗi nghiệp vụ (ổn định, frontend dựa vào đây đ�
 
 Đã làm ở CART-01 (guest, M2):
 
-- Giỏ định danh bằng cookie `cart_id` (HttpOnly, `SameSite=Lax`, `Path=/`, 30 ngày, đặt lại ở mỗi lần thêm; `Secure` bật bằng `strideshop.cart.cookie-secure`). Lần thêm đầu tạo giỏ; chưa có cookie, cookie sai hoặc giỏ đã mất → giỏ rỗng (BD-07). Mọi response `Cache-Control: no-store`.
+- Giỏ định danh bằng cookie `cart_id` (HttpOnly, `SameSite=Lax`, `Path=/`, 30 ngày, đặt lại ở mỗi lần thêm; `Secure` bật bằng `strideshop.web.cookie-secure`, dùng chung cho mọi cookie của server). Lần thêm đầu tạo giỏ; chưa có cookie, cookie sai hoặc giỏ đã mất → giỏ rỗng (BD-07). Mọi response `Cache-Control: no-store`.
 - `GET /cart`, `POST /cart/items`, `PATCH`, `DELETE` trả `{ "data": { "lines": [...], "totalQuantity": 3, "subtotal": { "amount": 8400000, "currency": "VND" }, "maxQuantityPerLine": 5 } }`; `maxQuantityPerLine` là giới hạn BD-06 để frontend không chép hằng số; mỗi dòng: `skuId`, `quantity`, `available`, `productSlug`, `productName`, `colorwayCode`, `colorName`, `sizeLabel`, `imageUrl`, `unitPrice` (giá hiệu lực hiện tại), `listPrice`, `lineTotal`. Sản phẩm bị gỡ: `available: false`, các trường thông tin `null`, không tính vào `subtotal`. Không trả id giỏ trong body.
 - `GET /cart/count` → `{ "data": { "count": 3 } }` (tổng đơn vị).
-- Lỗi: 400 `VALIDATION_FAILED` (thiếu `skuId`, `quantity` ngoài 1–5), 404 `SKU_NOT_FOUND` (SKU không có/chưa publish), 404 `CART_ITEM_NOT_FOUND`, 409 `CART_LINE_LIMIT_EXCEEDED` (cộng dồn vượt 5, BD-06).
+- Lỗi: 400 `VALIDATION_FAILED` (thiếu `skuId`, `quantity` ngoài 1–5), 404 `SKU_NOT_FOUND` (SKU không có/chưa publish), 404 `CART_ITEM_NOT_FOUND`, 409 `CART_LINE_LIMIT_EXCEEDED` (cộng dồn vượt 5, BD-06), 409 `OUT_OF_STOCK` (`POST /cart/items` với SKU đang hết hàng, FR-CAT-05; giỏ không giữ hàng nên còn hàng lúc thêm vẫn có thể thiếu lúc đặt → `INSUFFICIENT_STOCK`).
 
 ### 4.3. Checkout & Orders
 
 | Method | Path | Mô tả | Auth |
 |---|---|---|---|
 | POST | `/checkout/quote` | Tính thử tổng tiền với địa chỉ + phương thức ship | Guest/Member |
-| POST | `/checkout/orders` | Đặt hàng (reserve + tạo đơn + PaymentIntent). **Idempotency-Key bắt buộc** | Guest/Member |
+| POST | `/checkout/orders` | Đặt hàng (reserve + tạo đơn, chỉ ghi DB). **Idempotency-Key bắt buộc** | Guest/Member |
+| POST | `/checkout/orders/{orderNumber}/payment` | Đơn thẻ: lấy `clientSecret` của PaymentIntent (tạo lần đầu, đọc lại các lần sau) | Cookie `order_access` |
 | GET | `/checkout/orders/{orderNumber}` | Trang xác nhận của đơn vừa đặt (M3 plan D-10) | Cookie `order_access` |
 | GET | `/orders` | Lịch sử đơn | Member |
 | GET | `/orders/{orderNumber}` | Chi tiết đơn | Member (chủ đơn) |
@@ -224,7 +226,7 @@ Content-Type: application/json
 200 OK
 Cache-Control: no-store
 { "data": {
-  "lines": [ { "skuId": "…", "productName": "Evo Runner", "colorName": "Core Black", "sizeLabel": "42",
+  "lines": [ { "skuId": "…", "productName": "Evo Runner", "colorName": "Midnight Black", "sizeLabel": "42",
                "imageUrl": "…", "unitPrice": { "amount": 1000000, "currency": "VND" }, "quantity": 1,
                "lineTotal": { "amount": 1000000, "currency": "VND" } } ],
   "shippingMethod": "STANDARD",
@@ -257,22 +259,28 @@ Lưu ý: **không gửi danh sách sản phẩm hay giá** — server lấy từ
 
 ```json
 201 Created
-Location: /api/v1/orders/SS-2026-000123
-{
+Location: /api/v1/checkout/orders/SS-2026-000123
+Set-Cookie: order_access=…; Path=/api/v1/checkout/orders; Max-Age=3600; HttpOnly; SameSite=Lax
+{ "data": {
   "orderNumber": "SS-2026-000123",
   "status": "PENDING_PAYMENT",
   "total": { "amount": 2830000, "currency": "VND" },
-  "reservationExpiresAt": "2026-12-10T14:15:00Z",
-  "payment": { "provider": "STRIPE", "clientSecret": "pi_..._secret_..." }
-}
+  "reservationExpiresAt": "2026-12-10T14:15:00Z"
+} }
 ```
 
-Bản đang chạy (ORD-03): body bọc `{ "data": … }` như mọi API; `payment` đến ở ORD-05, `Idempotency-Key` ở ORD-04. COD trả `status: "CONFIRMED_COD"`, `reservationExpiresAt: null` (hàng trừ ngay, M3 plan D-12) và xóa giỏ; thẻ trả `PENDING_PAYMENT`, giữ hàng 15 phút, giỏ còn nguyên tới khi trả tiền (D-6). Lỗi:
+Body bọc `{ "data": … }` như mọi API; `Idempotency-Key` từ ORD-04. COD trả `status: "CONFIRMED_COD"`, `reservationExpiresAt: null` (hàng trừ ngay, M3 plan D-12) và xóa giỏ; thẻ trả `PENDING_PAYMENT`, giữ hàng 15 phút, giỏ còn nguyên tới khi trả tiền (D-6). Lỗi:
 
-Từ ORD-05:
+Đặt đơn **không gọi Stripe**: transaction đặt đơn chỉ ghi DB, để chờ cổng thanh toán không giữ khóa tồn kho ([G4.06](file:///D:/LearningSE/Lessons/gd4-backend/06-transaction.md)). Hệ quả: response đặt đơn (được lưu nguyên văn để replay idempotency) không chứa `clientSecret`.
 
-- Thẻ: `payment` là `{ "provider": "STRIPE" | "FAKE", "clientSecret": "…" }`, COD là `null`. Server không có `STRIPE_SECRET_KEY` thì `provider: "FAKE"` (M3 plan D-4): `clientSecret` giả, Stripe.js không dùng được. Server lưu một dòng `ordering.payment` `PENDING` cho PaymentIntent; `clientSecret` không lưu.
-- Stripe lỗi hoặc quá thời gian (`strideshop.payment.stripe.read-timeout`, mặc định 10 s) → 500, cả đơn rollback (không đơn, không giữ hàng); `Idempotency-Key` được nhả nên gửi lại cùng key là làm lại từ đầu.
+**Bắt đầu thanh toán thẻ** (ORD-05): `POST /api/v1/checkout/orders/{orderNumber}/payment`, không body, gửi kèm cookie `order_access` → `200 { "data": { "provider": "STRIPE" | "FAKE", "clientSecret": "…" } }`, `Cache-Control: no-store`.
+
+- Lần đầu: server tạo PaymentIntent cho tổng tiền (idempotency key của Stripe = id đơn) rồi lưu một dòng `ordering.payment` `PENDING`. Các lần sau (tải lại trang, hai tab): đọc lại đúng PaymentIntent đó. Hai request song song cùng ra một PaymentIntent; ràng buộc `uk_payment_order` giữ một dòng. `clientSecret` không bao giờ lưu ở server.
+- Không có `STRIPE_SECRET_KEY` → `provider: "FAKE"` (M3 plan D-4): `clientSecret` giả, Stripe.js không dùng được.
+- 404 `ORDER_NOT_FOUND`: như trang xác nhận (thiếu/sai cookie, quá 1 giờ…). 409 `ORDER_NOT_PAYABLE`: đơn COD hoặc không còn `PENDING_PAYMENT`. 503 `PAYMENT_PROVIDER_UNAVAILABLE`: Stripe lỗi hoặc quá thời gian (`strideshop.payment.stripe.read-timeout`, mặc định 10 s); đơn và lượt giữ hàng vẫn nguyên, gọi lại được. Không ai trả thì job hết hạn (ORD-07) dọn đơn như mọi đơn thẻ.
+
+Response đặt đơn:
+
 - Response đặt cookie `order_access` (HttpOnly, `SameSite=Lax`, `Path=/api/v1/checkout/orders`, 1 giờ). Đặt đơn khác ghi đè cookie: chỉ đơn mới nhất xem được.
 - `Location: /api/v1/checkout/orders/{orderNumber}` (không còn trỏ `/orders/…`, API của member ở M4).
 
@@ -345,7 +353,7 @@ class CheckoutController {
       @CurrentShopper Shopper shopper) {                     // guest (cartId) hoặc member
     var result = placeOrder.handle(request.toCommand(shopper, idempotencyKey));
     return ResponseEntity
-        .created(URI.create("/api/v1/orders/" + result.orderNumber()))
+        .created(URI.create("/api/v1/checkout/orders/" + result.orderNumber()))
         .body(UIApiResponse.of(PlaceOrderResponse.from(result)));
   }
 }

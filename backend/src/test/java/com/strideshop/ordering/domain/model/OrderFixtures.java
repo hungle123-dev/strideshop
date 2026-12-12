@@ -25,9 +25,9 @@ final class OrderFixtures {
         return new OrderLine(
                 UUID.randomUUID(),
                 "Evo Runner 2",
-                "Core Black",
+                "Midnight Black",
                 "42",
-                "https://cdn.example/KK3189/1.webp",
+                "https://cdn.example/TC3189/1.webp",
                 usd(unitPriceCents),
                 quantity);
     }

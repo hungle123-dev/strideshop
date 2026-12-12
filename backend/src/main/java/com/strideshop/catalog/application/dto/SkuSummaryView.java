@@ -27,4 +27,13 @@ public record SkuSummaryView(
         MoneyView listPrice,
         MoneyView salePrice,
         UUID categoryId,
-        boolean promotionExcluded) {}
+        boolean promotionExcluded) {
+
+    /**
+     * Giá khách trả cho một đơn vị lúc này: giá sale nếu có, không thì giá gốc. Luật nằm một chỗ
+     * (như {@code Colorway.effectivePrice}) để giỏ và checkout không bao giờ tính khác nhau.
+     */
+    public MoneyView effectivePrice() {
+        return salePrice != null ? salePrice : listPrice;
+    }
+}

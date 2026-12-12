@@ -32,4 +32,14 @@ class FakePaymentGatewayTest {
                 .isEqualTo(intent);
         assertThat(intent.toString()).doesNotContain("secret");
     }
+
+    @Test
+    void retrieve_givesTheSameSecretBack_withoutStoringAnything() {
+        UUID order = UUID.fromString("0b9c6f5e-1111-4222-8333-944455556666");
+        PaymentIntentView created =
+                gateway.createPaymentIntent(order, OrderNumber.of(2026, 1), amount);
+
+        assertThat(gateway.retrievePaymentIntent(OrderNumber.of(2026, 1), created.providerRef()))
+                .isEqualTo(created);
+    }
 }

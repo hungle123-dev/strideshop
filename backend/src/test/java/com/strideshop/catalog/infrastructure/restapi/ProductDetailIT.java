@@ -50,11 +50,11 @@ class ProductDetailIT {
     @Test
     void publishedProduct_showsSizesWithStock() {
         Product product =
-                Product.draft("Samba OG", ProductLine.ORIGINALS, Gender.UNISEX, shoes.getId());
+                Product.draft("Mesa Classic", ProductLine.HERITAGE, Gender.UNISEX, shoes.getId());
         Colorway white =
                 product.addColorway(
-                        "B75806", "Cloud White", Set.of("white"), Money.ofMinor(2_500_000, VND));
-        white.addImage("https://cdn.example/b75806/1.webp");
+                        "TC75806", "Arctic White", Set.of("white"), Money.ofMinor(2_500_000, VND));
+        white.addImage("https://cdn.example/tc75806/1.webp");
         white.addSku(new Size("41", 410));
         white.addSku(new Size("40", 400));
         product.publish(Instant.parse("2026-01-01T00:00:00Z"));
@@ -62,12 +62,14 @@ class ProductDetailIT {
         stock.save(StockItem.of(white.findSku("40").orElseThrow().getId(), 3));
         // Size 41 has no stock row at all: shown as OUT.
 
-        assertThat(mvc.get().uri("/api/v1/products/B75806"))
+        assertThat(mvc.get().uri("/api/v1/products/TC75806"))
                 .hasStatusOk()
                 .bodyJson()
                 .satisfies(
                         json -> {
-                            assertThat(json).extractingPath("$.data.name").isEqualTo("Samba OG");
+                            assertThat(json)
+                                    .extractingPath("$.data.name")
+                                    .isEqualTo("Mesa Classic");
                             assertThat(json)
                                     .extractingPath("$.data.colorway.sizes[*].label")
                                     .asArray()
@@ -84,7 +86,8 @@ class ProductDetailIT {
 
     @Test
     void draftProduct_isNotFound() {
-        Product draft = Product.draft("Gazelle", ProductLine.ORIGINALS, Gender.MEN, shoes.getId());
+        Product draft =
+                Product.draft("Lynx Court", ProductLine.HERITAGE, Gender.MEN, shoes.getId());
         draft.addColorway("IG0001", "Blue", Set.of("blue"), Money.ofMinor(2_000_000, VND));
         products.save(draft);
 

@@ -31,19 +31,19 @@ class ProductControllerTest {
     @Test
     void detail_returnsProductJson() {
         UUID skuId = UUID.randomUUID();
-        when(productQuery.getByColorwayCode("B75806"))
+        when(productQuery.getByColorwayCode("TC75806"))
                 .thenReturn(
                         new ProductDetailView(
-                                "samba-og",
-                                "Samba OG",
+                                "mesa-classic",
+                                "Mesa Classic",
                                 null,
-                                "ORIGINALS",
+                                "HERITAGE",
                                 "UNISEX",
                                 UUID.randomUUID(),
                                 Map.of(),
                                 new ColorwayDetail(
-                                        "B75806",
-                                        "Cloud White",
+                                        "TC75806",
+                                        "Arctic White",
                                         List.of(),
                                         new PriceView(
                                                 new MoneyView(2_500_000, "VND"),
@@ -53,14 +53,14 @@ class ProductControllerTest {
                                         List.of(new SizeView(skuId, "42", "IN_STOCK"))),
                                 List.of()));
 
-        assertThat(mvc.get().uri("/api/v1/products/B75806"))
+        assertThat(mvc.get().uri("/api/v1/products/TC75806"))
                 .hasStatusOk()
                 .bodyJson()
                 .satisfies(
                         json -> {
                             assertThat(json)
                                     .extractingPath("$.data.productSlug")
-                                    .isEqualTo("samba-og");
+                                    .isEqualTo("mesa-classic");
                             assertThat(json)
                                     .extractingPath("$.data.colorway.price.sale.amount")
                                     .isEqualTo(2_000_000);

@@ -239,7 +239,7 @@
             "description" : "OK"
           }
         },
-        "summary" : "Đặt đơn từ giỏ hiện tại: giữ hàng tất cả hoặc không, COD xác nhận ngay, thẻ chờ thanh toán 15 phút và trả clientSecret của Stripe. Đặt cookie order_access để xem lại đơn trong 1 giờ",
+        "summary" : "Đặt đơn từ giỏ hiện tại: giữ hàng tất cả hoặc không, COD xác nhận ngay, thẻ chờ thanh toán 15 phút (lấy PaymentIntent ở /orders/{orderNumber}/payment). Đặt cookie order_access để xem lại đơn trong 1 giờ",
         "tags" : [ "Checkout" ]
       }
     },
@@ -267,6 +267,33 @@
           }
         },
         "summary" : "Đơn vừa đặt, cho trang xác nhận của guest: cần cookie order_access của lần đặt đó, trong 1 giờ; không có quyền thì 404 như không có đơn",
+        "tags" : [ "Checkout" ]
+      }
+    },
+    "/api/v1/checkout/orders/{orderNumber}/payment" : {
+      "post" : {
+        "operationId" : "startCardPayment",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "orderNumber",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UIApiResponsePaymentIntentResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "PaymentIntent để nhập thẻ cho đơn thẻ vừa đặt (cookie order_access). Gọi lại bao nhiêu lần cũng ra cùng PaymentIntent; cổng lỗi thì 503, thử lại",
         "tags" : [ "Checkout" ]
       }
     },
@@ -826,7 +853,7 @@
           }
         }
       },
-      "PaymentResponse" : {
+      "PaymentIntentResponse" : {
         "type" : "object",
         "properties" : {
           "clientSecret" : {
@@ -865,10 +892,6 @@
         "properties" : {
           "orderNumber" : {
             "type" : "string"
-          },
-          "payment" : {
-            "type" : "null",
-            "$ref" : "#/components/schemas/PaymentResponse"
           },
           "reservationExpiresAt" : {
             "type" : [ "string", "null" ],
@@ -1086,6 +1109,14 @@
         "properties" : {
           "data" : {
             "$ref" : "#/components/schemas/OrderDetailResponse"
+          }
+        }
+      },
+      "UIApiResponsePaymentIntentResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/PaymentIntentResponse"
           }
         }
       },

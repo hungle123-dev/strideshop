@@ -6,6 +6,7 @@ import java.util.UUID;
 import com.strideshop.common.domain.model.Money;
 import com.strideshop.ordering.application.dto.PaymentIntentView;
 import com.strideshop.ordering.application.port.driven.PaymentGatewayPort;
+import com.strideshop.ordering.domain.exception.PaymentProviderUnavailableException;
 import com.strideshop.ordering.domain.model.OrderNumber;
 import com.strideshop.ordering.domain.model.PaymentProvider;
 import com.stripe.StripeClient;
@@ -52,15 +53,34 @@ public class StripePaymentGateway implements PaymentGatewayPort {
         try {
             PaymentIntent intent = stripe.v1().paymentIntents().create(params, options);
             log.info("payment.intent.created order={} ref={}", orderNumber, intent.getId());
-            return new PaymentIntentView(
-                    PaymentProvider.STRIPE, intent.getId(), intent.getClientSecret());
+            return toView(intent);
         } catch (StripeException e) {
-            log.warn(
-                    "payment.intent.failed order={} status={} code={}",
-                    orderNumber,
-                    e.getStatusCode(),
-                    e.getCode());
-            throw new IllegalStateException("Stripe could not create a PaymentIntent", e);
+            throw unavailable("create", orderNumber, e);
         }
+    }
+
+    @Override
+    public PaymentIntentView retrievePaymentIntent(OrderNumber orderNumber, String providerRef) {
+        try {
+            return toView(stripe.v1().paymentIntents().retrieve(providerRef));
+        } catch (StripeException e) {
+            throw unavailable("retrieve", orderNumber, e);
+        }
+    }
+
+    private static PaymentIntentView toView(PaymentIntent intent) {
+        return new PaymentIntentView(
+                PaymentProvider.STRIPE, intent.getId(), intent.getClientSecret());
+    }
+
+    private static PaymentProviderUnavailableException unavailable(
+            String action, OrderNumber orderNumber, StripeException e) {
+        log.warn(
+                "payment.intent.{}.failed order={} status={} code={}",
+                action,
+                orderNumber,
+                e.getStatusCode(),
+                e.getCode());
+        return new PaymentProviderUnavailableException(orderNumber.value(), e);
     }
 }

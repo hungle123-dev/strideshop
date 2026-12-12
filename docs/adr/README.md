@@ -13,6 +13,7 @@
 | [0007](0007-a1a-code-style.md) | Cấu trúc và cách viết backend theo khuôn A1A-T-Pro | Accepted |
 | [0008](0008-search-read-model.md) | PLP là module `search` đọc thẳng bảng catalog + inventory | Accepted |
 | [0009](0009-frontend-structure.md) | Frontend chia theo module nghiệp vụ, khuôn thư mục cố định | Accepted |
+| [0010](0010-late-payment.md) | Đơn thẻ chỉ hết hạn khi tiền không thể về; tiền về muộn thì hoàn tự động | Accepted |
 
 ## Mẫu
 

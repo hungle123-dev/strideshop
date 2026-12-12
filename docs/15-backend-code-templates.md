@@ -268,21 +268,21 @@ class CreateProductServiceTest {
 
     @Test
     void execute_savesDraft() {
-        when(products.existsBySlug("samba-og")).thenReturn(false);
+        when(products.existsBySlug("mesa-classic")).thenReturn(false);
         when(products.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         ProductView view =
-                service.execute(new CreateProductCommand("Samba OG", ProductLine.ORIGINALS, Gender.UNISEX, UUID.randomUUID()));
+                service.execute(new CreateProductCommand("Mesa Classic", ProductLine.HERITAGE, Gender.UNISEX, UUID.randomUUID()));
 
-        assertThat(view.slug()).isEqualTo("samba-og");
+        assertThat(view.slug()).isEqualTo("mesa-classic");
         assertThat(view.status()).isEqualTo("DRAFT");
     }
 
     @Test
     void execute_slugTaken_isRejected() {
-        when(products.existsBySlug("samba-og")).thenReturn(true);
+        when(products.existsBySlug("mesa-classic")).thenReturn(true);
 
-        assertThatThrownBy(() -> service.execute(new CreateProductCommand("Samba OG", ProductLine.ORIGINALS, Gender.UNISEX, UUID.randomUUID())))
+        assertThatThrownBy(() -> service.execute(new CreateProductCommand("Mesa Classic", ProductLine.HERITAGE, Gender.UNISEX, UUID.randomUUID())))
                 .isInstanceOf(ProductSlugTakenException.class);
         verify(products, never()).save(any());
     }
@@ -593,12 +593,12 @@ class ProductPersistenceAdapterIT {
 
     @Test
     void save_thenFindBySlug_returnsSameProduct() {
-        Product product = Product.draft("Samba OG", ProductLine.ORIGINALS, Gender.UNISEX, existingCategoryId());
-        product.addColorway("B75806", "White", Set.of("white"), Money.ofMinor(2_500_000, Currency.getInstance("VND")));
+        Product product = Product.draft("Mesa Classic", ProductLine.HERITAGE, Gender.UNISEX, existingCategoryId());
+        product.addColorway("TC75806", "White", Set.of("white"), Money.ofMinor(2_500_000, Currency.getInstance("VND")));
 
         adapter.save(product);
 
-        assertThat(adapter.findBySlug("samba-og"))
+        assertThat(adapter.findBySlug("mesa-classic"))
                 .get()
                 .usingRecursiveComparison()
                 .ignoringFields("domainEvents")

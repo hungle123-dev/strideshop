@@ -32,10 +32,14 @@ class ColorwayTest {
     @BeforeEach
     void setUp() {
         Product product =
-                Product.draft("Samba OG", ProductLine.ORIGINALS, Gender.UNISEX, UUID.randomUUID());
+                Product.draft(
+                        "Mesa Classic", ProductLine.HERITAGE, Gender.UNISEX, UUID.randomUUID());
         colorway =
                 product.addColorway(
-                        "B75806", "Cloud White / Core Black", Set.of("white", "black"), usd(11000));
+                        "TC75806",
+                        "Arctic White / Midnight Black",
+                        Set.of("white", "black"),
+                        usd(11000));
     }
 
     @Nested
@@ -96,11 +100,11 @@ class ColorwayTest {
         void addSku_buildsCodeFromColorwayAndSize() {
             Sku sku = colorway.addSku(new Size("40 2/3", 406));
 
-            assertThat(sku.getCode()).isEqualTo("B75806-40_2_3");
+            assertThat(sku.getCode()).isEqualTo("TC75806-40_2_3");
             assertThat(sku.getId()).isNotNull();
             assertThat(colorway.getId()).isNotNull();
             assertThat(sku.getSize()).isEqualTo(new Size("40 2/3", 406));
-            assertThat(sku).hasToString("B75806-40_2_3");
+            assertThat(sku).hasToString("TC75806-40_2_3");
         }
 
         @Test
@@ -173,14 +177,14 @@ class ColorwayTest {
         Sku sku =
                 Sku.builder()
                         .id(UUID.randomUUID())
-                        .code("B75806-42")
+                        .code("TC75806-42")
                         .size(new Size("42", 420))
                         .build();
 
         Colorway stored =
                 Colorway.builder()
                         .id(UUID.randomUUID())
-                        .code("B75806")
+                        .code("TC75806")
                         .colorName("White")
                         .colorFamilies(Set.of("white"))
                         .listPrice(usd(11000))

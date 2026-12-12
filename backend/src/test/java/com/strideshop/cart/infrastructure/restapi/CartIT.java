@@ -30,6 +30,8 @@ import com.strideshop.catalog.domain.model.Size;
 import com.strideshop.catalog.infrastructure.adapter.CategoryPersistenceAdapter;
 import com.strideshop.catalog.infrastructure.adapter.ProductPersistenceAdapter;
 import com.strideshop.common.domain.model.Money;
+import com.strideshop.inventory.domain.model.StockItem;
+import com.strideshop.inventory.infrastructure.adapter.StockItemPersistenceAdapter;
 import com.strideshop.support.IntegrationTest;
 
 /**
@@ -45,10 +47,12 @@ class CartIT {
     @Autowired MockMvcTester mvc;
     @Autowired CategoryPersistenceAdapter categories;
     @Autowired ProductPersistenceAdapter products;
+    @Autowired StockItemPersistenceAdapter stockItems;
     @Autowired EntityManager entityManager;
 
     private UUID size42;
     private UUID size43;
+    private UUID soldOut;
     private UUID draftSku;
 
     @BeforeEach
@@ -60,11 +64,12 @@ class CartIT {
                 Product.draft("Evo Runner", ProductLine.PERFORMANCE, Gender.MEN, shoes.getId());
         Colorway black =
                 evo.addColorway(
-                        "EVO1", "Core Black", Set.of("black"), Money.ofMinor(3_500_000, VND));
+                        "EVO1", "Midnight Black", Set.of("black"), Money.ofMinor(3_500_000, VND));
         black.changePrice(Money.ofMinor(3_500_000, VND), Money.ofMinor(2_800_000, VND));
         black.addImage("https://cdn.example/EVO1/1.webp");
         size42 = black.addSku(new Size("42", 420)).getId();
         size43 = black.addSku(new Size("43", 430)).getId();
+        soldOut = black.addSku(new Size("44", 440)).getId();
         evo.publish(Instant.parse("2026-01-01T00:00:00Z"));
         products.save(evo);
 
@@ -74,6 +79,9 @@ class CartIT {
                         .addSku(new Size("42", 420))
                         .getId();
         products.save(draft);
+        stockItems.save(StockItem.of(size42, 10));
+        stockItems.save(StockItem.of(size43, 10));
+        stockItems.save(StockItem.of(soldOut, 0));
         // SKU lookup (SkuSummaryJdbcAdapter) reads with JDBC: JPA writes must reach the DB first
         entityManager.flush();
     }
@@ -109,7 +117,7 @@ class CartIT {
                                     .isEqualTo("Evo Runner");
                             assertThat(json)
                                     .extractingPath("$.data.lines[0].colorName")
-                                    .isEqualTo("Core Black");
+                                    .isEqualTo("Midnight Black");
                             assertThat(json)
                                     .extractingPath("$.data.lines[0].unitPrice.amount")
                                     .isEqualTo(2_800_000);
@@ -174,6 +182,16 @@ class CartIT {
                     .extractingPath("$.code")
                     .isEqualTo("SKU_NOT_FOUND");
         }
+    }
+
+    @Test
+    void add_soldOutSku_is409OutOfStock() {
+        assertThat(add(null, soldOut, 1))
+                .hasStatus(HttpStatus.CONFLICT)
+                .hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .bodyJson()
+                .extractingPath("$.code")
+                .isEqualTo("OUT_OF_STOCK");
     }
 
     @Test

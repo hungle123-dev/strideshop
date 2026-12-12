@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseCookie;
 import org.springframework.stereotype.Component;
 
+import com.strideshop.common.web.CookieValues;
 import com.strideshop.ordering.domain.model.Order;
 
 /**
@@ -21,7 +22,7 @@ public class OrderAccessCookie {
     static final Duration MAX_AGE = Order.GUEST_ACCESS_WINDOW;
 
     /** Bật khi chạy sau HTTPS (staging, M5), như cookie giỏ. */
-    @Value("${strideshop.cart.cookie-secure:false}")
+    @Value(CookieValues.SECURE_PROPERTY)
     private boolean secure;
 
     public ResponseCookie issue(String token) {

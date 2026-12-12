@@ -1,6 +1,8 @@
 package com.strideshop.ordering.infrastructure.adapter;
 
 import java.util.Currency;
+import java.util.Optional;
+import java.util.UUID;
 
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,7 +38,15 @@ public class PaymentPersistenceAdapter implements PaymentRepositoryPort {
         }
         entity.setStatus(payment.getStatus());
         entity.setUpdatedAt(payment.getUpdatedAt());
-        return toDomain(payments.save(entity));
+        // flush now: a concurrent start for the same order fails on uk_payment_order here, as a
+        // DataIntegrityViolationException the caller can tell apart
+        return toDomain(payments.saveAndFlush(entity));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<Payment> findByOrderId(UUID orderId) {
+        return payments.findByOrderId(orderId).map(PaymentPersistenceAdapter::toDomain);
     }
 
     private static Payment toDomain(PaymentJpaEntity entity) {

@@ -3,6 +3,8 @@ package com.strideshop.ordering.infrastructure.adapter;
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.containing;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
@@ -21,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.strideshop.common.domain.model.Money;
 import com.strideshop.ordering.application.dto.PaymentIntentView;
+import com.strideshop.ordering.domain.exception.PaymentProviderUnavailableException;
 import com.strideshop.ordering.domain.model.OrderNumber;
 import com.strideshop.ordering.domain.model.PaymentProvider;
 import com.strideshop.ordering.infrastructure.config.PaymentConfiguration;
@@ -93,7 +96,7 @@ class StripePaymentGatewayTest {
     }
 
     @Test
-    void stripeError_becomesAnIllegalState_soTheOrderRollsBack() {
+    void stripeError_isProviderUnavailable_503_withTheStripeCause() {
         stripe.stubFor(
                 post(urlEqualTo("/v1/payment_intents"))
                         .willReturn(
@@ -108,17 +111,61 @@ class StripePaymentGatewayTest {
                                                 """)));
 
         assertThatThrownBy(() -> gateway.createPaymentIntent(ORDER, NUMBER, AMOUNT))
-                .isInstanceOf(IllegalStateException.class)
+                .isInstanceOf(PaymentProviderUnavailableException.class)
+                .hasFieldOrPropertyWithValue("code", "PAYMENT_PROVIDER_UNAVAILABLE")
                 .hasCauseInstanceOf(StripeException.class);
     }
 
     @Test
-    void stripeTooSlow_becomesAnIllegalState() {
+    void stripeTooSlow_isProviderUnavailable() {
         stripe.stubFor(
                 post(urlEqualTo("/v1/payment_intents"))
                         .willReturn(aResponse().withStatus(200).withFixedDelay(3_000)));
 
         assertThatThrownBy(() -> gateway.createPaymentIntent(ORDER, NUMBER, AMOUNT))
-                .isInstanceOf(IllegalStateException.class);
+                .isInstanceOf(PaymentProviderUnavailableException.class);
+    }
+
+    @Test
+    void retrievesAnExistingIntent_forItsClientSecret() {
+        stripe.stubFor(
+                get(urlEqualTo("/v1/payment_intents/pi_3Abc"))
+                        .willReturn(
+                                aResponse()
+                                        .withStatus(200)
+                                        .withHeader("Content-Type", "application/json")
+                                        .withBody(
+                                                """
+                                                {"id": "pi_3Abc", "object": "payment_intent",
+                                                 "client_secret": "pi_3Abc_secret_xyz",
+                                                 "status": "requires_payment_method"}
+                                                """)));
+
+        assertThat(gateway.retrievePaymentIntent(NUMBER, "pi_3Abc"))
+                .isEqualTo(
+                        new PaymentIntentView(
+                                PaymentProvider.STRIPE, "pi_3Abc", "pi_3Abc_secret_xyz"));
+        stripe.verify(
+                getRequestedFor(urlEqualTo("/v1/payment_intents/pi_3Abc"))
+                        .withHeader("Authorization", equalTo("Bearer sk_test_123")));
+    }
+
+    @Test
+    void retrieveError_isProviderUnavailable() {
+        stripe.stubFor(
+                get(urlEqualTo("/v1/payment_intents/pi_gone"))
+                        .willReturn(
+                                aResponse()
+                                        .withStatus(404)
+                                        .withHeader("Content-Type", "application/json")
+                                        .withBody(
+                                                """
+                                                {"error": {"type": "invalid_request_error",
+                                                 "code": "resource_missing"}}
+                                                """)));
+
+        assertThatThrownBy(() -> gateway.retrievePaymentIntent(NUMBER, "pi_gone"))
+                .isInstanceOf(PaymentProviderUnavailableException.class)
+                .hasCauseInstanceOf(StripeException.class);
     }
 }

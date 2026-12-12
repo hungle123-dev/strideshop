@@ -26,7 +26,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * Aggregate root của catalog: một mẫu sản phẩm (ví dụ "Samba OG") cùng các colorway và SKU.
+ * Aggregate root của catalog: một mẫu sản phẩm (ví dụ "Mesa Classic") cùng các colorway và SKU.
  *
  * <p>Bất biến (docs/03 §2.1): mã colorway không trùng trong sản phẩm (trùng toàn hệ thống do DB
  * chặn); chỉ publish được khi có ít nhất một colorway có ảnh và có SKU.

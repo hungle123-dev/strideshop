@@ -62,7 +62,7 @@ class GetGuestOrderServiceTest {
                         new OrderDetailView.Line(
                                 SKU,
                                 "Evo Runner",
-                                "Core Black",
+                                "Midnight Black",
                                 "42",
                                 "https://cdn.example/1.webp",
                                 new MoneyView(900_000, "VND"),
@@ -120,7 +120,8 @@ class GetGuestOrderServiceTest {
     }
 
     private GetGuestOrderService service(Instant now) {
-        return new GetGuestOrderService(orders, Clock.fixed(now, ZoneOffset.UTC));
+        return new GetGuestOrderService(
+                new GuestOrderAccess(orders, Clock.fixed(now, ZoneOffset.UTC)));
     }
 
     private static Order order() {
@@ -141,7 +142,7 @@ class GetGuestOrderServiceTest {
                                 new OrderLine(
                                         SKU,
                                         "Evo Runner",
-                                        "Core Black",
+                                        "Midnight Black",
                                         "42",
                                         "https://cdn.example/1.webp",
                                         vnd(900_000),

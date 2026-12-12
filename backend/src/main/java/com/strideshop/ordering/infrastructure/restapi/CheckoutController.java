@@ -1,7 +1,6 @@
 package com.strideshop.ordering.infrastructure.restapi;
 
 import java.net.URI;
-import java.util.UUID;
 
 import jakarta.validation.Valid;
 
@@ -16,16 +15,19 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.strideshop.common.web.CookieValues;
 import com.strideshop.common.web.idempotency.IdempotencyFilter;
 import com.strideshop.common.web.response.UIApiResponse;
 import com.strideshop.ordering.application.dto.PlacedOrderView;
 import com.strideshop.ordering.application.port.driving.GetGuestOrderUseCase;
 import com.strideshop.ordering.application.port.driving.PlaceOrderUseCase;
 import com.strideshop.ordering.application.port.driving.QuoteCheckoutUseCase;
+import com.strideshop.ordering.application.port.driving.StartCardPaymentUseCase;
 import com.strideshop.ordering.infrastructure.restapi.uidto.PlaceOrderRequest;
 import com.strideshop.ordering.infrastructure.restapi.uidto.QuoteCheckoutRequest;
 import com.strideshop.ordering.infrastructure.restapi.uidto.response.CheckoutQuoteResponse;
 import com.strideshop.ordering.infrastructure.restapi.uidto.response.OrderDetailResponse;
+import com.strideshop.ordering.infrastructure.restapi.uidto.response.PaymentIntentResponse;
 import com.strideshop.ordering.infrastructure.restapi.uidto.response.PlacedOrderResponse;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -45,31 +47,33 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class CheckoutController {
 
-    static final String CART_COOKIE = "cart_id";
-
     private final QuoteCheckoutUseCase quoteCheckout;
     private final PlaceOrderUseCase placeOrder;
     private final GetGuestOrderUseCase getGuestOrder;
+    private final StartCardPaymentUseCase startCardPayment;
     private final OrderAccessCookie accessCookie;
 
     @Operation(summary = "Tính thử tổng tiền của giỏ hiện tại: tạm tính, phí giao hàng, tổng")
     @PostMapping("/quote")
     public ResponseEntity<UIApiResponse<CheckoutQuoteResponse>> quote(
-            @CookieValue(name = CART_COOKIE, required = false) String cartId,
+            @CookieValue(name = CookieValues.CART_ID, required = false) String cartId,
             @Valid @RequestBody QuoteCheckoutRequest request) {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .body(
                         UIApiResponse.of(
                                 CheckoutQuoteResponse.from(
-                                        quoteCheckout.quote(request.toCommand(parse(cartId))))));
+                                        quoteCheckout.quote(
+                                                request.toCommand(
+                                                        CookieValues.parseUuid(cartId))))));
     }
 
     @Operation(
             summary =
                     "Đặt đơn từ giỏ hiện tại: giữ hàng tất cả hoặc không, COD xác nhận ngay, thẻ"
-                            + " chờ thanh toán 15 phút và trả clientSecret của Stripe. Đặt cookie"
-                            + " order_access để xem lại đơn trong 1 giờ")
+                        + " chờ thanh toán 15 phút (lấy PaymentIntent ở"
+                        + " /orders/{orderNumber}/payment). Đặt cookie order_access để xem lại đơn"
+                        + " trong 1 giờ")
     @Parameter(
             name = IdempotencyFilter.HEADER,
             in = ParameterIn.HEADER,
@@ -80,9 +84,9 @@ public class CheckoutController {
             schema = @Schema(type = "string", format = "uuid"))
     @PostMapping("/orders")
     public ResponseEntity<UIApiResponse<PlacedOrderResponse>> placeOrder(
-            @CookieValue(name = CART_COOKIE, required = false) String cartId,
+            @CookieValue(name = CookieValues.CART_ID, required = false) String cartId,
             @Valid @RequestBody PlaceOrderRequest request) {
-        PlacedOrderView order = placeOrder.place(request.toCommand(parse(cartId)));
+        PlacedOrderView order = placeOrder.place(request.toCommand(CookieValues.parseUuid(cartId)));
         return ResponseEntity.created(URI.create("/api/v1/checkout/orders/" + order.orderNumber()))
                 .cacheControl(CacheControl.noStore())
                 .header(HttpHeaders.SET_COOKIE, accessCookie.issue(order.accessToken()).toString())
@@ -106,14 +110,20 @@ public class CheckoutController {
                                         getGuestOrder.get(orderNumber, accessToken))));
     }
 
-    private static UUID parse(String raw) {
-        if (raw == null) {
-            return null;
-        }
-        try {
-            return UUID.fromString(raw);
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
+    @Operation(
+            summary =
+                    "PaymentIntent để nhập thẻ cho đơn thẻ vừa đặt (cookie order_access). Gọi lại"
+                        + " bao nhiêu lần cũng ra cùng PaymentIntent; cổng lỗi thì 503, thử lại")
+    @PostMapping("/orders/{orderNumber}/payment")
+    public ResponseEntity<UIApiResponse<PaymentIntentResponse>> startCardPayment(
+            @PathVariable String orderNumber,
+            @Parameter(hidden = true) @CookieValue(name = OrderAccessCookie.NAME, required = false)
+                    String accessToken) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(
+                        UIApiResponse.of(
+                                PaymentIntentResponse.from(
+                                        startCardPayment.start(orderNumber, accessToken))));
     }
 }

@@ -89,37 +89,43 @@ flowchart LR
 backend/
 └── src/main/java/com/strideshop/
     ├── StrideShopApplication.java
-    ├── common/                      ← dùng chung: Money, Email, AggregateRoot, DomainException, Clock
-    ├── catalog/
+    ├── common/                      ← dùng chung: Money, Email, AggregateRoot, DomainException, web (lỗi, phân trang, idempotency, cookie)
+    ├── catalog/                     ✅ M1
     │   ├── domain/                  ← model/ (Product, Colorway, Sku), exception/, event/ — KHÔNG phụ thuộc Spring
     │   ├── application/             ← dto/, port/driving (…UseCase), port/driven (…RepositoryPort), service/
     │   └── infrastructure/          ← persistence/ (JPA entity, repository), adapter/, restapi/ (controller)
-    ├── inventory/   (cùng cấu trúc)
-    ├── pricing/
-    ├── cart/
-    ├── ordering/
-    ├── payment/
-    ├── customer/
-    ├── review/
-    ├── wishlist/
-    ├── search/                      ← M1: dùng SQL; M6: adapter OpenSearch
-    ├── notification/
-    └── admin/                       ← BFF cho trang admin (gọi các module qua application/)
+    ├── inventory/   (cùng cấu trúc) ✅ M1
+    ├── search/                      ✅ M1 read model SQL (ADR-0008); M6: adapter OpenSearch
+    ├── cart/                        ✅ M2
+    ├── pricing/                     ✅ M0 (domain), dùng ở checkout M3
+    ├── ordering/                    ✅ M3 — gồm cả thanh toán: Payment, PaymentGatewayPort, Stripe adapter, webhook
+    ├── devseed/                     ← công cụ sinh dữ liệu dev, không phải module nghiệp vụ
+    ├── customer/                    ⏳ M4
+    ├── notification/                ⏳ M6 (M3: OrderNotificationPort ghi log trong ordering)
+    ├── review/, wishlist/           ⏳ M6
+    └── admin/                       ⏳ M5 — BFF cho trang admin (gọi các module qua application/)
 ```
+
+Không có module `payment` riêng: tiền gắn chặt với vòng đời đơn (một đơn thẻ một `Payment`, BD-16), tách ra chỉ thêm một ranh giới phải đồng bộ. Cổng thanh toán là dịch vụ ngoài sau port `PaymentGatewayPort`.
 
 ### 4.2. Hexagonal trong mỗi module
 
 ```
-            ┌──────────────── module "ordering" ────────────────┐
-  HTTP ───► │ infrastructure/restapi (Controller)                │
-            │     │                                              │
-            │     ▼                                              │
-            │ application (PlaceOrderService)  ──► port: InventoryPort ──► inventory.application (adapter)
-            │     │                             ──► port: PaymentPort  ──► payment (Stripe adapter)
-            │     ▼                             ──► port: OrderRepositoryPort ──► infrastructure (JPA)
-            │ domain (Order, OrderStatus, rules) │                         │
-            └────────────────────────────────────┴─────────────────────────┘
+            ┌──────────────── module "ordering" ───────────────────────────────┐
+  HTTP ───► │ infrastructure/restapi (CheckoutController)                       │
+            │     │                                                             │
+            │     ▼                                                             │
+            │ application/service (PlaceOrderService, StartCardPaymentService)  │
+            │     │  ──► inventory.application.port.driving.ReserveStockUseCase (gọi thẳng use case của module kia)
+            │     │  ──► cart.application.port.driving.ClearCartUseCase
+            │     │  ──► port/driven: OrderRepositoryPort ──► infrastructure/adapter (JPA)
+            │     │  ──► port/driven: PaymentGatewayPort  ──► infrastructure/adapter (Stripe / giả)
+            │     ▼                                                             │
+            │ domain (Order, Payment, OrderStatus, rules)                       │
+            └───────────────────────────────────────────────────────────────────┘
 ```
+
+Gọi module khác **không** qua port driven + adapter riêng: dùng thẳng interface `…UseCase` ở `application/port/driving` của module đó (khuôn A1A, [ADR-0007](adr/0007-a1a-code-style.md)). Port driven chỉ dành cho thứ nằm ngoài ứng dụng (DB, Stripe, mail).
 
 **Luật phụ thuộc** (kiểm tra tự động bằng ArchUnit hoặc Spring Modulith):
 - `domain` không import `org.springframework.*`, `jakarta.persistence.*`.
@@ -127,19 +133,29 @@ backend/
 - Module A chỉ gọi `B.application` (use case, port), không được import `B.domain`, `B.infrastructure` (ArchUnit, [14 §7](14-backend-structure-conventions.md#7-công-cụ-kiểm-tra-tự-động); khuôn theo [ADR-0007](adr/0007-a1a-code-style.md)).
 - Tránh chu trình phụ thuộc giữa module; module cần phản ứng với module khác thì nghe domain event của nó.
 
-```java
-@AnalyzeClasses(packages = "com.strideshop")
-class ArchitectureTest {
-  @ArchTest
-  static final ArchRule domainIsPure = noClasses()
-      .that().resideInAPackage("..domain..")
-      .should().dependOnClassesThat().resideInAnyPackage("org.springframework..", "jakarta.persistence..");
+Trích `backend/src/test/java/com/strideshop/ArchitectureTest.java` (bản đầy đủ có thêm luật theo tầng và theo hậu tố tên class):
 
-  @ArchTest
-  static final ArchRule modulesTalkThroughApi = noClasses()
-      .that().resideInAPackage("com.strideshop.ordering..")
-      .should().dependOnClassesThat().resideInAnyPackage(
-          "com.strideshop.inventory.domain..", "com.strideshop.inventory.infrastructure..");
+```java
+@Test
+void applications_use_other_modules_only_through_their_application() {
+  for (String module : MODULES) {
+    noClasses().that().resideInAPackage(BASE + module + ".application..")
+        .should().dependOnClassesThat()
+        .resideInAnyPackage(otherModules(module, ".domain", ".infrastructure"))
+        .check(CLASSES);
+  }
+}
+
+@Test
+void modules_have_no_dependency_cycles() {
+  slices().matching(BASE + "(*)..").should().beFreeOfCycles().check(CLASSES);
+}
+
+@Test
+void common_does_not_depend_on_modules() {
+  noClasses().that().resideInAPackage(BASE + "common..")
+      .should().dependOnClassesThat().resideInAnyPackage(/* mọi module + devseed */)
+      .check(CLASSES);
 }
 ```
 
@@ -206,23 +222,28 @@ sequenceDiagram
       I-->>A: InsufficientStock(skus)
       A-->>B: 409 INSUFFICIENT_STOCK
     else đủ hàng
-      A->>DB: INSERT order (PENDING_PAYMENT), idempotency_key
-      A->>S: create PaymentIntent(amount, metadata.orderId)
-      S-->>A: clientSecret
-      A-->>B: 201 {orderNumber, clientSecret}
+      A->>DB: INSERT order (PENDING_PAYMENT); lưu response cho k1; COMMIT
+      A-->>B: 201 {orderNumber, reservationExpiresAt} + cookie order_access
     end
   end
+  Note over A,S: Stripe được gọi SAU khi đơn đã commit, ngoài mọi transaction (G4.06)
+  B->>A: POST /api/v1/checkout/orders/{n}/payment (cookie order_access)
+  A->>S: create PaymentIntent(amount, metadata.orderId, Idempotency-Key = orderId)
+  S-->>A: id + clientSecret
+  A->>DB: INSERT payment (PENDING) — transaction ngắn, không lưu clientSecret
+  A-->>B: 200 {provider, clientSecret}
   B->>S: confirm card (Stripe Elements, thẻ không qua server ta)
   S->>A: webhook payment_intent.succeeded (ký HMAC)
   A->>A: verify signature, dedupe eventId
-  A->>DB: BEGIN; order → PAID; inventory commit; outbox OrderPaid; COMMIT
+  A->>DB: BEGIN; order → PAID; payment SUCCEEDED; inventory commit; COMMIT
+  A->>A: sau commit: OrderPaidEvent → xóa giỏ, email (outbox ở M6)
   A-->>S: 200
 ```
 
 ### 5.3. Reservation hết hạn
 
 Job chạy mỗi phút (`@Scheduled` + ShedLock để chỉ 1 instance chạy):
-`SELECT … FROM reservation WHERE status='ACTIVE' AND expires_at < now() FOR UPDATE SKIP LOCKED LIMIT 100` → release từng reservation → đơn `EXPIRED`.
+`SELECT … FROM reservation WHERE status='ACTIVE' AND expires_at < now() FOR UPDATE SKIP LOCKED LIMIT 100` → với đơn thẻ, **hủy PaymentIntent trước** (ngoài transaction; Stripe báo đã `succeeded` thì xử lý như thanh toán thành công, `processing` thì để lần sau — BD-10, [ADR-0010](adr/0010-late-payment.md)) → release reservation → đơn `EXPIRED`.
 
 ## 6. Các quyết định xuyên suốt (Cross-cutting)
 

@@ -17,7 +17,15 @@ public class FakePaymentGateway implements PaymentGatewayPort {
     @Override
     public PaymentIntentView createPaymentIntent(
             UUID orderId, OrderNumber orderNumber, Money amount) {
-        String ref = "pi_fake_" + orderId.toString().replace("-", "");
+        return view("pi_fake_" + orderId.toString().replace("-", ""));
+    }
+
+    @Override
+    public PaymentIntentView retrievePaymentIntent(OrderNumber orderNumber, String providerRef) {
+        return view(providerRef);
+    }
+
+    private static PaymentIntentView view(String ref) {
         return new PaymentIntentView(PaymentProvider.FAKE, ref, ref + "_secret_fake");
     }
 }

@@ -76,7 +76,8 @@ class IdempotencyIT {
         Product evo =
                 Product.draft("Evo Runner", ProductLine.PERFORMANCE, Gender.MEN, shoes.getId());
         Colorway black =
-                evo.addColorway("EVO1", "Core Black", Set.of("black"), Money.ofMinor(900_000, VND));
+                evo.addColorway(
+                        "EVO1", "Midnight Black", Set.of("black"), Money.ofMinor(900_000, VND));
         black.addImage("https://cdn.example/EVO1/1.webp");
         sku = black.addSku(new Size("42", 420)).getId();
         evo.publish(Instant.parse("2026-01-01T00:00:00Z"));

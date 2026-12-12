@@ -19,7 +19,7 @@ const cart = (quantity: number) => ({
         productName: 'Evo Runner',
         productSlug: 'evo-runner',
         colorwayCode: 'EVO1',
-        colorName: 'Core Black',
+        colorName: 'Midnight Black',
         sizeLabel: '42',
         imageUrl: null,
         unitPrice: vnd(900000),

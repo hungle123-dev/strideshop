@@ -130,7 +130,7 @@ class QuoteCheckoutServiceTest {
                 .productSlug("evo-runner")
                 .productName("Evo Runner")
                 .colorwayCode("EVO1")
-                .colorName("Core Black")
+                .colorName("Midnight Black")
                 .sizeLabel("42")
                 .imageUrl("https://cdn.example/EVO1/1.webp")
                 .listPrice(vnd(listPrice))

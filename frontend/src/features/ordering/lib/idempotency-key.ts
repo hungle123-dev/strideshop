@@ -6,14 +6,31 @@
  * - Gửi lại đúng body đó (bấm lại sau lỗi mạng/5xx, tải lại trang) → dùng lại key cũ.
  * - Body đổi (khách sửa địa chỉ) → key mới, không bao giờ gặp 422.
  *
- * Lưu ở `sessionStorage` (theo từng tab, còn qua lần tải lại trang). Gọi {@link forgetAttempt}
- * khi lượt đặt đã có kết quả cuối (2xx, hoặc 4xx mà server đã lưu) để lần sau là lượt mới.
+ * Lưu ở `sessionStorage` (theo từng tab, còn qua lần tải lại trang). Chỉ lưu **dấu vân tay** của
+ * body, không lưu body: body có email, số điện thoại, địa chỉ của khách, không cần nằm lại trong
+ * trình duyệt (G8.01: không để lộ dữ liệu nhạy cảm). Dấu vân tay chỉ để so "có cùng body không", không
+ * phải bảo mật, nên một hàm băm đồng bộ, không mã hóa là đủ. Gọi {@link forgetAttempt} khi lượt
+ * đặt đã có kết quả cuối (2xx, hoặc 4xx mà server đã lưu) để lần sau là lượt mới.
  */
 const STORAGE_KEY = 'strideshop.checkout.attempt';
 
 interface Attempt {
   key: string;
-  body: string;
+  fingerprint: string;
+}
+
+/** cyrb53: băm 53 bit, đồng bộ; trùng ngẫu nhiên giữa hai body gần như không xảy ra. */
+export function fingerprint(text: string): string {
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
 }
 
 function read(): Attempt | null {
@@ -27,8 +44,9 @@ function read(): Attempt | null {
 
 export function attemptKey(body: string): string {
   const current = read();
-  if (current?.body === body) return current.key;
-  const attempt: Attempt = { key: crypto.randomUUID(), body };
+  const print = fingerprint(body);
+  if (current?.fingerprint === print) return current.key;
+  const attempt: Attempt = { key: crypto.randomUUID(), fingerprint: print };
   try {
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify(attempt));
   } catch {

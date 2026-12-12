@@ -1,6 +1,7 @@
 package com.strideshop;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
 import java.util.List;
 import java.util.stream.Stream;
@@ -115,6 +116,31 @@ class ArchitectureTest {
                     .allowEmptyShould(true)
                     .check(CLASSES);
         }
+    }
+
+    /**
+     * NFR-MAINT-01: không có vòng phụ thuộc giữa các package con (module, {@code common}, {@code
+     * devseed}). Module cần phản ứng với module mà nó đang gọi thì nghe event của <b>chính nó</b>
+     * rồi gọi sang, không để module kia nghe ngược lại (docs/03 §1).
+     */
+    @Test
+    void modules_have_no_dependency_cycles() {
+        slices().matching(BASE + "(*)..").should().beFreeOfCycles().check(CLASSES);
+    }
+
+    /** {@code common} là nền dùng chung: không biết tới module nghiệp vụ nào. */
+    @Test
+    void common_does_not_depend_on_modules() {
+        noClasses()
+                .that()
+                .resideInAPackage(BASE + "common..")
+                .should()
+                .dependOnClassesThat()
+                .resideInAnyPackage(
+                        Stream.concat(MODULES.stream(), Stream.of("devseed"))
+                                .map(m -> BASE + m + "..")
+                                .toArray(String[]::new))
+                .check(CLASSES);
     }
 
     private static String[] otherModules(String module, String... layers) {

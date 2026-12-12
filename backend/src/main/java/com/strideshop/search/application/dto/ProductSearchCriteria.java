@@ -36,7 +36,7 @@ public record ProductSearchCriteria(
     // Khớp CHECK của catalog.product (V1). Module search không import enum của catalog.domain.
     private static final Set<String> GENDERS = Set.of("MEN", "WOMEN", "KIDS", "UNISEX");
     private static final Set<String> LINES =
-            Set.of("ORIGINALS", "PERFORMANCE", "SPORTSWEAR", "OTHER");
+            Set.of("HERITAGE", "PERFORMANCE", "SPORTSWEAR", "OTHER");
 
     public ProductSearchCriteria {
         genders = upper(genders);

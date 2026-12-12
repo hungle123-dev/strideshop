@@ -7,6 +7,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseCookie;
 import org.springframework.stereotype.Component;
 
+import com.strideshop.common.web.CookieValues;
+
 /**
  * Cookie định danh giỏ guest (FR-CART-03, D-7): HttpOnly để JavaScript không đọc được, {@code
  * SameSite=Lax}, 30 ngày, đặt lại ở mỗi lần thêm nên hạn tính từ lần mua gần nhất. Trình duyệt gửi
@@ -15,23 +17,16 @@ import org.springframework.stereotype.Component;
 @Component
 public class CartCookie {
 
-    public static final String NAME = "cart_id";
+    public static final String NAME = CookieValues.CART_ID;
     static final Duration MAX_AGE = Duration.ofDays(30);
 
     /** Bật khi chạy sau HTTPS (staging, M5); local là HTTP nên mặc định tắt. */
-    @Value("${strideshop.cart.cookie-secure:false}")
+    @Value(CookieValues.SECURE_PROPERTY)
     private boolean secure;
 
     /** Giá trị cookie sai định dạng coi như chưa có giỏ (BD-07), không báo lỗi. */
     public UUID read(String raw) {
-        if (raw == null) {
-            return null;
-        }
-        try {
-            return UUID.fromString(raw);
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
+        return CookieValues.parseUuid(raw);
     }
 
     public ResponseCookie issue(UUID cartId) {

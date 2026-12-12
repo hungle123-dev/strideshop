@@ -88,6 +88,9 @@ describe('cartErrorMessage', () => {
     expect(cartErrorMessage(new ApiError({ status: 404, code: 'SKU_NOT_FOUND' }))).toBe(
       'Sản phẩm này không còn bán.',
     );
+    expect(cartErrorMessage(new ApiError({ status: 409, code: 'OUT_OF_STOCK' }))).toBe(
+      'Size này vừa hết hàng, hãy chọn size khác.',
+    );
     expect(cartErrorMessage(new TypeError('Failed to fetch'))).toBe(
       'Không cập nhật được giỏ hàng, vui lòng thử lại.',
     );

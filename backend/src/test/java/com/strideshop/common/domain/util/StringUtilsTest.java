@@ -11,10 +11,10 @@ class StringUtilsTest {
 
     @ParameterizedTest
     @CsvSource({
-        "Samba OG Shoes, samba-og-shoes",
-        "'  ADIZERO   Evo SL 2  ', adizero-evo-sl-2",
+        "Mesa Classic Shoes, mesa-classic-shoes",
+        "'  AEROLITE   Evo SL 2  ', aerolite-evo-sl-2",
         "Giày chạy bộ Đường phố, giay-chay-bo-duong-pho",
-        "Y-3 Stan Smith (SQ)!, y-3-stan-smith-sq",
+        "X-9 Court Pro (SQ)!, x-9-court-pro-sq",
         "!!!, ''"
     })
     void toSlug(String value, String expected) {

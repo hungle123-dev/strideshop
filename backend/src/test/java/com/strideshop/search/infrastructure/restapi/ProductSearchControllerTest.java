@@ -51,7 +51,7 @@ class ProductSearchControllerTest {
         assertThat(
                         mvc.get()
                                 .uri(
-                                        "/api/v1/products?category=men-shoes&gender=MEN&line=ORIGINALS"
+                                        "/api/v1/products?category=men-shoes&gender=MEN&line=HERITAGE"
                                             + "&color=black,white&sport=running&size=42&size=43"
                                             + "&priceMin=1000000&priceMax=3000000&onSale=true"
                                             + "&sort=price_desc&page=2&pageSize=24"))
@@ -65,7 +65,7 @@ class ProductSearchControllerTest {
                         new ProductSearchCriteria(
                                 "men-shoes",
                                 List.of("MEN"),
-                                List.of("ORIGINALS"),
+                                List.of("HERITAGE"),
                                 List.of("black", "white"),
                                 List.of("running"),
                                 List.of("42", "43"),
@@ -107,10 +107,10 @@ class ProductSearchControllerTest {
     void search_returnsUiPageResponse() {
         ProductCardView card =
                 new ProductCardView(
-                        "SAMBA1",
-                        "samba",
-                        "Samba",
-                        "ORIGINALS",
+                        "MESA1",
+                        "mesa",
+                        "Mesa",
+                        "HERITAGE",
                         "MEN",
                         "https://cdn/1.webp",
                         "https://cdn/2.webp",
@@ -132,7 +132,7 @@ class ProductSearchControllerTest {
         json.extractingPath("$.totalElements").isEqualTo(1);
         json.extractingPath("$.totalPages").isEqualTo(1);
         json.extractingPath("$.numberOfElements").isEqualTo(1);
-        json.extractingPath("$.content[0].colorwayCode").isEqualTo("SAMBA1");
+        json.extractingPath("$.content[0].colorwayCode").isEqualTo("MESA1");
         json.extractingPath("$.content[0].price.sale.amount").isEqualTo(2_000_000);
         json.extractingPath("$.content[0].price.discountPercent").isEqualTo(20);
         json.extractingPath("$.content[0].rating.count").isEqualTo(12);

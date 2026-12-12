@@ -20,7 +20,7 @@ const quote = {
     {
       skuId: 'sku-1',
       productName: 'Evo Runner',
-      colorName: 'Core Black',
+      colorName: 'Midnight Black',
       sizeLabel: '42',
       imageUrl: null,
       unitPrice: vnd(900000),

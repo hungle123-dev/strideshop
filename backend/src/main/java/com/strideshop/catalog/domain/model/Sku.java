@@ -16,7 +16,7 @@ public class Sku {
 
     private UUID id;
 
-    /** Mã dễ đọc, duy nhất, ví dụ {@code KK3189-42}. */
+    /** Mã dễ đọc, duy nhất, ví dụ {@code TC3189-42}. */
     private String code;
 
     private Size size;

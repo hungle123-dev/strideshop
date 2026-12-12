@@ -6,13 +6,19 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ## [Unreleased]
 
+### Changed
+
+- **Nghiệp vụ checkout và thanh toán** (DISC-02, đã chốt): luật BD-09..17 ở `docs/02` (mỗi giỏ một đơn chờ, chỉ hết hạn khi tiền không thể về, tiền về muộn thì hoàn tự động, email COD, hoàn tiền toàn bộ, đơn guest, mô hình kho); sửa câu chữ FR-CHK-01/02/04/07, FR-ORD-05/06; thêm FR-ORD-09 (staff hủy đơn đang xử lý / giao thất bại), FR-ORD-10 (trả hàng cả đơn); vòng đời đơn và thanh toán đầy đủ ở `docs/03 §4`; ADR-0010. FR-CART-05 / CART-03 dời sang M4.
+- **Bản đồ bài học theo mốc** (`docs/16-lesson-map.md`): mỗi mốc M0–M9 và mỗi story M3 dùng bài nào trong bộ Lessons, áp vào chỗ nào; ghi rõ chỗ code từng ngược bài (ORD-05 gọi Stripe trong transaction, G4.06 — đã sửa ở REV-01). `docs/README` thêm mục 15 và 16.
+- **Thanh toán thẻ là bước riêng sau khi đặt đơn** (REV-01, G4.06): `POST /api/v1/checkout/orders` chỉ ghi DB, không gọi Stripe nữa và response **không còn `payment`**. Đơn thẻ gọi tiếp `POST /api/v1/checkout/orders/{orderNumber}/payment` (cookie `order_access`) để nhận `{ provider, clientSecret }`: lần đầu tạo PaymentIntent và lưu `ordering.payment`, các lần sau đọc lại đúng PaymentIntent đó. `clientSecret` không còn bị lưu trong `common.idempotency_key`.
+- Dòng sản phẩm `ORIGINALS` đổi thành `HERITAGE`, tên màu và mã mẫu trong seed/test đổi sang tên tự đặt (không dùng tên thương hiệu thật); `V10__neutral_catalog_names.sql` đổi dữ liệu đã có. Bộ lọc `line=originals` thành `line=heritage`.
+- Năm trong mã đơn `SS-YYYY-…` theo giờ Việt Nam (`strideshop.ordering.business-zone`), không theo UTC.
+- Cookie: thuộc tính `Secure` bật bằng `strideshop.web.cookie-secure` (thay `strideshop.cart.cookie-secure`), dùng chung cho `cart_id` và `order_access`.
+- Frontend lưu dấu vân tay của body đặt đơn trong `sessionStorage` thay vì cả body (có email, địa chỉ).
+
 ### Added
 
 - **Checkout trên web, bước 1–3 + COD** (WEB-10, FR-CHK-01): nút "Thanh toán" ở `/cart`; `/checkout` gồm thông tin giao hàng → giao hàng → thanh toán (bước ở `?step=`), báo lỗi tiếng Việt từng ô (React Hook Form + Zod), tóm tắt đơn do server tính. Bấm "Đặt hàng" nhiều lần hay mạng chập chờn vẫn một đơn: `Idempotency-Key` gắn với nội dung đơn, giữ trong `sessionStorage`. Thiếu hàng → về giỏ, dòng thiếu được đánh dấu. Trang xác nhận tối giản `/checkout/confirmation/{orderNumber}`. Thẻ hiện là "Sắp có" (WEB-11).
-
-### Fixed
-
-- OpenAPI: record lồng của chi tiết đơn và thanh toán đổi tên (`ShippingAddressResponse`, `OrderLineResponse`, `PaymentResponse`) để không đè schema `Address` của request đặt đơn (ORD-05).
 
 - **Thanh toán thẻ: Stripe PaymentIntent** (ORD-05, FR-CHK-06): đơn `CARD` nhận `payment.clientSecret` trong response của `POST /api/v1/checkout/orders` và một dòng `ordering.payment` (`PENDING`, đúng bằng tổng đơn). Cổng qua `PaymentGatewayPort`: `stripe-java` khi có `STRIPE_SECRET_KEY` (idempotency key Stripe = id đơn, metadata `orderNumber`), cổng giả `FAKE` khi không có key. Test adapter Stripe bằng WireMock, không gọi mạng. Key local: chép `backend/.env.example` thành `backend/.env` (profile `local` tự đọc).
 - **Trang xác nhận đơn của guest** (ORD-05, M3 plan D-10): đặt đơn trả cookie HttpOnly `order_access` (token ngẫu nhiên 256 bit, DB chỉ giữ SHA-256, 1 giờ); `GET /api/v1/checkout/orders/{orderNumber}` trả chi tiết đơn khi cookie khớp, không thì 404 `ORDER_NOT_FOUND`. `Location` của đơn mới trỏ về địa chỉ này. Gửi lại cùng `Idempotency-Key` trả lại cả cookie. `V8__card_payment.sql`.
@@ -27,6 +33,11 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ### Fixed
 
+- Stripe lỗi hoặc quá giờ trả **503 `PAYMENT_PROVIDER_UNAVAILABLE`** thay vì 500 (nhánh lỗi mới `ServiceUnavailableException`); đơn COD hoặc không còn chờ thanh toán → 409 `ORDER_NOT_PAYABLE` (REV-01).
+- Thêm vào giỏ một size đang hết hàng → 409 `OUT_OF_STOCK`, giỏ giữ nguyên (CART-04, FR-CAT-05).
+- DB chỉ nhận tiền `VND` ở colorway, đơn, thanh toán (`V9__single_currency.sql`, BD-05): trước đó một colorway tiền khác làm checkout 500.
+- ArchUnit kiểm thêm: module không phụ thuộc vòng, `common` không phụ thuộc module nghiệp vụ.
+- OpenAPI: record lồng của chi tiết đơn và thanh toán đổi tên (`ShippingAddressResponse`, `OrderLineResponse`, `PaymentResponse`) để không đè schema `Address` của request đặt đơn (ORD-05).
 - **Sửa đồng thời → 409** (TD-08): hai request cùng sửa một giỏ (hoặc đơn) không còn trả 500; `GlobalExceptionHandler` đổi lỗi optimistic lock thành 409 `CONCURRENT_MODIFICATION` để client tải lại và thử lại.
 
 ## [0.3.0] - 2026-12-11

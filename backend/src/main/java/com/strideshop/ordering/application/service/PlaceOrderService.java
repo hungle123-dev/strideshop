@@ -17,31 +17,27 @@ import com.strideshop.inventory.application.port.driving.CommitReservationUseCas
 import com.strideshop.inventory.application.port.driving.ReserveStockUseCase;
 import com.strideshop.ordering.application.dto.CheckoutLineView;
 import com.strideshop.ordering.application.dto.CheckoutQuoteView;
-import com.strideshop.ordering.application.dto.PaymentIntentView;
 import com.strideshop.ordering.application.dto.PlaceOrderCommand;
 import com.strideshop.ordering.application.dto.PlacedOrderView;
 import com.strideshop.ordering.application.dto.QuoteCheckoutCommand;
 import com.strideshop.ordering.application.port.driven.OrderNumberPort;
 import com.strideshop.ordering.application.port.driven.OrderRepositoryPort;
-import com.strideshop.ordering.application.port.driven.PaymentGatewayPort;
-import com.strideshop.ordering.application.port.driven.PaymentRepositoryPort;
 import com.strideshop.ordering.application.port.driving.PlaceOrderUseCase;
 import com.strideshop.ordering.application.port.driving.QuoteCheckoutUseCase;
 import com.strideshop.ordering.domain.model.Order;
 import com.strideshop.ordering.domain.model.OrderCharges;
 import com.strideshop.ordering.domain.model.OrderLine;
-import com.strideshop.ordering.domain.model.Payment;
 import com.strideshop.ordering.domain.model.PaymentMethod;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Đặt đơn (ORD-03, ORD-05; FR-CHK-02, FR-CHK-03, FR-CHK-06, FR-CHK-09, FR-ORD-01..03).
+ * Đặt đơn (ORD-03, ORD-05; FR-CHK-02, FR-CHK-03, FR-CHK-09, FR-ORD-01..03).
  *
- * <p>Mọi bước chạy trong <b>một transaction</b>. Bước nào ném lỗi (giỏ rỗng, hết hàng, …) thì cả
- * transaction rollback: không lượt giữ hàng nào, không đơn nào, giỏ còn nguyên. Nhờ vậy không cần
- * viết code "hoàn tác" cho từng bước.
+ * <p>Mọi bước chạy trong <b>một transaction</b> và chỉ đụng tới DB. Bước nào ném lỗi (giỏ rỗng, hết
+ * hàng, …) thì cả transaction rollback: không lượt giữ hàng nào, không đơn nào, giỏ còn nguyên. Nhờ
+ * vậy không cần viết code "hoàn tác" cho từng bước.
  *
  * <ol>
  *   <li>Tính lại tiền ở server từ giỏ hiện tại (FR-CHK-09) — client không gửi giá.
@@ -52,15 +48,11 @@ import lombok.extern.slf4j.Slf4j;
  *   <li>Lưu đơn. Giữ hàng trước lưu đơn để lúc hết hàng khỏi tốn một lần ghi vô ích.
  *   <li>COD: trừ kho ngay (M3 plan D-12) và xóa giỏ (D-6). Thẻ: giữ hàng 15 phút, giỏ còn nguyên
  *       tới khi webhook báo đã trả (ORD-06) hoặc hết hạn (ORD-07).
- *   <li>Thẻ: nhờ cổng tạo PaymentIntent rồi lưu {@link Payment} (ORD-05). Gọi cổng là bước
- *       <b>cuối</b>, khi mọi kiểm tra trong DB đã qua, để hết hàng thì không tạo PaymentIntent
- *       thừa. Cổng lỗi → exception → rollback như trên, không có đơn treo thiếu PaymentIntent.
  * </ol>
  *
- * <p>Đổi lại, transaction (và khóa dòng tồn kho vừa giữ) kéo dài thêm một lần gọi Stripe; cổng có
- * timeout ngắn ({@code strideshop.payment.stripe.*}). Nếu Stripe đã tạo PaymentIntent mà DB commit
- * lỗi, PaymentIntent đó mồ côi: khách không bao giờ nhận được {@code clientSecret} nên không trả
- * được, Stripe không thu đồng nào.
+ * <p>Đơn thẻ <b>không</b> gọi cổng thanh toán ở đây: chờ mạng trong transaction sẽ giữ khóa dòng
+ * tồn kho vừa giữ, mọi người mua cùng SKU phải xếp hàng (G4.06). Trình duyệt xin PaymentIntent sau,
+ * bằng {@link StartCardPaymentService}.
  */
 @Slf4j
 @Service
@@ -73,8 +65,6 @@ public class PlaceOrderService implements PlaceOrderUseCase {
     private final CommitReservationUseCase commitReservation;
     private final OrderRepositoryPort orders;
     private final ClearCartUseCase clearCart;
-    private final PaymentGatewayPort paymentGateway;
-    private final PaymentRepositoryPort payments;
     private final Clock clock;
 
     @Override
@@ -128,22 +118,9 @@ public class PlaceOrderService implements PlaceOrderUseCase {
 
         // 6. COD là đã bán: trừ kho ngay và dọn giỏ. Thẻ thì chờ thanh toán.
         boolean cashOnDelivery = command.paymentMethod() == PaymentMethod.COD;
-        PaymentIntentView intent = null;
         if (cashOnDelivery) {
             commitReservation.commit(saved.getId());
             clearCart.clear(command.cartId());
-        } else {
-            // 7. Thẻ: PaymentIntent đúng bằng tổng đơn; trình duyệt dùng clientSecret để trả.
-            intent =
-                    paymentGateway.createPaymentIntent(
-                            saved.getId(), saved.getNumber(), charges.total());
-            payments.save(
-                    Payment.start(
-                            saved.getId(),
-                            intent.provider(),
-                            intent.providerRef(),
-                            charges.total(),
-                            Instant.now(clock)));
         }
 
         log.info(
@@ -156,7 +133,6 @@ public class PlaceOrderService implements PlaceOrderUseCase {
                 saved.getStatus(),
                 quote.total(),
                 cashOnDelivery ? null : hold.expiresAt(),
-                intent,
                 accessToken);
     }
 

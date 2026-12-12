@@ -27,7 +27,7 @@ flowchart TB
     DROP[Drop]
   end
   subgraph Generic["Generic - dùng dịch vụ có sẵn"]
-    PAY[Payment - Stripe]
+    PAY[Stripe - cổng thanh toán]
     NOTI[Notification - Email]
     MEDIA[Media - S3]
   end
@@ -35,7 +35,7 @@ flowchart TB
   CART -->|tính giá| PRO
   ORD -->|reserve / commit| INV
   ORD -->|snapshot| CART
-  ORD -->|charge| PAY
+  ORD -->|PaymentGatewayPort| PAY
   ORD -.event OrderPaid.-> LOY
   ORD -.event OrderStatusChanged.-> NOTI
   CAT -.event ProductChanged.-> SRCH
@@ -49,15 +49,14 @@ flowchart TB
 | **Inventory** | `onHand`, `reserved`, `available` mỗi SKU; reservation; sổ biến động | Hiển thị sản phẩm |
 | **Pricing & Promotion** | List/sale price, mã giảm giá, tính tổng đơn | Thanh toán |
 | **Cart** | Giỏ hàng guest/member, gộp giỏ | Giữ hàng |
-| **Ordering** | Checkout, Order, state machine, idempotency | Cách trừ tiền (giao cho Payment) |
-| **Payment** | Adapter tới Stripe, webhook, refund | Logic đơn hàng |
+| **Ordering** | Checkout, Order, state machine, idempotency; **thanh toán** nằm trong module này: aggregate `Payment` (§4.2), port `PaymentGatewayPort`, adapter Stripe/giả, webhook, refund | Cách cổng thanh toán trừ tiền (Stripe lo, sau port) |
 | **Customer** | Tài khoản, địa chỉ, xác thực, vai trò | — |
 | **Search** | Read model tối ưu cho lọc/tìm (CQRS) | Là nguồn sự thật |
 | **Review / Wishlist / Loyalty / Drop** | Như tên | — |
 
 **Quy tắc giao tiếp giữa context**
-1. Gọi đồng bộ **chỉ qua interface public** của module (package `api`), không truy cập trực tiếp repository/entity của module khác.
-2. Phản ứng phụ (gửi mail, cộng điểm, cập nhật search index) đi qua **domain event** (bất đồng bộ).
+1. Gọi đồng bộ **chỉ qua tầng `application`** của module kia: interface use case ở `application/port/driving` và DTO ở `application/dto` (ví dụ `ordering` gọi `inventory` `ReserveStockUseCase`, nhận `ReservationView`). Không import `domain` hay `infrastructure` của module khác, kể cả repository/entity. Không có package `api` riêng: theo khuôn A1A ([ADR-0007](adr/0007-a1a-code-style.md)), `ArchitectureTest` kiểm tra.
+2. Phản ứng phụ (xóa giỏ, gửi mail, cộng điểm, cập nhật search index) đi qua **domain event**: listener ở `infrastructure` của module nghe, chỉ được import `domain.event` của module phát (`ArchitectureTest`). Module không được phụ thuộc vòng (`modules_have_no_dependency_cycles`): nếu module phát đã gọi `application` của module kia (ordering → cart), listener đặt ở module phát và gọi use case của module kia (TD-10). Tới M6, event chạy trong cùng app **sau khi transaction commit** (`@TransactionalEventListener(AFTER_COMMIT)`, TD-10): vẫn cùng luồng, nhưng listener lỗi không làm hỏng giao dịch gốc. Bất đồng bộ thật (outbox + broker) ở M6 (TD-02). Lệnh phải thành công cùng giao dịch (giữ hàng, trừ kho) thì gọi trực tiếp theo luật 1, không qua event.
 3. Context không dùng chung bảng. Tham chiếu chéo chỉ bằng **ID** (ví dụ Order lưu `skuId`, không lưu object `Sku`).
 
 ## 2. Aggregate, Entity, Value Object
@@ -165,10 +164,10 @@ classDiagram
 
 | Thao tác | onHand | reserved | Khi nào |
 |---|---|---|---|
-| `reserve(q)` | — | +q | Bắt đầu thanh toán |
-| `release(q)` | — | −q | Hết hạn / hủy trước khi trả tiền |
-| `commit(q)` | −q | −q | Thanh toán thành công |
-| `restock(q)` | +q | — | Hủy đơn đã trả tiền / nhập kho |
+| `reserve(q)` | — | +q | Bấm "Đặt hàng" (FR-CHK-02) |
+| `release(q)` | — | −q | Hết hạn / hủy trước khi trả tiền (kể cả `SUPERSEDED`, BD-09) |
+| `commit(q)` | −q | −q | Thanh toán thành công; đơn COD ngay khi đặt |
+| `restock(q)` | +q | — | Hủy đơn đã trừ kho, hàng trả về kho (BD-17) / nhập kho |
 
 ### 2.3. Cart
 
@@ -227,7 +226,7 @@ classDiagram
 
 - `customerId` = `null` với đơn của guest (BD-02).
 - `OrderCharges` do module pricing tính rồi truyền vào; `Order` chỉ kiểm tra `subtotal = Σ dòng` và `total = subtotal − discount + shippingFee`. Ordering không import pricing.
-- `refundRequired` bật khi hủy đơn `PAID` hoặc khi nhận lại hàng trả (`RETURNED`).
+- `refundRequired` bật khi hủy hoặc nhận lại hàng của đơn **đã thu tiền**: đơn thẻ từ `PAID` trở đi, đơn COD từ `DELIVERED` (tiền mặt thu lúc giao). Hủy đơn COD trước khi giao không phải hoàn gì (BD-16).
 
 `OrderLine` là **snapshot** (FR-ORD-02): copy tên, màu, size, giá lúc mua.
 
@@ -248,12 +247,12 @@ classDiagram
 |---|---|---|---|
 | `ProductPublishedEvent`, `ProductUpdatedEvent` | Catalog | Search | Cập nhật index |
 | `StockChangedEvent` | Inventory | Search, Catalog cache | Cập nhật "sold out", "low stock" |
-| `OrderPlacedEvent` (có `paymentMethod`) | Ordering | Notification; Inventory nếu COD | Email "đã nhận đơn"; đơn **COD** trừ kho thật (commit reservation) ngay |
-| `OrderPaidEvent` | Ordering | Inventory (commit), Notification, Loyalty | Trừ kho (đơn thẻ), mail, chuẩn bị điểm |
-| `OrderCancelledEvent` (có `previousStatus`, `refundRequired`) | Ordering | Inventory, Payment | `previousStatus = PENDING_PAYMENT` → release; `PAID`/`CONFIRMED_COD` → restock; `refundRequired` → hoàn tiền |
+| `OrderPlacedEvent` (có `paymentMethod`) | Ordering | Cart, Notification (chỉ COD) | Đơn **COD**: xóa giỏ, email "đã nhận đơn" (BD-13). Trừ kho COD gọi trực tiếp trong transaction đặt đơn (M3 D-12, TD-10), không qua event |
+| `OrderPaidEvent` | Ordering | Cart, Notification, Loyalty | Xóa giỏ, mail, chuẩn bị điểm. Commit reservation gọi trực tiếp trong transaction của webhook, không qua event |
+| `OrderCancelledEvent` (có `previousStatus`, `refundRequired`) | Ordering | Inventory, Ordering (refund qua `PaymentGatewayPort`) | `previousStatus = PENDING_PAYMENT` → release; `CONFIRMED_COD`/`PAID`/`PROCESSING`/`SHIPPED` → restock (với `SHIPPED`: staff chỉ hủy khi hàng đã về, BD-17); `refundRequired` → hoàn tiền |
 | `OrderDeliveredEvent` | Ordering | Loyalty, Review | Cộng điểm, mở quyền review |
-| `OrderReturnedEvent` | Ordering | Inventory (restock), Payment (refund) | Nhận lại hàng trả |
-| `ReservationExpiredEvent` | Inventory (job) | Ordering | Đơn → `EXPIRED` |
+| `OrderReturnedEvent` | Ordering | Inventory (restock), Ordering (refund) | Nhận lại hàng trả |
+| ~~`ReservationExpiredEvent`~~ | — | — | Bỏ ở DISC-02: trước khi nhả hàng phải hỏi cổng thanh toán (BD-10), nên job hết hạn nằm ở **ordering** và gọi `inventory.application` để nhả, không chờ event từ inventory |
 
 Event đặt tên ở **thì quá khứ**, mang ID + dữ liệu tối thiểu và `occurredAt`; `eventId` (UUID) để consumer xử lý idempotent được gán khi ghi vào outbox (M6). Event là record `…Event` implements `DomainEvent` trong `ordering/domain/event`; aggregate gom bằng `registerEvent`, service lấy ra bằng `pullDomainEvents()` sau khi lưu rồi publish (xem [14 §5.2](14-backend-structure-conventions.md#52-domain)). Ở mốc M6 dùng **Transactional Outbox** để đảm bảo event không mất ([G9.05](file:///D:/LearningSE/Lessons/gd9-system-design/05-pattern-phan-tan.md)).
 
@@ -263,23 +262,58 @@ Event đặt tên ở **thì quá khứ**, mang ID + dữ liệu tối thiểu v
 stateDiagram-v2
   [*] --> PENDING_PAYMENT: placeOrder (reserve OK)
   PENDING_PAYMENT --> PAID: payment succeeded
-  PENDING_PAYMENT --> EXPIRED: reservation timeout (15')
-  PENDING_PAYMENT --> CANCELLED: customer cancels
+  PENDING_PAYMENT --> EXPIRED: hold due + payment can no longer succeed (BD-10)
+  PENDING_PAYMENT --> CANCELLED: member cancels / superseded (BD-09)
   PENDING_PAYMENT --> CONFIRMED_COD: COD chosen
   CONFIRMED_COD --> PROCESSING: staff picks
   PAID --> PROCESSING: staff picks
-  PAID --> CANCELLED: customer cancels (refund)
-  CONFIRMED_COD --> CANCELLED: customer cancels
+  PAID --> CANCELLED: member cancels (refund)
+  CONFIRMED_COD --> CANCELLED: member cancels
   PROCESSING --> SHIPPED: handed to carrier
+  PROCESSING --> CANCELLED: staff cancels (FR-ORD-09)
   SHIPPED --> DELIVERED: delivered
+  SHIPPED --> CANCELLED: delivery failed, parcel back (FR-ORD-09)
   DELIVERED --> RETURN_REQUESTED: within 30 days
   RETURN_REQUESTED --> RETURNED: received (refund required)
+  RETURN_REQUESTED --> DELIVERED: staff rejects return
   EXPIRED --> [*]
   CANCELLED --> [*]
   RETURNED --> [*]
 ```
 
 Cài đặt: mỗi trạng thái là một enum có phương thức `canTransitionTo(next)`, hoặc State pattern nếu hành vi mỗi trạng thái khác nhau nhiều. Mọi chuyển trạng thái ghi vào bảng `order_status_history`.
+
+> DISC-02 thêm `PROCESSING → CANCELLED`, `SHIPPED → CANCELLED` (FR-ORD-09) và `RETURN_REQUESTED → DELIVERED` (từ chối trả hàng). Code (`OrderStatus`, M0) thêm các chuyển này ở M4 cùng FR-ORD-09; M3 không cần.
+
+### 4.1. Ai được chuyển trạng thái
+
+| Chuyển | Ai | Mốc |
+|---|---|---|
+| `→ PENDING_PAYMENT` / `CONFIRMED_COD` | Khách (bấm Đặt hàng) | M3 |
+| `PENDING_PAYMENT → PAID` | Webhook cổng thanh toán, hoặc job hết hạn thấy tiền đã thu (BD-10) | M3 |
+| `PENDING_PAYMENT → EXPIRED` | Job hết hạn (BD-10) | M3 |
+| `PENDING_PAYMENT → CANCELLED` | Hệ thống khi khách đặt đơn mới từ cùng giỏ (`SUPERSEDED`, BD-09, M3); member tự hủy (M4) | M3/M4 |
+| `PAID`/`CONFIRMED_COD → CANCELLED` | Member (FR-ORD-06); guest qua staff (BD-15) | M4 |
+| `→ PROCESSING → SHIPPED → DELIVERED` | Staff (FR-ORD-07) | M4 |
+| `PROCESSING`/`SHIPPED → CANCELLED` | Staff (FR-ORD-09) | M4 |
+| `DELIVERED → RETURN_REQUESTED` | Member (FR-ORD-10) | M5 |
+| `RETURN_REQUESTED → RETURNED`/`DELIVERED` | Staff | M5 |
+
+### 4.2. Vòng đời thanh toán thẻ (`Payment`)
+
+Một đơn thẻ có đúng một `Payment` (một PaymentIntent, BD-14), hoàn tối đa một lần và luôn hoàn toàn bộ (BD-16).
+
+```mermaid
+stateDiagram-v2
+  [*] --> PENDING: order placed (CARD)
+  PENDING --> SUCCEEDED: payment_intent.succeeded
+  PENDING --> CANCELED: expiry / superseded (BD-09, BD-10)
+  SUCCEEDED --> REFUNDED: late payment (BD-11) / cancel or return of a paid order
+```
+
+- `payment_intent.payment_failed` **không** đổi trạng thái: khách còn thử lại trên cùng PaymentIntent (BD-14); chỉ ghi log mã lỗi.
+- `V8` hiện có `PENDING | SUCCEEDED | FAILED`; ORD-06/07 thêm migration đổi sang `PENDING | SUCCEEDED | CANCELED | REFUNDED` (chưa có dòng nào `FAILED`).
+- Đơn COD không có `Payment`; hoàn tiền COD là việc thủ công, chỉ ghi cờ `refundRequired` và việc staff đánh dấu đã hoàn (BD-16, M5).
 
 ```java
 public enum OrderStatus {
@@ -290,10 +324,10 @@ public enum OrderStatus {
       PENDING_PAYMENT, EnumSet.of(PAID, CONFIRMED_COD, EXPIRED, CANCELLED),
       CONFIRMED_COD,   EnumSet.of(PROCESSING, CANCELLED),
       PAID,            EnumSet.of(PROCESSING, CANCELLED),
-      PROCESSING,      EnumSet.of(SHIPPED),
-      SHIPPED,         EnumSet.of(DELIVERED),
+      PROCESSING,      EnumSet.of(SHIPPED, CANCELLED),
+      SHIPPED,         EnumSet.of(DELIVERED, CANCELLED),
       DELIVERED,       EnumSet.of(RETURN_REQUESTED),
-      RETURN_REQUESTED,EnumSet.of(RETURNED));
+      RETURN_REQUESTED,EnumSet.of(RETURNED, DELIVERED));
 
   public boolean canTransitionTo(OrderStatus next) {
     return ALLOWED.getOrDefault(this, Set.of()).contains(next);

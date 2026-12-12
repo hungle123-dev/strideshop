@@ -46,9 +46,9 @@ import com.strideshop.support.IntegrationTest;
  * (FR-SRCH-01..03).
  *
  * <pre>
- * Men › Shoes                Samba OG   ORIGINALS  lifestyle  released 100 days ago
- *   SAMBA1 black  2.5M          size 42 in stock                  sold 50
- *   SAMBA2 white  2.4M          size 42 OUT, size 43 in stock     sold 10
+ * Men › Shoes                Mesa Classic   HERITAGE  lifestyle  released 100 days ago
+ *   MESA1 black  2.5M          size 42 in stock                  sold 50
+ *   MESA2 white  2.4M          size 42 OUT, size 43 in stock     sold 10
  * Men › Shoes › Running      Evo Runner PERFORMANCE running   released 5 days ago (NEW)
  *   EVO1 black+red 3.5M→2.8M    size 42 in stock                  sold 200
  * Women › Shoes              Lux Flat   SPORTSWEAR lifestyle  released 50 days ago
@@ -87,12 +87,12 @@ class ProductSearchIT {
         Category women = categories.save(Category.root("Women", 2));
         Category womenShoes = categories.save(Category.childOf(women, "Shoes", 1));
 
-        Product samba =
-                product("Samba OG", ProductLine.ORIGINALS, Gender.MEN, menShoes, "lifestyle");
-        colorway(samba, "SAMBA1", Set.of("black"), 2_500_000, null, 50, "42", 2);
-        Colorway samba2 = colorway(samba, "SAMBA2", Set.of("white"), 2_400_000, null, 10, "42", 0);
-        stock.save(StockItem.of(samba2.addSku(new Size("43", 430)).getId(), 4));
-        publishAndSave(samba, 100);
+        Product mesa =
+                product("Mesa Classic", ProductLine.HERITAGE, Gender.MEN, menShoes, "lifestyle");
+        colorway(mesa, "MESA1", Set.of("black"), 2_500_000, null, 50, "42", 2);
+        Colorway mesa2 = colorway(mesa, "MESA2", Set.of("white"), 2_400_000, null, 10, "42", 0);
+        stock.save(StockItem.of(mesa2.addSku(new Size("43", 430)).getId(), 4));
+        publishAndSave(mesa, 100);
 
         Product evo =
                 product("Evo Runner", ProductLine.PERFORMANCE, Gender.MEN, running, "running");
@@ -119,29 +119,29 @@ class ProductSearchIT {
     @CsvSource(
             delimiter = '|',
             value = {
-                "''                                        | SAMBA1,SAMBA2,EVO1,LUX1,LUX2",
-                "category=men-shoes                        | SAMBA1,SAMBA2,EVO1",
-                "category=men                              | SAMBA1,SAMBA2,EVO1",
+                "''                                        | MESA1,MESA2,EVO1,LUX1,LUX2",
+                "category=men-shoes                        | MESA1,MESA2,EVO1",
+                "category=men                              | MESA1,MESA2,EVO1",
                 "category=men-shoes-running                | EVO1",
                 "category=nope                             | ''",
                 "gender=WOMEN                              | LUX1,LUX2",
-                "gender=men,women                          | SAMBA1,SAMBA2,EVO1,LUX1,LUX2",
+                "gender=men,women                          | MESA1,MESA2,EVO1,LUX1,LUX2",
                 "line=PERFORMANCE                          | EVO1",
-                "line=ORIGINALS,SPORTSWEAR                 | SAMBA1,SAMBA2,LUX1,LUX2",
-                "color=black                               | SAMBA1,EVO1",
-                "color=black,pink                          | SAMBA1,EVO1,LUX1",
+                "line=HERITAGE,SPORTSWEAR                 | MESA1,MESA2,LUX1,LUX2",
+                "color=black                               | MESA1,EVO1",
+                "color=black,pink                          | MESA1,EVO1,LUX1",
                 "color=red                                 | EVO1",
                 "sport=running                             | EVO1",
-                "sport=lifestyle,running                   | SAMBA1,SAMBA2,EVO1,LUX1,LUX2",
-                "priceMin=2000000&priceMax=2500000         | SAMBA1,SAMBA2",
+                "sport=lifestyle,running                   | MESA1,MESA2,EVO1,LUX1,LUX2",
+                "priceMin=2000000&priceMax=2500000         | MESA1,MESA2",
                 "priceMin=2600000&priceMax=2800000         | EVO1",
                 "priceMax=1200000                          | LUX1",
                 "onSale=true                               | EVO1",
-                "size=42                                   | SAMBA1,EVO1",
-                "size=43                                   | SAMBA2",
-                "size=42,38                                | SAMBA1,EVO1,LUX1",
+                "size=42                                   | MESA1,EVO1",
+                "size=43                                   | MESA2",
+                "size=42,38                                | MESA1,EVO1,LUX1",
                 "size=99                                   | ''",
-                "gender=MEN&color=black&onSale=false       | SAMBA1,EVO1",
+                "gender=MEN&color=black&onSale=false       | MESA1,EVO1",
             })
     void filter_returnsMatchingPublishedColorways(String query, String expected) {
         codes("/api/v1/products?pageSize=96&" + query)
@@ -150,9 +150,9 @@ class ProductSearchIT {
 
     @ParameterizedTest(name = "{0}")
     @CsvSource({
-        "price_asc,   LUX1;LUX2;SAMBA2;SAMBA1;EVO1",
-        "price_desc,  EVO1;SAMBA1;SAMBA2;LUX2;LUX1",
-        "top_sellers, EVO1;SAMBA1;SAMBA2;LUX1;LUX2",
+        "price_asc,   LUX1;LUX2;MESA2;MESA1;EVO1",
+        "price_desc,  EVO1;MESA1;MESA2;LUX2;LUX1",
+        "top_sellers, EVO1;MESA1;MESA2;LUX1;LUX2",
     })
     void sort_ordersCards(String sort, String expected) {
         codes("/api/v1/products?sort=" + sort)
@@ -165,15 +165,15 @@ class ProductSearchIT {
 
         assertThat(codes.subList(0, 1)).containsExactly("EVO1");
         assertThat(codes.subList(1, 3)).containsExactlyInAnyOrder("LUX1", "LUX2");
-        assertThat(codes.subList(3, 5)).containsExactlyInAnyOrder("SAMBA1", "SAMBA2");
+        assertThat(codes.subList(3, 5)).containsExactlyInAnyOrder("MESA1", "MESA2");
     }
 
     /** Gherkin "Lọc kết hợp size và màu" (02 §5.2). */
     @Test
     void sizeAndColor_listOnlyColorwaysInStockAtThatSize() {
         codes("/api/v1/products?category=men-shoes&size=42&color=black,white")
-                .contains("SAMBA1")
-                .doesNotContain("SAMBA2");
+                .contains("MESA1")
+                .doesNotContain("MESA2");
     }
 
     @Test
@@ -181,7 +181,7 @@ class ProductSearchIT {
         String url = "/api/v1/products?sort=price_asc&pageSize=2&page=";
 
         assertThat(codeList(url + 1)).containsExactly("LUX1", "LUX2");
-        assertThat(codeList(url + 2)).containsExactly("SAMBA2", "SAMBA1");
+        assertThat(codeList(url + 2)).containsExactly("MESA2", "MESA1");
         assertThat(codeList(url + 3)).containsExactly("EVO1");
         assertThat(codeList(url + 4)).isEmpty();
         assertThat(mvc.get().uri(url + 2))
