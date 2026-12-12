@@ -33,10 +33,12 @@ import com.strideshop.cart.application.port.driven.CartRepositoryPort;
 import com.strideshop.cart.domain.exception.CartItemNotFoundException;
 import com.strideshop.cart.domain.exception.CartLineLimitExceededException;
 import com.strideshop.cart.domain.exception.SkuNotFoundException;
+import com.strideshop.cart.domain.exception.SkuOutOfStockException;
 import com.strideshop.cart.domain.model.Cart;
 import com.strideshop.catalog.application.dto.SkuSummaryView;
 import com.strideshop.catalog.application.port.driving.SkuSummaryQueryUseCase;
 import com.strideshop.common.application.dto.MoneyView;
+import com.strideshop.inventory.application.port.driving.GetAvailabilityUseCase;
 
 /** CART-01 use cases with mocked ports: guest cart lifecycle, BD-06..08. */
 class CartServicesTest {
@@ -48,6 +50,7 @@ class CartServicesTest {
 
     private CartRepositoryPort carts;
     private SkuSummaryQueryUseCase skus;
+    private GetAvailabilityUseCase availability;
     private AddCartItemService add;
     private ChangeCartItemService change;
     private RemoveCartItemService remove;
@@ -57,6 +60,14 @@ class CartServicesTest {
     void setUp() {
         carts = mock(CartRepositoryPort.class);
         skus = mock(SkuSummaryQueryUseCase.class);
+        availability = mock(GetAvailabilityUseCase.class);
+        when(availability.levelsOf(anyCollection()))
+                .thenAnswer(
+                        invocation -> {
+                            Collection<UUID> ids = invocation.getArgument(0);
+                            return ids.stream()
+                                    .collect(Collectors.toMap(id -> id, id -> "IN_STOCK"));
+                        });
         when(carts.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(skus.findPublished(anyCollection()))
                 .thenAnswer(
@@ -71,7 +82,7 @@ class CartServicesTest {
                                     .collect(Collectors.toMap(id -> id, all::get));
                         });
         CartViewAssembler assembler = new CartViewAssembler(skus);
-        add = new AddCartItemService(carts, skus, assembler, CLOCK);
+        add = new AddCartItemService(carts, skus, availability, assembler, CLOCK);
         change = new ChangeCartItemService(carts, assembler, CLOCK);
         remove = new RemoveCartItemService(carts, assembler, CLOCK);
         query = new CartQueryService(carts, assembler);
@@ -115,6 +126,16 @@ class CartServicesTest {
         assertThatThrownBy(() -> add.execute(new AddCartItemCommand(null, UUID.randomUUID(), 1)))
                 .isInstanceOf(SkuNotFoundException.class)
                 .hasFieldOrPropertyWithValue("code", "SKU_NOT_FOUND");
+        verify(carts, never()).save(any());
+    }
+
+    @Test
+    void add_outOfStockSku_isConflictAndNothingSaved() {
+        when(availability.levelsOf(List.of(PLAIN_SKU))).thenReturn(Map.of(PLAIN_SKU, "OUT"));
+
+        assertThatThrownBy(() -> add.execute(new AddCartItemCommand(null, PLAIN_SKU, 1)))
+                .isInstanceOf(SkuOutOfStockException.class)
+                .hasFieldOrPropertyWithValue("code", "OUT_OF_STOCK");
         verify(carts, never()).save(any());
     }
 
@@ -244,7 +265,7 @@ class CartServicesTest {
                 .productSlug("evo-runner")
                 .productName("Evo Runner")
                 .colorwayCode("EVO1")
-                .colorName("Core Black")
+                .colorName("Midnight Black")
                 .sizeLabel("42")
                 .imageUrl("https://cdn.example/EVO1/1.webp")
                 .listPrice(new MoneyView(list, "VND"))

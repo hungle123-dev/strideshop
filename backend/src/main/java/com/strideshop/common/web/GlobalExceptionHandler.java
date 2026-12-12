@@ -25,6 +25,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 import com.strideshop.common.domain.error.DomainException;
 import com.strideshop.common.domain.error.ResourceConflictException;
 import com.strideshop.common.domain.error.ResourceNotFoundException;
+import com.strideshop.common.domain.error.ServiceUnavailableException;
 import com.strideshop.common.domain.error.UnprocessableException;
 
 import lombok.extern.slf4j.Slf4j;
@@ -70,6 +71,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                     case ResourceNotFoundException e -> HttpStatus.NOT_FOUND;
                     case ResourceConflictException e -> HttpStatus.CONFLICT;
                     case UnprocessableException e -> HttpStatus.UNPROCESSABLE_CONTENT;
+                    case ServiceUnavailableException e -> HttpStatus.SERVICE_UNAVAILABLE;
                     default -> HttpStatus.BAD_REQUEST;
                 };
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, ex.getMessage());

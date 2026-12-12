@@ -75,12 +75,8 @@ public class QuoteCheckoutService implements QuoteCheckoutUseCase {
                 price.total());
     }
 
-    private static MoneyView effectivePrice(SkuSummaryView sku) {
-        return sku.salePrice() != null ? sku.salePrice() : sku.listPrice();
-    }
-
     private static CheckoutLineView toLine(SkuSummaryView sku, int quantity) {
-        MoneyView unit = effectivePrice(sku);
+        MoneyView unit = sku.effectivePrice();
         return CheckoutLineView.builder()
                 .skuId(sku.skuId())
                 .productName(sku.productName())
@@ -98,7 +94,7 @@ public class QuoteCheckoutService implements QuoteCheckoutUseCase {
         return new QuotePriceCommand.Line(
                 sku.skuId(),
                 sku.categoryId(),
-                effectivePrice(sku),
+                sku.effectivePrice(),
                 item.quantity(),
                 sku.promotionExcluded());
     }

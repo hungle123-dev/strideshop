@@ -72,15 +72,15 @@ public class DevDataSeedService implements SeedDevDataUseCase {
     };
     private static final List<Map.Entry<String, Set<String>>> COLORS =
             List.of(
-                    Map.entry("Core Black", Set.of("black")),
-                    Map.entry("Cloud White", Set.of("white")),
+                    Map.entry("Midnight Black", Set.of("black")),
+                    Map.entry("Arctic White", Set.of("white")),
                     Map.entry("Black / White", Set.of("black", "white")),
-                    Map.entry("Collegiate Navy", Set.of("blue")),
-                    Map.entry("Solar Red", Set.of("red")),
-                    Map.entry("Grey Two", Set.of("grey")),
-                    Map.entry("Pulse Lime", Set.of("green", "yellow")),
-                    Map.entry("Clear Pink", Set.of("pink")),
-                    Map.entry("Wonder Beige", Set.of("beige")),
+                    Map.entry("Harbor Navy", Set.of("blue")),
+                    Map.entry("Ember Red", Set.of("red")),
+                    Map.entry("Slate Grey", Set.of("grey")),
+                    Map.entry("Citrus Lime", Set.of("green", "yellow")),
+                    Map.entry("Blush Pink", Set.of("pink")),
+                    Map.entry("Dune Beige", Set.of("beige")),
                     Map.entry("Royal Blue / White", Set.of("blue", "white")));
 
     private final SeedDatabasePort database;

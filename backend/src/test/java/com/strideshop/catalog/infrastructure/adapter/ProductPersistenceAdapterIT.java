@@ -48,23 +48,23 @@ class ProductPersistenceAdapterIT {
     void savedCategory() {
         Category men = categories.save(Category.root("Men", 1));
         Category shoes = categories.save(Category.childOf(men, "Shoes", 1));
-        product = Product.draft("Samba OG", ProductLine.ORIGINALS, Gender.UNISEX, shoes.getId());
-        product.describe("Since 1950.");
+        product = Product.draft("Mesa Classic", ProductLine.HERITAGE, Gender.UNISEX, shoes.getId());
+        product.describe("Classic court shoe.");
         product.setAttribute("sport", "lifestyle");
 
         Colorway white =
                 product.addColorway(
-                        "B75806", "Cloud White", Set.of("white", "black"), vnd(2_500_000));
+                        "TC75806", "Arctic White", Set.of("white", "black"), vnd(2_500_000));
         white.changePrice(vnd(2_500_000), vnd(2_000_000));
-        white.addImage("https://cdn.example/b75806/1.webp");
-        white.addImage("https://cdn.example/b75806/2.webp");
+        white.addImage("https://cdn.example/tc75806/1.webp");
+        white.addImage("https://cdn.example/tc75806/2.webp");
         white.addBadge(Badge.BEST_SELLER);
         white.addBadge(Badge.TRENDING);
         addSizes(white);
 
         Colorway black =
-                product.addColorway("B75807", "Core Black", Set.of("black"), vnd(2_600_000));
-        black.addImage("https://cdn.example/b75807/1.webp");
+                product.addColorway("TC75807", "Midnight Black", Set.of("black"), vnd(2_600_000));
+        black.addImage("https://cdn.example/tc75807/1.webp");
         addSizes(black);
 
         product.publish(RELEASED);
@@ -80,7 +80,7 @@ class ProductPersistenceAdapterIT {
     void save_thenFindBySlug_returnsEqualProduct() {
         adapter.save(product);
 
-        assertThat(adapter.findBySlug("samba-og"))
+        assertThat(adapter.findBySlug("mesa-classic"))
                 .get()
                 .usingRecursiveComparison()
                 .ignoringFields("domainEvents")
@@ -92,7 +92,7 @@ class ProductPersistenceAdapterIT {
         adapter.save(product);
 
         assertThat(adapter.findById(product.getId())).get().isEqualTo(product);
-        assertThat(adapter.findByColorwayCode("B75807")).get().isEqualTo(product);
+        assertThat(adapter.findByColorwayCode("TC75807")).get().isEqualTo(product);
     }
 
     @Test
@@ -106,11 +106,11 @@ class ProductPersistenceAdapterIT {
     void save_keepsColorwayAndSizeOrder() {
         adapter.save(product);
 
-        Product stored = adapter.findBySlug("samba-og").orElseThrow();
+        Product stored = adapter.findBySlug("mesa-classic").orElseThrow();
 
         assertThat(stored.getColorways())
                 .extracting(Colorway::getCode)
-                .containsExactly("B75806", "B75807");
+                .containsExactly("TC75806", "TC75807");
         assertThat(stored.getColorways().getFirst().getSkus())
                 .extracting(sku -> sku.getSize().label())
                 .containsExactly("40", "40 2/3", "41");
@@ -121,7 +121,7 @@ class ProductPersistenceAdapterIT {
         adapter.save(product);
         Map<String, String> before = rowVersions();
 
-        adapter.save(adapter.findBySlug("samba-og").orElseThrow());
+        adapter.save(adapter.findBySlug("mesa-classic").orElseThrow());
 
         assertThat(rowVersions()).isEqualTo(before);
     }
@@ -131,17 +131,17 @@ class ProductPersistenceAdapterIT {
         adapter.save(product);
         Map<String, String> before = rowVersions();
 
-        Product stored = adapter.findBySlug("samba-og").orElseThrow();
-        stored.findColorway("B75807").orElseThrow().changePrice(vnd(2_600_000), vnd(1_900_000));
+        Product stored = adapter.findBySlug("mesa-classic").orElseThrow();
+        stored.findColorway("TC75807").orElseThrow().changePrice(vnd(2_600_000), vnd(1_900_000));
         adapter.save(stored);
 
         Map<String, String> after = rowVersions();
-        String changed = "colorway:B75807";
+        String changed = "colorway:TC75807";
         assertThat(after.get(changed)).isNotEqualTo(before.get(changed));
         after.remove(changed);
         before.remove(changed);
         assertThat(after).isEqualTo(before);
-        assertThat(adapter.findBySlug("samba-og").orElseThrow().findColorway("B75807"))
+        assertThat(adapter.findBySlug("mesa-classic").orElseThrow().findColorway("TC75807"))
                 .get()
                 .extracting(Colorway::getSalePrice)
                 .isEqualTo(vnd(1_900_000));
@@ -152,8 +152,8 @@ class ProductPersistenceAdapterIT {
         adapter.save(product);
         Map<String, String> before = rowVersions();
 
-        Product stored = adapter.findBySlug("samba-og").orElseThrow();
-        Colorway black = stored.findColorway("B75807").orElseThrow();
+        Product stored = adapter.findBySlug("mesa-classic").orElseThrow();
+        Colorway black = stored.findColorway("TC75807").orElseThrow();
         black.addSku(new Size("42", 420));
         black.addBadge(Badge.AWARD_WINNING);
         adapter.save(stored);
@@ -162,7 +162,7 @@ class ProductPersistenceAdapterIT {
         assertThat(after).containsAllEntriesOf(before);
         assertThat(after.keySet())
                 .containsAll(before.keySet())
-                .contains("sku:B75807-42", "badge:B75807:AWARD_WINNING")
+                .contains("sku:TC75807-42", "badge:TC75807:AWARD_WINNING")
                 .hasSize(before.size() + 2);
     }
 
@@ -171,11 +171,11 @@ class ProductPersistenceAdapterIT {
         adapter.save(product);
         Map<String, String> before = rowVersions();
 
-        Product stored = adapter.findBySlug("samba-og").orElseThrow();
-        stored.findColorway("B75806").orElseThrow().removeBadge(Badge.TRENDING);
+        Product stored = adapter.findBySlug("mesa-classic").orElseThrow();
+        stored.findColorway("TC75806").orElseThrow().removeBadge(Badge.TRENDING);
         adapter.save(stored);
 
-        before.remove("badge:B75806:TRENDING");
+        before.remove("badge:TC75806:TRENDING");
         assertThat(rowVersions()).isEqualTo(before);
     }
 

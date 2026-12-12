@@ -40,7 +40,7 @@ export const vi = {
     lines: {
       PERFORMANCE: 'Performance',
       SPORTSWEAR: 'Sportswear',
-      ORIGINALS: 'Originals',
+      HERITAGE: 'Heritage',
     } as Record<string, string>,
   },
   productDetail: {
@@ -92,7 +92,7 @@ export const vi = {
     },
     facetValues: {
       gender: { men: 'Nam', women: 'Nữ', kids: 'Trẻ em', unisex: 'Unisex' },
-      line: { performance: 'Performance', sportswear: 'Sportswear', originals: 'Originals' },
+      line: { performance: 'Performance', sportswear: 'Sportswear', heritage: 'Heritage' },
       sport: {
         running: 'Chạy bộ',
         training: 'Tập luyện',
@@ -153,6 +153,7 @@ export const vi = {
     errors: {
       CART_LINE_LIMIT_EXCEEDED: 'Sản phẩm này đã đạt số lượng tối đa trong giỏ.',
       SKU_NOT_FOUND: 'Sản phẩm này không còn bán.',
+      OUT_OF_STOCK: 'Size này vừa hết hàng, hãy chọn size khác.',
       CART_ITEM_NOT_FOUND: 'Sản phẩm không còn trong giỏ, đã tải lại giỏ.',
       generic: 'Không cập nhật được giỏ hàng, vui lòng thử lại.',
     },

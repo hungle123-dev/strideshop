@@ -37,8 +37,11 @@ import com.strideshop.ordering.application.dto.QuoteCheckoutCommand;
 import com.strideshop.ordering.application.port.driving.GetGuestOrderUseCase;
 import com.strideshop.ordering.application.port.driving.PlaceOrderUseCase;
 import com.strideshop.ordering.application.port.driving.QuoteCheckoutUseCase;
+import com.strideshop.ordering.application.port.driving.StartCardPaymentUseCase;
 import com.strideshop.ordering.domain.exception.CartEmptyException;
 import com.strideshop.ordering.domain.exception.OrderNotFoundException;
+import com.strideshop.ordering.domain.exception.OrderNotPayableException;
+import com.strideshop.ordering.domain.exception.PaymentProviderUnavailableException;
 import com.strideshop.ordering.domain.model.OrderStatus;
 import com.strideshop.ordering.domain.model.PaymentMethod;
 import com.strideshop.ordering.domain.model.PaymentProvider;
@@ -57,6 +60,7 @@ class CheckoutControllerTest {
     @MockitoBean QuoteCheckoutUseCase quoteCheckout;
     @MockitoBean PlaceOrderUseCase placeOrder;
     @MockitoBean GetGuestOrderUseCase getGuestOrder;
+    @MockitoBean StartCardPaymentUseCase startCardPayment;
 
     private static final String ORDER =
             """
@@ -135,8 +139,6 @@ class CheckoutControllerTest {
                                 OrderStatus.PENDING_PAYMENT,
                                 vnd(1_830_000),
                                 Instant.parse("2026-12-11T10:15:00Z"),
-                                new PaymentIntentView(
-                                        PaymentProvider.STRIPE, "pi_123", "pi_123_secret_abc"),
                                 "token-abc"));
 
         var result =
@@ -157,8 +159,7 @@ class CheckoutControllerTest {
                 .contains("HttpOnly")
                 .contains("SameSite=Lax");
         var json = assertThat(result).bodyJson();
-        json.extractingPath("$.data.payment.provider").isEqualTo("STRIPE");
-        json.extractingPath("$.data.payment.clientSecret").isEqualTo("pi_123_secret_abc");
+        json.doesNotHavePath("$.data.payment"); // asked for after commit, see startCardPayment
         json.doesNotHavePath("$.data.accessToken");
         json.extractingPath("$.data.orderNumber").isEqualTo("SS-2026-000123");
         json.extractingPath("$.data.status").isEqualTo("PENDING_PAYMENT");
@@ -173,14 +174,13 @@ class CheckoutControllerTest {
     }
 
     @Test
-    void placeOrder_cod_hasNoPayment() {
+    void placeOrder_cod_hasNoReservationDeadline() {
         when(placeOrder.place(any()))
                 .thenReturn(
                         new PlacedOrderView(
                                 "SS-2026-000124",
                                 OrderStatus.CONFIRMED_COD,
                                 vnd(1_830_000),
-                                null,
                                 null,
                                 "token-cod"));
 
@@ -192,7 +192,61 @@ class CheckoutControllerTest {
                         .exchange();
 
         assertThat(result).hasStatus(HttpStatus.CREATED);
-        assertThat(result).bodyJson().extractingPath("$.data.payment").isNull();
+        assertThat(result).bodyJson().extractingPath("$.data.reservationExpiresAt").isNull();
+    }
+
+    @Test
+    void startCardPayment_readsTheAccessCookie_andReturnsTheClientSecretOnly() {
+        when(startCardPayment.start("SS-2026-000123", "token-abc"))
+                .thenReturn(
+                        new PaymentIntentView(
+                                PaymentProvider.STRIPE, "pi_123", "pi_123_secret_abc"));
+
+        var result =
+                mvc.post()
+                        .uri("/api/v1/checkout/orders/SS-2026-000123/payment")
+                        .cookie(new Cookie("order_access", "token-abc"))
+                        .exchange();
+
+        assertThat(result).hasStatus(HttpStatus.OK);
+        assertThat(result.getResponse().getHeader(HttpHeaders.CACHE_CONTROL)).isEqualTo("no-store");
+        var json = assertThat(result).bodyJson();
+        json.extractingPath("$.data.provider").isEqualTo("STRIPE");
+        json.extractingPath("$.data.clientSecret").isEqualTo("pi_123_secret_abc");
+        json.doesNotHavePath("$.data.providerRef");
+    }
+
+    @Test
+    void startCardPayment_gatewayDown_is503() {
+        when(startCardPayment.start(any(), any()))
+                .thenThrow(new PaymentProviderUnavailableException("SS-2026-000123", null));
+
+        var result =
+                mvc.post()
+                        .uri("/api/v1/checkout/orders/SS-2026-000123/payment")
+                        .cookie(new Cookie("order_access", "token-abc"))
+                        .exchange();
+
+        assertThat(result).hasStatus(HttpStatus.SERVICE_UNAVAILABLE);
+        assertThat(result)
+                .bodyJson()
+                .extractingPath("$.code")
+                .isEqualTo("PAYMENT_PROVIDER_UNAVAILABLE");
+    }
+
+    @Test
+    void startCardPayment_codOrder_is409() {
+        when(startCardPayment.start(any(), any()))
+                .thenThrow(new OrderNotPayableException("SS-2026-000123"));
+
+        var result =
+                mvc.post()
+                        .uri("/api/v1/checkout/orders/SS-2026-000123/payment")
+                        .cookie(new Cookie("order_access", "token-abc"))
+                        .exchange();
+
+        assertThat(result).hasStatus(HttpStatus.CONFLICT);
+        assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("ORDER_NOT_PAYABLE");
     }
 
     @Test
@@ -217,7 +271,7 @@ class CheckoutControllerTest {
         json.extractingPath("$.data.shippingAddress.ward").isEqualTo("");
         json.extractingPath("$.data.lines[0].skuId").isEqualTo(SKU.toString());
         json.extractingPath("$.data.lines[0].productName").isEqualTo("Evo Runner");
-        json.extractingPath("$.data.lines[0].colorName").isEqualTo("Core Black");
+        json.extractingPath("$.data.lines[0].colorName").isEqualTo("Midnight Black");
         json.extractingPath("$.data.lines[0].sizeLabel").isEqualTo("42");
         json.extractingPath("$.data.lines[0].imageUrl").isEqualTo("https://cdn.example/1.webp");
         json.extractingPath("$.data.lines[0].unitPrice.amount").isEqualTo(900_000);
@@ -253,7 +307,7 @@ class CheckoutControllerTest {
                         new OrderDetailView.Line(
                                 SKU,
                                 "Evo Runner",
-                                "Core Black",
+                                "Midnight Black",
                                 "42",
                                 "https://cdn.example/1.webp",
                                 vnd(900_000),
@@ -317,7 +371,7 @@ class CheckoutControllerTest {
                 CheckoutLineView.builder()
                         .skuId(SKU)
                         .productName("Evo Runner")
-                        .colorName("Core Black")
+                        .colorName("Midnight Black")
                         .sizeLabel("42")
                         .imageUrl(null)
                         .unitPrice(vnd(900_000))

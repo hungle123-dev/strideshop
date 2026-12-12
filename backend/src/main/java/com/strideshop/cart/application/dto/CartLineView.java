@@ -34,7 +34,7 @@ public record CartLineView(
     }
 
     public static CartLineView of(SkuSummaryView sku, int quantity) {
-        MoneyView unit = sku.salePrice() != null ? sku.salePrice() : sku.listPrice();
+        MoneyView unit = sku.effectivePrice();
         return CartLineView.builder()
                 .skuId(sku.skuId())
                 .quantity(quantity)

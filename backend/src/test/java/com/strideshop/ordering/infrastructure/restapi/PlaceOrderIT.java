@@ -69,7 +69,8 @@ class PlaceOrderIT {
         Product evo =
                 Product.draft("Evo Runner", ProductLine.PERFORMANCE, Gender.MEN, shoes.getId());
         Colorway black =
-                evo.addColorway("EVO1", "Core Black", Set.of("black"), Money.ofMinor(900_000, VND));
+                evo.addColorway(
+                        "EVO1", "Midnight Black", Set.of("black"), Money.ofMinor(900_000, VND));
         black.addImage("https://cdn.example/EVO1/1.webp");
         size42 = black.addSku(new Size("42", 420)).getId();
         size43 = black.addSku(new Size("43", 430)).getId();
@@ -111,7 +112,7 @@ class PlaceOrderIT {
         json.extractingPath("$.data.status").isEqualTo("CONFIRMED_COD");
         json.extractingPath("$.data.total.amount").isEqualTo(1_830_000);
         json.extractingPath("$.data.reservationExpiresAt").isNull();
-        json.extractingPath("$.data.payment").isNull();
+        json.doesNotHavePath("$.data.payment");
         assertThat(count("ordering.payment")).isZero();
 
         assertThat(orderRow(number)).isEqualTo("CONFIRMED_COD|1830000|2");
@@ -136,16 +137,31 @@ class PlaceOrderIT {
     }
 
     @Test
-    void card_returnsAClientSecret_andRecordsAPendingPaymentForTheTotal() {
+    void card_placingDoesNotCallTheGateway_thePaymentStepDoes_once() {
         Cookie cart = addToCart(null, size42, 1);
+        MvcTestResult placed = place(cart, "CARD");
+        String number = read(placed, "$.data.orderNumber");
+        Cookie access = placed.getResponse().getCookie("order_access");
+        // G4.06: the order commits without waiting for the gateway; no secret in the stored reply
+        assertThat(placed).bodyJson().doesNotHavePath("$.data.payment");
+        assertThat(count("ordering.payment")).isZero();
+        assertThat(
+                        jdbc.sql(
+                                        "SELECT count(*) FROM common.idempotency_key WHERE"
+                                                + " response_body LIKE '%secret%'")
+                                .query(Long.class)
+                                .single())
+                .isZero();
 
-        MvcTestResult result = place(cart, "CARD");
+        MvcTestResult first = startPayment(number, access);
+        MvcTestResult again = startPayment(number, access);
 
-        String number = read(result, "$.data.orderNumber");
-        var json = assertThat(result).bodyJson();
+        assertThat(first).hasStatusOk();
         // No STRIPE_SECRET_KEY in tests: the fake gateway answers (M3 plan D-4).
-        json.extractingPath("$.data.payment.provider").isEqualTo("FAKE");
-        assertThat(read(result, "$.data.payment.clientSecret")).startsWith("pi_fake_");
+        assertThat(first).bodyJson().extractingPath("$.data.provider").isEqualTo("FAKE");
+        String secret = read(first, "$.data.clientSecret");
+        assertThat(secret).startsWith("pi_fake_");
+        assertThat(read(again, "$.data.clientSecret")).isEqualTo(secret);
         assertThat(
                         jdbc.sql(
                                         "SELECT p.provider || '|' || p.status || '|' || p.amount"
@@ -157,6 +173,24 @@ class PlaceOrderIT {
                                 .query(String.class)
                                 .single())
                 .isEqualTo("FAKE|PENDING|930000|VND|true");
+    }
+
+    @Test
+    void paymentStep_needsTheOrdersCookie_andACardOrder() {
+        MvcTestResult card = place(addToCart(null, size42, 1), "CARD");
+        MvcTestResult cod = place(addToCart(null, size42, 1), "COD");
+
+        MvcTestResult withoutCookie = startPayment(read(card, "$.data.orderNumber"), null);
+        MvcTestResult forCod =
+                startPayment(
+                        read(cod, "$.data.orderNumber"),
+                        cod.getResponse().getCookie("order_access"));
+
+        assertThat(withoutCookie).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(withoutCookie).bodyJson().extractingPath("$.code").isEqualTo("ORDER_NOT_FOUND");
+        assertThat(forCod).hasStatus(HttpStatus.CONFLICT);
+        assertThat(forCod).bodyJson().extractingPath("$.code").isEqualTo("ORDER_NOT_PAYABLE");
+        assertThat(count("ordering.payment")).isZero();
     }
 
     @Test
@@ -266,6 +300,14 @@ class PlaceOrderIT {
                         .content(ORDER.formatted(paymentMethod));
         if (cart != null) {
             request = request.cookie(cart);
+        }
+        return request.exchange();
+    }
+
+    private MvcTestResult startPayment(String number, Cookie access) {
+        var request = mvc.post().uri("/api/v1/checkout/orders/" + number + "/payment");
+        if (access != null) {
+            request = request.cookie(access);
         }
         return request.exchange();
     }

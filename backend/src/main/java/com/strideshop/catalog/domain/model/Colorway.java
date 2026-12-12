@@ -36,7 +36,7 @@ public class Colorway {
 
     private UUID id;
 
-    /** Mã bài viết công khai, duy nhất, ví dụ {@code KK3189}; xuất hiện trong URL trang PDP. */
+    /** Mã bài viết công khai, duy nhất, ví dụ {@code TC3189}; xuất hiện trong URL trang PDP. */
     private String code;
 
     private String colorName;

@@ -38,7 +38,8 @@ class ProductTest {
     }
 
     private Colorway addPublishableColorway(String code) {
-        Colorway colorway = product.addColorway(code, "Core Black", Set.of("black"), usd(15000));
+        Colorway colorway =
+                product.addColorway(code, "Midnight Black", Set.of("black"), usd(15000));
         colorway.addImage("https://cdn.example/" + code + "/1.webp");
         colorway.addSku(new Size("42", 420));
         return colorway;
@@ -63,9 +64,7 @@ class ProductTest {
         @Test
         void draft_rejectsBlankName() {
             assertThatThrownBy(
-                            () ->
-                                    Product.draft(
-                                            " ", ProductLine.ORIGINALS, Gender.MEN, CATEGORY_ID))
+                            () -> Product.draft(" ", ProductLine.HERITAGE, Gender.MEN, CATEGORY_ID))
                     .isInstanceOf(IllegalArgumentException.class);
         }
 
@@ -74,7 +73,7 @@ class ProductTest {
             assertThatThrownBy(
                             () ->
                                     Product.draft(
-                                            "!!!", ProductLine.ORIGINALS, Gender.MEN, CATEGORY_ID))
+                                            "!!!", ProductLine.HERITAGE, Gender.MEN, CATEGORY_ID))
                     .isInstanceOf(InvalidProductException.class);
         }
 
@@ -121,37 +120,37 @@ class ProductTest {
         @Test
         void addColorway_isFoundByCode() {
             Colorway colorway =
-                    product.addColorway("KK3189", "Core Black", Set.of("black"), usd(15000));
+                    product.addColorway("TC3189", "Midnight Black", Set.of("black"), usd(15000));
 
             assertThat(product.getColorways()).containsExactly(colorway);
-            assertThat(product.findColorway("KK3189")).containsSame(colorway);
+            assertThat(product.findColorway("TC3189")).containsSame(colorway);
             assertThat(product.findColorway("NOPE01")).isEmpty();
-            assertThat(colorway.getColorName()).isEqualTo("Core Black");
+            assertThat(colorway.getColorName()).isEqualTo("Midnight Black");
             assertThat(colorway.getColorFamilies()).containsExactly("black");
             assertThat(colorway.getListPrice()).isEqualTo(usd(15000));
         }
 
         @Test
         void addColorway_rejectsDuplicateCode() {
-            product.addColorway("KK3189", "Black", Set.of("black"), usd(15000));
+            product.addColorway("TC3189", "Black", Set.of("black"), usd(15000));
 
             assertThatThrownBy(
                             () ->
                                     product.addColorway(
-                                            "KK3189", "White", Set.of("white"), usd(15000)))
+                                            "TC3189", "White", Set.of("white"), usd(15000)))
                     .isInstanceOf(DuplicateColorwayException.class)
                     .hasFieldOrPropertyWithValue("code", "DUPLICATE_COLORWAY");
         }
 
         @Test
         void addColorway_needsAtLeastOneColorFamily() {
-            assertThatThrownBy(() -> product.addColorway("KK3189", "Black", Set.of(), usd(15000)))
+            assertThatThrownBy(() -> product.addColorway("TC3189", "Black", Set.of(), usd(15000)))
                     .isInstanceOf(InvalidProductException.class);
         }
 
         @Test
         void addColorway_rejectsBadArticleCode() {
-            for (String code : List.of("", "kk3189", "KK 3189", "K")) {
+            for (String code : List.of("", "tc3189", "KK 3189", "K")) {
                 assertThatThrownBy(
                                 () ->
                                         product.addColorway(
@@ -167,7 +166,7 @@ class ProductTest {
 
         @Test
         void publish_withCompleteColorway_setsPublishedAndReleaseDate() {
-            addPublishableColorway("KK3189");
+            addPublishableColorway("TC3189");
 
             product.publish(NOW);
 
@@ -184,7 +183,7 @@ class ProductTest {
 
         @Test
         void publish_withColorwayMissingImage_isRejected() {
-            Colorway colorway = product.addColorway("KK3189", "Black", Set.of("black"), usd(15000));
+            Colorway colorway = product.addColorway("TC3189", "Black", Set.of("black"), usd(15000));
             colorway.addSku(new Size("42", 420));
 
             assertThatThrownBy(() -> product.publish(NOW))
@@ -193,7 +192,7 @@ class ProductTest {
 
         @Test
         void publish_withColorwayMissingSku_isRejected() {
-            Colorway colorway = product.addColorway("KK3189", "Black", Set.of("black"), usd(15000));
+            Colorway colorway = product.addColorway("TC3189", "Black", Set.of("black"), usd(15000));
             colorway.addImage("https://cdn.example/1.webp");
 
             assertThatThrownBy(() -> product.publish(NOW))
@@ -202,7 +201,7 @@ class ProductTest {
 
         @Test
         void republish_keepsFirstReleaseDate() {
-            addPublishableColorway("KK3189");
+            addPublishableColorway("TC3189");
             product.publish(NOW);
             product.archive();
 
@@ -213,7 +212,7 @@ class ProductTest {
 
         @Test
         void archive_setsArchived() {
-            addPublishableColorway("KK3189");
+            addPublishableColorway("TC3189");
             product.publish(NOW);
 
             product.archive();
@@ -228,7 +227,7 @@ class ProductTest {
         // FR-CAT-07: badge NEW hiện 30 ngày sau ngày phát hành
         @Test
         void newBadge_lasts30Days() {
-            Colorway colorway = addPublishableColorway("KK3189");
+            Colorway colorway = addPublishableColorway("TC3189");
             product.publish(NOW);
 
             assertThat(product.badgesOf(colorway, NOW.plus(Duration.ofDays(29))))
@@ -239,7 +238,7 @@ class ProductTest {
 
         @Test
         void draftProduct_isNeverNew() {
-            Colorway colorway = addPublishableColorway("KK3189");
+            Colorway colorway = addPublishableColorway("TC3189");
 
             assertThat(product.isNew(NOW)).isFalse();
             assertThat(product.badgesOf(colorway, NOW)).isEmpty();
@@ -247,7 +246,7 @@ class ProductTest {
 
         @Test
         void manualBadges_areCombinedWithNew() {
-            Colorway colorway = addPublishableColorway("KK3189");
+            Colorway colorway = addPublishableColorway("TC3189");
             colorway.addBadge(Badge.BEST_SELLER);
             product.publish(NOW);
 
@@ -261,7 +260,7 @@ class ProductTest {
         UUID id = UUID.randomUUID();
         Colorway colorway =
                 Colorway.builder()
-                        .code("KK3189")
+                        .code("TC3189")
                         .colorName("Black")
                         .colorFamilies(Set.of("black"))
                         .listPrice(usd(15000))
@@ -270,10 +269,10 @@ class ProductTest {
         Product stored =
                 Product.builder()
                         .id(id)
-                        .slug("samba-og")
-                        .name("Samba OG")
-                        .description("Since 1950.")
-                        .line(ProductLine.ORIGINALS)
+                        .slug("mesa-classic")
+                        .name("Mesa Classic")
+                        .description("Classic court shoe.")
+                        .line(ProductLine.HERITAGE)
                         .gender(Gender.UNISEX)
                         .categoryId(CATEGORY_ID)
                         .attributes(Map.of("sport", "lifestyle"))
@@ -284,10 +283,10 @@ class ProductTest {
                         .build();
 
         assertThat(stored.getId()).isEqualTo(id);
-        assertThat(stored.getDescription()).isEqualTo("Since 1950.");
+        assertThat(stored.getDescription()).isEqualTo("Classic court shoe.");
         assertThat(stored.getAttributes()).containsEntry("sport", "lifestyle");
         assertThat(stored.isPromotionExcluded()).isTrue();
-        assertThat(stored.findColorway("KK3189")).containsSame(colorway);
+        assertThat(stored.findColorway("TC3189")).containsSame(colorway);
         assertThat(stored.isNew(NOW)).isTrue();
     }
 

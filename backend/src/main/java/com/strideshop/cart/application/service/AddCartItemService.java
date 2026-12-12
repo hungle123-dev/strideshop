@@ -12,8 +12,10 @@ import com.strideshop.cart.application.dto.CartView;
 import com.strideshop.cart.application.port.driven.CartRepositoryPort;
 import com.strideshop.cart.application.port.driving.AddCartItemUseCase;
 import com.strideshop.cart.domain.exception.SkuNotFoundException;
+import com.strideshop.cart.domain.exception.SkuOutOfStockException;
 import com.strideshop.cart.domain.model.Cart;
 import com.strideshop.catalog.application.port.driving.SkuSummaryQueryUseCase;
+import com.strideshop.inventory.application.port.driving.GetAvailabilityUseCase;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -21,15 +23,19 @@ import lombok.extern.slf4j.Slf4j;
 /**
  * Thêm SKU vào giỏ (FR-CART-01, BD-06): cộng dồn nếu đã có, vượt 5 thì 409 và giỏ giữ nguyên. Khách
  * chưa có giỏ (hoặc cookie trỏ tới giỏ đã mất) thì tạo giỏ mới ở lần thêm này (BD-07). Không giữ
- * hàng ở giỏ (BD-01).
+ * hàng ở giỏ (BD-01), nhưng SKU đang hết hàng thì từ chối ngay (FR-CAT-05) thay vì để khách tới
+ * bước thanh toán mới biết.
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class AddCartItemService implements AddCartItemUseCase {
 
+    private static final String OUT = "OUT";
+
     private final CartRepositoryPort carts;
     private final SkuSummaryQueryUseCase skuSummaries;
+    private final GetAvailabilityUseCase availability;
     private final CartViewAssembler assembler;
     private final Clock clock;
 
@@ -38,6 +44,9 @@ public class AddCartItemService implements AddCartItemUseCase {
     public CartView execute(AddCartItemCommand command) {
         if (skuSummaries.findPublished(List.of(command.skuId())).isEmpty()) {
             throw new SkuNotFoundException(command.skuId());
+        }
+        if (OUT.equals(availability.levelsOf(List.of(command.skuId())).get(command.skuId()))) {
+            throw new SkuOutOfStockException(command.skuId());
         }
         Instant now = Instant.now(clock);
         Cart cart =

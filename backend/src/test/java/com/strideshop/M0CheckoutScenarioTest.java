@@ -94,7 +94,7 @@ class M0CheckoutScenarioTest {
                                 new OrderLine(
                                         runner,
                                         "Evo Runner 2",
-                                        "Core Black",
+                                        "Midnight Black",
                                         "42",
                                         "https://cdn/1.webp",
                                         vnd(2_800_000),

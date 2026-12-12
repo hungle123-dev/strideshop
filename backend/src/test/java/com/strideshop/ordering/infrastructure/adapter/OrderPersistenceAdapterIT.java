@@ -96,7 +96,7 @@ class OrderPersistenceAdapterIT {
                         new OrderLine(
                                 UUID.randomUUID(),
                                 "Evo Runner",
-                                "Core Black",
+                                "Midnight Black",
                                 "42",
                                 "https://cdn.example/1.webp",
                                 unit,

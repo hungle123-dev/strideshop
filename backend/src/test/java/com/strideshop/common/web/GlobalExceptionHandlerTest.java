@@ -33,6 +33,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.strideshop.cart.domain.exception.CartItemNotFoundException;
 import com.strideshop.cart.domain.exception.CartLineLimitExceededException;
+import com.strideshop.cart.domain.exception.SkuOutOfStockException;
 import com.strideshop.catalog.domain.exception.DuplicateColorwayException;
 import com.strideshop.catalog.domain.exception.DuplicateSizeException;
 import com.strideshop.catalog.domain.exception.InvalidPriceException;
@@ -46,7 +47,9 @@ import com.strideshop.inventory.domain.exception.InsufficientStockException;
 import com.strideshop.inventory.domain.exception.ReservationNotActiveException;
 import com.strideshop.inventory.domain.model.ReservationStatus;
 import com.strideshop.ordering.domain.exception.InvalidOrderTransitionException;
+import com.strideshop.ordering.domain.exception.OrderNotPayableException;
 import com.strideshop.ordering.domain.exception.OrderTotalMismatchException;
+import com.strideshop.ordering.domain.exception.PaymentProviderUnavailableException;
 import com.strideshop.ordering.domain.exception.ReturnWindowExpiredException;
 import com.strideshop.ordering.domain.model.OrderStatus;
 import com.strideshop.pricing.domain.exception.PromoCodeExhaustedException;
@@ -104,9 +107,9 @@ class GlobalExceptionHandlerTest {
                 Arguments.of(new PromoCodeExpiredException("bad"), HttpStatus.BAD_REQUEST),
                 Arguments.of(new CartItemNotFoundException(id), HttpStatus.NOT_FOUND),
                 Arguments.of(
-                        new DuplicateColorwayException("samba", "B75806"), HttpStatus.CONFLICT),
-                Arguments.of(new DuplicateSizeException("B75806", "42"), HttpStatus.CONFLICT),
-                Arguments.of(new ProductNotPublishableException("samba"), HttpStatus.CONFLICT),
+                        new DuplicateColorwayException("mesa", "TC75806"), HttpStatus.CONFLICT),
+                Arguments.of(new DuplicateSizeException("TC75806", "42"), HttpStatus.CONFLICT),
+                Arguments.of(new ProductNotPublishableException("mesa"), HttpStatus.CONFLICT),
                 Arguments.of(new InsufficientStockException(id, 2, 1), HttpStatus.CONFLICT),
                 Arguments.of(
                         new ReservationNotActiveException(id, ReservationStatus.COMMITTED),
@@ -120,8 +123,12 @@ class GlobalExceptionHandlerTest {
                 Arguments.of(new PromoCodeExhaustedException("bad"), HttpStatus.CONFLICT),
                 Arguments.of(new IdempotencyKeyRequiredException(), HttpStatus.BAD_REQUEST),
                 Arguments.of(new RequestInProgressException(), HttpStatus.CONFLICT),
+                Arguments.of(new IdempotencyKeyReusedException(), HttpStatus.UNPROCESSABLE_CONTENT),
+                Arguments.of(new SkuOutOfStockException(id), HttpStatus.CONFLICT),
+                Arguments.of(new OrderNotPayableException("SS-2026-000001"), HttpStatus.CONFLICT),
                 Arguments.of(
-                        new IdempotencyKeyReusedException(), HttpStatus.UNPROCESSABLE_CONTENT));
+                        new PaymentProviderUnavailableException("SS-2026-000001", null),
+                        HttpStatus.SERVICE_UNAVAILABLE));
     }
 
     @ParameterizedTest(name = "{0} -> {1}")

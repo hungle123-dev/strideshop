@@ -52,20 +52,20 @@ class StockItemTest {
 class CheckoutConcurrencyIT {
   @Test
   void hundredBuyers_tenPairs_noOversell() throws Exception {
-    givenStock("KK3189-42", 10);
+    givenStock("TC3189-42", 10);
     int buyers = 100;
     var pool = Executors.newVirtualThreadPerTaskExecutor();
     var start = new CountDownLatch(1);
     var results = IntStream.range(0, buyers).mapToObj(i -> pool.submit(() -> {
       start.await();
-      return tryReserve("KK3189-42", 1);           // mỗi buyer 1 giỏ riêng
+      return tryReserve("TC3189-42", 1);           // mỗi buyer 1 giỏ riêng
     })).toList();
     start.countDown();                              // thả cùng lúc
 
     long success = results.stream().filter(f -> get(f)).count();
     assertThat(success).isEqualTo(10);
-    assertThat(stock("KK3189-42").available()).isZero();
-    assertThat(stock("KK3189-42").reserved()).isEqualTo(10);
+    assertThat(stock("TC3189-42").available()).isZero();
+    assertThat(stock("TC3189-42").reserved()).isEqualTo(10);
   }
 }
 ```
@@ -74,7 +74,7 @@ Thêm test: hai đơn khóa hai SKU theo thứ tự ngược nhau không deadloc
 
 ## 4. Dữ liệu test
 
-- **Test Data Builder** (`aProduct().withColorway("KK3189").withSizes("40","41","42").inStock(5).build()`) thay cho fixture SQL dài.
+- **Test Data Builder** (`aProduct().withColorway("TC3189").withSizes("40","41","42").inStock(5).build()`) thay cho fixture SQL dài.
 - Mỗi integration test tự dọn dữ liệu (transaction rollback hoặc truncate), không phụ thuộc thứ tự chạy.
 - Dùng `Clock` cố định để test hết hạn reservation.
 - Stripe: dùng **test mode** + Stripe CLI (`stripe trigger payment_intent.succeeded`) cho test thủ công; integration test thì giả lập webhook đã ký bằng secret test.

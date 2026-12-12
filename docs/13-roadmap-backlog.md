@@ -27,6 +27,8 @@ Mỗi mốc kết thúc bằng **một bản chạy được** và một tag Git
 | **M8** Quy mô & độ tin cậy | Metrics/tracing/SLO/alert; Drop + waiting room; load test; loyalty | Báo cáo load test; dashboard Grafana | G7.01–G7.05, G9.01–G9.06 | 3 sprint |
 | **M9** Nâng cao (tùy chọn) | Tách service search/notification, Kubernetes, Terraform | Chạy trên kind/k3d; IaC | G3.08, G6.05 | 2+ sprint |
 
+Cột "Bài học trọng tâm" chỉ nêu tên bài; bài nào áp vào story nào của StrideShop xem [16 Bản đồ bài học](16-lesson-map.md).
+
 **MVP = M0 → M5** (~13 sprint ≈ 6 tháng với 10–15 giờ/tuần). Sau MVP mới làm M6+.
 
 > **Kế hoạch chi tiết và retro M0** (✅ xong, 3 sprint, `v0.1.0`/`v0.1.1`): [sprints/m0-plan.md](sprints/m0-plan.md)
@@ -96,6 +98,8 @@ Mỗi mốc kết thúc bằng **một bản chạy được** và một tag Git
 | ORD-07 | Job hết hạn reservation (ShedLock) | CHK-04 | 3 |
 | WEB-06 | UI Checkout 4 bước + Stripe Elements + trang xác nhận | CHK-01 | 8 |
 
+> DISC-02 (2026-12-12, [m3-plan §2.1](sprints/m3-plan.md#21-disc-02--nghiệp-vụ-checkout-và-thanh-toán)) cho các mốc sau: CART-03 / FR-CART-05 (M4), `expectedTotal` + `PRICE_CHANGED` BD-12 (M4), staff hủy đơn đang xử lý / giao thất bại FR-ORD-09 (M4), trả hàng cả đơn FR-ORD-10 (M5), tra cứu đơn guest che bớt thông tin BD-15 (M4).
+
 ### EPIC-4 … EPIC-8
 Viết chi tiết khi tới mốc (đừng lên kế hoạch quá xa — kế hoạch xa sẽ sai). Danh sách tiêu đề: Account & Auth, Order history & tracking, Wishlist, Admin, Deploy, Events & Search, Review & Promotion, Security hardening, Observability, Drop, Loyalty.
 
@@ -120,8 +124,9 @@ Ghi lại khi cố tình đi tắt, để không quên trả.
 | TD-06 | ~~Chưa có cách dựng lại aggregate từ DB~~ — **đã có từ INF-07**: mọi aggregate có `rehydrate` + `@Builder` ([ADR-0007](adr/0007-a1a-code-style.md)); còn lại là viết adapter cho từng module | M0 chưa có persistence | M1 (CAT-02, INV-01), M2–M3 cho module còn lại |
 | TD-08 | ~~Lỗi optimistic lock (hai tab cùng sửa một giỏ, `cart.cart.version`) chưa được `GlobalExceptionHandler` đổi thành 409, client nhận 500~~ — **đã xử lý ở M3 (TD-08)**: `GlobalExceptionHandler` đổi `OptimisticLockingFailureException` thành 409 `CONCURRENT_MODIFICATION` | CART-01 chỉ làm phạm vi giỏ guest | M3 (cùng lúc với checkout, cũng cần 409 cho xung đột) |
 | TD-09 | PDP/PLP không tồn tại trả nội dung 404 + `noindex` nhưng mã HTTP 200: với Cache Components, phần đọc tham số nằm trong `<Suspense>` nên trang đã stream trước khi `notFound()` | Next.js 16 bắt buộc đọc dữ liệu request trong Suspense; `noindex` đủ cho M2 | M5 (xem lại cùng gate hiệu năng/SEO, hoặc khi Next.js hỗ trợ) |
-| TD-07 | Thanh toán thành công tới muộn (webhook sau khi reservation hết hạn, đơn đã `EXPIRED`) không được xử lý: `EXPIRED → PAID` không hợp lệ, khách bị trừ tiền nhưng đơn không có cờ hoàn tiền | M0 chưa có thanh toán thật | M3, trước ORD-06 (webhook: hoàn tiền tự động, hoặc cho `EXPIRED → PAID` nếu reserve lại được) |
-| TD-10 | Domain event đã được tạo (`Order` gọi `registerEvent`: `OrderPlacedEvent`, `OrderPaidEvent`…) nhưng chưa nơi nào phát (`pullDomainEvents()` không ai gọi). Phản ứng phụ giữa module đang là lời gọi trực tiếp: đặt đơn COD gọi `cart.ClearCartUseCase` trong `PlaceOrderService`, trái khuyến nghị docs/04 §4 "module cần phản ứng thì nghe domain event". Phân loại đã chốt: hỏi dữ liệu và lệnh phải thành công cùng đơn (giữ hàng, trừ kho) **vẫn gọi trực tiếp**; phản ứng phụ (xóa giỏ, sau này email, điểm thành viên) chuyển sang event | ORD-03 chưa có hạ tầng phát event; một chỗ dùng chưa đáng dựng | M3 (ORD-06): phát event trong cùng app sau khi lưu aggregate, `cart` nghe `OrderPlacedEvent` (COD) và `OrderPaidEvent` (thẻ) bằng `@TransactionalEventListener(AFTER_COMMIT)`; chuyển luôn nhánh COD. Outbox + broker vẫn ở M6 (TD-02) |
+| TD-07 | Thanh toán thành công tới muộn (webhook sau khi reservation hết hạn, đơn đã `EXPIRED`) không được xử lý: `EXPIRED → PAID` không hợp lệ, khách bị trừ tiền nhưng đơn không có cờ hoàn tiền | M0 chưa có thanh toán thật | M3: DISC-02 chốt BD-10 (job chỉ hết hạn khi tiền không thể về) + BD-11 (lưới an toàn: hoàn tự động, không `EXPIRED → PAID`), [ADR-0010](adr/0010-late-payment.md); làm ở ORD-06, ORD-07 |
+| TD-10 | Domain event đã được tạo (`Order` gọi `registerEvent`: `OrderPlacedEvent`, `OrderPaidEvent`…) nhưng chưa nơi nào phát (`pullDomainEvents()` không ai gọi). Phản ứng phụ giữa module đang là lời gọi trực tiếp: đặt đơn COD gọi `cart.ClearCartUseCase` trong `PlaceOrderService`, trái khuyến nghị docs/04 §4 "module cần phản ứng thì nghe domain event". Phân loại đã chốt: hỏi dữ liệu và lệnh phải thành công cùng đơn (giữ hàng, trừ kho) **vẫn gọi trực tiếp**; phản ứng phụ (xóa giỏ, sau này email, điểm thành viên) chuyển sang event | ORD-03 chưa có hạ tầng phát event; một chỗ dùng chưa đáng dựng | M3 (ORD-06): phát event trong cùng app sau khi lưu aggregate; listener ở **`ordering/infrastructure/event`** nghe `OrderPlacedEvent` (COD) và `OrderPaidEvent` (thẻ) bằng `@TransactionalEventListener(AFTER_COMMIT)` rồi gọi `cart.application.ClearCartUseCase`; chuyển luôn nhánh COD. Listener không đặt ở `cart`: `cart` nghe `ordering.domain.event` trong khi `ordering` đã gọi `cart.application` thì hai module phụ thuộc vòng, `ArchitectureTest.modules_have_no_dependency_cycles` chặn. Outbox + broker vẫn ở M6 (TD-02) |
+| TD-11 | Mã đơn `SS-YYYY-NNNNNN` lấy số từ một sequence chung, `MAXVALUE 999999`, **không** quay về 1 mỗi năm: năm chỉ là nhãn (giờ Việt Nam, `strideshop.ordering.business-zone`). Đơn thứ 1.000.000 làm `nextval` lỗi, không đặt được đơn nào | Dữ liệu demo còn xa ngưỡng; đặt lại sequence theo năm cần khóa hoặc bảng đếm theo năm, chưa đáng ở M3 | Trước khi chạy thật (M5): đếm theo năm (bảng `order_number_counter(year, last)`, `UPDATE … RETURNING`) hoặc nới định dạng lên 7 chữ số |
 
 ## 6. Dùng AI coding tools có kiểm soát
 

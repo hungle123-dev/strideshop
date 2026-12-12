@@ -53,40 +53,41 @@ class ProductQueryServiceTest {
         service = new ProductQueryService(products, availability, TEN_DAYS_LATER);
 
         product =
-                Product.draft("Samba OG", ProductLine.ORIGINALS, Gender.UNISEX, UUID.randomUUID());
-        product.describe("Since 1950.");
-        white = product.addColorway("B75806", "Cloud White", Set.of("white"), vnd(2_500_000));
+                Product.draft(
+                        "Mesa Classic", ProductLine.HERITAGE, Gender.UNISEX, UUID.randomUUID());
+        product.describe("Classic court shoe.");
+        white = product.addColorway("TC75806", "Arctic White", Set.of("white"), vnd(2_500_000));
         white.changePrice(vnd(2_500_000), vnd(2_000_000));
-        white.addImage("https://cdn.example/b75806/1.webp");
+        white.addImage("https://cdn.example/tc75806/1.webp");
         white.addBadge(Badge.TRENDING);
         white.addSku(new Size("41", 410));
         white.addSku(new Size("40 2/3", 407));
         white.addSku(new Size("40", 400));
         Colorway black =
-                product.addColorway("B75807", "Core Black", Set.of("black"), vnd(2_600_000));
-        black.addImage("https://cdn.example/b75807/1.webp");
-        black.addImage("https://cdn.example/b75807/2.webp");
-        product.addColorway("B75808", "Pink", Set.of("pink"), vnd(2_600_000));
+                product.addColorway("TC75807", "Midnight Black", Set.of("black"), vnd(2_600_000));
+        black.addImage("https://cdn.example/tc75807/1.webp");
+        black.addImage("https://cdn.example/tc75807/2.webp");
+        product.addColorway("TC75808", "Pink", Set.of("pink"), vnd(2_600_000));
         product.publish(RELEASED);
     }
 
     @Test
     void getByColorwayCode_returnsColorwayWithSizesPriceAndBadges() {
-        when(products.findByColorwayCode("B75806")).thenReturn(Optional.of(product));
+        when(products.findByColorwayCode("TC75806")).thenReturn(Optional.of(product));
         UUID size40 = white.findSku("40").orElseThrow().getId();
         UUID size40TwoThirds = white.findSku("40 2/3").orElseThrow().getId();
         UUID size41 = white.findSku("41").orElseThrow().getId();
         when(availability.levelsOf(anyList()))
                 .thenReturn(Map.of(size40, "OUT", size40TwoThirds, "IN_STOCK", size41, "IN_STOCK"));
 
-        ProductDetailView view = service.getByColorwayCode("B75806");
+        ProductDetailView view = service.getByColorwayCode("TC75806");
 
-        assertThat(view.productSlug()).isEqualTo("samba-og");
-        assertThat(view.description()).isEqualTo("Since 1950.");
-        assertThat(view.line()).isEqualTo("ORIGINALS");
+        assertThat(view.productSlug()).isEqualTo("mesa-classic");
+        assertThat(view.description()).isEqualTo("Classic court shoe.");
+        assertThat(view.line()).isEqualTo("HERITAGE");
         assertThat(view.gender()).isEqualTo("UNISEX");
-        assertThat(view.colorway().code()).isEqualTo("B75806");
-        assertThat(view.colorway().images()).containsExactly("https://cdn.example/b75806/1.webp");
+        assertThat(view.colorway().code()).isEqualTo("TC75806");
+        assertThat(view.colorway().images()).containsExactly("https://cdn.example/tc75806/1.webp");
         assertThat(view.colorway().sizes())
                 .containsExactly(
                         new SizeView(size40, "40", "OUT"),
@@ -100,20 +101,20 @@ class ProductQueryServiceTest {
 
     @Test
     void getByColorwayCode_listsOtherColorwaysWithFirstImage() {
-        when(products.findByColorwayCode("B75806")).thenReturn(Optional.of(product));
+        when(products.findByColorwayCode("TC75806")).thenReturn(Optional.of(product));
 
-        assertThat(service.getByColorwayCode("B75806").otherColorways())
+        assertThat(service.getByColorwayCode("TC75806").otherColorways())
                 .containsExactly(
                         new ProductDetailView.ColorwaySummary(
-                                "B75807", "Core Black", "https://cdn.example/b75807/1.webp"),
-                        new ProductDetailView.ColorwaySummary("B75808", "Pink", null));
+                                "TC75807", "Midnight Black", "https://cdn.example/tc75807/1.webp"),
+                        new ProductDetailView.ColorwaySummary("TC75808", "Pink", null));
     }
 
     @Test
     void getByColorwayCode_withoutSale_hasNoSalePriceOrDiscount() {
-        when(products.findByColorwayCode("B75807")).thenReturn(Optional.of(product));
+        when(products.findByColorwayCode("TC75807")).thenReturn(Optional.of(product));
 
-        ProductDetailView view = service.getByColorwayCode("B75807");
+        ProductDetailView view = service.getByColorwayCode("TC75807");
 
         assertThat(view.colorway().price().list()).isEqualTo(new MoneyView(2_600_000, "VND"));
         assertThat(view.colorway().price().sale()).isNull();
@@ -133,7 +134,7 @@ class ProductQueryServiceTest {
     @Test
     void getByColorwayCode_draftProduct_isNotFound() {
         Product draft =
-                Product.draft("Gazelle", ProductLine.ORIGINALS, Gender.MEN, UUID.randomUUID());
+                Product.draft("Lynx Court", ProductLine.HERITAGE, Gender.MEN, UUID.randomUUID());
         draft.addColorway("IG0001", "Blue", Set.of("blue"), vnd(2_000_000));
         when(products.findByColorwayCode("IG0001")).thenReturn(Optional.of(draft));
 
@@ -144,9 +145,9 @@ class ProductQueryServiceTest {
     @Test
     void getByColorwayCode_archivedProduct_isNotFound() {
         product.archive();
-        when(products.findByColorwayCode("B75806")).thenReturn(Optional.of(product));
+        when(products.findByColorwayCode("TC75806")).thenReturn(Optional.of(product));
 
-        assertThatThrownBy(() -> service.getByColorwayCode("B75806"))
+        assertThatThrownBy(() -> service.getByColorwayCode("TC75806"))
                 .isInstanceOf(ProductNotFoundException.class);
     }
 

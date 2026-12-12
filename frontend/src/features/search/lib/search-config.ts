@@ -15,7 +15,7 @@ export const MAX_PAGE_SIZE = 96;
 
 export const FACET_VALUES = {
   gender: ['men', 'women', 'kids', 'unisex'],
-  line: ['performance', 'sportswear', 'originals'],
+  line: ['performance', 'sportswear', 'heritage'],
   sport: ['running', 'training', 'lifestyle', 'football', 'basketball'],
   color: ['black', 'white', 'grey', 'blue', 'red', 'green', 'yellow', 'pink', 'beige'],
   shoeSize: ['39', '40', '40 2/3', '41 1/3', '42', '42 2/3', '43 1/3', '44'],

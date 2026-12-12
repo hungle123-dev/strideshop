@@ -31,24 +31,18 @@ import com.strideshop.inventory.application.port.driving.ReserveStockUseCase;
 import com.strideshop.inventory.domain.exception.StockShortageException;
 import com.strideshop.ordering.application.dto.CheckoutLineView;
 import com.strideshop.ordering.application.dto.CheckoutQuoteView;
-import com.strideshop.ordering.application.dto.PaymentIntentView;
 import com.strideshop.ordering.application.dto.PlaceOrderCommand;
 import com.strideshop.ordering.application.dto.PlacedOrderView;
 import com.strideshop.ordering.application.dto.QuoteCheckoutCommand;
 import com.strideshop.ordering.application.port.driven.OrderNumberPort;
 import com.strideshop.ordering.application.port.driven.OrderRepositoryPort;
-import com.strideshop.ordering.application.port.driven.PaymentGatewayPort;
-import com.strideshop.ordering.application.port.driven.PaymentRepositoryPort;
 import com.strideshop.ordering.application.port.driving.QuoteCheckoutUseCase;
 import com.strideshop.ordering.domain.exception.CartEmptyException;
 import com.strideshop.ordering.domain.model.Order;
 import com.strideshop.ordering.domain.model.OrderLine;
 import com.strideshop.ordering.domain.model.OrderNumber;
 import com.strideshop.ordering.domain.model.OrderStatus;
-import com.strideshop.ordering.domain.model.Payment;
 import com.strideshop.ordering.domain.model.PaymentMethod;
-import com.strideshop.ordering.domain.model.PaymentProvider;
-import com.strideshop.ordering.domain.model.PaymentStatus;
 import com.strideshop.ordering.domain.model.ShippingAddress;
 import com.strideshop.ordering.domain.model.ShippingMethod;
 
@@ -71,12 +65,7 @@ class PlaceOrderServiceTest {
     private CommitReservationUseCase commitReservation;
     private OrderRepositoryPort orders;
     private ClearCartUseCase clearCart;
-    private PaymentGatewayPort paymentGateway;
-    private PaymentRepositoryPort payments;
     private PlaceOrderService service;
-
-    private static final PaymentIntentView INTENT =
-            new PaymentIntentView(PaymentProvider.STRIPE, "pi_123", "pi_123_secret_abc");
 
     @BeforeEach
     void setUp() {
@@ -86,8 +75,6 @@ class PlaceOrderServiceTest {
         commitReservation = mock(CommitReservationUseCase.class);
         orders = mock(OrderRepositoryPort.class);
         clearCart = mock(ClearCartUseCase.class);
-        paymentGateway = mock(PaymentGatewayPort.class);
-        payments = mock(PaymentRepositoryPort.class);
         service =
                 new PlaceOrderService(
                         quoteCheckout,
@@ -96,8 +83,6 @@ class PlaceOrderServiceTest {
                         commitReservation,
                         orders,
                         clearCart,
-                        paymentGateway,
-                        payments,
                         Clock.fixed(NOW, ZoneOffset.UTC));
         when(quoteCheckout.quote(new QuoteCheckoutCommand(CART, ShippingMethod.STANDARD)))
                 .thenReturn(quote());
@@ -105,7 +90,6 @@ class PlaceOrderServiceTest {
         when(reserveStock.reserve(any()))
                 .thenReturn(new ReservationView(UUID.randomUUID(), EXPIRES));
         when(orders.save(any())).thenAnswer(call -> call.getArgument(0));
-        when(paymentGateway.createPaymentIntent(any(), any(), any())).thenReturn(INTENT);
     }
 
     @Test
@@ -122,7 +106,7 @@ class PlaceOrderServiceTest {
                         new OrderLine(
                                 SKU,
                                 "Evo Runner",
-                                "Core Black",
+                                "Midnight Black",
                                 "42",
                                 "https://cdn.example/EVO1/1.webp",
                                 Money.ofMinor(900_000, Currency.getInstance("VND")),
@@ -137,7 +121,6 @@ class PlaceOrderServiceTest {
         assertThat(held.getValue().lines()).containsExactly(new ReserveStockCommand.Line(SKU, 2));
         verify(commitReservation).commit(order.getId());
         verify(clearCart).clear(CART);
-        verifyNoInteractions(paymentGateway, payments);
 
         assertThat(placed)
                 .isEqualTo(
@@ -145,7 +128,6 @@ class PlaceOrderServiceTest {
                                 "SS-2026-000001",
                                 OrderStatus.CONFIRMED_COD,
                                 new MoneyView(1_830_000, "VND"),
-                                null,
                                 null,
                                 placed.accessToken()));
     }
@@ -174,6 +156,8 @@ class PlaceOrderServiceTest {
 
     @Test
     void card_holdsStock_keepsCart_andWaitsForPaymentUntilTheHoldExpires() {
+        // No gateway here (G4.06): StartCardPaymentService creates the PaymentIntent after this
+        // transaction commits.
         PlacedOrderView placed = service.place(command(PaymentMethod.CARD));
 
         Order order = savedOrder();
@@ -183,46 +167,6 @@ class PlaceOrderServiceTest {
         verify(clearCart, never()).clear(any());
         assertThat(placed.status()).isEqualTo(OrderStatus.PENDING_PAYMENT);
         assertThat(placed.reservationExpiresAt()).isEqualTo(EXPIRES);
-    }
-
-    @Test
-    void card_createsAPaymentIntentForTheTotal_andRecordsAPendingPayment() {
-        PlacedOrderView placed = service.place(command(PaymentMethod.CARD));
-
-        Order order = savedOrder();
-        Money total = Money.ofMinor(1_830_000, Currency.getInstance("VND"));
-        verify(paymentGateway).createPaymentIntent(order.getId(), NUMBER, total);
-        ArgumentCaptor<Payment> payment = ArgumentCaptor.forClass(Payment.class);
-        verify(payments).save(payment.capture());
-        assertThat(payment.getValue().getOrderId()).isEqualTo(order.getId());
-        assertThat(payment.getValue().getProvider()).isEqualTo(PaymentProvider.STRIPE);
-        assertThat(payment.getValue().getProviderRef()).isEqualTo("pi_123");
-        assertThat(payment.getValue().getAmount()).isEqualTo(total);
-        assertThat(payment.getValue().getStatus()).isEqualTo(PaymentStatus.PENDING);
-        assertThat(payment.getValue().getCreatedAt()).isEqualTo(NOW);
-        assertThat(placed.payment()).isEqualTo(INTENT);
-    }
-
-    @Test
-    void card_gatewayFailure_propagates_andNoPaymentIsRecorded() {
-        when(paymentGateway.createPaymentIntent(any(), any(), any()))
-                .thenThrow(new IllegalStateException("Stripe down"));
-
-        assertThatThrownBy(() -> service.place(command(PaymentMethod.CARD)))
-                .isInstanceOf(IllegalStateException.class);
-        verifyNoInteractions(payments);
-    }
-
-    @Test
-    void card_shortStock_neverReachesTheGateway() {
-        when(reserveStock.reserve(any()))
-                .thenThrow(
-                        new StockShortageException(
-                                List.of(new StockShortageException.Shortage(SKU, 2, 1))));
-
-        assertThatThrownBy(() -> service.place(command(PaymentMethod.CARD)))
-                .isInstanceOf(StockShortageException.class);
-        verifyNoInteractions(paymentGateway, payments);
     }
 
     @Test
@@ -244,8 +188,7 @@ class PlaceOrderServiceTest {
 
         assertThatThrownBy(() -> service.place(command(PaymentMethod.COD)))
                 .isInstanceOf(CartEmptyException.class);
-        verifyNoInteractions(
-                reserveStock, commitReservation, orders, clearCart, paymentGateway, payments);
+        verifyNoInteractions(reserveStock, commitReservation, orders, clearCart);
     }
 
     private Order savedOrder() {
@@ -269,7 +212,7 @@ class PlaceOrderServiceTest {
                 CheckoutLineView.builder()
                         .skuId(SKU)
                         .productName("Evo Runner")
-                        .colorName("Core Black")
+                        .colorName("Midnight Black")
                         .sizeLabel("42")
                         .imageUrl("https://cdn.example/EVO1/1.webp")
                         .unitPrice(vnd(900_000))

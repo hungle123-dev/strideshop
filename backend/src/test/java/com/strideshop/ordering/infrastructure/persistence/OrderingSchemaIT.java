@@ -42,7 +42,7 @@ class OrderingSchemaIT {
                 .param(orderId)
                 .update();
         jdbc.sql(
-                        "INSERT INTO ordering.order_line VALUES (?, 0, ?, 'Evo Runner 2', 'Core"
+                        "INSERT INTO ordering.order_line VALUES (?, 0, ?, 'Evo Runner 2', 'Midnight"
                                 + " Black', '42', '/seed-img/1.svg', 900000, 2)")
                 .params(orderId, UUID.randomUUID())
                 .update();
@@ -123,6 +123,7 @@ class OrderingSchemaIT {
                 "ck_orders_payment_method      | UPDATE ordering.orders SET payment_method ="
                         + " 'PAYPAL'",
                 "ck_orders_status              | UPDATE ordering.orders SET status = 'REFUNDED'",
+                "ck_orders_currency            | UPDATE ordering.orders SET currency = 'USD'",
                 "uk_order_line_sku             | INSERT INTO ordering.order_line SELECT"
                         + " order_id, 1, sku_id, product_name, color_name, size_label, image_url,"
                         + " unit_price, 1 FROM ordering.order_line",

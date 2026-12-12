@@ -22,9 +22,9 @@
 
 | Thuật ngữ | Nghĩa | Ví dụ |
 |---|---|---|
-| **Product** (Model) | Một mẫu sản phẩm | "Samba OG Shoes" |
-| **Colorway** (Article) | Một phiên bản màu của Product, có mã riêng, ảnh riêng, giá riêng | `KK3189` – Core Black / Cloud White |
-| **SKU** (Variant) | Một Colorway ở một size cụ thể; đơn vị tồn kho và đơn vị mua | `KK3189-42` |
+| **Product** (Model) | Một mẫu sản phẩm | "Mesa Classic Shoes" |
+| **Colorway** (Article) | Một phiên bản màu của Product, có mã riêng, ảnh riêng, giá riêng | `TC3189` – Midnight Black / Arctic White |
+| **SKU** (Variant) | Một Colorway ở một size cụ thể; đơn vị tồn kho và đơn vị mua | `TC3189-42` |
 | **Category** | Nút trong cây danh mục | Men › Shoes › Running |
 | **Attribute** | Thuộc tính để lọc | sport=running, width=wide |
 | **List price** / **Sale price** | Giá gốc / giá đang bán | 110 / 66 |
@@ -74,11 +74,11 @@ flowchart LR
 | Mã | Yêu cầu | Ưu tiên | Mốc |
 |---|---|---|---|
 | FR-CAT-01 | Hệ thống phải tổ chức danh mục dạng cây nhiều cấp (Gender › Category › Sub-category). | Must | M1 |
-| FR-CAT-02 | Hệ thống phải lưu Product gồm: tên, slug duy nhất, mô tả, brand/line (Originals, Performance, Sportswear), danh mục, thuộc tính. | Must | M1 |
+| FR-CAT-02 | Hệ thống phải lưu Product gồm: tên, slug duy nhất, mô tả, brand/line (Heritage, Performance, Sportswear), danh mục, thuộc tính. | Must | M1 |
 | FR-CAT-03 | Mỗi Product phải có ≥ 1 Colorway; mỗi Colorway có mã duy nhất, tên màu, ≥ 1 ảnh, list price, sale price (tùy chọn). | Must | M1 |
 | FR-CAT-04 | Mỗi Colorway phải có ≥ 1 SKU theo size; mỗi SKU có tồn kho riêng. | Must | M1 |
 | FR-CAT-05 | Khi tổng tồn kho khả dụng của mọi SKU trong Colorway = 0, hệ thống phải hiển thị "Sold out" và chặn thêm vào giỏ. | Must | M3 |
-| FR-CAT-06 | Khi tồn kho khả dụng của Colorway < ngưỡng `LOW_STOCK_THRESHOLD` (mặc định 5 SKU còn hàng hoặc tổng < 10), hệ thống phải hiển thị "Only a few sizes left". | Should | M3 |
+| FR-CAT-06 | Khi tồn kho khả dụng của Colorway < ngưỡng `LOW_STOCK_THRESHOLD` (mặc định 5 SKU còn hàng hoặc tổng < 10), hệ thống phải hiển thị "Only a few sizes left". | Should | M4 (REV-01: M3 không còn chỗ; domain `StockItem.level` đã có) |
 | FR-CAT-07 | Hệ thống phải hiển thị badge (New, Best Seller, Award Winning…) do admin gán; badge "New" tự hết hạn sau 30 ngày kể từ `releasedAt`. | Should | M3 |
 | FR-CAT-08 | Hệ thống phải hiển thị % giảm = `round((list - sale) / list × 100)` khi có sale price. | Must | M1 |
 | FR-CAT-09 | Hệ thống phải trả danh sách sản phẩm liên quan (cùng category và line, khác product, tối đa 12). | Should | M6 |
@@ -88,11 +88,11 @@ flowchart LR
 
 ```gherkin
 Scenario: Colorway hết toàn bộ size
-  Given colorway "KK3189" có các SKU size 40, 41, 42 đều có available = 0
-  When khách mở trang chi tiết "KK3189"
+  Given colorway "TC3189" có các SKU size 40, 41, 42 đều có available = 0
+  When khách mở trang chi tiết "TC3189"
   Then trang hiển thị nhãn "Sold out"
   And nút "Add to Bag" bị vô hiệu hóa
-  And API POST /cart/items với sku "KK3189-42" trả 409 OUT_OF_STOCK
+  And API POST /cart/items với sku "TC3189-42" trả 409 OUT_OF_STOCK
 ```
 
 ### 5.2. Tìm kiếm và lọc (SRCH)
@@ -109,10 +109,10 @@ Scenario: Colorway hết toàn bộ size
 
 ```gherkin
 Scenario: Lọc kết hợp size và màu
-  Given catalog có Samba OG màu đen (size 42 còn hàng) và màu trắng (size 42 hết hàng)
+  Given catalog có Mesa Classic màu đen (size 42 còn hàng) và màu trắng (size 42 hết hàng)
   When khách lọc category=shoes&size=42&color=black,white
-  Then kết quả chứa Samba OG màu đen
-  And kết quả không chứa Samba OG màu trắng
+  Then kết quả chứa Mesa Classic màu đen
+  And kết quả không chứa Mesa Classic màu trắng
 ```
 
 > Quyết định: lọc theo size chỉ trả những Colorway **còn hàng** ở size đó (giống hành vi thật: lọc size là để mua).
@@ -125,7 +125,7 @@ Scenario: Lọc kết hợp size và màu
 | FR-CART-02 | Nếu khách chưa chọn size, thì hệ thống phải không cho thêm vào giỏ và yêu cầu chọn size. | Must | M2 |
 | FR-CART-03 | Guest phải có giỏ hàng định danh bằng `cartId` (cookie HttpOnly, 30 ngày). | Must | M2 |
 | FR-CART-04 | Khi guest đăng nhập, hệ thống phải gộp giỏ guest vào giỏ member (cộng số lượng, cắt theo giới hạn). | Should | M4 |
-| FR-CART-05 | Khi xem giỏ, hệ thống phải tính lại giá và kiểm tra tồn kho hiện tại; dòng nào hết hàng/thiếu hàng phải được đánh dấu. | Must | M3 |
+| FR-CART-05 | Khi xem giỏ, hệ thống phải tính lại giá và kiểm tra tồn kho hiện tại; dòng nào hết hàng/thiếu hàng phải được đánh dấu. *(DISC-02: dời M3 → M4; M3 chỉ đánh dấu dòng thiếu sau khi đặt hàng thất bại, WEB-10)* | Must | M4 |
 | FR-CART-06 | Hệ thống phải hiển thị số lượng sản phẩm trong giỏ ở header (mini-cart). | Must | M2 |
 | FR-CART-07 | Ở nơi có mã giảm giá, hệ thống phải cho áp 1 mã/đơn và hiển thị số tiền giảm. | Should | M6 |
 | FR-CART-08 | Khách phải đổi được số lượng một dòng (1–5) và xóa dòng khỏi giỏ; giỏ hiển thị tên, ảnh, màu, size, đơn giá hiện tại và tạm tính. *(thêm ở DISC-01)* | Must | M2 |
@@ -134,24 +134,24 @@ Scenario: Lọc kết hợp size và màu
 
 | Mã | Yêu cầu | Ưu tiên | Mốc |
 |---|---|---|---|
-| FR-CHK-01 | Checkout gồm các bước: (1) email + địa chỉ giao hàng, (2) phương thức giao hàng, (3) thanh toán, (4) xác nhận. | Must | M3 |
-| FR-CHK-02 | Khi khách bắt đầu thanh toán, hệ thống phải **reserve** tồn kho cho mọi dòng trong giỏ trong 15 phút; reserve là **tất cả hoặc không** (all-or-nothing). | Must | M3 |
+| FR-CHK-01 | Checkout gồm các bước: (1) email + địa chỉ giao hàng, (2) phương thức giao hàng, (3) chọn phương thức thanh toán, xem lại tóm tắt đơn và bấm **Đặt hàng**, (4) chỉ với thẻ: nhập thẻ (Stripe Payment Element). Xong thì khách tới trang xác nhận đơn. *(sửa ở DISC-02)* | Must | M3 |
+| FR-CHK-02 | Khi khách bấm **Đặt hàng**, hệ thống phải **reserve** tồn kho cho mọi dòng trong giỏ; reserve là **tất cả hoặc không** (all-or-nothing). Đơn thẻ được giữ hàng ít nhất 15 phút để trả tiền; đơn COD trừ kho ngay khi đặt. *(sửa ở DISC-02)* | Must | M3 |
 | FR-CHK-03 | Nếu một SKU không đủ hàng khi reserve, thì hệ thống phải không reserve SKU nào và trả danh sách SKU thiếu. | Must | M3 |
-| FR-CHK-04 | Khi reservation hết hạn mà chưa thanh toán, hệ thống phải giải phóng tồn kho và chuyển đơn sang `EXPIRED`. | Must | M3 |
+| FR-CHK-04 | Khi reservation hết hạn mà chưa thanh toán, hệ thống phải giải phóng tồn kho và chuyển đơn sang `EXPIRED`, nhưng chỉ sau khi chắc chắn tiền không thể về nữa (BD-10). | Must | M3 |
 | FR-CHK-05 | API đặt hàng phải **idempotent** theo header `Idempotency-Key`: gửi lại cùng key trong 24 h trả về đúng đơn đã tạo, không tạo đơn mới. | Must | M3 |
 | FR-CHK-06 | Hệ thống phải hỗ trợ thanh toán Stripe (test mode) và COD. | Must | M3 |
-| FR-CHK-07 | Khi nhận webhook thanh toán thành công (đã xác thực chữ ký), hệ thống phải chuyển đơn sang `PAID`, trừ tồn kho thật (commit reservation) và gửi email xác nhận. | Must | M3 |
+| FR-CHK-07 | Khi nhận webhook thanh toán thành công (đã xác thực chữ ký), hệ thống phải chuyển đơn sang `PAID`, trừ tồn kho thật (commit reservation) và gửi email xác nhận. Đơn COD nhận email xác nhận ngay khi đặt (BD-13). | Must | M3 |
 | FR-CHK-08 | Webhook phải xử lý được việc nhận trùng sự kiện (at-least-once) mà không đổi trạng thái hai lần. | Must | M3 |
 | FR-CHK-09 | Tổng tiền phải tính ở server: `subtotal − discount + shipping`; client không được gửi giá. | Must | M3 |
 | FR-CHK-10 | Phí ship: miễn phí cho member hoặc đơn ≥ ngưỡng `FREE_SHIPPING_THRESHOLD`; còn lại phí cố định. | Should | M3 |
 
 ```gherkin
 Scenario: Hai khách cùng mua đôi cuối cùng
-  Given SKU "KK3189-42" có available = 1
-  When khách A và khách B cùng lúc bắt đầu thanh toán với 1 đôi "KK3189-42"
+  Given SKU "TC3189-42" có available = 1
+  When khách A và khách B cùng lúc bắt đầu thanh toán với 1 đôi "TC3189-42"
   Then đúng 1 khách reserve thành công
-  And khách còn lại nhận lỗi 409 INSUFFICIENT_STOCK với sku "KK3189-42"
-  And available của "KK3189-42" = 0, reserved = 1
+  And khách còn lại nhận lỗi 409 INSUFFICIENT_STOCK với sku "TC3189-42"
+  And available của "TC3189-42" = 0, reserved = 1
 
 Scenario: Gửi lại request đặt hàng do mạng chập chờn
   Given khách đã gửi POST /orders với Idempotency-Key "abc-123" và nhận 201 order "SS-1"
@@ -168,10 +168,12 @@ Scenario: Gửi lại request đặt hàng do mạng chập chờn
 | FR-ORD-02 | Đơn phải lưu **ảnh chụp** (snapshot) tên, màu, size, giá tại thời điểm mua; đổi giá sản phẩm sau đó không ảnh hưởng đơn. | Must | M3 |
 | FR-ORD-03 | Trạng thái đơn tuân theo state machine ở [03-domain-model.md](03-domain-model.md#4-state-machine-đơn-hàng); chuyển trạng thái không hợp lệ phải bị từ chối. | Must | M3 |
 | FR-ORD-04 | Member phải xem được lịch sử đơn (mới nhất trước) và chi tiết từng đơn. | Must | M4 |
-| FR-ORD-05 | Guest phải tra cứu được đơn bằng mã đơn + email. | Should | M4 |
-| FR-ORD-06 | Khách phải hủy được đơn khi trạng thái là `PENDING_PAYMENT`, `PAID` hoặc `CONFIRMED_COD` (tức trước khi kho bắt đầu xử lý); khi hủy đơn `PAID` phải hoàn tiền; đơn đã trừ kho (`PAID`, `CONFIRMED_COD`) phải trả lại tồn kho. | Must | M4 |
+| FR-ORD-05 | Guest phải tra cứu được đơn bằng mã đơn + email; kết quả chỉ để xem và che bớt số điện thoại, địa chỉ (BD-15). | Should | M4 |
+| FR-ORD-06 | Member phải hủy được đơn khi trạng thái là `PENDING_PAYMENT`, `PAID` hoặc `CONFIRMED_COD` (tức trước khi kho bắt đầu xử lý); khi hủy đơn `PAID` phải hoàn tiền; đơn đã trừ kho (`PAID`, `CONFIRMED_COD`) phải trả lại tồn kho. Guest hủy qua hỗ trợ (BD-15). *(DISC-02: "khách" → member)* | Must | M4 |
 | FR-ORD-07 | Staff phải chuyển được đơn `PAID` hoặc `CONFIRMED_COD` `→ PROCESSING → SHIPPED → DELIVERED`. | Must | M4 |
 | FR-ORD-08 | Khi trạng thái đơn đổi, hệ thống phải gửi email thông báo (bất đồng bộ). | Should | M6 |
+| FR-ORD-09 | Staff phải hủy được đơn `PROCESSING` (không giao được, hàng lỗi) và đơn `SHIPPED` giao thất bại khi hàng đã về kho; hủy thì trả lại kho và hoàn tiền nếu đã thu (BD-16, BD-17). *(thêm ở DISC-02)* | Must | M4 |
+| FR-ORD-10 | Member phải gửi được yêu cầu trả **cả đơn** trong 30 ngày sau `DELIVERED`; staff nhận hàng thì đơn `RETURNED` (hoàn tiền, trả kho), từ chối thì đơn về `DELIVERED` (BD-16). *(thêm ở DISC-02)* | Should | M5 |
 
 ### 5.6. Tài khoản (ACC)
 
@@ -234,7 +236,7 @@ Mỗi NFR phải **đo được** (có số và cách đo).
 | Mã | Loại | Yêu cầu | Cách đo |
 |---|---|---|---|
 | NFR-PERF-01 | Hiệu năng | API GET danh sách/chi tiết sản phẩm p95 < 300 ms ở 100 RPS | k6 + Prometheus histogram |
-| NFR-PERF-02 | Hiệu năng | API đặt hàng p95 < 800 ms ở 20 RPS | k6 |
+| NFR-PERF-02 | Hiệu năng | API đặt hàng p95 < 800 ms ở 20 RPS | k6, với cổng thanh toán giả; thời gian gọi Stripe test mode đo và báo riêng vì không do hệ thống kiểm soát *(DISC-02)* |
 | NFR-PERF-03 | Hiệu năng | Trang PLP/PDP: LCP < 2.5 s, CLS < 0.1, INP < 200 ms (4G, mobile) | Lighthouse CI |
 | NFR-SCAL-01 | Mở rộng | Backend stateless, scale ngang được bằng cách thêm instance | Chạy 2 instance sau load balancer, test pass |
 | NFR-SCAL-02 | Mở rộng | Chịu 2.000 RPS lúc Drop với tỉ lệ lỗi < 1% (không tính 429 có chủ đích) | k6 |
@@ -262,7 +264,16 @@ Mỗi NFR phải **đo được** (có số và cách đo).
 | BD-05 | Một tiền tệ (VND hoặc USD, chọn 1), lưu tiền bằng số nguyên đơn vị nhỏ nhất | Tránh lỗi làm tròn số thực |
 | BD-06 | Thêm lại SKU đã có trong giỏ thì **cộng dồn** số lượng; tổng vượt 5 → từ chối (409 `CART_LINE_LIMIT_EXCEEDED`), giỏ giữ nguyên. Số lượng gửi lên ngoài 1–5 là lỗi dữ liệu (400) | Một dòng mỗi SKU (domain `Cart`); vượt giới hạn là xung đột với trạng thái giỏ, không phải dữ liệu sai *(DISC-01)* |
 | BD-07 | Giỏ guest chỉ được tạo khi thêm món đầu tiên; đọc giỏ khi chưa có cookie, cookie sai hoặc giỏ đã mất → giỏ rỗng, không lỗi | Không sinh giỏ rác cho mỗi lượt xem *(DISC-01)* |
-| BD-08 | Giỏ không lưu giá: tên, ảnh, giá luôn lấy từ catalog lúc đọc (D-6). Sản phẩm bị gỡ (không còn publish) thì dòng đó vẫn còn để khách xóa; cảnh báo hết hàng/đổi giá là FR-CART-05 (M3) | Giá ở giỏ không bao giờ cũ *(DISC-01)* |
+| BD-08 | Giỏ không lưu giá: tên, ảnh, giá luôn lấy từ catalog lúc đọc (D-6). Sản phẩm bị gỡ (không còn publish) thì dòng đó vẫn còn để khách xóa; cảnh báo hết hàng/đổi giá là FR-CART-05 (M4, dời ở DISC-02) | Giá ở giỏ không bao giờ cũ *(DISC-01)* |
+| BD-09 | Mỗi giỏ có **tối đa một đơn chờ thanh toán**. Đặt đơn mới từ cùng giỏ thì đơn `PENDING_PAYMENT` cũ bị hủy (lý do `SUPERSEDED`: hủy PaymentIntent, nhả hàng) trước khi giữ hàng cho đơn mới. Nếu Stripe báo đơn cũ đã trả tiền thì đơn cũ thành `PAID` và đơn mới bị từ chối 409 `PREVIOUS_ORDER_PAID` | Khách không bị chính đơn cũ chặn mua đôi cuối; hàng không bị giữ hai lần cho cùng một người *(DISC-02)* |
+| BD-10 | Hết 15 phút chỉ là **tới hạn**, chưa phải hết hạn. Job hết hạn hỏi cổng thanh toán trước: đã thu → xử lý như thanh toán thành công; đang xử lý → để lần chạy sau; còn lại → hủy PaymentIntent, hủy được mới nhả hàng và chuyển `EXPIRED`. Webhook thành công tới trước khi job chạy thì đơn vẫn `PAID` | Không bao giờ kết thúc đơn khi tiền còn có thể về *(DISC-02, [ADR-0010](adr/0010-late-payment.md))* |
+| BD-11 | Tiền vẫn về cho đơn `EXPIRED`/`CANCELLED` (lưới an toàn; sau BD-10 gần như không xảy ra) → **tự động hoàn toàn bộ**, đơn giữ nguyên trạng thái, ghi cảnh báo. Không bán lại dù kho còn hàng | Khách có thể đã đặt đơn khác (BD-09) hoặc không còn muốn mua; một nhánh hiếm không đáng thêm `EXPIRED → PAID` *(DISC-02, ADR-0010)* |
+| BD-12 | Đặt hàng gửi kèm **tổng tiền khách đã thấy** (`expectedTotal`); server vẫn tự tính (FR-CHK-09), khác tổng server → 409 `PRICE_CHANGED` kèm báo giá mới để khách xác nhận lại. Làm ở M4, trước khi admin sửa được giá (M5); ở M3 giá chỉ đổi qua seed | Khách không bị tính khác con số vừa thấy mà không biết *(DISC-02)* |
+| BD-13 | Email xác nhận: đơn COD gửi khi đặt thành công; đơn thẻ chỉ gửi khi `PAID`; đơn chờ thanh toán và đơn hết hạn không gửi. Gửi là phản ứng phụ (event sau commit, TD-10); M3 ghi log (M3 D-8) | Mail "đã nhận đơn" cho đơn chưa trả tiền dễ làm khách hiểu nhầm *(DISC-02)* |
+| BD-14 | Thẻ bị từ chối: khách thử lại bao nhiêu lần cũng được trên **cùng PaymentIntent** tới khi đơn hết hạn; thanh toán lỗi không đổi trạng thái đơn. Hết hạn thì đặt lại từ giỏ (giỏ vẫn còn, M3 D-6) | Stripe cho thử lại trên một PaymentIntent và tự chặn gian lận *(DISC-02)* |
+| BD-15 | Đơn guest gắn với email, **không tự gắn** vào tài khoản đăng ký sau (email lúc checkout chưa được xác thực). Tra cứu bằng mã + email (FR-ORD-05) chỉ để xem, che bớt số điện thoại và địa chỉ; guest hủy đơn qua hỗ trợ | Mã đơn + email dễ đoán được, không đủ để lộ thông tin cá nhân hay hủy đơn của người khác *(DISC-02)* |
+| BD-16 | Hoàn tiền luôn là **toàn bộ** đơn, mỗi thanh toán hoàn tối đa một lần; trả hàng theo **cả đơn**. Thẻ hoàn tự động qua cổng thanh toán; COD (tiền mặt đã thu) hoàn thủ công ngoài hệ thống, staff đánh dấu đã hoàn. Hoàn một phần, trả một phần đơn: chưa làm | Một đơn một thanh toán một lần hoàn: mô hình đơn giản, bảng `ordering.payment` (một dòng mỗi đơn) đủ dùng *(DISC-02)* |
+| BD-17 | Một kho; không bán khi chưa có hàng (không đặt trước). Trả lại kho: hủy trước khi xuất kho → cộng ngay; giao thất bại hoặc trả hàng → cộng khi hàng về tới kho (staff xác nhận). Hàng trả về bị lỗi thì staff điều chỉnh sau (FR-ADM-02) | Tồn kho trên hệ thống khớp hàng trên kệ *(DISC-02)* |
 
 ## 8. Ma trận truy vết (mẫu)
 
@@ -317,7 +328,9 @@ Cập nhật khi làm. Có thể tự động hóa bằng cách gắn tag `@Tag(
 | Yêu cầu | Story | Mức | Test | Code |
 |---|---|---|---|---|
 | FR-CHK-02 | ORD-03 Reserve tồn kho | Đầy đủ (M3) | `InventoryReservationTest`, `CheckoutConcurrencyIT` | `inventory/application/ReserveStockService.java` |
-| FR-CHK-06 | ORD-05 Thanh toán thẻ Stripe (PaymentIntent) | Một phần (tạo PaymentIntent; `PAID` qua webhook ở ORD-06) | `PlaceOrderServiceTest`, `StripePaymentGatewayTest`, `FakePaymentGatewayTest`, `PaymentConfigurationTest`, `PaymentTest`, `PlaceOrderIT` | `ordering/infrastructure/adapter/StripePaymentGateway.java`, `FakePaymentGateway.java`, `PaymentPersistenceAdapter.java`, `ordering/domain/model/Payment.java`, `db/migration/V8__card_payment.sql` |
+| FR-CHK-06 | ORD-05 Thanh toán thẻ Stripe (PaymentIntent); REV-01 tách khỏi transaction đặt đơn | Một phần (tạo PaymentIntent qua `POST /checkout/orders/{n}/payment`; `PAID` qua webhook ở ORD-06) | `StartCardPaymentServiceTest`, `StripePaymentGatewayTest`, `FakePaymentGatewayTest`, `PaymentConfigurationTest`, `PaymentTest`, `CheckoutControllerTest`, `PlaceOrderIT` | `ordering/application/service/StartCardPaymentService.java`, `ordering/infrastructure/adapter/StripePaymentGateway.java`, `FakePaymentGateway.java`, `PaymentPersistenceAdapter.java`, `ordering/domain/model/Payment.java`, `db/migration/V8__card_payment.sql` |
+| FR-CAT-05 (chặn thêm SKU hết hàng) | CART-04 | Đầy đủ (API 409 `OUT_OF_STOCK`; PDP khóa nút từ WEB-05) | `CartServicesTest`, `CartIT`, `GlobalExceptionHandlerTest`, `use-cart.test.tsx` | `cart/application/service/AddCartItemService.java`, `cart/domain/exception/SkuOutOfStockException.java` |
+| BD-05 (một tiền tệ), NFR không dùng thương hiệu thật | REV-01 | Đầy đủ (CHECK ở DB) | `CatalogSchemaIT`, `OrderingSchemaIT` | `db/migration/V9__single_currency.sql`, `V10__neutral_catalog_names.sql` |
 | — (M3 plan D-10) | ORD-05 Trang xác nhận đơn của guest | Đầy đủ | `OrderGuestAccessTest`, `GetGuestOrderServiceTest`, `OrderAccessTokensTest`, `CheckoutControllerTest`, `PlaceOrderIT`, `IdempotencyIT` | `ordering/application/service/GetGuestOrderService.java`, `ordering/infrastructure/restapi/OrderAccessCookie.java` |
 | FR-CHK-01, FR-CHK-05 (client) | WEB-10 Checkout bước 1–3 + COD | Một phần (bước 4 nhập thẻ + trang xác nhận đầy đủ ở WEB-11) | `checkout-schema.test.ts`, `checkout-flow.test.tsx`, `use-place-order.test.tsx`, `short-lines.test.tsx` | `frontend/src/features/ordering/components/checkout-flow.tsx`, `hooks/use-checkout.ts`, `lib/idempotency-key.ts`, `lib/checkout-schema.ts` |
 | FR-CHK-05 | ORD-04 Idempotent đặt hàng | Đầy đủ | `IdempotencyFilterTest`, `IdempotencyIT`, `GlobalExceptionHandlerTest` | `common/web/idempotency/IdempotencyFilter.java`, `IdempotencyStore.java`, `db/migration/V7__idempotency_key.sql` |

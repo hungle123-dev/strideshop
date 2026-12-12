@@ -45,13 +45,13 @@ class CatalogSchemaIT {
                 .update();
         jdbc.sql(
                         "INSERT INTO catalog.colorway (id, product_id, code, color_name,"
-                                + " color_families, list_price, sale_price) VALUES (?, ?, 'KK3189',"
-                                + " 'Core Black', ARRAY['black'], 3500000, 2800000)")
+                                + " color_families, list_price, sale_price) VALUES (?, ?, 'TC3189',"
+                                + " 'Midnight Black', ARRAY['black'], 3500000, 2800000)")
                 .params(colorwayId, productId)
                 .update();
         jdbc.sql(
                         "INSERT INTO catalog.sku (id, colorway_id, code, size_label, size_order)"
-                                + " VALUES (?, ?, 'KK3189-42', '42', 420)")
+                                + " VALUES (?, ?, 'TC3189-42', '42', 420)")
                 .params(UUID.randomUUID(), colorwayId)
                 .update();
         jdbc.sql("INSERT INTO catalog.colorway_image VALUES (?, 0, 'https://cdn.example/1.webp')")
@@ -111,18 +111,20 @@ class CatalogSchemaIT {
                 "ck_colorway_sale_price      | UPDATE catalog.colorway SET sale_price = list_price",
                 "ck_colorway_list_price      | UPDATE catalog.colorway SET list_price = 0,"
                         + " sale_price = NULL",
-                "ck_colorway_code_format     | UPDATE catalog.colorway SET code = 'kk3189'",
+                "ck_colorway_code_format     | UPDATE catalog.colorway SET code = 'tc3189'",
                 "ck_colorway_color_families  | UPDATE catalog.colorway SET color_families = '{}'",
                 "ck_colorway_badge           | INSERT INTO catalog.colorway_badge SELECT id, 'NEW'"
                         + " FROM catalog.colorway",
                 "uk_sku_colorway_size        | INSERT INTO catalog.sku SELECT gen_random_uuid(),"
-                        + " colorway_id, 'KK3189-42B', '42', 1 FROM catalog.sku",
+                        + " colorway_id, 'TC3189-42B', '42', 1 FROM catalog.sku",
                 "uk_sku_code                 | INSERT INTO catalog.sku SELECT gen_random_uuid(),"
                         + " colorway_id, code, '43', 430 FROM catalog.sku",
                 "ck_product_published_has_release | UPDATE catalog.product SET status ="
                         + " 'PUBLISHED'",
                 "ck_product_slug_format      | UPDATE catalog.product SET slug = 'Evo Runner'",
                 "ck_product_gender           | UPDATE catalog.product SET gender = 'GIRLS'",
+                "ck_product_line             | UPDATE catalog.product SET line = 'ORIGINALS'",
+                "ck_colorway_currency        | UPDATE catalog.colorway SET currency = 'USD'",
                 "ck_product_attributes_object | UPDATE catalog.product SET attributes = '[]'",
                 "ck_category_not_own_parent  | UPDATE catalog.category SET parent_id = id",
                 "fk_product_category         | UPDATE catalog.product SET category_id ="

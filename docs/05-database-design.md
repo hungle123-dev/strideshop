@@ -33,7 +33,7 @@ erDiagram
   CUSTOMER ||--o{ ORDERS : places
   ORDERS ||--|{ ORDER_LINE : has
   ORDERS ||--o{ ORDER_STATUS_HISTORY : logs
-  ORDERS ||--o{ PAYMENT : paid_by
+  ORDERS ||--o| PAYMENT : paid_by
   CUSTOMER ||--o{ WISHLIST_ITEM : saves
   PRODUCT ||--o{ REVIEW : receives
   PROMOTION ||--o{ PROMOTION_REDEMPTION : used
@@ -80,13 +80,26 @@ erDiagram
     text order_number UK
     uuid customer_id
     text email
-    jsonb shipping_address
+    text ship_full_name
+    text ship_phone
+    text ship_line1
+    text ship_province
+    char currency
     bigint subtotal
     bigint discount
     bigint shipping_fee
     bigint total
     text status
     text payment_method
+    text access_token_hash
+  }
+  PAYMENT {
+    uuid id PK
+    uuid order_id FK
+    text provider
+    text provider_ref
+    bigint amount
+    text status
   }
   ORDER_LINE {
     uuid id PK
@@ -120,7 +133,7 @@ CREATE TABLE product (
   slug               text NOT NULL UNIQUE,
   name               text NOT NULL,
   description        text,
-  line               text NOT NULL CHECK (line IN ('ORIGINALS','PERFORMANCE','SPORTSWEAR','OTHER')),
+  line               text NOT NULL CHECK (line IN ('HERITAGE','PERFORMANCE','SPORTSWEAR','OTHER')),
   gender             text NOT NULL CHECK (gender IN ('MEN','WOMEN','KIDS','UNISEX')),
   category_id        uuid NOT NULL REFERENCES category(id),
   attributes         jsonb NOT NULL DEFAULT '{}',   -- {"sport":"running","bestFor":"road","width":"regular"}
@@ -137,8 +150,8 @@ CREATE TABLE product (
 CREATE TABLE colorway (
   id             uuid PRIMARY KEY,
   product_id     uuid NOT NULL REFERENCES product(id) ON DELETE CASCADE,
-  code           text NOT NULL UNIQUE,               -- 'KK3189'
-  color_name     text NOT NULL,                      -- 'Core Black / Cloud White'
+  code           text NOT NULL UNIQUE,               -- 'TC3189'
+  color_name     text NOT NULL,                      -- 'Midnight Black / Arctic White'
   color_families text[] NOT NULL,                    -- {'black','white'} để lọc
   list_price     bigint NOT NULL CHECK (list_price > 0),
   sale_price     bigint CHECK (sale_price > 0 AND sale_price < list_price),
@@ -150,7 +163,7 @@ CREATE TABLE colorway (
 CREATE TABLE sku (
   id           uuid PRIMARY KEY,
   colorway_id  uuid NOT NULL REFERENCES colorway(id) ON DELETE CASCADE,
-  code         text NOT NULL UNIQUE,                 -- 'KK3189-42'
+  code         text NOT NULL UNIQUE,                 -- 'TC3189-42'
   size_label   text NOT NULL,                        -- '42', '8.5 US'
   size_order   int  NOT NULL                         -- để sort size đúng thứ tự
 );
@@ -219,9 +232,16 @@ ORD-05 (`V8__card_payment.sql`):
 | `ordering.payment` | `id`, `order_id`, `provider` (`STRIPE`/`FAKE`), `provider_ref` (id PaymentIntent), `currency`, `amount`, `status` (`PENDING`/`SUCCEEDED`/`FAILED`), `created_at`, `updated_at`, `version` | FK `order_id` → `orders` (xóa theo đơn); `UNIQUE order_id` (mỗi đơn thẻ một PaymentIntent); `UNIQUE (provider, provider_ref)` (webhook ORD-06 tìm theo id này); `amount > 0` |
 | `ordering.orders.access_token_hash` | SHA-256 hex của token cookie `order_access` (M3 plan D-10) | NULL hoặc đúng 64 ký tự hex |
 
-Không lưu `client_secret`: chỉ trình duyệt vừa đặt cần nó và nhận trong response. Hai ràng buộc `UNIQUE` là luật dữ liệu (như `uk_orders_order_number`), không phải index thêm cho hiệu năng.
+Không lưu `client_secret`: trình duyệt nhận nó từ `POST /checkout/orders/{n}/payment`, server đọc lại từ Stripe khi cần (REV-01); nó cũng không nằm trong response đặt đơn được lưu ở `common.idempotency_key`. Hai ràng buộc `UNIQUE` là luật dữ liệu (như `uk_orders_order_number`), không phải index thêm cho hiệu năng.
 
-Mã đơn (M3 plan D-2): `SEQUENCE ordering.order_number_seq` 1..999999, `NO CYCLE` (hết số thì lỗi, không quay lại số cũ); năm lấy từ `Clock`, số không reset theo năm.
+Mã đơn (M3 plan D-2): `SEQUENCE ordering.order_number_seq` 1..999999, `NO CYCLE` (hết số thì lỗi, không quay lại số cũ); năm lấy từ `Clock` theo giờ Việt Nam (`strideshop.ordering.business-zone`), số không reset theo năm — giới hạn ghi ở TD-11.
+
+REV-01 (`V9__single_currency.sql`, `V10__neutral_catalog_names.sql`):
+
+| Ràng buộc | Luật |
+|---|---|
+| `ck_colorway_currency`, `ck_orders_currency`, `ck_payment_currency` | `currency = 'VND'` (BD-05: một tiền tệ; trước đó chỉ kiểm định dạng ISO, một colorway USD làm checkout 500) |
+| `ck_product_line` | `HERITAGE`, `PERFORMANCE`, `SPORTSWEAR`, `OTHER` (`ORIGINALS` đổi thành `HERITAGE`: không dùng tên dòng sản phẩm của thương hiệu thật). V10 cũng đổi tên màu của dữ liệu seed; dòng đơn là ảnh chụp nên giữ nguyên |
 
 ### Reservation (ORD-01, `V6__inventory_reservation.sql`)
 
@@ -313,7 +333,7 @@ WHERE sku_id = :skuId AND on_hand - reserved >= :qty;
 
 | Use case | Trong 1 transaction | Ngoài transaction |
 |---|---|---|
-| Đặt hàng | Kiểm tra idempotency key, reserve, insert order, insert idempotency record | Gọi Stripe tạo PaymentIntent (**không** gọi HTTP bên ngoài khi đang giữ lock) |
+| Đặt hàng | Reserve, insert order (+ COD: commit tồn kho, xóa giỏ) | Khóa idempotency (mỗi câu tự commit, ORD-04); gọi Stripe tạo PaymentIntent ở request riêng `POST /checkout/orders/{n}/payment` sau khi đơn đã commit, rồi lưu `payment` trong transaction ngắn (**không** gọi HTTP bên ngoài khi đang giữ lock, [G4.06](file:///D:/LearningSE/Lessons/gd4-backend/06-transaction.md)) |
 | Webhook thanh toán | Dedupe event, order → PAID, commit tồn kho, insert outbox | Gửi email (qua outbox) |
 | Hủy đơn | order → CANCELLED, release/restock, outbox `OrderCancelled` | Refund Stripe (consumer xử lý, có retry) |
 
