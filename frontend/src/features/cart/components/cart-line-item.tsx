@@ -9,16 +9,21 @@ import { formatMoney } from '@/shared/lib/money';
 import { Button } from '@/shared/ui/button';
 import type { CartLine } from '../lib/types';
 
-/** Một dòng giỏ: ảnh, tên, màu, size, giá, chọn số lượng, xóa. Dòng đã ngừng bán chỉ còn nút xóa. */
+/**
+ * Một dòng giỏ: ảnh, tên, màu, size, giá, chọn số lượng, xóa. Dòng đã ngừng bán chỉ còn nút xóa.
+ * `available` có giá trị khi lần đặt hàng vừa rồi báo dòng này thiếu hàng (WEB-10).
+ */
 export function CartLineItem({
   line,
   maxQuantity,
+  available,
   disabled,
   onQuantity,
   onRemove,
 }: {
   line: CartLine;
   maxQuantity: number;
+  available?: number;
   disabled: boolean;
   onQuantity: (quantity: number) => void;
   onRemove: () => void;
@@ -71,6 +76,11 @@ export function CartLineItem({
           </>
         ) : (
           <p className="text-sm text-sale">{t.cart.unavailableLine}</p>
+        )}
+        {available !== undefined && (
+          <p className="text-sm font-medium text-sale" role="alert">
+            {t.cart.shortLine(available)}
+          </p>
         )}
         <div className="mt-auto flex items-center gap-3 pt-2">
           {line.available && (

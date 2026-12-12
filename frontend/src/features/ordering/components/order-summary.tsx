@@ -1,0 +1,63 @@
+import Image from 'next/image';
+import { t } from '@/shared/i18n';
+import { formatMoney } from '@/shared/lib/money';
+import type { CheckoutQuote } from '../lib/types';
+
+const s = t.checkout.summary;
+
+/** Tóm tắt bên phải: dòng hàng và tiền do server tính (`/checkout/quote`). */
+export function OrderSummary({ quote, isError }: { quote?: CheckoutQuote; isError: boolean }) {
+  return (
+    <aside className="h-fit space-y-4 rounded-lg bg-muted p-5" aria-label={s.title}>
+      <h2 className="font-heading text-xl font-bold uppercase">{s.title}</h2>
+      {!quote ? (
+        <p className="text-sm text-muted-foreground">{isError ? s.error : s.loading}</p>
+      ) : (
+        <>
+          <ul className="space-y-3">
+            {quote.lines.map((line) => (
+              <li key={line.skuId} className="flex gap-3 text-sm">
+                <div className="relative size-14 shrink-0 overflow-hidden rounded bg-background">
+                  {line.imageUrl && (
+                    <Image src={line.imageUrl} alt="" fill sizes="56px" className="object-cover" />
+                  )}
+                </div>
+                <div className="flex-1">
+                  <p className="font-medium">{line.productName}</p>
+                  <p className="text-muted-foreground">
+                    {s.lineDetail(line.colorName, line.sizeLabel, line.quantity)}
+                  </p>
+                </div>
+                <p className="font-medium">{formatMoney(line.lineTotal)}</p>
+              </li>
+            ))}
+          </ul>
+          <dl className="space-y-1 border-t pt-3 text-sm">
+            <div className="flex justify-between">
+              <dt>{s.subtotal}</dt>
+              <dd>{formatMoney(quote.subtotal)}</dd>
+            </div>
+            {quote.discount.amount > 0 && (
+              <div className="flex justify-between text-sale">
+                <dt>{s.discount}</dt>
+                <dd>−{formatMoney(quote.discount)}</dd>
+              </div>
+            )}
+            <div className="flex justify-between">
+              <dt>{s.shippingFee}</dt>
+              <dd>
+                {quote.shippingFee.amount === 0
+                  ? t.checkout.shipping.free
+                  : formatMoney(quote.shippingFee)}
+              </dd>
+            </div>
+            <div className="flex justify-between border-t pt-2 text-lg font-semibold">
+              <dt>{s.total}</dt>
+              <dd>{formatMoney(quote.total)}</dd>
+            </div>
+          </dl>
+        </>
+      )}
+    </aside>
+  );
+}

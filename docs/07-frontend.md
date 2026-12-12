@@ -43,7 +43,8 @@ frontend/
 │   ├── features/
 │   │   ├── catalog/   danh mục (menu, banner, lối vào), PDP (gallery, màu, size, JSON-LD Product)
 │   │   ├── search/    PLP: bộ lọc ↔ URL, sắp xếp, phân trang, thẻ sản phẩm, "Hàng mới"
-│   │   ├── cart/      giỏ guest: hook optimistic, mini-cart, trang giỏ
+│   │   ├── cart/      giỏ guest: hook optimistic, mini-cart, trang giỏ, đánh dấu dòng thiếu hàng
+│   │   ├── ordering/  checkout `/checkout` (3 bước, React Hook Form + Zod), đặt đơn idempotent, xác nhận
 │   │   └── devseed/   SVG giữ chỗ
 │   │       (mỗi feature: api/<module>.server.ts · api/<module>.client.ts · components/ · hooks/ · lib/ · __tests__/ · index.ts · server.ts)
 │   └── shared/
@@ -70,6 +71,8 @@ Luật (ESLint `no-restricted-imports`, chạy trong `pnpm lint`):
 | Form state | React Hook Form + Zod | Địa chỉ, đăng ký |
 
 Thêm vào giỏ dùng **optimistic update**: tăng số ở mini-cart ngay, rollback + toast nếu API từ chối (`CART_LINE_LIMIT_EXCEEDED`, `SKU_NOT_FOUND`, lỗi mạng; `OUT_OF_STOCK` khi M3 kiểm tồn ở giỏ). Cài đặt ở `features/cart/hooks/use-cart.ts` (CART-02): cache `['cart','count']` cho mini-cart, `['cart']` cho trang `/cart`; mọi mutation trả giỏ mới nhất và ghi đè cả hai. Đổi số lượng/xóa ở trang giỏ không optimistic (chờ server, khóa ô chọn trong lúc chờ). Toast dùng `sonner`.
+
+**Checkout** (WEB-10, M3 plan D-11): `features/ordering`. Một form React Hook Form + Zod cho cả 3 bước, bước ở `?step=` (mở thẳng bước chưa tới thì về bước đầu chưa xong). Luật Zod chép đúng luật backend (số điện thoại Việt Nam 10–11 số sau khi bỏ dấu cách/`+84`, 100 ký tự) để báo lỗi tiếng Việt ngay. Tiền chỉ lấy từ `/checkout/quote`. `Idempotency-Key` **gắn với body** (`lib/idempotency-key.ts`, `sessionStorage`): cùng body → cùng key (bấm lại sau lỗi mạng, 5xx, `REQUEST_IN_PROGRESS` không đặt trùng), body khác → key mới (không gặp 422), có kết quả cuối (2xx hoặc 4xx server đã lưu) → bỏ key. Lỗi về giỏ (`INSUFFICIENT_STOCK`, `CART_EMPTY`, `CART_ITEM_UNAVAILABLE`) đưa về `/cart`; dòng thiếu được `cart` đánh dấu (`rememberShortLines`, `sessionStorage`) và khóa nút "Thanh toán" tới khi khách sửa dòng đó.
 
 ## 4. Component quan trọng (từ quan sát OBS)
 

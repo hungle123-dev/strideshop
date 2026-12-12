@@ -17,15 +17,18 @@ public record OrderDetailResponse(
         PaymentMethod paymentMethod,
         Instant placedAt,
         String email,
-        Address shippingAddress,
-        List<Line> lines,
+        ShippingAddressResponse shippingAddress,
+        List<OrderLineResponse> lines,
         MoneyView subtotal,
         MoneyView discount,
         MoneyView shippingFee,
         MoneyView total) {
 
-    /** Phần không bắt buộc là chuỗi rỗng, không {@code null}. */
-    public record Address(
+    /**
+     * Phần không bắt buộc là chuỗi rỗng, không {@code null}. Tên riêng (không phải {@code Address})
+     * để OpenAPI không gộp nhầm với {@code PlaceOrderRequest.Address}.
+     */
+    public record ShippingAddressResponse(
             String fullName,
             String phone,
             String line1,
@@ -34,8 +37,8 @@ public record OrderDetailResponse(
             String district,
             String province) {
 
-        static Address from(ShippingAddress address) {
-            return new Address(
+        static ShippingAddressResponse from(ShippingAddress address) {
+            return new ShippingAddressResponse(
                     address.fullName(),
                     address.phone(),
                     address.line1(),
@@ -46,7 +49,7 @@ public record OrderDetailResponse(
         }
     }
 
-    public record Line(
+    public record OrderLineResponse(
             UUID skuId,
             String productName,
             String colorName,
@@ -56,8 +59,8 @@ public record OrderDetailResponse(
             int quantity,
             MoneyView lineTotal) {
 
-        static Line from(OrderDetailView.Line line) {
-            return new Line(
+        static OrderLineResponse from(OrderDetailView.Line line) {
+            return new OrderLineResponse(
                     line.skuId(),
                     line.productName(),
                     line.colorName(),
@@ -76,8 +79,8 @@ public record OrderDetailResponse(
                 view.paymentMethod(),
                 view.placedAt(),
                 view.email(),
-                Address.from(view.shippingAddress()),
-                view.lines().stream().map(Line::from).toList(),
+                ShippingAddressResponse.from(view.shippingAddress()),
+                view.lines().stream().map(OrderLineResponse::from).toList(),
                 view.subtotal(),
                 view.discount(),
                 view.shippingFee(),
