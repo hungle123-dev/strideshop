@@ -98,4 +98,16 @@ public class IdempotencyStore {
                 .params(key, endpoint)
                 .update();
     }
+
+    /**
+     * Xóa mọi key tạo trước {@code createdBefore} (D-3), kể cả key kẹt {@code IN_PROGRESS} vì
+     * server chết giữa chừng.
+     *
+     * @return số key đã xóa
+     */
+    public int deleteCreatedBefore(Instant createdBefore) {
+        return jdbc.sql("DELETE FROM common.idempotency_key WHERE created_at < ?")
+                .params(Timestamp.from(createdBefore))
+                .update();
+    }
 }

@@ -62,3 +62,9 @@ strideshop:
       secret-key: ${STRIPE_SECRET_KEY:}
       # ORD-06: signs POST /api/v1/webhooks/stripe; empty → every webhook is rejected (400).
       webhook-secret: ${STRIPE_WEBHOOK_SECRET:}
+  # ORD-07: background jobs (common/job/SchedulingConfig). false → no timer fires (test profile).
+  scheduling:
+    enabled: ${SCHEDULING_ENABLED:true}
+  idempotency:
+    # hourly: delete Idempotency-Key rows older than 24 h (M3 plan D-3)
+    cleanup-cron: "0 17 * * * *"

@@ -1,5 +1,6 @@
 package com.strideshop.inventory.application.port.driven;
 
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -24,4 +25,18 @@ public interface StockReservationPort {
      * @return {@code false} nếu SKU không còn giữ đủ {@code quantity}; không đổi gì cả
      */
     boolean commit(UUID skuId, int quantity, UUID orderId);
+
+    /**
+     * Trả {@code quantity} đang giữ về hàng bán được: giảm {@code reserved}, {@code on_hand} giữ
+     * nguyên, kèm một dòng {@code inventory_movement} lý do {@code RELEASE}.
+     *
+     * @return {@code false} nếu SKU không còn giữ đủ {@code quantity}; không đổi gì cả
+     */
+    boolean release(UUID skuId, int quantity, UUID orderId);
+
+    /**
+     * Khóa dòng tồn kho của các SKU, lần lượt theo thứ tự {@code sku_id} (cùng thứ tự với giữ, nhả,
+     * trừ kho). SKU không có tồn kho thì bỏ qua: giữ hàng sau đó sẽ báo thiếu.
+     */
+    void lock(List<UUID> skuIds);
 }
