@@ -34,11 +34,14 @@ Ví dụ xuyên suốt: module `catalog`, luồng admin **tạo sản phẩm** (
 | 19 | JDBC read adapter | `<module>/infrastructure/adapter/` | ✅ [`ProductListingJdbcAdapter`](../backend/src/main/java/com/strideshop/search/infrastructure/adapter/ProductListingJdbcAdapter.java) (template §4.5 là bản rút gọn) |
 | 20 | Controller + request/response | `<module>/infrastructure/restapi/` (+ `uidto/`, `uidto/response/`) | ✅ [`ProductSearchController`](../backend/src/main/java/com/strideshop/search/infrastructure/restapi/ProductSearchController.java) (phân trang), [`ProductController`](../backend/src/main/java/com/strideshop/catalog/infrastructure/restapi/ProductController.java) + [`ProductDetailResponse`](../backend/src/main/java/com/strideshop/catalog/infrastructure/restapi/uidto/response/ProductDetailResponse.java); request body: 📝 [§4.6](#46-controller-và-request) |
 | 21 | Exception handler | `common/web/GlobalExceptionHandler.java` | ✅ [`GlobalExceptionHandler`](../backend/src/main/java/com/strideshop/common/web/GlobalExceptionHandler.java) (dùng chung, không cần viết thêm) |
-| 22 | Listener event module khác | `<module>/infrastructure/event/` | 📝 [§4.8](#48-publish-và-nghe-domain-event) |
+| 22 | Listener event module khác | `<module>/infrastructure/event/` | ✅ [`OrderEventsListener`](../backend/src/main/java/com/strideshop/ordering/infrastructure/event/OrderEventsListener.java) (sau commit), [`PaymentEventsListener`](../backend/src/main/java/com/strideshop/ordering/infrastructure/event/PaymentEventsListener.java) (đồng bộ, cùng transaction); [§4.8](#48-publish-và-nghe-domain-event) |
 | 23 | Test adapter (IT) | `test/.../<module>/infrastructure/adapter/…IT.java` | ✅ [`ProductPersistenceAdapterIT`](../backend/src/test/java/com/strideshop/catalog/infrastructure/adapter/ProductPersistenceAdapterIT.java) (kiểm tra chỉ ghi dòng đổi bằng `xmin`) |
 | 24 | Test controller | `test/.../<module>/infrastructure/restapi/…ControllerTest.java` | ✅ [`CategoryControllerTest`](../backend/src/test/java/com/strideshop/catalog/infrastructure/restapi/CategoryControllerTest.java); IT xuyên DB → HTTP: ✅ [`CategoryTreeIT`](../backend/src/test/java/com/strideshop/catalog/infrastructure/restapi/CategoryTreeIT.java) |
 | 25 | Migration | `resources/db/migration/V<n>__<mô_tả>.sql` | ✅ [`V1__catalog.sql`](../backend/src/main/resources/db/migration/V1__catalog.sql) |
 | 26 | Use case interface chung | `common/application/UseCase.java` | ✅ [`UseCase`](../backend/src/main/java/com/strideshop/common/application/UseCase.java) |
+| 27 | Job chạy nền | `<module>/infrastructure/scheduler/` (job dùng chung: `common/job/`) | ✅ [`ReservationExpiryJob`](../backend/src/main/java/com/strideshop/ordering/infrastructure/scheduler/ReservationExpiryJob.java): `@Scheduled` + `@SchedulerLock`, lấy `now` từ `Clock`, việc thật ở use case để test không cần chờ giờ; IT: [`ReservationExpiryIT`](../backend/src/test/java/com/strideshop/ordering/infrastructure/scheduler/ReservationExpiryIT.java) |
+| 28 | Port tới hệ thống bên ngoài + adapter | `<module>/application/port/driven/` + `<module>/infrastructure/adapter/` | ✅ [`PaymentProviderPort`](../backend/src/main/java/com/strideshop/payment/application/port/driven/PaymentProviderPort.java) nói ngôn ngữ của module (lần thử, `OPEN`/`SUCCEEDED`…), không ngôn ngữ của cổng; [`StripePaymentProvider`](../backend/src/main/java/com/strideshop/payment/infrastructure/adapter/StripePaymentProvider.java) đổi qua lại, [`FakePaymentProvider`](../backend/src/main/java/com/strideshop/payment/infrastructure/adapter/FakePaymentProvider.java) cho test và máy không có key |
+| 29 | Điều phối gọi mạng + bước có transaction | `<module>/application/service/` | ✅ [`StartPaymentAttemptService`](../backend/src/main/java/com/strideshop/payment/application/service/StartPaymentAttemptService.java) (không transaction) + [`PaymentRecorder`](../backend/src/main/java/com/strideshop/payment/application/service/PaymentRecorder.java) (mỗi method một transaction ngắn); [§3.4](#34-service) |
 
 Thứ tự tạo file khi làm một tính năng: **migration → domain + test → dto → port → service + test → entity → repository → adapter + IT → controller + test**.
 
@@ -247,6 +250,33 @@ public class ProductQueryService implements ProductQueryUseCase {
 ```
 
 Nếu aggregate có domain event: sau `save` gọi `eventPublisher.publishAll(saved.pullDomainEvents())` (§4.8).
+
+**Use case có gọi mạng** (cổng thanh toán, sau này hãng vận chuyển): không giữ transaction trong lúc chờ mạng ([G4.06](file:///D:/LearningSE/Lessons/gd4-backend/06-transaction.md)). Tách làm hai class: service điều phối **không** `@Transactional` gọi cổng, rồi gọi một bean khác mà mỗi method là một transaction ngắn chỉ ghi DB. Phải là bean khác (không phải method `private` cùng class) để `@Transactional` qua proxy có tác dụng. Giữa hai bước, tình hình có thể đổi, nên bước ghi đọc lại aggregate và để domain quyết định:
+
+```java
+@Service
+@RequiredArgsConstructor
+public class StartPaymentAttemptService implements StartPaymentAttemptUseCase {
+
+    private final PaymentRepositoryPort payments;
+    private final PaymentProviders providers;
+    private final PaymentRecorder recorder;           // bean khác: mỗi method @Transactional
+
+    @Override                                         // KHÔNG @Transactional
+    public PaymentAttemptView start(UUID orderId) {
+        Payment payment = load(orderId);
+        if (!payment.isAcceptingAttempts()) {
+            throw new PaymentClosedException(payment.getOrderNumber());
+        }
+        PaymentProviderPort provider = providers.forNewAttempt();
+        ProviderAttemptView created = provider.createAttempt(/* key = paymentId-position */);  // mạng
+        boolean accepting = recorder.recordAttempt(orderId, provider.provider(), created.providerRef());
+        // … accepting == false: thanh toán vừa đóng trong lúc gọi cổng → hủy lần thử ở cổng, báo 409
+    }
+}
+```
+
+Bước ghi lỗi vì có người ghi chồng (`@Version`, unique constraint) thì `DataAccessException`: nếu bước mạng idempotent (cùng idempotency key cho ra cùng kết quả) thì thử lại bước ghi một lần là đủ.
 
 ### 3.5. Test service
 
@@ -587,6 +617,24 @@ public class OrderEventsListener {
     }
 }
 ```
+
+Khi phản ứng **phải** commit cùng việc chính (thanh toán thành công thì đơn `PAID` và trừ kho, không được có thanh toán `PAID` mà đơn vẫn chờ), dùng listener **đồng bộ**: chạy ngay trong `publishAll`, cùng transaction của bên phát; lỗi thì cả hai rollback. Use case nó gọi đòi transaction có sẵn (`MANDATORY`) để không lỡ chạy riêng ([ADR-0012](adr/0012-payment-module.md)):
+
+```java
+@Component
+@RequiredArgsConstructor
+public class PaymentEventsListener {
+
+    private final MarkOrderPaidUseCase markOrderPaid;   // @Transactional(propagation = MANDATORY)
+
+    @EventListener                                      // không AFTER_COMMIT
+    public void onSucceeded(PaymentSucceededEvent event) {
+        markOrderPaid.markPaid(event.orderId(), event.providerRef());
+    }
+}
+```
+
+Chỉ dùng cách này cho lệnh phải thành công cùng nhau; phản ứng phụ vẫn sau commit.
 
 ---
 

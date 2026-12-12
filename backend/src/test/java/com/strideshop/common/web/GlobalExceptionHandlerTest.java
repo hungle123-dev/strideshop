@@ -46,12 +46,15 @@ import com.strideshop.common.web.idempotency.RequestInProgressException;
 import com.strideshop.inventory.domain.exception.InsufficientStockException;
 import com.strideshop.inventory.domain.exception.ReservationNotActiveException;
 import com.strideshop.inventory.domain.model.ReservationStatus;
+import com.strideshop.ordering.domain.exception.CheckoutInProgressException;
 import com.strideshop.ordering.domain.exception.InvalidOrderTransitionException;
 import com.strideshop.ordering.domain.exception.OrderNotPayableException;
 import com.strideshop.ordering.domain.exception.OrderTotalMismatchException;
-import com.strideshop.ordering.domain.exception.PaymentProviderUnavailableException;
+import com.strideshop.ordering.domain.exception.PreviousOrderPaymentPendingException;
 import com.strideshop.ordering.domain.exception.ReturnWindowExpiredException;
 import com.strideshop.ordering.domain.model.OrderStatus;
+import com.strideshop.payment.domain.exception.PaymentClosedException;
+import com.strideshop.payment.domain.exception.PaymentProviderUnavailableException;
 import com.strideshop.pricing.domain.exception.PromoCodeExhaustedException;
 import com.strideshop.pricing.domain.exception.PromoCodeExpiredException;
 import com.strideshop.pricing.domain.exception.PromoCodeInvalidException;
@@ -128,6 +131,11 @@ class GlobalExceptionHandlerTest {
                 Arguments.of(new OrderNotPayableException("SS-2026-000001"), HttpStatus.CONFLICT),
                 Arguments.of(
                         new PaymentProviderUnavailableException("SS-2026-000001", null),
+                        HttpStatus.SERVICE_UNAVAILABLE),
+                Arguments.of(new PaymentClosedException("SS-2026-000001"), HttpStatus.CONFLICT),
+                Arguments.of(new CheckoutInProgressException(id), HttpStatus.CONFLICT),
+                Arguments.of(
+                        new PreviousOrderPaymentPendingException("SS-2026-000001"),
                         HttpStatus.SERVICE_UNAVAILABLE));
     }
 

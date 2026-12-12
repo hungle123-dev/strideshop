@@ -5,59 +5,115 @@
 | **Đọc trước** | [G0.03 Value object, entity](file:///D:/LearningSE/Lessons/gd0-nen-tang/03-value-object-entity.md), [G3.09 DDD](file:///D:/LearningSE/Lessons/gd3-thiet-ke/09-ddd.md), [G3.05 Pattern hành vi (State, Strategy)](file:///D:/LearningSE/Lessons/gd3-thiet-ke/05-pattern-behavioral.md) |
 | **Dùng cho** | Chia module backend ([04](04-architecture.md)), thiết kế bảng ([05](05-database-design.md)) |
 
-## 1. Bounded Context
+## 1. Subdomain, bounded context, context map
 
-Mỗi context là một **module** trong modular monolith (và là ứng viên tách service sau này).
+Xác định theo DDD chiến lược, ba bước ([ADR-0011](adr/0011-bounded-contexts.md)):
+
+1. **Subdomain** (không gian bài toán): doanh nghiệp làm những mảng việc gì.
+2. **Bounded context** (không gian giải pháp): vùng mà một thuật ngữ giữ một nghĩa, một bộ quy tắc. Phép thử: cùng một từ mang nghĩa khác nhau thì là hai context.
+3. **Context map**: các context quan hệ với nhau thế nào.
+
+Mỗi bounded context là **một module** trong modular monolith (và là ứng viên tách service sau này). Không phải module nào cũng là bounded context (§1.3).
+
+### 1.1. Subdomain
+
+| Subdomain | Loại | Vì sao |
+|---|---|---|
+| Giữ hàng và bán hàng giới hạn (Inventory, Drop) | **Core** | Giày bán theo đợt, tranh mua công bằng, không bán quá số có: chỗ khó và tạo khác biệt |
+| Đặt hàng (Ordering) | **Core** | Vòng đời đơn, nhất quán với kho và tiền |
+| Giá và khuyến mãi | Core | Quy tắc giảm giá, mã, thứ tự áp dụng |
+| Danh mục sản phẩm | Supporting | Cần nhưng không đặc thù |
+| Mua sắm trước khi đặt (giỏ, wishlist) | Supporting | |
+| Thanh toán | Supporting | Trừ tiền do cổng làm (generic); phần của mình là lần thử trả, hoàn tiền, đối soát |
+| Giao vận | Supporting | Gửi hàng qua đơn vị vận chuyển, theo dõi, nhận hàng trả |
+| Khách hàng, Đánh giá, Khách hàng thân thiết | Supporting | |
+| Định danh và phân quyền | **Generic** | Mọi hệ thống đều có; làm theo chuẩn (JWT, OAuth) |
+| Thông báo, Tìm kiếm | Generic | Năng lực kỹ thuật |
+
+Core/supporting/generic là phán đoán chiến lược cho StrideShop: core là nơi quy tắc khó nhất, đáng đầu tư thiết kế và test nhất.
+
+### 1.2. Bounded context
+
+| Từ | Nghĩa ở từng nơi |
+|---|---|
+| "Sản phẩm" | Catalog: tên, mô tả, ảnh, màu. Inventory: SKU và số lượng. Ordering: dòng hàng chụp giá lúc mua. Fulfillment: kiện hàng |
+| "Người dùng" | Identity: tài khoản, mật khẩu, vai trò. Customer: người mua, địa chỉ. Ordering: người đặt (id + email) |
+| "Hủy" | Ordering: đơn `CANCELLED`. Payment: hủy lần thử trả, hoặc hoàn tiền. Inventory: nhả hàng hoặc nhập lại kho |
+
+| Bounded context | Module | Ngôn ngữ | Quy tắc riêng | Mốc |
+|---|---|---|---|---|
+| **Catalog** | `catalog` | Product, Colorway, SKU | Giá sale < giá gốc, luật publish | ✅ M1 |
+| **Pricing & Promotion** | `pricing` | PriceBreakdown, PricingRule, PromoCode | Thứ tự áp dụng, tổng không âm | ✅ M0 |
+| **Inventory** | `inventory` | StockItem, Reservation, Movement | Không bán quá số có; mọi biến động có lý do; kiểm kê, đối soát kho | ✅ M1 |
+| **Shopping** | `cart` | Cart, CartLine; Wishlist (M4–M6) | Giới hạn số lượng, gộp giỏ khi đăng nhập | ✅ M2 |
+| **Ordering** | `ordering` | Order, OrderStatus, StatusChange | State machine, chụp giá lúc mua, hết hạn, thay đơn | ✅ M3 |
+| **Payment** | `payment` | Payment, PaymentAttempt, Refund | Một đơn nhiều lần thử, tối đa một lần thành công; mỗi lần hoàn tối đa một lần; đối soát giao dịch | ✅ M3 (ARCH-01) |
+| **Identity & Access** | `identity` | Account, Credential, Role, Session | Mật khẩu, khóa tài khoản, quyền `CUSTOMER`/`STAFF`/`ADMIN` | M4 |
+| **Customer** | `customer` | CustomerProfile, AddressBook | Địa chỉ mặc định, tùy chọn | Khi có tính năng cần |
+| **Fulfillment** | `fulfillment` | Shipment, Carrier, Tracking | Giao, giao lỗi, nhận hàng trả | Khi tích hợp GHN (TD-13) |
+| **Review** | `review` | Review, Rating, Moderation | Chỉ người đã nhận hàng; một review mỗi sản phẩm; phải duyệt | M6 |
+| **Loyalty** | `loyalty` | Points, Tier | Cộng/trừ điểm, lên hạng | M8 |
+| **Drop** | `drop` | Release, Entry, Allocation | Hàng chờ, phân suất công bằng | M8 |
+
+- **Wishlist** không phải context riêng: cùng ngôn ngữ "đồ khách giữ lại trước khi mua" với giỏ, là một aggregate trong Shopping. Package giữ tên `cart`.
+- **Customer** và **Identity** là hai context: Identity áp dụng cho mọi người dùng kể cả staff; Customer chỉ là người mua. Chưa có dữ liệu riêng của người mua thì chưa tạo module `customer`; đơn, giỏ tham chiếu người dùng bằng id tài khoản của Identity.
+- **Fulfillment** tới M5 vẫn là các trạng thái `PROCESSING`/`SHIPPED`/`DELIVERED` trong `Order` (TD-13); tách khi tích hợp đơn vị vận chuyển.
+
+### 1.3. Không phải bounded context
+
+| Thứ | Là gì | Ở đâu |
+|---|---|---|
+| Admin / Staff | Người dùng có vai trò `STAFF`/`ADMIN` trong Identity | Không có module `admin`. Use case của staff nằm trong context sở hữu nghiệp vụ; controller ở `restapi` của module đó, tiền tố `/api/v1/admin/**` (ví dụ `AdminOrderController` trong `ordering`) |
+| `search` | Read model của Catalog + Inventory ([ADR-0008](adr/0008-search-read-model.md)) | Module kỹ thuật |
+| `notification` | Năng lực gửi email/thông báo (generic) | Module kỹ thuật (M6) |
+| `common` | Shared kernel: `Money`, `Email`, lỗi, phân trang, job | Dùng chung |
+| `devseed` | Công cụ sinh dữ liệu dev | |
+| Stripe, MoMo, GHN, Google | Hệ thống bên ngoài | Sau adapter (anticorruption layer) của Payment, Fulfillment, Identity |
+
+### 1.4. Context map
 
 ```mermaid
-flowchart TB
-  subgraph Core["Core domain - lợi thế cạnh tranh"]
-    CAT[Catalog]
-    INV[Inventory]
-    ORD[Ordering / Checkout]
-    PRO[Pricing & Promotion]
-  end
-  subgraph Supporting["Supporting"]
-    CART[Cart]
-    SRCH[Search]
-    CUS[Customer / Identity]
-    REV[Review]
-    WISH[Wishlist]
-    LOY[Loyalty]
-    DROP[Drop]
-  end
-  subgraph Generic["Generic - dùng dịch vụ có sẵn"]
-    PAY[Stripe - cổng thanh toán]
-    NOTI[Notification - Email]
-    MEDIA[Media - S3]
-  end
-  CART -->|đọc giá, SKU| CAT
-  CART -->|tính giá| PRO
-  ORD -->|reserve / commit| INV
-  ORD -->|snapshot| CART
-  ORD -->|PaymentGatewayPort| PAY
-  ORD -.event OrderPaid.-> LOY
-  ORD -.event OrderStatusChanged.-> NOTI
-  CAT -.event ProductChanged.-> SRCH
-  INV -.event StockChanged.-> SRCH
-  REV -.event ReviewAdded.-> CAT
+flowchart LR
+  IDN[Identity & Access]
+  CAT[Catalog]
+  PRO[Pricing & Promotion]
+  INV[Inventory]
+  SHOP[Shopping]
+  ORD[Ordering]
+  PAY[Payment]
+  FUL[Fulfillment]
+  SRCH[[search - read model]]
+  NOTI[[notification]]
+  REV[Review]
+  LOY[Loyalty]
+  STRIPE{{Stripe / MoMo}}
+  GHN{{GHN}}
+  SHOP -->|đọc SKU, giá| CAT
+  SHOP -->|tính giá| PRO
+  ORD -->|snapshot giỏ, xóa giỏ| SHOP
+  ORD -->|tính giá| PRO
+  ORD -->|giữ / nhả / trừ hàng| INV
+  ORD -->|mở, bắt đầu, chốt, đóng thanh toán| PAY
+  PAY -.PaymentSucceeded.-> ORD
+  PAY -->|ACL| STRIPE
+  ORD -.OrderPaid / Cancelled.-> FUL
+  FUL -->|ACL| GHN
+  ORD -.OrderDelivered.-> REV
+  ORD -.OrderPaid.-> LOY
+  ORD -.Order events.-> NOTI
+  CAT -.ProductChanged.-> SRCH
+  INV -.StockChanged.-> SRCH
+  IDN -->|accountId| ORD
+  IDN -->|accountId| SHOP
 ```
 
-| Context | Trách nhiệm | Không chịu trách nhiệm |
-|---|---|---|
-| **Catalog** | Category, Product, Colorway, SKU, ảnh, thuộc tính, badge | Số lượng tồn kho, giá khuyến mãi theo mã |
-| **Inventory** | `onHand`, `reserved`, `available` mỗi SKU; reservation; sổ biến động | Hiển thị sản phẩm |
-| **Pricing & Promotion** | List/sale price, mã giảm giá, tính tổng đơn | Thanh toán |
-| **Cart** | Giỏ hàng guest/member, gộp giỏ | Giữ hàng |
-| **Ordering** | Checkout, Order, state machine, idempotency; **thanh toán** nằm trong module này: aggregate `Payment` (§4.2), port `PaymentGatewayPort`, adapter Stripe/giả, webhook, refund | Cách cổng thanh toán trừ tiền (Stripe lo, sau port) |
-| **Customer** | Tài khoản, địa chỉ, xác thực, vai trò | — |
-| **Search** | Read model tối ưu cho lọc/tìm (CQRS) | Là nguồn sự thật |
-| **Review / Wishlist / Loyalty / Drop** | Như tên | — |
+Mũi tên liền: gọi đồng bộ qua `application` (bên gọi là downstream, customer–supplier). Mũi tên đứt: domain event. ACL: adapter dịch ngôn ngữ của hệ thống ngoài sang ngôn ngữ của context. `common` là shared kernel. Fulfillment, Review, Loyalty, Identity chưa có code: mũi tên của chúng là thiết kế đích.
 
 **Quy tắc giao tiếp giữa context**
 1. Gọi đồng bộ **chỉ qua tầng `application`** của module kia: interface use case ở `application/port/driving` và DTO ở `application/dto` (ví dụ `ordering` gọi `inventory` `ReserveStockUseCase`, nhận `ReservationView`). Không import `domain` hay `infrastructure` của module khác, kể cả repository/entity. Không có package `api` riêng: theo khuôn A1A ([ADR-0007](adr/0007-a1a-code-style.md)), `ArchitectureTest` kiểm tra.
-2. Phản ứng phụ (xóa giỏ, gửi mail, cộng điểm, cập nhật search index) đi qua **domain event**: listener ở `infrastructure` của module nghe, chỉ được import `domain.event` của module phát (`ArchitectureTest`). Module không được phụ thuộc vòng (`modules_have_no_dependency_cycles`): nếu module phát đã gọi `application` của module kia (ordering → cart), listener đặt ở module phát và gọi use case của module kia (TD-10). Tới M6, event chạy trong cùng app **sau khi transaction commit** (`@TransactionalEventListener(AFTER_COMMIT)`, TD-10): vẫn cùng luồng, nhưng listener lỗi không làm hỏng giao dịch gốc. Bất đồng bộ thật (outbox + broker) ở M6 (TD-02). Lệnh phải thành công cùng giao dịch (giữ hàng, trừ kho) thì gọi trực tiếp theo luật 1, không qua event.
-3. Context không dùng chung bảng. Tham chiếu chéo chỉ bằng **ID** (ví dụ Order lưu `skuId`, không lưu object `Sku`).
+2. Phản ứng phụ (xóa giỏ, gửi mail, cộng điểm, cập nhật search index) đi qua **domain event**: listener ở `infrastructure` của module nghe, chỉ được import `domain.event` của module phát (`ArchitectureTest`). Module không được phụ thuộc vòng (`modules_have_no_dependency_cycles`): nếu module phát đã gọi `application` của module kia (ordering → cart), listener đặt ở module phát và gọi use case của module kia (TD-10). Event chạy trong cùng app **sau khi transaction commit** (`@TransactionalEventListener(AFTER_COMMIT)`, TD-10): listener lỗi không làm hỏng giao dịch gốc. Bất đồng bộ thật (outbox + broker) ở M6 (TD-02). Lệnh phải thành công cùng giao dịch (giữ hàng, trừ kho) thì gọi trực tiếp theo luật 1, không qua event.
+3. Ngoại lệ có chủ đích: module upstream cần module downstream đổi trạng thái **trong cùng transaction** thì phát event và downstream nghe **đồng bộ** (`@EventListener`, không `AFTER_COMMIT`). Hiện chỉ có một chỗ: `PaymentSucceededEvent` → `ordering` đánh dấu đơn `PAID` và trừ kho cùng commit với `Payment` `PAID` ([ADR-0012](adr/0012-payment-module.md)). `payment` không gọi ngược `ordering`.
+4. Context không dùng chung bảng. Tham chiếu chéo chỉ bằng **ID** (ví dụ Order lưu `skuId`, không lưu object `Sku`; `Payment` lưu `orderId`).
 
 ## 2. Aggregate, Entity, Value Object
 
@@ -169,11 +225,12 @@ classDiagram
 | `commit(q)` | −q | −q | Thanh toán thành công; đơn COD ngay khi đặt |
 | `restock(q)` | +q | — | Hủy đơn đã trừ kho, hàng trả về kho (BD-17) / nhập kho |
 
-### 2.3. Cart
+### 2.3. Shopping (module `cart`)
 
 - `Cart` (aggregate root): `cartId`, `customerId?`, `lines: List<CartLine>`, `updatedAt`.
 - `CartLine` (value object): `skuId`, `quantity (1..5)`.
 - Cart **không** lưu giá — giá luôn được tính lại khi đọc (tránh giá cũ).
+- `Wishlist` (M4–M6): aggregate thứ hai của context này, không phải module riêng ([ADR-0011](adr/0011-bounded-contexts.md)).
 
 ### 2.4. Ordering
 
@@ -230,7 +287,44 @@ classDiagram
 
 `OrderLine` là **snapshot** (FR-ORD-02): copy tên, màu, size, giá lúc mua.
 
-### 2.5. Value Object dùng chung
+### 2.5. Payment
+
+```mermaid
+classDiagram
+  class Payment {
+    <<Aggregate Root>>
+    UUID id
+    UUID orderId
+    String orderNumber
+    Money amount
+    PaymentStatus status
+    String paidRef
+    List~PaymentAttempt~ attempts
+    +open(orderId, orderNumber, amount, now)$ Payment
+    +recordAttempt(provider, providerRef, now) PaymentAttempt
+    +attemptCanceled(providerRef, now)
+    +confirm(providerRef, now) Confirmation
+    +canClose() boolean
+    +close(now)
+    +refunded(providerRef, now)
+  }
+  class PaymentAttempt {
+    <<Entity>>
+    UUID id
+    PaymentProvider provider
+    String providerRef
+    AttemptStatus status
+  }
+  Payment "1" *-- "0..*" PaymentAttempt
+```
+
+- Một `Payment` cho mỗi đơn trả trực tuyến (thẻ; ví sau này), tạo **cùng transaction đặt đơn**. Đơn COD không có `Payment`.
+- `PaymentAttempt`: một lần khách trả ở cổng (Stripe PaymentIntent; mã QR MoMo sau này). Thẻ bị từ chối thì khách thử lại trên cùng lần thử (BD-14); lần thử mới chỉ khi không còn lần nào `OPEN` (mã QR hết hạn, đổi cổng).
+- Bất biến: tối đa một lần thử làm `Payment` `PAID` (`paidRef`); chỉ `close` khi không còn lần thử `OPEN` (BD-10); lần thử nào cũng được ghi, kể cả khi `Payment` đã hết nhận, để tiền lỡ về thì hoàn được (BD-11); mỗi lần thử hoàn tối đa một lần, luôn toàn bộ (BD-16).
+- `confirm` trả `PAID` (vừa thành công, phát `PaymentSucceededEvent`), `ALREADY_CONFIRMED`, hoặc `REFUND_REQUIRED` (tiền về cho lần thử khi `Payment` đã hết nhận: phải hoàn).
+- Không biết gì về `Order`: chỉ giữ `orderId` và `orderNumber` (để ghi metadata ở cổng, log, đối soát).
+
+### 2.6. Value Object dùng chung
 
 | VO | Quy tắc |
 |---|---|
@@ -248,13 +342,14 @@ classDiagram
 | `ProductPublishedEvent`, `ProductUpdatedEvent` | Catalog | Search | Cập nhật index |
 | `StockChangedEvent` | Inventory | Search, Catalog cache | Cập nhật "sold out", "low stock" |
 | `OrderPlacedEvent` (có `paymentMethod`) | Ordering | Cart, Notification (chỉ COD) | Đơn **COD**: xóa giỏ, email "đã nhận đơn" (BD-13). Trừ kho COD gọi trực tiếp trong transaction đặt đơn (M3 D-12, TD-10), không qua event |
-| `OrderPaidEvent` | Ordering | Cart, Notification, Loyalty | Xóa giỏ, mail, chuẩn bị điểm. Commit reservation gọi trực tiếp trong transaction của webhook, không qua event |
-| `OrderCancelledEvent` (có `previousStatus`, `refundRequired`) | Ordering | Inventory, Ordering (refund qua `PaymentGatewayPort`) | `previousStatus = PENDING_PAYMENT` → release; `CONFIRMED_COD`/`PAID`/`PROCESSING`/`SHIPPED` → restock (với `SHIPPED`: staff chỉ hủy khi hàng đã về, BD-17); `refundRequired` → hoàn tiền |
+| `PaymentSucceededEvent` | Payment | Ordering (đồng bộ, cùng transaction) | Đơn `PAID`, trừ kho (commit reservation) cùng commit với `Payment` `PAID` ([ADR-0012](adr/0012-payment-module.md)) |
+| `OrderPaidEvent` | Ordering | Cart, Notification, Loyalty | Xóa giỏ, mail, chuẩn bị điểm (sau commit) |
+| `OrderCancelledEvent` (có `previousStatus`, `refundRequired`) | Ordering | Inventory, Payment (M4: hoàn tiền) | `previousStatus = PENDING_PAYMENT` → release; `CONFIRMED_COD`/`PAID`/`PROCESSING`/`SHIPPED` → restock (với `SHIPPED`: staff chỉ hủy khi hàng đã về, BD-17); `refundRequired` → hoàn tiền |
 | `OrderDeliveredEvent` | Ordering | Loyalty, Review | Cộng điểm, mở quyền review |
-| `OrderReturnedEvent` | Ordering | Inventory (restock), Ordering (refund) | Nhận lại hàng trả |
+| `OrderReturnedEvent` | Ordering | Inventory (restock), Payment (hoàn tiền, M5) | Nhận lại hàng trả |
 | ~~`ReservationExpiredEvent`~~ | — | — | Bỏ ở DISC-02: trước khi nhả hàng phải hỏi cổng thanh toán (BD-10), nên job hết hạn nằm ở **ordering** và gọi `inventory.application` để nhả, không chờ event từ inventory |
 
-Event đặt tên ở **thì quá khứ**, mang ID + dữ liệu tối thiểu và `occurredAt`; `eventId` (UUID) để consumer xử lý idempotent được gán khi ghi vào outbox (M6). Event là record `…Event` implements `DomainEvent` trong `ordering/domain/event`; aggregate gom bằng `registerEvent`, service lấy ra bằng `pullDomainEvents()` sau khi lưu rồi publish (xem [14 §5.2](14-backend-structure-conventions.md#52-domain)). Ở mốc M6 dùng **Transactional Outbox** để đảm bảo event không mất ([G9.05](file:///D:/LearningSE/Lessons/gd9-system-design/05-pattern-phan-tan.md)).
+Event đặt tên ở **thì quá khứ**, mang ID + dữ liệu tối thiểu và `occurredAt`; `eventId` (UUID) để consumer xử lý idempotent được gán khi ghi vào outbox (M6). Event là record `…Event` implements `DomainEvent` trong `<module>/domain/event`; aggregate gom bằng `registerEvent`, service lấy ra bằng `pullDomainEvents()` sau khi lưu rồi publish (xem [14 §5.2](14-backend-structure-conventions.md#52-domain)). Ở mốc M6 dùng **Transactional Outbox** để đảm bảo event không mất ([G9.05](file:///D:/LearningSE/Lessons/gd9-system-design/05-pattern-phan-tan.md)).
 
 ## 4. State machine đơn hàng
 
@@ -290,7 +385,7 @@ Cài đặt: mỗi trạng thái là một enum có phương thức `canTransiti
 | Chuyển | Ai | Mốc |
 |---|---|---|
 | `→ PENDING_PAYMENT` / `CONFIRMED_COD` | Khách (bấm Đặt hàng) | M3 |
-| `PENDING_PAYMENT → PAID` | Webhook cổng thanh toán, hoặc job hết hạn thấy tiền đã thu (BD-10) | M3 |
+| `PENDING_PAYMENT → PAID` | `PaymentSucceededEvent`: webhook cổng thanh toán, hoặc job hết hạn hỏi cổng thấy tiền đã thu (BD-10) | M3 |
 | `PENDING_PAYMENT → EXPIRED` | Job hết hạn (BD-10) | M3 |
 | `PENDING_PAYMENT → CANCELLED` | Hệ thống khi khách đặt đơn mới từ cùng giỏ (`SUPERSEDED`, BD-09, M3); member tự hủy (M4) | M3/M4 |
 | `PAID`/`CONFIRMED_COD → CANCELLED` | Member (FR-ORD-06); guest qua staff (BD-15) | M4 |
@@ -299,20 +394,27 @@ Cài đặt: mỗi trạng thái là một enum có phương thức `canTransiti
 | `DELIVERED → RETURN_REQUESTED` | Member (FR-ORD-10) | M5 |
 | `RETURN_REQUESTED → RETURNED`/`DELIVERED` | Staff | M5 |
 
-### 4.2. Vòng đời thanh toán thẻ (`Payment`)
-
-Một đơn thẻ có đúng một `Payment` (một PaymentIntent, BD-14), hoàn tối đa một lần và luôn hoàn toàn bộ (BD-16).
+### 4.2. Vòng đời thanh toán (`Payment`, `PaymentAttempt`)
 
 ```mermaid
 stateDiagram-v2
-  [*] --> PENDING: order placed (CARD)
-  PENDING --> SUCCEEDED: payment_intent.succeeded
-  PENDING --> CANCELED: expiry / superseded (BD-09, BD-10)
-  SUCCEEDED --> REFUNDED: late payment (BD-11) / cancel or return of a paid order
+  state Payment {
+    [*] --> AWAITING: order placed (online)
+    AWAITING --> PAID: an attempt succeeded
+    AWAITING --> CLOSED: order expired / superseded, no attempt open (BD-09, BD-10)
+    PAID --> REFUNDED: paid attempt refunded (M4 cancel, M5 return)
+  }
+  state PaymentAttempt {
+    [*] --> OPEN: customer starts paying at a provider
+    OPEN --> SUCCEEDED: provider took the money
+    OPEN --> CANCELED: provider confirmed canceled / expired
+    SUCCEEDED --> REFUNDED: refunded in full (BD-11, BD-16)
+  }
 ```
 
-- `payment_intent.payment_failed` **không** đổi trạng thái: khách còn thử lại trên cùng PaymentIntent (BD-14); chỉ ghi log mã lỗi.
-- `V11` (ORD-06) đổi CHECK thành `PENDING | SUCCEEDED | CANCELED | REFUNDED` (bỏ `FAILED` của `V8`, chưa dòng nào dùng). `Payment.markSucceeded`, `markRefunded` có ở ORD-06; hủy (`CANCELED`) thêm ở ORD-07. Đổi sai vòng đời → 409 `PAYMENT_INVALID_TRANSITION`.
+- Sự kiện "thẻ bị từ chối" (`payment_intent.payment_failed`) **không** đổi trạng thái: khách thử lại trên cùng lần thử (BD-14); chỉ ghi log mã lỗi.
+- Tiền về cho lần thử khi `Payment` đã `CLOSED` (đơn đã kết thúc): lần thử `SUCCEEDED` rồi được hoàn, `REFUNDED`; `Payment` vẫn `CLOSED`, đơn giữ nguyên (BD-11, [ADR-0010](adr/0010-late-payment.md)).
+- Lịch sử: V8 (ORD-05) có `ordering.payment` một dòng mỗi đơn (`PENDING | SUCCEEDED | CANCELED | REFUNDED`); V14 (ARCH-01) chuyển sang schema `payment` theo mô hình trên ([ADR-0012](adr/0012-payment-module.md)). Đổi sai vòng đời → 409 `PAYMENT_INVALID_TRANSITION`.
 - Đơn COD không có `Payment`; hoàn tiền COD là việc thủ công, chỉ ghi cờ `refundRequired` và việc staff đánh dấu đã hoàn (BD-16, M5).
 
 ```java

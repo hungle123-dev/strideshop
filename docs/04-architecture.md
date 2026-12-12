@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Đọc trước** | [G3.06 UML/C4/ERD](file:///D:/LearningSE/Lessons/gd3-thiet-ke/06-uml-c4-erd.md), [G3.07 Kiến trúc phân tầng/Hexagonal](file:///D:/LearningSE/Lessons/gd3-thiet-ke/07-kien-truc-phan-tang.md), [G3.08 Monolith vs Microservices](file:///D:/LearningSE/Lessons/gd3-thiet-ke/08-monolith-microservices.md), [G4.03 Spring Boot](file:///D:/LearningSE/Lessons/gd4-backend/03-spring-boot.md) |
-| **ADR liên quan** | [0001 Modular monolith](adr/0001-modular-monolith.md), [0002 PostgreSQL](adr/0002-postgresql.md), [0003 JWT + refresh cookie](adr/0003-auth-jwt-refresh-cookie.md), [0004 Rendering Next.js](adr/0004-nextjs-rendering.md), [0005 Reserve tồn kho](adr/0005-inventory-reservation.md) |
+| **ADR liên quan** | [0001 Modular monolith](adr/0001-modular-monolith.md), [0002 PostgreSQL](adr/0002-postgresql.md), [0003 JWT + refresh cookie](adr/0003-auth-jwt-refresh-cookie.md), [0004 Rendering Next.js](adr/0004-nextjs-rendering.md), [0005 Reserve tồn kho](adr/0005-inventory-reservation.md), [0011 Bounded context](adr/0011-bounded-contexts.md), [0012 Module payment](adr/0012-payment-module.md) |
 
 ## 1. Các động lực kiến trúc (Architecture drivers)
 
@@ -85,28 +85,34 @@ flowchart LR
 
 ### 4.1. Cấu trúc module (modular monolith)
 
+Mỗi bounded context một module ([03 §1](03-domain-model.md#1-subdomain-bounded-context-context-map), [ADR-0011](adr/0011-bounded-contexts.md)). Cột chú thích ghi rõ cái nào là bounded context (BC), cái nào không.
+
 ```
 backend/
 └── src/main/java/com/strideshop/
     ├── StrideShopApplication.java
-    ├── common/                      ← dùng chung: Money, Email, AggregateRoot, DomainException, web (lỗi, phân trang, idempotency, cookie)
-    ├── catalog/                     ✅ M1
+    ├── common/                      shared kernel: Money, Email, AggregateRoot, DomainException, web (lỗi, phân trang, idempotency, cookie), job (ShedLock)
+    ├── catalog/                     BC Catalog                      ✅ M1
     │   ├── domain/                  ← model/ (Product, Colorway, Sku), exception/, event/ — KHÔNG phụ thuộc Spring
     │   ├── application/             ← dto/, port/driving (…UseCase), port/driven (…RepositoryPort), service/
-    │   └── infrastructure/          ← persistence/ (JPA entity, repository), adapter/, restapi/ (controller)
-    ├── inventory/   (cùng cấu trúc) ✅ M1
-    ├── search/                      ✅ M1 read model SQL (ADR-0008); M6: adapter OpenSearch
-    ├── cart/                        ✅ M2
-    ├── pricing/                     ✅ M0 (domain), dùng ở checkout M3
-    ├── ordering/                    ✅ M3 — gồm cả thanh toán: Payment, PaymentGatewayPort, Stripe adapter, webhook
-    ├── devseed/                     ← công cụ sinh dữ liệu dev, không phải module nghiệp vụ
-    ├── customer/                    ⏳ M4
-    ├── notification/                ⏳ M6 (M3: OrderNotificationPort ghi log trong ordering)
-    ├── review/, wishlist/           ⏳ M6
-    └── admin/                       ⏳ M5 — BFF cho trang admin (gọi các module qua application/)
+    │   └── infrastructure/          ← persistence/ (JPA entity, repository), adapter/, restapi/ (controller), event/, scheduler/
+    ├── pricing/                     BC Pricing & Promotion          ✅ M0 (domain), dùng ở checkout M3
+    ├── inventory/                   BC Inventory (+ kiểm kê, đối soát kho)            ✅ M1
+    ├── cart/                        BC Shopping: giỏ (+ wishlist ở M4–M6)              ✅ M2
+    ├── ordering/                    BC Ordering: đơn, trạng thái, hết hạn, thay đơn  ✅ M3
+    ├── payment/                     BC Payment: lần thử trả, cổng, webhook, hoàn tiền, đối soát  ✅ M3 (ARCH-01)
+    ├── identity/                    BC Identity & Access: tài khoản, đăng nhập, vai trò (cả staff)  ⏳ M4
+    ├── review/                      BC Review                        ⏳ M6
+    ├── customer/, fulfillment/,     BC, làm khi có tính năng cần (sổ địa chỉ; tích hợp GHN, TD-13)
+    │   loyalty/, drop/              ⏳ M8
+    ├── search/                      không phải BC: read model PLP (ADR-0008)   ✅ M1; M6 adapter OpenSearch
+    ├── notification/                không phải BC: gửi email (generic)        ⏳ M6 (M3: OrderNotificationPort ghi log trong ordering)
+    └── devseed/                     không phải BC: công cụ sinh dữ liệu dev
 ```
 
-Không có module `payment` riêng: tiền gắn chặt với vòng đời đơn (một đơn thẻ một `Payment`, BD-16), tách ra chỉ thêm một ranh giới phải đồng bộ. Cổng thanh toán là dịch vụ ngoài sau port `PaymentGatewayPort`.
+- **Không có module `admin`**: staff/admin là vai trò trong Identity. Use case của staff ở module sở hữu nghiệp vụ, controller ở `restapi` của module đó dưới `/api/v1/admin/**` (ví dụ `ordering/infrastructure/restapi/AdminOrderController`); trang admin (TD-03) gọi các endpoint đó.
+- **Không có module `wishlist`**: wishlist là aggregate trong Shopping (`cart`).
+- Thanh toán là module riêng từ ARCH-01 ([ADR-0012](adr/0012-payment-module.md)): `ordering` gọi `payment.application` (mở, bắt đầu, chốt, đóng thanh toán), `payment` báo lại bằng `PaymentSucceededEvent`. Cổng thanh toán là hệ thống ngoài sau port `PaymentProviderPort`.
 
 ### 4.2. Hexagonal trong mỗi module
 
@@ -117,11 +123,11 @@ Không có module `payment` riêng: tiền gắn chặt với vòng đời đơn
             │     ▼                                                             │
             │ application/service (PlaceOrderService, StartCardPaymentService)  │
             │     │  ──► inventory.application.port.driving.ReserveStockUseCase (gọi thẳng use case của module kia)
+            │     │  ──► payment.application.port.driving.StartPaymentAttemptUseCase
             │     │  ──► cart.application.port.driving.ClearCartUseCase
             │     │  ──► port/driven: OrderRepositoryPort ──► infrastructure/adapter (JPA)
-            │     │  ──► port/driven: PaymentGatewayPort  ──► infrastructure/adapter (Stripe / giả)
             │     ▼                                                             │
-            │ domain (Order, Payment, OrderStatus, rules)                       │
+            │ domain (Order, OrderStatus, rules)                                │
             └───────────────────────────────────────────────────────────────────┘
 ```
 
@@ -226,24 +232,31 @@ sequenceDiagram
       A-->>B: 201 {orderNumber, reservationExpiresAt} + cookie order_access
     end
   end
+  Note over A,DB: Đơn thẻ: cùng transaction đặt đơn còn INSERT payment.payment (AWAITING)
   Note over A,S: Stripe được gọi SAU khi đơn đã commit, ngoài mọi transaction (G4.06)
   B->>A: POST /api/v1/checkout/orders/{n}/payment (cookie order_access)
-  A->>S: create PaymentIntent(amount, metadata.orderId, Idempotency-Key = orderId)
+  A->>A: ordering kiểm quyền xem đơn → payment.startAttempt(orderId)
+  A->>S: create PaymentIntent(amount, metadata, Idempotency-Key = paymentId-1)
   S-->>A: id + clientSecret
-  A->>DB: INSERT payment (PENDING) — transaction ngắn, không lưu clientSecret
+  A->>DB: INSERT payment_attempt (OPEN) — transaction ngắn, không lưu clientSecret
   A-->>B: 200 {provider, clientSecret}
   B->>S: confirm card (Stripe Elements, thẻ không qua server ta)
   S->>A: webhook payment_intent.succeeded (ký HMAC)
-  A->>A: verify signature, dedupe eventId
-  A->>DB: BEGIN; order → PAID; payment SUCCEEDED; inventory commit; COMMIT
+  A->>A: payment: verify signature
+  A->>DB: BEGIN; dedupe eventId; attempt SUCCEEDED, payment PAID → PaymentSucceededEvent → ordering (đồng bộ): order PAID, inventory commit; COMMIT
   A->>A: sau commit: OrderPaidEvent → xóa giỏ, email (outbox ở M6)
   A-->>S: 200
 ```
 
 ### 5.3. Reservation hết hạn
 
-Job chạy mỗi phút (`@Scheduled` + ShedLock để chỉ 1 instance chạy):
-`SELECT … FROM reservation WHERE status='ACTIVE' AND expires_at < now() FOR UPDATE SKIP LOCKED LIMIT 100` → với đơn thẻ, **hủy PaymentIntent trước** (ngoài transaction; Stripe báo đã `succeeded` thì xử lý như thanh toán thành công, `processing` thì để lần sau — BD-10, [ADR-0010](adr/0010-late-payment.md)) → release reservation → đơn `EXPIRED`.
+Job ở `ordering` chạy mỗi phút (`@Scheduled(fixedDelay)` + ShedLock để chỉ 1 instance chạy):
+
+1. `inventory`: `SELECT order_id FROM inventory.reservation WHERE status='ACTIVE' AND expires_at <= now ORDER BY expires_at LIMIT 50`.
+2. Mỗi đơn, ngoài transaction: `payment.settle(orderId)` hỏi cổng từng lần thử còn mở; còn chờ khách thì hủy. Kết quả `PAID` (tiền đã về: đi đúng đường của webhook), `UNDECIDED` (đang xử lý hoặc cổng lỗi: để lần sau), `CLOSABLE` (BD-10, [ADR-0010](adr/0010-late-payment.md)).
+3. `CLOSABLE` → một transaction: đọc lại đơn, `payment.close` (từ chối nếu vừa có lần thử mới), nhả reservation, đơn `EXPIRED`.
+
+Đặt đơn mới từ cùng giỏ (BD-09) đi cùng bước 2–3 với đơn chờ cũ, trong transaction đặt đơn mới.
 
 ## 6. Các quyết định xuyên suốt (Cross-cutting)
 

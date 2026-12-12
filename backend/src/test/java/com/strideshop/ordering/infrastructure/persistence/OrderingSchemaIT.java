@@ -101,6 +101,30 @@ class OrderingSchemaIT {
         }
     }
 
+    @Test
+    void oneWaitingOrderPerCart_otherStatusesAreFree() {
+        UUID cart = UUID.randomUUID();
+        jdbc.sql("UPDATE ordering.orders SET cart_id = ? WHERE id = ?")
+                .params(cart, orderId)
+                .update();
+        String copy =
+                "INSERT INTO ordering.orders (id, order_number, cart_id, email, ship_full_name,"
+                        + " ship_phone, ship_line1, ship_province, currency, subtotal,"
+                        + " shipping_fee, total, payment_method, status, placed_at) SELECT"
+                        + " gen_random_uuid(), ?, cart_id, email, ship_full_name, ship_phone,"
+                        + " ship_line1, ship_province, currency, subtotal, shipping_fee, total,"
+                        + " payment_method, ?, placed_at FROM ordering.orders WHERE id = ?";
+
+        jdbc.sql(copy).params("SS-2026-000002", "CANCELLED", orderId).update();
+        assertThatThrownBy(
+                        () ->
+                                jdbc.sql(copy)
+                                        .params("SS-2026-000003", "PENDING_PAYMENT", orderId)
+                                        .update())
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("uk_orders_pending_cart");
+    }
+
     /** Each row breaks exactly one rule; the error must name the constraint that caught it. */
     @ParameterizedTest(name = "{0}")
     @CsvSource(

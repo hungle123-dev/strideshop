@@ -27,10 +27,12 @@ backend/
     │   │   ├── inventory/                   Module: tồn kho, giữ hàng
     │   │   ├── pricing/                     Module: tính giá, mã giảm giá
     │   │   ├── cart/                        Module: giỏ hàng
-    │   │   ├── ordering/                    Module: checkout, đơn hàng
+    │   │   ├── ordering/                    Module: checkout, đơn hàng, giữ hàng hết hạn
+    │   │   ├── payment/                     Module: thanh toán, lần thử, cổng, hoàn tiền (ARCH-01, ADR-0012)
     │   │   ├── search/                      Module: PLP, read model đọc catalog + inventory (ADR-0008)
     │   │   ├── devseed/                     Sinh dữ liệu giả (khuôn `dataseed` của A1A: use case + port + adapter JDBC, runner chỉ chạy ở profile `seed`); công cụ dev, không phải module nghiệp vụ
-    │   │   ├── payment/  customer/  notification/  review/  wishlist/  (dần dần)
+    │   │   ├── identity/  customer/  fulfillment/  review/  …  (dần dần, theo bản đồ ở ADR-0011)
+    │   │   ├── notification/                (M6) năng lực kỹ thuật gửi email, không phải bounded context
     │   └── resources/
     │       ├── application.yml, application-local.yml
     │       └── db/migration/                Flyway: V1__catalog.sql… (chỉ thêm, không sửa)
@@ -68,7 +70,7 @@ ordering/
 │   ├── dto/                      PlaceOrderCommand (input), OrderView (output) — record
 │   ├── port/
 │   │   ├── driving/              Use case: interface PlaceOrderUseCase extends UseCase<Command, View>
-│   │   └── driven/               Thứ application cần từ bên ngoài: OrderRepositoryPort, PaymentPort
+│   │   └── driven/               Thứ application cần từ bên ngoài: OrderRepositoryPort, OrderNumberPort
 │   └── service/                  PlaceOrderService implements PlaceOrderUseCase (@Service, @Transactional)
 │
 └── infrastructure/
@@ -78,7 +80,10 @@ ordering/
     ├── adapter/                  OrderPersistenceAdapter implements OrderRepositoryPort (tự map entity ↔ domain)
     │                             OrderReportJdbcAdapter — truy vấn đọc phức tạp bằng JdbcClient
     ├── event/                    Listener nghe event của module khác (chỉ import `<module khác>.domain.event`)
+    ├── scheduler/                Job chạy nền: chỉ @Scheduled + @SchedulerLock rồi gọi use case (ReservationExpiryJob, ORD-07)
     └── restapi/                  OrderController (trả ResponseEntity<UIApiResponse<…>> hoặc UIPageResponse)
+        │                         AdminOrderController: API cho staff (/api/v1/admin/**) cũng đặt ở module
+        │                         sở hữu nghiệp vụ, không có module `admin` (ADR-0011)
         └── uidto/                PlaceOrderRequest (record + Bean Validation)
             └── response/         OrderResponse.from(view) — JSON trả ra, tách khỏi View
 ```
@@ -98,12 +103,15 @@ infrastructure ──► application ──► domain
 
 Module khác chỉ gọi nhau qua **`application`** (use case hoặc port), không vào thẳng `domain`/`infrastructure` của nhau. Ngoại lệ duy nhất: listener trong `infrastructure/event` được nghe domain event của module khác — vì vậy event **chỉ mang kiểu thường** (UUID, String, số; enum đổi thành `name()`). ArchUnit kiểm tra (mục 7).
 
+- DTO đi qua ranh giới module (Command, View của use case mà module khác gọi) cũng chỉ mang kiểu thường: `PaymentAttemptView.provider` là `String`, không phải enum `payment.domain.model.PaymentProvider`, vì `ordering.infrastructure` không được import `payment.domain.model`.
+- Listener nghe event của module khác mặc định chạy **sau commit** (`@TransactionalEventListener(AFTER_COMMIT)`): phản ứng phụ, lỗi không làm hỏng việc chính. Ngoại lệ có chủ đích: khi phản ứng phải commit cùng việc chính (thanh toán thành công → đơn `PAID` + trừ kho), listener dùng `@EventListener` đồng bộ, chạy trong transaction của bên phát, và use case nó gọi đòi `Propagation.MANDATORY` (`PaymentEventsListener` → `MarkOrderPaidUseCase`, [ADR-0012](adr/0012-payment-module.md)).
+
 ### Một request chạy qua các file thế nào
 
 `POST /api/v1/checkout/orders`
 1. `CheckoutController` (`infrastructure/restapi`) nhận `PlaceOrderRequest`, Bean Validation kiểm tra định dạng, đổi thành `PlaceOrderCommand`.
 2. Controller gọi `placeOrder.execute(command)` — `placeOrder` là `PlaceOrderUseCase`.
-3. `PlaceOrderService` (`@Transactional`) lấy `now` từ `Clock`, gọi `Order.place(...)` để domain kiểm tra quy tắc, gọi `orders.save(order)` qua `OrderRepositoryPort`, rồi publish `order.pullDomainEvents()`.
+3. `PlaceOrderService` (**không** transaction, vì có thể gọi cổng thanh toán) nhờ `payment.SettlePaymentUseCase` chốt tiền các đơn cũ của giỏ, rồi gọi `OrderPlacer` (`@Transactional`): lấy `now` từ `Clock`, gọi `Order.place(...)` để domain kiểm tra quy tắc, giữ hàng, gọi `orders.save(order)` qua `OrderRepositoryPort`, mở thanh toán (`payment.OpenPaymentUseCase`, đơn thẻ), rồi publish `order.pullDomainEvents()`. Mẫu "điều phối không transaction + một bước có transaction" ở [docs/15](15-backend-code-templates.md).
 4. `OrderPersistenceAdapter` dựng `OrderJpaEntity` từ `Order` và lưu bằng `OrderJpaRepository`.
 5. Controller trả `201 Created` + `OrderView`.
 6. Domain ném lỗi nghiệp vụ → exception handler đổi thành `ProblemDetail` có `code` ([06 §3](06-api-design.md#3-định-dạng-lỗi)).
@@ -118,10 +126,11 @@ Theo `com.a1a.common`:
 common/
 ├── application/       UseCase<I, O> (interface chung cho use case ghi); dto/MoneyView (tiền)
 ├── config/            ClockConfig (bean Clock)
+├── job/               (ORD-07) SchedulingConfig (@EnableScheduling + ShedLock, bảng common.shedlock), job dùng chung (IdempotencyKeyCleanupJob)
 ├── domain/
 │   ├── model/         Entity, AggregateRoot (gom domain event), Money, Email
 │   ├── event/         DomainEvent
-│   ├── error/         DomainException + ValidationException (400) / ResourceNotFoundException (404) / ResourceConflictException (409)
+│   ├── error/         DomainException + ValidationException (400) / ResourceNotFoundException (404) / ResourceConflictException (409) / UnprocessableException (422) / ServiceUnavailableException (503)
 │   └── util/          Preconditions, StringUtils
 ├── jpa/entity/        (CAT-02) AuditEntity: createdAt, updatedAt
 └── web/               GlobalExceptionHandler (lỗi → problem+json), RequestIdFilter;
@@ -139,11 +148,11 @@ Chỉ đưa vào `common` thứ mà **≥ 2 module** thật sự cần.
 | Package | `com.strideshop.<module>.<tầng>.<loại>` | `com.strideshop.ordering.domain.model` |
 | Aggregate / entity | Danh từ nghiệp vụ | `Order`, `Product`, `StockItem` |
 | Id | Kiểu thường (`UUID`), **không** bọc thành `OrderId` | `UUID id`, `UUID skuId` |
-| Lỗi nghiệp vụ | `<Vấn đề>Exception` kế thừa một trong ba nhánh của `common.domain.error` | `InsufficientStockException extends ResourceConflictException` |
+| Lỗi nghiệp vụ | `<Vấn đề>Exception` kế thừa một trong năm nhánh của `common.domain.error` (503 chỉ cho lỗi tạm thời mà gọi lại có thể qua, như cổng thanh toán lỗi) | `InsufficientStockException extends ResourceConflictException` |
 | Domain event | `<Việc đã xảy ra>Event`, record | `OrderPaidEvent` |
 | Use case | `<Động từ><Danh từ>UseCase` (interface) + `…Service` (class) | `PlaceOrderUseCase`, `PlaceOrderService` |
 | Input / output use case | `…Command` / `…Query`, `…View` | `PlaceOrderCommand`, `OrderView` |
-| Port ra | `…RepositoryPort`, `…Port`, `…ReadPort` | `OrderRepositoryPort`, `PaymentPort` |
+| Port ra | `…RepositoryPort`, `…Port`, `…ReadPort` | `OrderRepositoryPort`, `PaymentProviderPort` |
 | Adapter | `…PersistenceAdapter`, `…JdbcAdapter`, `…Adapter` | `ProductPersistenceAdapter` |
 | JPA | `…JpaEntity`, `…JpaRepository` | `ProductJpaEntity` |
 | Controller / DTO HTTP | `…Controller`, `…Request` | `ProductController`, `CreateProductRequest` |
@@ -219,7 +228,7 @@ public class Product extends AggregateRoot<UUID> {
 |---|---|
 | Tham số bắt buộc ở factory / method nghiệp vụ nhận dữ liệu từ ngoài | `Preconditions.requireNonNull(x, "x")`, `Preconditions.requireNotBlank(s, "s")` → `IllegalArgumentException` |
 | Còn lại (method private, `rehydrate`, tầng application/infrastructure) | **Không** rải kiểm tra null: HTTP đã qua Bean Validation, DB đã có `NOT NULL` |
-| Vi phạm quy tắc nghiệp vụ | Exception riêng trong `<module>/domain/exception`, kế thừa `ValidationException` / `ResourceNotFoundException` / `ResourceConflictException`, có `code` ổn định ([06 §3](06-api-design.md#3-định-dạng-lỗi)) |
+| Vi phạm quy tắc nghiệp vụ | Exception riêng trong `<module>/domain/exception`, kế thừa `ValidationException` / `ResourceNotFoundException` / `ResourceConflictException` / `UnprocessableException` / `ServiceUnavailableException`, có `code` ổn định ([06 §3](06-api-design.md#3-định-dạng-lỗi)) |
 | Giá trị có thể không có | Getter Lombok trả `null`; method tìm kiếm trả `Optional` |
 | Không bắt `Exception` chung chung, không `catch` rỗng | Trừ exception handler |
 
