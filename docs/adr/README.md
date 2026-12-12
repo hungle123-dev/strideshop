@@ -14,6 +14,8 @@
 | [0008](0008-search-read-model.md) | PLP là module `search` đọc thẳng bảng catalog + inventory | Accepted |
 | [0009](0009-frontend-structure.md) | Frontend chia theo module nghiệp vụ, khuôn thư mục cố định | Accepted |
 | [0010](0010-late-payment.md) | Đơn thẻ chỉ hết hạn khi tiền không thể về; tiền về muộn thì hoàn tự động | Accepted |
+| [0011](0011-bounded-contexts.md) | Bản đồ bounded context và cách đặt module | Accepted |
+| [0012](0012-payment-module.md) | Module `payment` riêng, một đơn nhiều lần thử trả tiền | Accepted |
 
 ## Mẫu
 

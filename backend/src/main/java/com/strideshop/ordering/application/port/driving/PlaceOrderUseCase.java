@@ -12,6 +12,11 @@ public interface PlaceOrderUseCase {
      *     đã ngừng bán
      * @throws com.strideshop.inventory.domain.exception.StockShortageException một hoặc nhiều SKU
      *     không đủ hàng; không SKU nào bị giữ, không đơn nào được tạo (FR-CHK-03)
+     * @throws com.strideshop.ordering.domain.exception.PreviousOrderPaidException đơn trước của
+     *     cùng giỏ vừa được trả tiền (BD-09)
+     * @throws com.strideshop.ordering.domain.exception.PreviousOrderPaymentPendingException chưa
+     *     chắc đơn trước của giỏ không còn nhận tiền (cổng đang xử lý hoặc lỗi, khách vừa bắt đầu
+     *     trả); thử lại sau
      */
     PlacedOrderView place(PlaceOrderCommand command);
 }

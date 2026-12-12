@@ -97,6 +97,7 @@ class IdempotencyIT {
         for (String table :
                 new String[] {
                     "common.idempotency_key",
+                    "payment.payment",
                     "ordering.orders",
                     "inventory.reservation",
                     "inventory.inventory_movement",
@@ -127,6 +128,7 @@ class IdempotencyIT {
         assertThat(again.getResponse().getCookie("order_access").getValue())
                 .isEqualTo(first.getResponse().getCookie("order_access").getValue());
         assertThat(count("ordering.orders")).isOne();
+        assertThat(count("payment.payment")).isOne();
         assertThat(reserved()).isOne();
     }
 

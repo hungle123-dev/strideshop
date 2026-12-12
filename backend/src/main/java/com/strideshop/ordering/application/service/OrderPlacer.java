@@ -1,0 +1,195 @@
+package com.strideshop.ordering.application.service;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Currency;
+import java.util.List;
+import java.util.UUID;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.strideshop.common.application.dto.MoneyView;
+import com.strideshop.common.domain.event.DomainEventPublisher;
+import com.strideshop.common.domain.model.Money;
+import com.strideshop.inventory.application.dto.ReservationView;
+import com.strideshop.inventory.application.dto.ReserveStockCommand;
+import com.strideshop.inventory.application.port.driving.CommitReservationUseCase;
+import com.strideshop.inventory.application.port.driving.LockStockUseCase;
+import com.strideshop.inventory.application.port.driving.ReserveStockUseCase;
+import com.strideshop.ordering.application.dto.CheckoutLineView;
+import com.strideshop.ordering.application.dto.CheckoutQuoteView;
+import com.strideshop.ordering.application.dto.PlaceOrderCommand;
+import com.strideshop.ordering.application.dto.PlacedOrderView;
+import com.strideshop.ordering.application.dto.QuoteCheckoutCommand;
+import com.strideshop.ordering.application.port.driven.OrderNumberPort;
+import com.strideshop.ordering.application.port.driven.OrderRepositoryPort;
+import com.strideshop.ordering.application.port.driving.QuoteCheckoutUseCase;
+import com.strideshop.ordering.domain.model.Order;
+import com.strideshop.ordering.domain.model.OrderCharges;
+import com.strideshop.ordering.domain.model.OrderLine;
+import com.strideshop.ordering.domain.model.PaymentMethod;
+import com.strideshop.payment.application.dto.OpenPaymentCommand;
+import com.strideshop.payment.application.port.driving.OpenPaymentUseCase;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+/**
+ * Phần trong transaction của việc đặt đơn (ORD-03, ORD-05, ORD-07; FR-CHK-02, FR-CHK-03, FR-CHK-09,
+ * FR-ORD-01..03, BD-09). Bên gọi là {@link PlaceOrderService}, sau khi đã hỏi cổng cho các đơn cũ
+ * của giỏ.
+ *
+ * <p>Mọi bước chạy trong <b>một transaction</b> và chỉ đụng tới DB. Bước nào ném lỗi (giỏ rỗng, hết
+ * hàng, …) thì cả transaction rollback: không lượt giữ hàng nào, không đơn nào, giỏ còn nguyên, đơn
+ * cũ vẫn chờ như trước. Nhờ vậy không cần viết code "hoàn tác" cho từng bước.
+ *
+ * <ol>
+ *   <li>Tính lại tiền ở server từ giỏ hiện tại (FR-CHK-09) — client không gửi giá.
+ *   <li>Đóng các đơn cũ của giỏ (BD-09): {@code CANCELLED}, nhả hàng. Làm trước khi giữ hàng để số
+ *       hàng đơn cũ đang giữ được tính lại cho đơn mới.
+ *   <li>Chụp lại dòng hàng và tiền thành {@link OrderLine}, {@link OrderCharges} (FR-ORD-02).
+ *   <li>{@link Order#place}: COD tự sang {@code CONFIRMED_COD}, thẻ ở {@code PENDING_PAYMENT}.
+ *   <li>Giữ hàng tất cả hoặc không cho id của đơn (FR-CHK-02/03). Thiếu hàng → {@code
+ *       StockShortageException}, để nó bay ra cho transaction rollback.
+ *   <li>Lưu đơn. Giữ hàng trước lưu đơn để lúc hết hàng khỏi tốn một lần ghi vô ích.
+ *   <li>COD: trừ kho ngay (M3 plan D-12). Thẻ: mở thanh toán ở module payment (ADR-0012), giữ hàng
+ *       15 phút tới khi thanh toán thành công (ORD-06) hoặc hết hạn (ORD-07).
+ *   <li>Phát domain event của đơn. Xóa giỏ (D-6) và gửi xác nhận (BD-13) là phản ứng phụ, chạy
+ *       <b>sau commit</b> ở {@code OrderEventsListener} (TD-10): lỗi ở đó không làm hỏng đơn đã
+ *       đặt. Giữ hàng và trừ kho thì vẫn gọi thẳng vì phải thành công cùng đơn.
+ * </ol>
+ *
+ * <p>Không gọi cổng thanh toán ở đây: chờ mạng trong transaction sẽ giữ khóa dòng tồn kho vừa giữ,
+ * mọi người mua cùng SKU phải xếp hàng (G4.06).
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class OrderPlacer {
+
+    private final QuoteCheckoutUseCase quoteCheckout;
+    private final OrderNumberPort orderNumbers;
+    private final ReserveStockUseCase reserveStock;
+    private final CommitReservationUseCase commitReservation;
+    private final LockStockUseCase lockStock;
+    private final OrderRepositoryPort orders;
+    private final PendingOrderCloser closer;
+    private final OpenPaymentUseCase openPayment;
+    private final DomainEventPublisher events;
+    private final Clock clock;
+
+    /**
+     * @param superseded đơn cũ của giỏ mà payment ({@code SettlePaymentUseCase}) đã chắc không thể
+     *     nhận tiền
+     */
+    @Transactional
+    public PlacedOrderView place(PlaceOrderCommand command, List<UUID> superseded) {
+        Instant now = Instant.now(clock);
+        // 1. Server tự tính: giỏ rỗng / hàng ngừng bán thì lỗi ngay ở đây, chưa đụng tới kho.
+        CheckoutQuoteView quote =
+                quoteCheckout.quote(
+                        new QuoteCheckoutCommand(command.cartId(), command.shippingMethod()));
+
+        // 2. Đơn cũ nhả hàng trước, để đơn mới giữ được cả phần đó (BD-09). Nhả rồi giữ là hai lượt
+        // khóa, mỗi lượt theo thứ tự SKU, nhưng nối lại thì không: khóa trước cả hai tập SKU theo
+        // một thứ tự, để không deadlock với một lần giữ / trừ kho khác đang chạy.
+        if (!superseded.isEmpty()) {
+            lockStock.lock(skusOf(quote, superseded));
+            superseded.forEach(orderId -> closer.supersede(orderId, now));
+        }
+
+        // 3. Ảnh chụp lúc mua: giá catalog đổi sau này không ảnh hưởng đơn.
+        Currency currency = Currency.getInstance(quote.total().currency());
+        List<OrderLine> lines =
+                quote.lines().stream().map(line -> toOrderLine(line, currency)).toList();
+        OrderCharges charges =
+                new OrderCharges(
+                        money(quote.subtotal(), currency),
+                        money(quote.discount(), currency),
+                        money(quote.shippingFee(), currency),
+                        money(quote.total(), currency));
+
+        // 4. Đơn mới; domain tự kiểm tổng tiền khớp các dòng và đặt trạng thái theo cách trả.
+        Order order =
+                Order.place(
+                        orderNumbers.next(),
+                        null, // guest; member có ở M4
+                        command.cartId(),
+                        command.email(),
+                        command.shippingAddress(),
+                        lines,
+                        charges,
+                        command.paymentMethod(),
+                        now);
+        // Chỉ người nhận response này mới xem lại được đơn (cookie order_access, D-10).
+        String accessToken = OrderAccessTokens.newToken();
+        order.grantGuestAccess(OrderAccessTokens.hash(accessToken));
+
+        // 5. Giữ hàng tất cả hoặc không. Thiếu hàng thì ném lỗi → rollback cả transaction.
+        ReservationView hold =
+                reserveStock.reserve(
+                        new ReserveStockCommand(
+                                order.getId(),
+                                lines.stream()
+                                        .map(
+                                                line ->
+                                                        new ReserveStockCommand.Line(
+                                                                line.skuId(), line.quantity()))
+                                        .toList()));
+
+        // 6. Lưu đơn (cùng transaction với lượt giữ hàng ở trên).
+        Order saved = orders.save(order);
+
+        // 7. COD là đã bán: trừ kho ngay. Thẻ thì mở thanh toán, chờ tiền.
+        boolean cashOnDelivery = command.paymentMethod() == PaymentMethod.COD;
+        if (cashOnDelivery) {
+            commitReservation.commit(saved.getId());
+        } else {
+            openPayment.open(
+                    new OpenPaymentCommand(
+                            saved.getId(), saved.getNumber().value(), saved.getCharges().total()));
+        }
+
+        // 8. Event lấy từ `order` (đối tượng đã gọi place), không phải bản `saved` dựng lại từ DB.
+        events.publishAll(order.pullDomainEvents());
+
+        log.info(
+                "order.placed number={} status={} lines={}",
+                saved.getNumber(),
+                saved.getStatus(),
+                lines.size());
+        return new PlacedOrderView(
+                saved.getNumber().value(),
+                saved.getStatus(),
+                quote.total(),
+                cashOnDelivery ? null : hold.expiresAt(),
+                accessToken);
+    }
+
+    private List<UUID> skusOf(CheckoutQuoteView quote, List<UUID> superseded) {
+        List<UUID> skus = new ArrayList<>();
+        quote.lines().forEach(line -> skus.add(line.skuId()));
+        for (UUID orderId : superseded) {
+            orders.findById(orderId)
+                    .ifPresent(order -> order.getLines().forEach(line -> skus.add(line.skuId())));
+        }
+        return skus;
+    }
+
+    private static OrderLine toOrderLine(CheckoutLineView line, Currency currency) {
+        return new OrderLine(
+                line.skuId(),
+                line.productName(),
+                line.colorName(),
+                line.sizeLabel(),
+                line.imageUrl(),
+                money(line.unitPrice(), currency),
+                line.quantity());
+    }
+
+    private static Money money(MoneyView view, Currency currency) {
+        return Money.ofMinor(view.amount(), currency);
+    }
+}

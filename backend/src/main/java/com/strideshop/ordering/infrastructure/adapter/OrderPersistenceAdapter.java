@@ -5,12 +5,15 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.strideshop.common.domain.model.Email;
 import com.strideshop.common.domain.model.Money;
 import com.strideshop.ordering.application.port.driven.OrderRepositoryPort;
+import com.strideshop.ordering.domain.exception.CheckoutInProgressException;
 import com.strideshop.ordering.domain.model.Order;
 import com.strideshop.ordering.domain.model.OrderCharges;
 import com.strideshop.ordering.domain.model.OrderLine;
@@ -31,6 +34,8 @@ import lombok.RequiredArgsConstructor;
 @Component
 @RequiredArgsConstructor
 public class OrderPersistenceAdapter implements OrderRepositoryPort {
+
+    private static final String PENDING_CART_CONSTRAINT = "uk_orders_pending_cart";
 
     private final OrderJpaRepository orders;
 
@@ -54,7 +59,21 @@ public class OrderPersistenceAdapter implements OrderRepositoryPort {
                             new StatusChangeJpaEmbeddable(
                                     change.from(), change.to(), change.at(), change.note()));
         }
-        return toDomain(orders.save(entity));
+        try {
+            // Flush ngay: thay đơn (BD-09) UPDATE đơn cũ rồi INSERT đơn mới trong một transaction,
+            // còn Hibernate để tới commit thì INSERT trước UPDATE và vấp uk_orders_pending_cart.
+            return toDomain(orders.saveAndFlush(entity));
+        } catch (DataIntegrityViolationException e) {
+            if (violates(e, PENDING_CART_CONSTRAINT)) {
+                throw new CheckoutInProgressException(order.getCartId());
+            }
+            throw e;
+        }
+    }
+
+    private static boolean violates(DataIntegrityViolationException e, String constraint) {
+        return e.getCause() instanceof ConstraintViolationException violation
+                && constraint.equals(violation.getConstraintName());
     }
 
     @Override
@@ -67,6 +86,12 @@ public class OrderPersistenceAdapter implements OrderRepositoryPort {
     @Transactional(readOnly = true)
     public Optional<Order> findById(UUID id) {
         return orders.findById(id).map(this::toDomain);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Order> findPendingByCartId(UUID cartId) {
+        return orders.findPendingByCartId(cartId).stream().map(this::toDomain).toList();
     }
 
     /** Những gì cố định từ lúc đặt: mã, khách, địa chỉ, tiền, dòng hàng, quyền xem của guest. */

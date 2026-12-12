@@ -85,6 +85,7 @@ class PlaceOrderIT {
         for (String table :
                 new String[] {
                     "common.idempotency_key",
+                    "payment.payment",
                     "ordering.orders",
                     "inventory.reservation",
                     "inventory.inventory_movement",
@@ -113,7 +114,7 @@ class PlaceOrderIT {
         json.extractingPath("$.data.total.amount").isEqualTo(1_830_000);
         json.extractingPath("$.data.reservationExpiresAt").isNull();
         json.doesNotHavePath("$.data.payment");
-        assertThat(count("ordering.payment")).isZero();
+        assertThat(count("payment.payment")).isZero(); // nothing to collect online
 
         assertThat(orderRow(number)).isEqualTo("CONFIRMED_COD|1830000|2");
         assertThat(stock(size42)).isEqualTo("3|0"); // on_hand|reserved: sold right away (D-12)
@@ -134,17 +135,26 @@ class PlaceOrderIT {
         assertThat(stock(size42)).isEqualTo("5|1");
         assertThat(holdStatus(number)).isEqualTo("ACTIVE");
         assertThat(cartCount(cart)).isEqualTo(1);
+        // ADR-0012: the payment is opened with the order, in the same transaction
+        assertThat(
+                        jdbc.sql(
+                                        "SELECT status || '|' || amount || '|' || currency FROM"
+                                                + " payment.payment WHERE order_number = ?")
+                                .param(number)
+                                .query(String.class)
+                                .single())
+                .isEqualTo("AWAITING|930000|VND");
     }
 
     @Test
-    void card_placingDoesNotCallTheGateway_thePaymentStepDoes_once() {
+    void card_placingDoesNotCallTheProvider_thePaymentStepDoes_once() {
         Cookie cart = addToCart(null, size42, 1);
         MvcTestResult placed = place(cart, "CARD");
         String number = read(placed, "$.data.orderNumber");
         Cookie access = placed.getResponse().getCookie("order_access");
-        // G4.06: the order commits without waiting for the gateway; no secret in the stored reply
+        // G4.06: the order commits without waiting for the provider; no secret in the stored reply
         assertThat(placed).bodyJson().doesNotHavePath("$.data.payment");
-        assertThat(count("ordering.payment")).isZero();
+        assertThat(count("payment.payment_attempt")).isZero();
         assertThat(
                         jdbc.sql(
                                         "SELECT count(*) FROM common.idempotency_key WHERE"
@@ -157,22 +167,21 @@ class PlaceOrderIT {
         MvcTestResult again = startPayment(number, access);
 
         assertThat(first).hasStatusOk();
-        // No STRIPE_SECRET_KEY in tests: the fake gateway answers (M3 plan D-4).
+        // No STRIPE_SECRET_KEY in tests: the fake provider answers (M3 plan D-4).
         assertThat(first).bodyJson().extractingPath("$.data.provider").isEqualTo("FAKE");
         String secret = read(first, "$.data.clientSecret");
         assertThat(secret).startsWith("pi_fake_");
         assertThat(read(again, "$.data.clientSecret")).isEqualTo(secret);
         assertThat(
                         jdbc.sql(
-                                        "SELECT p.provider || '|' || p.status || '|' || p.amount"
-                                                + " || '|' || p.currency || '|' || (p.provider_ref"
-                                                + " LIKE 'pi_fake_%') FROM ordering.payment p JOIN"
-                                                + " ordering.orders o ON o.id = p.order_id WHERE"
-                                                + " o.order_number = ?")
+                                        "SELECT a.position || '|' || a.provider || '|' || a.status"
+                                            + " || '|' || (a.provider_ref LIKE 'pi_fake_%') FROM"
+                                            + " payment.payment_attempt a JOIN payment.payment p ON"
+                                            + " p.id = a.payment_id WHERE p.order_number = ?")
                                 .param(number)
                                 .query(String.class)
                                 .single())
-                .isEqualTo("FAKE|PENDING|930000|VND|true");
+                .isEqualTo("1|FAKE|OPEN|true");
     }
 
     @Test
@@ -190,7 +199,7 @@ class PlaceOrderIT {
         assertThat(withoutCookie).bodyJson().extractingPath("$.code").isEqualTo("ORDER_NOT_FOUND");
         assertThat(forCod).hasStatus(HttpStatus.CONFLICT);
         assertThat(forCod).bodyJson().extractingPath("$.code").isEqualTo("ORDER_NOT_PAYABLE");
-        assertThat(count("ordering.payment")).isZero();
+        assertThat(count("payment.payment_attempt")).isZero();
     }
 
     @Test

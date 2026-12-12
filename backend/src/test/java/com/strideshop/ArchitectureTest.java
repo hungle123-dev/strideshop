@@ -22,7 +22,7 @@ class ArchitectureTest {
 
     /** Thêm module mới vào đây. */
     private static final List<String> MODULES =
-            List.of("catalog", "cart", "inventory", "ordering", "pricing", "search");
+            List.of("catalog", "cart", "inventory", "ordering", "payment", "pricing", "search");
 
     private static final JavaClasses CLASSES =
             new ClassFileImporter()

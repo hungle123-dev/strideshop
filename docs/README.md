@@ -27,6 +27,7 @@ Bộ tài liệu này đi theo đúng thứ tự một kỹ sư làm một sản
 | 14 | [Cấu trúc source BE & Coding convention](14-backend-structure-conventions.md) | Mỗi folder/file làm gì, đặt tên, quy tắc viết code | G1.08, G3.07, G4.03 |
 | 15 | [Template code backend](15-backend-code-templates.md) | File mẫu cho từng loại class theo khuôn A1A | G3.07, G4.03 |
 | 16 | [Bản đồ bài học theo mốc](16-lesson-map.md) | Mỗi mốc, mỗi story áp dụng bài học nào, áp vào đâu | Toàn bộ G0–G10 |
+| — | [Review — các case sai đã gặp](reviews/) | Lỗi nào đã lọt qua test, vì sao, sửa ra sao; danh sách soát trước PR | G5.01–G5.06, G10.03 |
 | — | [ADR — Nhật ký quyết định kiến trúc](adr/) | **Vì sao** chọn cách này mà không chọn cách khác | G3.10, G10.03 |
 
 ---

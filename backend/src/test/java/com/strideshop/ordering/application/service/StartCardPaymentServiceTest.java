@@ -2,193 +2,90 @@ package com.strideshop.ordering.application.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import java.time.Clock;
 import java.time.Instant;
-import java.time.ZoneOffset;
-import java.util.Currency;
-import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
-import org.springframework.dao.DataIntegrityViolationException;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
-import com.strideshop.common.domain.model.Email;
-import com.strideshop.common.domain.model.Money;
-import com.strideshop.ordering.application.dto.PaymentIntentView;
-import com.strideshop.ordering.application.port.driven.OrderRepositoryPort;
-import com.strideshop.ordering.application.port.driven.PaymentGatewayPort;
-import com.strideshop.ordering.application.port.driven.PaymentRepositoryPort;
 import com.strideshop.ordering.domain.exception.OrderNotFoundException;
 import com.strideshop.ordering.domain.exception.OrderNotPayableException;
-import com.strideshop.ordering.domain.exception.PaymentProviderUnavailableException;
 import com.strideshop.ordering.domain.model.Order;
-import com.strideshop.ordering.domain.model.OrderCharges;
-import com.strideshop.ordering.domain.model.OrderLine;
 import com.strideshop.ordering.domain.model.OrderNumber;
-import com.strideshop.ordering.domain.model.Payment;
+import com.strideshop.ordering.domain.model.OrderStatus;
 import com.strideshop.ordering.domain.model.PaymentMethod;
-import com.strideshop.ordering.domain.model.PaymentProvider;
-import com.strideshop.ordering.domain.model.PaymentStatus;
-import com.strideshop.ordering.domain.model.ShippingAddress;
+import com.strideshop.payment.application.dto.PaymentAttemptView;
+import com.strideshop.payment.application.port.driving.StartPaymentAttemptUseCase;
 
-/** ORD-05 after the G4.06 fix: the gateway is called after the order is committed, once. */
+/**
+ * ORD-05: ordering checks access and that the order still waits for a card; payment does the rest.
+ */
 class StartCardPaymentServiceTest {
 
-    private static final Instant PLACED = Instant.parse("2026-12-11T10:00:00Z");
-    private static final Instant NOW = PLACED.plusSeconds(30);
-    private static final Currency VND = Currency.getInstance("VND");
-    private static final OrderNumber NUMBER = OrderNumber.of(2026, 9);
+    private static final String NUMBER = "SS-2026-000041";
     private static final String TOKEN = "the-token";
-    private static final PaymentIntentView INTENT =
-            new PaymentIntentView(PaymentProvider.STRIPE, "pi_123", "pi_123_secret_abc");
+    private static final UUID ORDER = UUID.fromString("0a000000-0000-4000-8000-000000000041");
 
-    private OrderRepositoryPort orders;
-    private PaymentRepositoryPort payments;
-    private PaymentGatewayPort gateway;
-    private StartCardPaymentService service;
-
-    @BeforeEach
-    void setUp() {
-        orders = mock(OrderRepositoryPort.class);
-        payments = mock(PaymentRepositoryPort.class);
-        gateway = mock(PaymentGatewayPort.class);
-        Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
-        service =
-                new StartCardPaymentService(
-                        new GuestOrderAccess(orders, clock), payments, gateway, clock);
-        when(payments.findByOrderId(any())).thenReturn(Optional.empty());
-        when(gateway.createPaymentIntent(any(), any(), any())).thenReturn(INTENT);
-    }
+    private final GuestOrderAccess access = mock(GuestOrderAccess.class);
+    private final StartPaymentAttemptUseCase startPaymentAttempt =
+            mock(StartPaymentAttemptUseCase.class);
+    private final StartCardPaymentService service =
+            new StartCardPaymentService(access, startPaymentAttempt);
 
     @Test
-    void firstCall_createsTheIntentForTheTotal_andRecordsAPendingPayment() {
-        Order order = given(order(PaymentMethod.CARD));
+    void pendingCardOrder_startsAnAttempt() {
+        givenOrder(PaymentMethod.CARD, OrderStatus.PENDING_PAYMENT);
+        PaymentAttemptView attempt = new PaymentAttemptView("FAKE", "pi_1", "pi_1_secret");
+        when(startPaymentAttempt.start(ORDER)).thenReturn(attempt);
 
-        PaymentIntentView intent = service.start(NUMBER.value(), TOKEN);
-
-        assertThat(intent).isEqualTo(INTENT);
-        verify(gateway).createPaymentIntent(order.getId(), NUMBER, vnd(1_830_000));
-        ArgumentCaptor<Payment> saved = ArgumentCaptor.forClass(Payment.class);
-        verify(payments).save(saved.capture());
-        assertThat(saved.getValue().getOrderId()).isEqualTo(order.getId());
-        assertThat(saved.getValue().getProvider()).isEqualTo(PaymentProvider.STRIPE);
-        assertThat(saved.getValue().getProviderRef()).isEqualTo("pi_123");
-        assertThat(saved.getValue().getAmount()).isEqualTo(vnd(1_830_000));
-        assertThat(saved.getValue().getStatus()).isEqualTo(PaymentStatus.PENDING);
-        assertThat(saved.getValue().getCreatedAt()).isEqualTo(NOW);
-    }
-
-    @Test
-    void laterCall_readsTheSameIntentBack_withoutCreatingAnother() {
-        Order order = given(order(PaymentMethod.CARD));
-        Payment existing =
-                Payment.start(
-                        order.getId(), PaymentProvider.STRIPE, "pi_123", vnd(1_830_000), PLACED);
-        when(payments.findByOrderId(order.getId())).thenReturn(Optional.of(existing));
-        when(gateway.retrievePaymentIntent(NUMBER, "pi_123")).thenReturn(INTENT);
-
-        assertThat(service.start(NUMBER.value(), TOKEN)).isEqualTo(INTENT);
-        verify(gateway, never()).createPaymentIntent(any(), any(), any());
-        verify(payments, never()).save(any());
-    }
-
-    @Test
-    void concurrentCallSavedFirst_isTheSameIntent_soTheDuplicateIsIgnored() {
-        given(order(PaymentMethod.CARD));
-        when(payments.save(any())).thenThrow(new DataIntegrityViolationException("uk_payment"));
-
-        assertThat(service.start(NUMBER.value(), TOKEN)).isEqualTo(INTENT);
-    }
-
-    @Test
-    void gatewayDown_propagates_andNothingIsRecorded() {
-        given(order(PaymentMethod.CARD));
-        when(gateway.createPaymentIntent(any(), any(), any()))
-                .thenThrow(new PaymentProviderUnavailableException(NUMBER.value(), null));
-
-        assertThatThrownBy(() -> service.start(NUMBER.value(), TOKEN))
-                .isInstanceOf(PaymentProviderUnavailableException.class)
-                .hasFieldOrPropertyWithValue("code", "PAYMENT_PROVIDER_UNAVAILABLE");
-        verify(payments, never()).save(any());
+        assertThat(service.start(NUMBER, TOKEN)).isSameAs(attempt);
     }
 
     @Test
     void codOrder_isNotPayable() {
-        given(order(PaymentMethod.COD));
+        givenOrder(PaymentMethod.COD, OrderStatus.CONFIRMED_COD);
 
-        assertThatThrownBy(() -> service.start(NUMBER.value(), TOKEN))
+        assertThatThrownBy(() -> service.start(NUMBER, TOKEN))
                 .isInstanceOf(OrderNotPayableException.class)
                 .hasFieldOrPropertyWithValue("code", "ORDER_NOT_PAYABLE");
-        verifyNoInteractions(gateway, payments);
+        verifyNoInteractions(startPaymentAttempt);
     }
 
-    @Test
-    void expiredCardOrder_isNotPayable() {
-        Order order = order(PaymentMethod.CARD);
-        order.expire(PLACED.plusSeconds(10));
-        given(order);
+    @ParameterizedTest
+    @EnumSource(
+            value = OrderStatus.class,
+            names = {"PAID", "EXPIRED", "CANCELLED"})
+    void cardOrderNoLongerWaiting_isNotPayable(OrderStatus status) {
+        givenOrder(PaymentMethod.CARD, status);
 
-        assertThatThrownBy(() -> service.start(NUMBER.value(), TOKEN))
+        assertThatThrownBy(() -> service.start(NUMBER, TOKEN))
                 .isInstanceOf(OrderNotPayableException.class);
-        verifyNoInteractions(gateway, payments);
+        verifyNoInteractions(startPaymentAttempt);
     }
 
     @Test
-    void wrongToken_isNotFound_beforeTheGatewayIsAsked() {
-        given(order(PaymentMethod.CARD));
+    void noAccess_isNotFound_beforeAnythingElse() {
+        when(access.open(NUMBER, TOKEN)).thenThrow(new OrderNotFoundException(NUMBER));
 
-        assertThatThrownBy(() -> service.start(NUMBER.value(), "someone-else"))
+        assertThatThrownBy(() -> service.start(NUMBER, TOKEN))
                 .isInstanceOf(OrderNotFoundException.class);
-        verifyNoInteractions(gateway, payments);
+        verifyNoInteractions(startPaymentAttempt);
     }
 
-    private Order given(Order order) {
-        when(orders.findByNumber(NUMBER)).thenReturn(Optional.of(order));
-        return order;
-    }
-
-    private static Order order(PaymentMethod method) {
+    private void givenOrder(PaymentMethod method, OrderStatus status) {
         Order order =
-                Order.place(
-                        NUMBER,
-                        null,
-                        null,
-                        new Email("guest@example.com"),
-                        new ShippingAddress(
-                                "Nguyen Van A",
-                                "0900000000",
-                                "1 Duong ABC",
-                                null,
-                                null,
-                                null,
-                                "Ha Noi"),
-                        List.of(
-                                new OrderLine(
-                                        UUID.randomUUID(),
-                                        "Evo Runner",
-                                        "Midnight Black",
-                                        "42",
-                                        "https://cdn.example/1.webp",
-                                        vnd(900_000),
-                                        2)),
-                        new OrderCharges(vnd(1_800_000), vnd(0), vnd(30_000), vnd(1_830_000)),
-                        method,
-                        PLACED);
-        order.grantGuestAccess(OrderAccessTokens.hash(TOKEN));
-        return order;
-    }
-
-    private static Money vnd(long amount) {
-        return Money.ofMinor(amount, VND);
+                Order.builder()
+                        .id(ORDER)
+                        .number(OrderNumber.parse(NUMBER))
+                        .paymentMethod(method)
+                        .placedAt(Instant.parse("2026-12-12T10:00:00Z"))
+                        .status(status)
+                        .build();
+        when(access.open(NUMBER, TOKEN)).thenReturn(order);
     }
 }

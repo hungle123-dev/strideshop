@@ -6,7 +6,7 @@
 | **Lịch** | 3 sprint × 2 tuần (Sprint 10–12, ~25 giờ/sprint), đúng roadmap ([13 §2](../13-roadmap-backlog.md)) |
 | **Velocity dùng để lập kế hoạch** | 13–15 SP/sprint (M1: 15/13/14; M2: 13/15/14 + WEB-09) |
 | **Phiên bản** | backend `0.4.0-SNAPSHOT`, frontend `0.4.0` → tag `v0.4.0` khi xong M3 |
-| **Trạng thái** | 🚧 Đang làm — §2 đã chốt (2026-12-11); DISC-02 (§2.1) chốt 2026-12-12; REV-01 + CART-04 (sửa sau deep review) xong; Sprint 12: ORD-06 xong |
+| **Trạng thái** | 🚧 Đang làm — §2 đã chốt (2026-12-11); DISC-02 (§2.1) chốt 2026-12-12; REV-01 + CART-04 (sửa sau deep review) xong; Sprint 12: ORD-06, ORD-07, ARCH-01, REV-02 (sửa sau deep review) xong |
 
 ## 1. Tiêu chí hoàn thành M3 (Exit criteria)
 
@@ -68,9 +68,9 @@ Hệ quả cho Sprint 12: ORD-07 thêm BD-09 (3 → 5 SP), CART-03 sang M4. Spri
 |---|---|---|---|
 | 10 | Đặt được đơn COD qua API, không oversell | ORD-01, ORD-02, ORD-03, TD-08 | 14 |
 | 11 | Đặt đơn an toàn khi gửi lại; thẻ Stripe; UI checkout | ORD-04, ORD-05, WEB-10 (+ REV-01, CART-04 sau deep review) | 15 + 4 |
-| 12 | Webhook, hết hạn, trang xác nhận; phát hành `v0.4.0` | ORD-06, ORD-07, WEB-11, REL-04 | 14 |
+| 12 | Webhook, hết hạn, trang xác nhận; phát hành `v0.4.0` | ORD-06, ORD-07, WEB-11, REL-04 (+ ARCH-01, REV-02) | 14 + 11 |
 
-Tổng 43 SP theo kế hoạch (DISC-02: ORD-07 +2, CART-03 sang M4), cộng 4 SP sửa sau deep review (REV-01, CART-04) = 47. So với backlog ban đầu ([13 EPIC-3](../13-roadmap-backlog.md#epic-3-checkout-m3), 39 SP):
+Tổng 43 SP theo kế hoạch (DISC-02: ORD-07 +2, CART-03 sang M4), cộng 4 SP sửa sau deep review (REV-01, CART-04) 8 SP ARCH-01 và 3 SP REV-02 = 58. So với backlog ban đầu ([13 EPIC-3](../13-roadmap-backlog.md#epic-3-checkout-m3), 39 SP):
 
 | Thay đổi | Lý do |
 |---|---|
@@ -82,6 +82,7 @@ Tổng 43 SP theo kế hoạch (DISC-02: ORD-07 +2, CART-03 sang M4), cộng 4 S
 | Thêm **REL-04** (1) | Như REL-01..03 |
 | TD-07 gộp vào **ORD-06** | D-7; backlog ghi phải xử lý trước khi nhận webhook |
 | TD-05 dời sang M6 | D-9 |
+| Thêm **ARCH-01** (8) | Sau ORD-07: thanh toán nằm trong `ordering` làm luồng job/đặt lại/webhook khó theo dõi, và lộ trình còn cổng thứ hai (MoMo), hoàn tiền khi hủy, đối soát. Chốt bản đồ bounded context ([ADR-0011](../adr/0011-bounded-contexts.md)) và tách module `payment` ([ADR-0012](../adr/0012-payment-module.md)) trước WEB-11, khi còn ít code phụ thuộc |
 | Thêm **REV-01** (3) + **CART-04** (1) | Deep review cuối Sprint 11: ORD-05 gọi Stripe trong transaction (ngược G4.06), tên thương hiệu thật trong code/seed, FR-CAT-05 chưa chặn ở API |
 
 Thứ tự phụ thuộc:
@@ -204,6 +205,33 @@ Ngoài kế hoạch ban đầu; chủ dự án yêu cầu sửa hết, đối ch
 - Acceptance thêm: Clock giả + cổng giả báo `succeeded` → đơn `PAID`, không `EXPIRED`; báo `processing` → đơn giữ nguyên; đặt lại từ cùng giỏ → đơn cũ `CANCELLED` (`SUPERSEDED`), `reserved` chỉ tính đơn mới.
 - Cùng job dọn `idempotency_key` quá 24 h (D-3).
 - Acceptance: IT dùng `Clock` giả đẩy thời gian 16 phút → đơn `EXPIRED`, `reserved` về đúng; hai lần chạy song song không nhả hai lần.
+- **Kết quả** ✅: `ReservationExpiryJob` (`ordering/infrastructure/scheduler`, `fixedDelay` 1 phút, ShedLock `reservation-expiry`) → `ExpireOverdueOrdersService` (không transaction): lấy lô 50 đơn có reservation `ACTIVE` quá hạn qua `inventory` (`FindOverdueHoldsUseCase`), từng đơn: `PendingPaymentResolver` hỏi cổng (`retrievePaymentStatus`, rồi `cancelPaymentIntent` nếu còn chờ trả; hủy được → `Payment` `CANCELED` ghi ngay; đã `succeeded` → `CardPaymentRecorder.confirm` với event id `poll:<pi>` như webhook; `processing`/cổng lỗi → để lần sau) → `PendingOrderCloser.expire` (một transaction: `ReleaseReservationUseCase` + `Order.expire`). Một đơn lỗi không chặn cả lô. BD-09: `PlaceOrderService` thành bộ điều phối không transaction (tìm đơn chờ cùng giỏ qua `uk_orders_pending_cart`, resolver từng đơn: `PAID` → 409 `PREVIOUS_ORDER_PAID`, chưa biết → 503 `PAYMENT_PROVIDER_UNAVAILABLE`), phần transaction cũ chuyển sang `OrderPlacer` và gọi `PendingOrderCloser.supersede` (đơn cũ `CANCELLED`, ghi chú `superseded by a new order`) trước khi giữ hàng. `common/job`: `SchedulingConfig` (ShedLock luôn bật, hẹn giờ tắt bằng `strideshop.scheduling.enabled=false` ở profile test), `IdempotencyKeyCleanupJob` (mỗi giờ, xóa key > 24 h — job riêng chứ không chung lượt chạy mỗi phút; không thêm index `created_at`, đo ở [perf/idempotency-cleanup.md](../perf/idempotency-cleanup.md)). `V12__reservation_expiry.sql`: `common.shedlock`, `inventory.reservation.expiry_check_after`; `V13__one_pending_order_per_cart.sql`: `uk_orders_pending_cart` (đo ở [perf/superseded-order-lookup.md](../perf/superseded-order-lookup.md); `status` viết thẳng trong `@Query` vì generic plan với tham số không dùng được index một phần). Test: `ReservationExpiryIT` (13 ca: hết hạn, chưa tới hạn, chưa mở bước trả, đã trả mà mất webhook, `processing`, 6 lần chạy song song → nhả đúng một lần, khóa ShedLock, đặt lại COD/thẻ, đơn cũ đã trả → 409, `processing` → 503, đơn mới thiếu hàng → rollback rồi job dọn, dọn idempotency key), `PendingPaymentResolverTest`, `PendingOrderCloserTest`, `ExpireOverdueOrdersServiceTest`, `PlaceOrderServiceTest`, `OrderPlacerTest`, `ReleaseReservationServiceTest`, `FindOverdueHoldsServiceTest`, `StripePaymentGatewayTest` (WireMock: map trạng thái, hủy, hủy bị từ chối), `FakePaymentGatewayTest`, `PaymentTest`.
+- **Khác kế hoạch**: (1) Không `FOR UPDATE SKIP LOCKED`: job gọi Stripe cho từng đơn, giữ khóa dòng qua cả lô là đúng cái G4.06 cấm. Hai lần chạy chồng nhau bị chặn ba lớp: ShedLock (một instance một lượt), `Reservation.requireActive` (nhả lần hai → `RESERVATION_NOT_ACTIVE`), `@Version` của reservation/đơn/payment (hai transaction cùng đọc `ACTIVE` → lần lưu sau lỗi optimistic lock, rollback cả câu UPDATE tồn kho). IT 6 luồng song song xác nhận. (2) `Payment` `CANCELED` ghi ngay khi Stripe xác nhận hủy (transaction ngắn riêng), không đợi transaction đóng đơn; closer chỉ đóng đơn chưa có payment hoặc payment đã `CANCELED`. Gặp payment `PENDING` nghĩa là khách vừa mở bước trả tiền sau lần hỏi cổng: để lần sau (job) hoặc 503 (đặt lại). (3) Đặt lại khi đơn cũ đang `processing` → 503, không chờ. (4) `ReleaseReservationService` tự sắp dòng theo SKU như `StockReserver` (chống deadlock), không dựa vào thứ tự đọc từ DB. Hạn chế còn lại: PaymentIntent tạo *sau* khi đơn đã đóng (khách bấm trả tiền đúng lúc job chạy) không bị hủy ở Stripe; khách trả thì đi lưới an toàn BD-11 (hoàn tự động).
+
+### ARCH-01 — Bounded context + module `payment` (8 SP) ✅
+
+- Ghi bản đồ bounded context vào [docs/03 §1](../03-domain-model.md#1-subdomain-và-bounded-context) và [docs/04 §4](../04-architecture.md), [ADR-0011](../adr/0011-bounded-contexts.md): không có module `admin` (vai trò, không phải nghiệp vụ; API staff ở module sở hữu), wishlist thuộc Shopping (`cart`), Customer khác Identity, Fulfillment để sau (TD-13).
+- Tách `payment` khỏi `ordering` ([ADR-0012](../adr/0012-payment-module.md)): mỗi đơn trực tuyến một `Payment` (`AWAITING`/`PAID`/`CLOSED`/`REFUNDED`) tạo cùng transaction đặt đơn, nhiều `PaymentAttempt` (`OPEN`/`SUCCEEDED`/`CANCELED`/`REFUNDED`); BD-16 sửa theo mô hình này. Port cổng trung lập `PaymentProviderPort`, trong `application` không còn chữ Stripe.
+- `ordering` gọi `payment` qua use case: `OpenPaymentUseCase` (trong transaction đặt đơn), `StartPaymentAttemptUseCase`, `SettlePaymentUseCase` (không transaction, gọi cổng), `ClosePaymentUseCase` (`MANDATORY`, cùng transaction đóng đơn). `payment` báo lại bằng `PaymentSucceededEvent`, `ordering` nghe **đồng bộ** (`PaymentEventsListener` → `MarkOrderPaidUseCase`, `MANDATORY`).
+- `V14__payment_module.sql`: schema `payment`, chuyển dữ liệu `ordering.payment` cũ, dời bảng dedupe thành `payment.processed_provider_event`. Đo index ở [perf/payment-lookup.md](../perf/payment-lookup.md).
+- **Kết quả** ✅: API không đổi (OpenAPI giữ nguyên); hai mã lỗi mới: 409 `PAYMENT_CLOSED` (đơn vừa đóng trong lúc tạo lần thử: lần thử bị hủy ở cổng), 503 `PREVIOUS_ORDER_PAYMENT_PENDING` (thay `PAYMENT_PROVIDER_UNAVAILABLE` khi đặt lại mà chưa chắc đơn cũ còn nhận tiền). Test: `PaymentTest` (domain), `OpenPaymentServiceTest`, `StartPaymentAttemptServiceTest`, `SettlePaymentServiceTest`, `ClosePaymentServiceTest`, `PaymentRecorderTest`, `HandleProviderEventServiceTest`, `LatePaymentRefunderTest`, `PaymentProvidersTest`, `MarkOrderPaidServiceTest`, `StartCardPaymentServiceTest`, `PaymentEventsListenerTest`, `PaymentSchemaIT`, `PaymentPersistenceAdapterIT`; `StripeWebhookIT`, `ReservationExpiryIT`, `PlaceOrderIT`, `IdempotencyIT`, `CheckoutConcurrencyIT` kiểm thêm bảng `payment.*`. PIT 96%.
+- **Khác ORD-07**: (1) Hạn chế còn lại của ORD-07 (PaymentIntent tạo sau khi đơn đã đóng không bị hủy) đã hết: lần thử luôn được ghi kể cả khi thanh toán đã đóng, rồi hủy ngay ở cổng và trả 409 `PAYMENT_CLOSED`; khách vẫn kịp trả thì lưới an toàn BD-11 hoàn. (2) Job hoặc đặt lại mà thấy cổng báo đã thu thì không còn ghi một dòng dedupe giả `poll:<pi>`: lần hỏi cổng không phải sự kiện của cổng, webhook tới sau là lần nhận đầu và gặp thanh toán đã `PAID` nên không làm gì. (3) Tiền về cho lần thử thứ hai khi đã có lần thử khác trả: chỉ lần thử đó được hoàn, thanh toán vẫn `PAID` (BD-16).
+
+### REV-02 — Sửa sau deep review ORD-07 + ARCH-01 (3 SP) ✅
+
+Deep review trước khi merge ORD-07 và ARCH-01. Chi tiết từng case (kịch bản, vì sao test không bắt, bài học, test chặn) ở [reviews/2026-12-12-ord07-arch01.md](../reviews/2026-12-12-ord07-arch01.md).
+
+| # | Lỗi | Sửa |
+|---|---|---|
+| 1 | Hai tab cùng giỏ → hai đơn chờ (BD-09 không giữ khi đồng thời) | `uk_orders_pending_cart` UNIQUE, `saveAndFlush`, 409 `CHECKOUT_IN_PROGRESS` |
+| 2 | Thay đơn (nhả rồi giữ) có thể deadlock | `LockStockUseCase`: khóa trước hợp SKU cũ ∪ mới theo thứ tự |
+| 3 | `CommitReservationService` trừ kho theo thứ tự đọc từ DB | Sắp theo SKU (lỗi từ ORD-03) |
+| 4 | Lô job bị lấp mãi bởi đơn chưa ngã ngũ | `reservation.expiry_check_after`, hoãn 5 phút |
+| 5 | Webhook commit giữa lúc đóng đơn → 500 | `ClosePaymentUseCase` trả `PaymentClosing` |
+| 6 | Đổi cổng → `settle` ném lỗi, đơn không bao giờ hết hạn | Lệch cổng → `UNDECIDED` + log error |
+| 7 | Vị trí lần thử từ snapshot cũ → `clientSecret` của PaymentIntent đã hủy | `Recorded(accepting, attemptOpen)`, tạo lại ở vị trí mới |
+| 8 | Job đếm `failed` cho cuộc đua bình thường | Đơn vừa kết thúc → bỏ qua; chỉ lượt giữ còn `ACTIVE` mới là lỗi |
+| 9 | Quy ước exception trong CLAUDE.md, docs/14 còn ba nhánh | Năm nhánh như `common.domain.error` |
 
 ### WEB-11 — Stripe Elements + trang xác nhận (3 SP)
 

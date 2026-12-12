@@ -38,3 +38,7 @@ Chọn (4) + lưới an toàn của (1).
 - (−) Job gọi Stripe cho mỗi đơn quá hạn: chậm hơn một câu UPDATE. Với lưu lượng M3 chấp nhận được; làm theo lô nhỏ và không giữ khóa DB trong lúc gọi Stripe.
 - (−) Hàng có thể bị giữ quá 15 phút khi Stripe báo `processing` hoặc không gọi được Stripe. Xem lại nếu đo thấy giữ lâu.
 - (−) Lưới an toàn vẫn làm khách mất đơn đã trả (được hoàn tiền). Nếu số liệu thật cho thấy xảy ra thường xuyên thì cân nhắc lựa chọn 2 bằng một ADR mới.
+
+## Cập nhật (ARCH-01, 2026-12-12)
+
+Quyết định giữ nguyên; chỗ thực hiện đổi theo [ADR-0012](0012-payment-module.md): thanh toán nằm ở module `payment`, cổng sau `PaymentProviderPort` (thay `PaymentGatewayPort`). Job hủy các **lần thử** còn mở rồi đóng thanh toán (`Payment` `CLOSED`, lần thử `CANCELED`) cùng transaction nhả hàng. Lưới an toàn hoàn **lần thử** nhận tiền muộn (lần thử `REFUNDED`); thanh toán vẫn `CLOSED`, đơn giữ nguyên. Lần thử tạo đúng lúc đơn vừa đóng cũng được ghi lại và hủy ở cổng ngay, nên không còn PaymentIntent nào bị bỏ sót.

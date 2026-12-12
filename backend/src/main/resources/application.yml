@@ -65,6 +65,11 @@ strideshop:
   # ORD-07: background jobs (common/job/SchedulingConfig). false → no timer fires (test profile).
   scheduling:
     enabled: ${SCHEDULING_ENABLED:true}
+  ordering:
+    expiry:
+      # card orders unpaid after the 15-minute hold are closed by ReservationExpiryJob
+      interval: PT1M
+      batch-size: 50
   idempotency:
     # hourly: delete Idempotency-Key rows older than 24 h (M3 plan D-3)
     cleanup-cron: "0 17 * * * *"

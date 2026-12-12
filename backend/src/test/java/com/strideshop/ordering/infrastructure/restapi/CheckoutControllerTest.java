@@ -30,7 +30,6 @@ import com.strideshop.inventory.domain.exception.StockShortageException;
 import com.strideshop.ordering.application.dto.CheckoutLineView;
 import com.strideshop.ordering.application.dto.CheckoutQuoteView;
 import com.strideshop.ordering.application.dto.OrderDetailView;
-import com.strideshop.ordering.application.dto.PaymentIntentView;
 import com.strideshop.ordering.application.dto.PlaceOrderCommand;
 import com.strideshop.ordering.application.dto.PlacedOrderView;
 import com.strideshop.ordering.application.dto.QuoteCheckoutCommand;
@@ -41,12 +40,12 @@ import com.strideshop.ordering.application.port.driving.StartCardPaymentUseCase;
 import com.strideshop.ordering.domain.exception.CartEmptyException;
 import com.strideshop.ordering.domain.exception.OrderNotFoundException;
 import com.strideshop.ordering.domain.exception.OrderNotPayableException;
-import com.strideshop.ordering.domain.exception.PaymentProviderUnavailableException;
 import com.strideshop.ordering.domain.model.OrderStatus;
 import com.strideshop.ordering.domain.model.PaymentMethod;
-import com.strideshop.ordering.domain.model.PaymentProvider;
 import com.strideshop.ordering.domain.model.ShippingAddress;
 import com.strideshop.ordering.domain.model.ShippingMethod;
+import com.strideshop.payment.application.dto.PaymentAttemptView;
+import com.strideshop.payment.domain.exception.PaymentProviderUnavailableException;
 
 @WebMvcTest(CheckoutController.class)
 @Import(OrderAccessCookie.class)
@@ -198,9 +197,7 @@ class CheckoutControllerTest {
     @Test
     void startCardPayment_readsTheAccessCookie_andReturnsTheClientSecretOnly() {
         when(startCardPayment.start("SS-2026-000123", "token-abc"))
-                .thenReturn(
-                        new PaymentIntentView(
-                                PaymentProvider.STRIPE, "pi_123", "pi_123_secret_abc"));
+                .thenReturn(new PaymentAttemptView("STRIPE", "pi_123", "pi_123_secret_abc"));
 
         var result =
                 mvc.post()

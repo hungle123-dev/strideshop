@@ -10,5 +10,21 @@ CREATE INDEX ix_reservation_active_expiry ON perf_res.reservation (expires_at) W
 ANALYZE perf_res.reservation;
 \echo === AFTER
 EXPLAIN (ANALYZE, BUFFERS) SELECT id FROM perf_res.reservation WHERE status = 'ACTIVE' AND expires_at <= now() ORDER BY expires_at LIMIT 100 FOR UPDATE SKIP LOCKED;
+-- ORD-07: the query OverdueHoldsJdbcAdapter actually runs (no row lock, batch of 50, generic plan)
+PREPARE overdue(timestamptz, int) AS SELECT order_id FROM perf_res.reservation WHERE status = 'ACTIVE' AND expires_at <= $1 ORDER BY expires_at LIMIT $2;
+SET plan_cache_mode = force_generic_plan;
+\echo === ORD-07 ADAPTER QUERY
+EXPLAIN (ANALYZE, BUFFERS) EXECUTE overdue(now(), 50);
+RESET plan_cache_mode;
+-- REV-02: holds the job could not close are deferred (expiry_check_after). 100 more overdue holds,
+-- the oldest ones, all deferred past now: without the filter they would fill every batch first.
+ALTER TABLE perf_res.reservation ADD COLUMN expiry_check_after timestamptz;
+INSERT INTO perf_res.reservation SELECT gen_random_uuid(), gen_random_uuid(), 'ACTIVE', now() - interval '2 hours', now() - interval '100 minutes' + (g || ' seconds')::interval, 0, now() + interval '5 minutes' FROM generate_series(1, 100) g;
+ANALYZE perf_res.reservation;
+PREPARE overdue_deferred(timestamptz, int) AS SELECT order_id FROM perf_res.reservation WHERE status = 'ACTIVE' AND expires_at <= $1 AND (expiry_check_after IS NULL OR expiry_check_after <= $1) ORDER BY expires_at LIMIT $2;
+SET plan_cache_mode = force_generic_plan;
+\echo === REV-02 WITH 100 DEFERRED HOLDS
+EXPLAIN (ANALYZE, BUFFERS) EXECUTE overdue_deferred(now(), 50);
+RESET plan_cache_mode;
 SELECT pg_size_pretty(pg_relation_size('perf_res.ix_reservation_active_expiry')) AS index_size;
 DROP SCHEMA perf_res CASCADE;

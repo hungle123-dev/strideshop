@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Currency;
 import java.util.List;
 import java.util.Set;
@@ -17,6 +18,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.RepeatedTest;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 import com.strideshop.cart.application.dto.AddCartItemCommand;
@@ -31,11 +33,13 @@ import com.strideshop.catalog.infrastructure.adapter.CategoryPersistenceAdapter;
 import com.strideshop.catalog.infrastructure.adapter.ProductPersistenceAdapter;
 import com.strideshop.common.domain.model.Email;
 import com.strideshop.common.domain.model.Money;
+import com.strideshop.inventory.domain.exception.ReservationNotActiveException;
 import com.strideshop.inventory.domain.exception.StockShortageException;
 import com.strideshop.inventory.domain.model.StockItem;
 import com.strideshop.inventory.infrastructure.adapter.StockItemPersistenceAdapter;
 import com.strideshop.ordering.application.dto.PlaceOrderCommand;
 import com.strideshop.ordering.application.port.driving.PlaceOrderUseCase;
+import com.strideshop.ordering.domain.exception.CheckoutInProgressException;
 import com.strideshop.ordering.domain.model.PaymentMethod;
 import com.strideshop.ordering.domain.model.ShippingAddress;
 import com.strideshop.ordering.domain.model.ShippingMethod;
@@ -81,6 +85,7 @@ class CheckoutConcurrencyIT {
     void cleanUp() {
         for (String table :
                 new String[] {
+                    "payment.payment",
                     "ordering.orders",
                     "inventory.reservation",
                     "inventory.inventory_movement",
@@ -132,11 +137,33 @@ class CheckoutConcurrencyIT {
         assertThat(stock()).isEqualTo(PAIRS + "|" + PAIRS);
         assertThat(count("SELECT count(*) FROM inventory.reservation WHERE status = 'ACTIVE'"))
                 .isEqualTo(PAIRS);
+        assertThat(count("SELECT count(*) FROM payment.payment WHERE status = 'AWAITING'"))
+                .isEqualTo(PAIRS); // the losers rolled back their payment with their order
+    }
+
+    @RepeatedTest(3)
+    void oneCart_placedFromEightTabsAtOnce_leavesOneWaitingOrder_andOneHold() throws Exception {
+        // REV-02: the cart's pending orders are looked up outside the placing transaction, so all
+        // tabs may see none; uk_orders_pending_cart makes every loser fail instead of holding twice
+        UUID cart = addToCart.execute(new AddCartItemCommand(null, sku, 1)).id();
+
+        List<Outcome> outcomes = checkOutAtOnce(Collections.nCopies(8, cart), PaymentMethod.CARD);
+
+        assertThat(outcomes).contains(Outcome.PLACED).doesNotContain(Outcome.SHORT);
+        assertThat(
+                        count(
+                                "SELECT count(*) FROM ordering.orders WHERE status ="
+                                        + " 'PENDING_PAYMENT'"))
+                .isOne();
+        assertThat(stock()).isEqualTo(PAIRS + "|1");
+        assertThat(count("SELECT count(*) FROM payment.payment WHERE status = 'AWAITING'")).isOne();
     }
 
     private enum Outcome {
         PLACED,
-        SHORT
+        SHORT,
+        /** Lost to a concurrent placing from the same cart (409, the client reloads). */
+        LOST_RACE
     }
 
     /** Every buyer starts at the same instant on a virtual thread; any other error fails. */
@@ -155,6 +182,12 @@ class CheckoutConcurrencyIT {
                                         return Outcome.PLACED;
                                     } catch (StockShortageException e) {
                                         return Outcome.SHORT;
+                                    } catch (CheckoutInProgressException
+                                            | OptimisticLockingFailureException
+                                            | ReservationNotActiveException e) {
+                                        // the same cart's tabs racing: insert blocked by the
+                                        // unique index, or two tabs superseding the same order
+                                        return Outcome.LOST_RACE;
                                     }
                                 }));
             }

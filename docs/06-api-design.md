@@ -122,8 +122,8 @@ HTTP status suy từ loại exception, không khai báo từng mã:
 | `ValidationException` | 400 | `VALIDATION_FAILED`, `INVALID_PRICE`, `CART_LINE_LIMIT_EXCEEDED`, `ORDER_TOTAL_MISMATCH`, `PROMO_CODE_INVALID`, `PROMO_CODE_EXPIRED` |
 | `ResourceNotFoundException` | 404 | `PRODUCT_NOT_FOUND`, `CART_ITEM_NOT_FOUND`, `ORDER_NOT_FOUND` |
 | `UnprocessableException` | 422 | `IDEMPOTENCY_KEY_REUSED` |
-| `ResourceConflictException` | 409 | `REQUEST_IN_PROGRESS`, `PRODUCT_SLUG_TAKEN`, `DUPLICATE_COLORWAY`, `DUPLICATE_SIZE`, `PRODUCT_NOT_PUBLISHABLE`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK`, `RESERVATION_NOT_ACTIVE`, `PROMO_CODE_EXHAUSTED`, `ORDER_INVALID_TRANSITION`, `ORDER_NOT_PAYABLE`, `RETURN_WINDOW_EXPIRED` |
-| `ServiceUnavailableException` | 503 | `PAYMENT_PROVIDER_UNAVAILABLE` (cổng thanh toán lỗi/quá giờ; gọi lại sau) |
+| `ResourceConflictException` | 409 | `REQUEST_IN_PROGRESS`, `PRODUCT_SLUG_TAKEN`, `DUPLICATE_COLORWAY`, `DUPLICATE_SIZE`, `PRODUCT_NOT_PUBLISHABLE`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK`, `RESERVATION_NOT_ACTIVE`, `PROMO_CODE_EXHAUSTED`, `ORDER_INVALID_TRANSITION`, `ORDER_NOT_PAYABLE`, `PREVIOUS_ORDER_PAID`, `CHECKOUT_IN_PROGRESS`, `PAYMENT_CLOSED`, `RETURN_WINDOW_EXPIRED` |
+| `ServiceUnavailableException` | 503 | `PAYMENT_PROVIDER_UNAVAILABLE` (cổng thanh toán lỗi/quá giờ; gọi lại sau), `PREVIOUS_ORDER_PAYMENT_PENDING` (chưa chắc đơn cũ của giỏ còn nhận tiền hay không; gọi lại sau) |
 
 Hai request cùng sửa một bản ghi (cột `version` không khớp, optimistic lock) → 409 `CONCURRENT_MODIFICATION`: client tải lại rồi thử lại (TD-08).
 
@@ -132,7 +132,7 @@ Lỗi kỹ thuật (không có exception nghiệp vụ) lấy mã theo status: J
 Lỗi nghiệp vụ có thể mang thêm dữ liệu cùng cấp với `code` (`DomainException.details()`), ví dụ `shortages` của `INSUFFICIENT_STOCK`, `skuIds` của `CART_ITEM_UNAVAILABLE`.
 
 Danh mục mã lỗi nghiệp vụ (ổn định, frontend dựa vào đây để hiển thị):
-`VALIDATION_FAILED`, `PRODUCT_NOT_FOUND`, `PRODUCT_SLUG_TAKEN`, `INVALID_PRICE`, `DUPLICATE_COLORWAY`, `DUPLICATE_SIZE`, `PRODUCT_NOT_PUBLISHABLE`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK`, `CART_LINE_LIMIT_EXCEEDED`, `CART_ITEM_NOT_FOUND`, `CART_EMPTY`, `CART_ITEM_UNAVAILABLE`, `CONCURRENT_MODIFICATION`, `RESERVATION_NOT_ACTIVE`, `PROMO_CODE_INVALID`, `PROMO_CODE_EXPIRED`, `PROMO_CODE_EXHAUSTED`, `ORDER_INVALID_TRANSITION`, `ORDER_TOTAL_MISMATCH`, `ORDER_NOT_PAYABLE`, `PAYMENT_PROVIDER_UNAVAILABLE`, `RETURN_WINDOW_EXPIRED`, `IDEMPOTENCY_KEY_REQUIRED`, `IDEMPOTENCY_KEY_REUSED`, `REQUEST_IN_PROGRESS`, `EMAIL_ALREADY_REGISTERED`, `INVALID_CREDENTIALS`, `ACCOUNT_LOCKED`, `RATE_LIMITED`, `DROP_NOT_STARTED`, `DROP_LIMIT_REACHED`.
+`VALIDATION_FAILED`, `PRODUCT_NOT_FOUND`, `PRODUCT_SLUG_TAKEN`, `INVALID_PRICE`, `DUPLICATE_COLORWAY`, `DUPLICATE_SIZE`, `PRODUCT_NOT_PUBLISHABLE`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK`, `CART_LINE_LIMIT_EXCEEDED`, `CART_ITEM_NOT_FOUND`, `CART_EMPTY`, `CART_ITEM_UNAVAILABLE`, `CONCURRENT_MODIFICATION`, `RESERVATION_NOT_ACTIVE`, `PROMO_CODE_INVALID`, `PROMO_CODE_EXPIRED`, `PROMO_CODE_EXHAUSTED`, `ORDER_INVALID_TRANSITION`, `ORDER_TOTAL_MISMATCH`, `ORDER_NOT_PAYABLE`, `PREVIOUS_ORDER_PAID`, `CHECKOUT_IN_PROGRESS`, `PREVIOUS_ORDER_PAYMENT_PENDING`, `PAYMENT_CLOSED`, `PAYMENT_PROVIDER_UNAVAILABLE`, `RETURN_WINDOW_EXPIRED`, `IDEMPOTENCY_KEY_REQUIRED`, `IDEMPOTENCY_KEY_REUSED`, `REQUEST_IN_PROGRESS`, `EMAIL_ALREADY_REGISTERED`, `INVALID_CREDENTIALS`, `ACCOUNT_LOCKED`, `RATE_LIMITED`, `DROP_NOT_STARTED`, `DROP_LIMIT_REACHED`.
 
 ## 4. Danh mục endpoint
 
@@ -275,9 +275,9 @@ Body bọc `{ "data": … }` như mọi API; `Idempotency-Key` từ ORD-04. COD 
 
 **Bắt đầu thanh toán thẻ** (ORD-05): `POST /api/v1/checkout/orders/{orderNumber}/payment`, không body, gửi kèm cookie `order_access` → `200 { "data": { "provider": "STRIPE" | "FAKE", "clientSecret": "…" } }`, `Cache-Control: no-store`.
 
-- Lần đầu: server tạo PaymentIntent cho tổng tiền (idempotency key của Stripe = id đơn) rồi lưu một dòng `ordering.payment` `PENDING`. Các lần sau (tải lại trang, hai tab): đọc lại đúng PaymentIntent đó. Hai request song song cùng ra một PaymentIntent; ràng buộc `uk_payment_order` giữ một dòng. `clientSecret` không bao giờ lưu ở server.
+- Thanh toán (`payment.payment` `AWAITING`) đã có từ lúc đặt đơn ([ADR-0012](adr/0012-payment-module.md)). Lần đầu gọi: module payment tạo một lần thử, tức một PaymentIntent cho tổng tiền (idempotency key của Stripe = `<paymentId>-<position>`), và ghi dòng `payment_attempt` `OPEN`. Các lần sau (tải lại trang, hai tab): còn lần thử mở thì đọc lại đúng PaymentIntent đó. Lần thử trước đã bị hủy (job chốt tiền, đặt lại từ giỏ thất bại) thì tạo lần thử mới ở vị trí kế tiếp. Hai request song song cùng ra một PaymentIntent (cùng idempotency key); `uk_payment_attempt_position` giữ một dòng. `clientSecret` không bao giờ lưu ở server.
 - Không có `STRIPE_SECRET_KEY` → `provider: "FAKE"` (M3 plan D-4): `clientSecret` giả, Stripe.js không dùng được.
-- 404 `ORDER_NOT_FOUND`: như trang xác nhận (thiếu/sai cookie, quá 1 giờ…). 409 `ORDER_NOT_PAYABLE`: đơn COD hoặc không còn `PENDING_PAYMENT`. 503 `PAYMENT_PROVIDER_UNAVAILABLE`: Stripe lỗi hoặc quá thời gian (`strideshop.payment.stripe.read-timeout`, mặc định 10 s); đơn và lượt giữ hàng vẫn nguyên, gọi lại được. Không ai trả thì job hết hạn (ORD-07) dọn đơn như mọi đơn thẻ.
+- 404 `ORDER_NOT_FOUND`: như trang xác nhận (thiếu/sai cookie, quá 1 giờ…). 409 `ORDER_NOT_PAYABLE`: đơn COD hoặc không còn `PENDING_PAYMENT`. 409 `PAYMENT_CLOSED`: đơn vừa hết hạn hoặc bị thay trong lúc tạo lần thử (lần thử vừa tạo bị hủy ở cổng). 503 `PAYMENT_PROVIDER_UNAVAILABLE`: Stripe lỗi hoặc quá thời gian (`strideshop.payment.stripe.read-timeout`, mặc định 10 s); đơn và lượt giữ hàng vẫn nguyên, gọi lại được. Không ai trả thì job hết hạn (ORD-07) dọn đơn như mọi đơn thẻ.
 
 Response đặt đơn:
 
@@ -297,17 +297,22 @@ Lỗi của `POST /checkout/orders`:
   "shortages": [ { "skuId": "…", "requested": 2, "available": 1 } ] }
 ```
 
+- Một giỏ chỉ có một đơn chờ trả tiền (BD-09, ORD-07): đặt lại từ cùng giỏ thì đơn `PENDING_PAYMENT` cũ bị hủy (lần thử của nó hủy ở Stripe, thanh toán `CLOSED`, hàng được nhả) rồi mới giữ hàng cho đơn mới.
+- 409 `CHECKOUT_IN_PROGRESS` (REV-02): một lần đặt khác từ cùng giỏ (tab khác) vừa thành đơn chờ trả tiền trước; không tạo đơn, không giữ hàng. Client tải lại (xem đơn ở tab kia, hoặc đặt lại để thay nó).
+- 409 `PREVIOUS_ORDER_PAID`: đơn cũ của giỏ vừa được trả tiền (Stripe báo `succeeded` mà webhook chưa tới); đơn cũ thành `PAID`, không tạo đơn mới.
+- 503 `PREVIOUS_ORDER_PAYMENT_PENDING` (trước ARCH-01 là `PAYMENT_PROVIDER_UNAVAILABLE`): chưa chắc đơn cũ không còn nhận tiền (Stripe đang `processing`, Stripe lỗi, hoặc khách vừa mở bước trả tiền của đơn cũ); không đổi gì, gửi lại với `Idempotency-Key` mới (lỗi 5xx nhả key nên key cũ cũng được).
+
 **Webhook Stripe** (ORD-06): `POST /api/v1/webhooks/stripe`, Stripe gọi, body là JSON sự kiện **nguyên văn** (chữ ký tính trên đúng chuỗi đó), header `Stripe-Signature: t=…,v1=…` ký bằng `STRIPE_WEBHOOK_SECRET`. Local: `stripe listen --forward-to localhost:8080/api/v1/webhooks/stripe` rồi chép secret nó in ra vào `backend/.env`.
 
 | Tình huống | Trả về | Tác dụng |
 |---|---|---|
 | Chữ ký sai, thiếu header, ký quá 5 phút trước, chưa cấu hình secret | 400 `INVALID_WEBHOOK_SIGNATURE` | Không đụng DB |
-| `payment_intent.succeeded`, đơn `PENDING_PAYMENT` | 200, body rỗng | Đơn `PAID`, `Payment` `SUCCEEDED`, trừ kho; sau commit xóa giỏ + xác nhận đơn |
-| Cùng sự kiện gửi lại / gửi đồng thời; đơn đã `PAID` | 200 | Không đổi gì (dedupe `ordering.processed_webhook_event`, FR-CHK-08) |
-| `succeeded` cho đơn `EXPIRED`/`CANCELLED` | 200 | Hoàn toàn bộ qua Stripe, `Payment` `REFUNDED`, đơn giữ nguyên (BD-11, ADR-0010) |
+| `payment_intent.succeeded`, đơn `PENDING_PAYMENT` | 200, body rỗng | Lần thử `SUCCEEDED`, `Payment` `PAID`; cùng transaction (`PaymentSucceededEvent`, ADR-0012) đơn `PAID`, trừ kho; sau commit xóa giỏ + xác nhận đơn |
+| Cùng sự kiện gửi lại / gửi đồng thời; đơn đã `PAID` | 200 | Không đổi gì (dedupe `payment.processed_provider_event`, FR-CHK-08) |
+| `succeeded` cho thanh toán đã `CLOSED` (đơn `EXPIRED`/`CANCELLED`), hoặc cho lần thử thứ hai khi đã có lần thử trả rồi | 200 | Hoàn toàn bộ lần thử đó qua Stripe, lần thử `REFUNDED`; thanh toán và đơn giữ nguyên (BD-11, ADR-0010) |
 | `payment_intent.payment_failed` | 200 | Chỉ ghi log mã lỗi; khách thử lại trên cùng PaymentIntent (BD-14) |
 | Sự kiện loại khác | 200 | Bỏ qua |
-| Chưa thấy PaymentIntent trong DB; Stripe lỗi lúc hoàn tiền | 500 / 503 | Không ghi gì; Stripe gửi lại (tới 3 ngày) |
+| Chưa thấy lần thử (PaymentIntent) trong DB; Stripe lỗi lúc hoàn tiền | 500 / 503 | Không ghi gì; Stripe gửi lại (tới 3 ngày) |
 
 **Thuật toán Idempotency**
 1. Tính `hash(body)`. Tìm `Idempotency-Key`.

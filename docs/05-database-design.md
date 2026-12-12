@@ -33,7 +33,8 @@ erDiagram
   CUSTOMER ||--o{ ORDERS : places
   ORDERS ||--|{ ORDER_LINE : has
   ORDERS ||--o{ ORDER_STATUS_HISTORY : logs
-  ORDERS ||--o| PAYMENT : paid_by
+  ORDERS ||--o| PAYMENT : "paid_by (order_id, khác schema, không FK)"
+  PAYMENT ||--o{ PAYMENT_ATTEMPT : tries
   CUSTOMER ||--o{ WISHLIST_ITEM : saves
   PRODUCT ||--o{ REVIEW : receives
   PROMOTION ||--o{ PROMOTION_REDEMPTION : used
@@ -95,10 +96,18 @@ erDiagram
   }
   PAYMENT {
     uuid id PK
-    uuid order_id FK
+    uuid order_id UK
+    text order_number
+    bigint amount
+    text status
+    text paid_ref
+  }
+  PAYMENT_ATTEMPT {
+    uuid id PK
+    uuid payment_id FK
+    int position
     text provider
     text provider_ref
-    bigint amount
     text status
   }
   ORDER_LINE {
@@ -196,7 +205,8 @@ CREATE TABLE reservation (
 );
 CREATE INDEX ix_reservation_active_expiry ON reservation (expires_at) WHERE status = 'ACTIVE';
 
--- Bảng của ORD-06 (bản thật ở V11, cột thêm event_type, processed_at); payment: xem "Schema ordering", idempotency_key: "Schema common" bên dưới
+-- Bảng của ORD-06 (bản thật ở V11, cột thêm event_type, processed_at; V14 dời sang schema payment
+-- thành processed_provider_event); payment: xem "Schema payment", idempotency_key: "Schema common"
 
 CREATE TABLE processed_webhook_event (
   event_id    text PRIMARY KEY,         -- Stripe event id → chống xử lý trùng
@@ -225,7 +235,7 @@ CREATE INDEX ix_outbox_unpublished ON outbox_event (created_at) WHERE published_
 | `ordering.order_line` | `order_id`, `position`, `sku_id`, `product_name`, `color_name`, `size_label`, `image_url`, `unit_price`, `quantity` | PK (`order_id`, `position`); `UNIQUE (order_id, sku_id)`; `quantity` 1–5 |
 | `ordering.order_status_history` | `order_id`, `position`, `from_status` (NULL ở dòng đầu), `to_status`, `changed_at`, `note` | PK (`order_id`, `position`) — FR-ORD-03 |
 
-ORD-05 (`V8__card_payment.sql`):
+ORD-05 (`V8__card_payment.sql`; `ordering.payment` bị bỏ ở V14, xem [Schema `payment`](#schema-payment-arch-01-v14__payment_modulesql)):
 
 | Bảng / cột | Cột chính | Ràng buộc |
 |---|---|---|
@@ -243,13 +253,40 @@ REV-01 (`V9__single_currency.sql`, `V10__neutral_catalog_names.sql`):
 | `ck_colorway_currency`, `ck_orders_currency`, `ck_payment_currency` | `currency = 'VND'` (BD-05: một tiền tệ; trước đó chỉ kiểm định dạng ISO, một colorway USD làm checkout 500) |
 | `ck_product_line` | `HERITAGE`, `PERFORMANCE`, `SPORTSWEAR`, `OTHER` (`ORIGINALS` đổi thành `HERITAGE`: không dùng tên dòng sản phẩm của thương hiệu thật). V10 cũng đổi tên màu của dữ liệu seed; dòng đơn là ảnh chụp nên giữ nguyên |
 
-ORD-06 (`V11__stripe_webhook.sql`):
+ORD-06 (`V11__stripe_webhook.sql`; hai dòng đầu dời/bỏ ở V14):
 
 | Bảng / cột | Cột chính | Ràng buộc |
 |---|---|---|
 | `ordering.processed_webhook_event` | `event_id` (Stripe `evt_…`), `event_type`, `processed_at` | PK `event_id`. Ghi bằng `INSERT … ON CONFLICT DO NOTHING` trong cùng transaction đổi đơn sang `PAID` (FR-CHK-08): rollback thì dòng mất theo; hai lần gửi đồng thời thì lần sau chờ lần trước commit rồi thấy trùng |
 | `ordering.payment.status` | | CHECK đổi thành `PENDING`, `SUCCEEDED`, `CANCELED`, `REFUNDED` (docs/03 §4.2) |
 | `ordering.orders.cart_id` | Giỏ đã đặt ra đơn (NULL với đơn cũ) | Không FK sang `cart` (khác module). Dùng để xóa giỏ sau commit (D-6) và cho BD-09 (ORD-07) |
+
+ORD-07 (`V12__reservation_expiry.sql`):
+
+| Bảng / index | Cột chính | Ràng buộc |
+|---|---|---|
+| `common.shedlock` | `name` (tên job), `lock_until`, `locked_at`, `locked_by` | PK `name`. Bảng chuẩn của ShedLock (`JdbcTemplateLockProvider`, giờ lấy từ DB): mỗi job một dòng, instance nào cập nhật được `lock_until` thì chạy lượt đó |
+| `inventory.reservation.expiry_check_after` | Lượt giữ job chưa đóng được (tiền chưa ngã ngũ, lỗi) bị bỏ qua tới lúc này (REV-02) | NULL = chưa hoãn. Không thuộc aggregate `Reservation`, ghi bằng JDBC, không tăng `version`; đo ở [perf/reservation-expiry.md](perf/reservation-expiry.md) |
+
+ORD-07, REV-02 (`V13__one_pending_order_per_cart.sql`):
+
+| Index | Cột chính | Ràng buộc |
+|---|---|---|
+| `uk_orders_pending_cart` | `UNIQUE ordering.orders (cart_id) WHERE status = 'PENDING_PAYMENT'` | Index một phần cho BD-09 (tìm đơn chờ của giỏ trước mỗi lần đặt), `UNIQUE` (REV-02) để hai lần đặt cùng lúc từ một giỏ không cùng thành đơn chờ: lần sau → 409 `CHECKOUT_IN_PROGRESS`. `status` phải là hằng trong câu SQL, không là tham số — đo ở [perf/superseded-order-lookup.md](perf/superseded-order-lookup.md) |
+
+### Schema `payment` (ARCH-01, `V14__payment_module.sql`)
+
+Thanh toán là module riêng ([ADR-0012](adr/0012-payment-module.md)): mỗi đơn trực tuyến một `payment`, tạo trong cùng transaction đặt đơn; mỗi lần khách mở bước trả tiền mà không còn lần thử nào mở thì thêm một `payment_attempt` (một PaymentIntent của Stripe, sau này một giao dịch MoMo). Không FK sang `ordering` (khác module): `order_id`, `order_number` chỉ là giá trị.
+
+| Bảng | Cột chính | Ràng buộc |
+|---|---|---|
+| `payment.payment` | `id`, `order_id`, `order_number` (gửi cổng, dùng khi đối soát), `currency`, `amount`, `status` (`AWAITING`/`PAID`/`CLOSED`/`REFUNDED`), `paid_ref` (ref của lần thử đã trả), `created_at`, `updated_at`, `version` | `UNIQUE order_id`; `amount > 0`; `currency = 'VND'` (BD-05); `paid_ref` có khi và chỉ khi `PAID`/`REFUNDED` (BD-16: tối đa một lần thử được trả) |
+| `payment.payment_attempt` | `id`, `payment_id`, `position` (1, 2, …), `provider` (`STRIPE`/`FAKE`), `provider_ref`, `status` (`OPEN`/`SUCCEEDED`/`CANCELED`/`REFUNDED`), `created_at`, `updated_at` | FK `payment_id` (xóa theo thanh toán); `UNIQUE (payment_id, position)`: idempotency key gửi cổng là `<paymentId>-<position>`, và hai request cùng thêm lần thử thì một bên lỗi; `UNIQUE (provider_ref, provider)`: webhook tìm theo ref; `position > 0` |
+| `payment.processed_provider_event` | `event_id`, `event_type`, `processed_at` | Bảng `ordering.processed_webhook_event` của V11 dời sang (dữ liệu giữ nguyên). Ghi trong cùng transaction với thanh toán `PAID` |
+
+Thêm lần thử (một dòng `payment_attempt` mới) cũng tăng `payment.version`, vì danh sách lần thử là một phần của aggregate (`@OneToMany` một chiều). Hai unique constraint trên `payment_attempt` và `uk_payment_order` là luật dữ liệu, đồng thời là index cho ba đường tra (theo ref, theo đơn, nạp lần thử): đo ở [perf/payment-lookup.md](perf/payment-lookup.md). Không thêm index nào khác.
+
+Chuyển dữ liệu từ `ordering.payment` (V8/V11, một dòng mỗi đơn): mỗi dòng cũ thành một `payment` và một lần thử ở `position` 1. `SUCCEEDED` → `PAID` (lần thử `SUCCEEDED`); `REFUNDED` → `REFUNDED`; dòng của đơn còn `PENDING_PAYMENT` → `AWAITING` (`PENDING` → lần thử `OPEN`); còn lại → `CLOSED`. Đơn thẻ đang chờ mà chưa có dòng nào thì được tạo `payment` `AWAITING`. Rồi `DROP TABLE ordering.payment`.
 
 ### Reservation (ORD-01, `V6__inventory_reservation.sql`)
 
@@ -264,7 +301,7 @@ ORD-06 (`V11__stripe_webhook.sql`):
 |---|---|---|
 | `common.idempotency_key` | `idempotency_key` (uuid), `endpoint` (`POST /api/v1/checkout/orders`), `request_hash` (SHA-256 hex của body), `status` (`IN_PROGRESS`/`DONE`), `response_status`, `response_content_type`, `response_location`, `response_body` (text, trả lại nguyên văn nên không dùng jsonb), `response_set_cookie` (V8, mỗi dòng một `Set-Cookie`), `created_at`, `completed_at` | PK (`idempotency_key`, `endpoint`); `DONE` phải có response; hash đúng 64 ký tự hex |
 
-Không có index thêm: mọi truy vấn của filter đi theo khóa chính. Job dọn key > 24 h (ORD-07) đo rồi mới quyết định index `created_at`.
+Không có index thêm: mọi truy vấn của filter đi theo khóa chính. Job dọn key > 24 h (ORD-07, `IdempotencyKeyCleanupJob`, mỗi giờ) quét cả bảng: bảng không giữ quá ~25 giờ key nên 12 ms ở 50 nghìn dòng; index `created_at` không đáng thêm một lần ghi cho mọi lần đặt đơn — đo ở [perf/idempotency-cleanup.md](perf/idempotency-cleanup.md).
 
 ### Schema `cart` (CART-01, `V4__cart.sql`)
 
@@ -341,8 +378,10 @@ WHERE sku_id = :skuId AND on_hand - reserved >= :qty;
 
 | Use case | Trong 1 transaction | Ngoài transaction |
 |---|---|---|
-| Đặt hàng | Reserve, insert order (+ COD: commit tồn kho); xóa giỏ sau commit qua event (TD-10) | Khóa idempotency (mỗi câu tự commit, ORD-04); gọi Stripe tạo PaymentIntent ở request riêng `POST /checkout/orders/{n}/payment` sau khi đơn đã commit, rồi lưu `payment` trong transaction ngắn (**không** gọi HTTP bên ngoài khi đang giữ lock, [G4.06](file:///D:/LearningSE/Lessons/gd4-backend/06-transaction.md)) |
-| Webhook thanh toán | Dedupe event, order → PAID, commit tồn kho (outbox từ M6) | Xóa giỏ + email sau commit (listener `AFTER_COMMIT`, transaction riêng; M6 qua outbox); hoàn tiền về muộn gọi Stripe giữa hai transaction ngắn (ADR-0010) |
+| Đặt hàng | Reserve, insert order (+ COD: commit tồn kho; thẻ: insert `payment.payment` `AWAITING`); xóa giỏ sau commit qua event (TD-10) | Khóa idempotency (mỗi câu tự commit, ORD-04); gọi Stripe tạo lần thử (PaymentIntent) ở request riêng `POST /checkout/orders/{n}/payment` sau khi đơn đã commit, rồi ghi `payment_attempt` trong transaction ngắn (**không** gọi HTTP bên ngoài khi đang giữ lock, [G4.06](file:///D:/LearningSE/Lessons/gd4-backend/06-transaction.md)) |
+| Webhook thanh toán | Dedupe event, `payment` → PAID, rồi (listener đồng bộ `PaymentSucceededEvent`, ADR-0012) order → PAID, commit tồn kho (outbox từ M6) | Xóa giỏ + email sau commit (listener `AFTER_COMMIT`, transaction riêng; M6 qua outbox); hoàn tiền về muộn gọi Stripe giữa hai transaction ngắn (ADR-0010) |
+| Hết hạn giữ hàng (job ORD-07) | Mỗi đơn một transaction: release reservation + order → EXPIRED | Đọc lô reservation quá hạn; với từng đơn, module payment hỏi Stripe và hủy các lần thử còn mở, ghi lần thử `CANCELED` (transaction ngắn riêng); rồi mới mở transaction: `payment` → CLOSED, release reservation, order → EXPIRED. Không `FOR UPDATE SKIP LOCKED` qua cả lô vì sẽ giữ khóa trong lúc gọi Stripe; hai lần chạy chồng nhau bị chặn bởi ShedLock, `requireActive` của reservation và `@Version` |
+| Đặt lại từ cùng giỏ (BD-09) | `payment` cũ → CLOSED, đơn cũ → CANCELLED + release, rồi reserve + insert đơn mới (+ `payment` mới) | Hỏi Stripe và hủy lần thử của đơn cũ **trước** transaction. Đơn mới thiếu hàng → rollback, đơn cũ vẫn `PENDING_PAYMENT`, `payment` `AWAITING` với lần thử đã hủy, job dọn sau |
 | Hủy đơn | order → CANCELLED, release/restock, outbox `OrderCancelled` | Refund Stripe (consumer xử lý, có retry) |
 
 ## 7. Caching (Redis)
