@@ -10,6 +10,7 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.HexFormat;
 import java.util.Optional;
 import java.util.UUID;
@@ -113,6 +114,7 @@ public class IdempotencyFilter extends OncePerRequestFilter {
                     captured.getContentType(),
                     captured.getHeader(HttpHeaders.LOCATION),
                     new String(captured.getContentAsByteArray(), StandardCharsets.UTF_8),
+                    joinCookies(captured.getHeaders(HttpHeaders.SET_COOKIE)),
                     Instant.now(clock));
         }
         captured.copyBodyToResponse();
@@ -155,11 +157,21 @@ public class IdempotencyFilter extends OncePerRequestFilter {
         if (record.responseLocation() != null) {
             response.setHeader(HttpHeaders.LOCATION, record.responseLocation());
         }
+        // Cookie cấp ở lần đầu (order_access, ORD-05): client mất response đầu vẫn nhận được.
+        if (record.responseSetCookie() != null) {
+            record.responseSetCookie()
+                    .lines()
+                    .forEach(cookie -> response.addHeader(HttpHeaders.SET_COOKIE, cookie));
+        }
         if (record.responseBody() != null) {
             byte[] bytes = record.responseBody().getBytes(StandardCharsets.UTF_8);
             response.setContentLength(bytes.length);
             response.getOutputStream().write(bytes);
         }
+    }
+
+    private static String joinCookies(Collection<String> cookies) {
+        return cookies.isEmpty() ? null : String.join("\n", cookies);
     }
 
     private void reject(

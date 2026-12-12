@@ -183,7 +183,7 @@ CREATE TABLE reservation (
 );
 CREATE INDEX ix_reservation_active_expiry ON reservation (expires_at) WHERE status = 'ACTIVE';
 
--- Bảng của ORD-05..06 (bản thật ở V8+, schema `ordering`); idempotency_key: xem "Schema common" bên dưới
+-- Bảng của ORD-06 (bản thật ở V9+); payment: xem "Schema ordering", idempotency_key: "Schema common" bên dưới
 
 CREATE TABLE processed_webhook_event (
   event_id    text PRIMARY KEY,         -- Stripe event id → chống xử lý trùng
@@ -212,6 +212,15 @@ CREATE INDEX ix_outbox_unpublished ON outbox_event (created_at) WHERE published_
 | `ordering.order_line` | `order_id`, `position`, `sku_id`, `product_name`, `color_name`, `size_label`, `image_url`, `unit_price`, `quantity` | PK (`order_id`, `position`); `UNIQUE (order_id, sku_id)`; `quantity` 1–5 |
 | `ordering.order_status_history` | `order_id`, `position`, `from_status` (NULL ở dòng đầu), `to_status`, `changed_at`, `note` | PK (`order_id`, `position`) — FR-ORD-03 |
 
+ORD-05 (`V8__card_payment.sql`):
+
+| Bảng / cột | Cột chính | Ràng buộc |
+|---|---|---|
+| `ordering.payment` | `id`, `order_id`, `provider` (`STRIPE`/`FAKE`), `provider_ref` (id PaymentIntent), `currency`, `amount`, `status` (`PENDING`/`SUCCEEDED`/`FAILED`), `created_at`, `updated_at`, `version` | FK `order_id` → `orders` (xóa theo đơn); `UNIQUE order_id` (mỗi đơn thẻ một PaymentIntent); `UNIQUE (provider, provider_ref)` (webhook ORD-06 tìm theo id này); `amount > 0` |
+| `ordering.orders.access_token_hash` | SHA-256 hex của token cookie `order_access` (M3 plan D-10) | NULL hoặc đúng 64 ký tự hex |
+
+Không lưu `client_secret`: chỉ trình duyệt vừa đặt cần nó và nhận trong response. Hai ràng buộc `UNIQUE` là luật dữ liệu (như `uk_orders_order_number`), không phải index thêm cho hiệu năng.
+
 Mã đơn (M3 plan D-2): `SEQUENCE ordering.order_number_seq` 1..999999, `NO CYCLE` (hết số thì lỗi, không quay lại số cũ); năm lấy từ `Clock`, số không reset theo năm.
 
 ### Reservation (ORD-01, `V6__inventory_reservation.sql`)
@@ -225,7 +234,7 @@ Mã đơn (M3 plan D-2): `SEQUENCE ordering.order_number_seq` 1..999999, `NO CYC
 
 | Bảng | Cột chính | Ràng buộc |
 |---|---|---|
-| `common.idempotency_key` | `idempotency_key` (uuid), `endpoint` (`POST /api/v1/checkout/orders`), `request_hash` (SHA-256 hex của body), `status` (`IN_PROGRESS`/`DONE`), `response_status`, `response_content_type`, `response_location`, `response_body` (text, trả lại nguyên văn nên không dùng jsonb), `created_at`, `completed_at` | PK (`idempotency_key`, `endpoint`); `DONE` phải có response; hash đúng 64 ký tự hex |
+| `common.idempotency_key` | `idempotency_key` (uuid), `endpoint` (`POST /api/v1/checkout/orders`), `request_hash` (SHA-256 hex của body), `status` (`IN_PROGRESS`/`DONE`), `response_status`, `response_content_type`, `response_location`, `response_body` (text, trả lại nguyên văn nên không dùng jsonb), `response_set_cookie` (V8, mỗi dòng một `Set-Cookie`), `created_at`, `completed_at` | PK (`idempotency_key`, `endpoint`); `DONE` phải có response; hash đúng 64 ký tự hex |
 
 Không có index thêm: mọi truy vấn của filter đi theo khóa chính. Job dọn key > 24 h (ORD-07) đo rồi mới quyết định index `created_at`.
 

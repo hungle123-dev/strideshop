@@ -18,6 +18,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -28,17 +29,24 @@ import com.strideshop.common.application.dto.MoneyView;
 import com.strideshop.inventory.domain.exception.StockShortageException;
 import com.strideshop.ordering.application.dto.CheckoutLineView;
 import com.strideshop.ordering.application.dto.CheckoutQuoteView;
+import com.strideshop.ordering.application.dto.OrderDetailView;
+import com.strideshop.ordering.application.dto.PaymentIntentView;
 import com.strideshop.ordering.application.dto.PlaceOrderCommand;
 import com.strideshop.ordering.application.dto.PlacedOrderView;
 import com.strideshop.ordering.application.dto.QuoteCheckoutCommand;
+import com.strideshop.ordering.application.port.driving.GetGuestOrderUseCase;
 import com.strideshop.ordering.application.port.driving.PlaceOrderUseCase;
 import com.strideshop.ordering.application.port.driving.QuoteCheckoutUseCase;
 import com.strideshop.ordering.domain.exception.CartEmptyException;
+import com.strideshop.ordering.domain.exception.OrderNotFoundException;
 import com.strideshop.ordering.domain.model.OrderStatus;
 import com.strideshop.ordering.domain.model.PaymentMethod;
+import com.strideshop.ordering.domain.model.PaymentProvider;
+import com.strideshop.ordering.domain.model.ShippingAddress;
 import com.strideshop.ordering.domain.model.ShippingMethod;
 
 @WebMvcTest(CheckoutController.class)
+@Import(OrderAccessCookie.class)
 class CheckoutControllerTest {
 
     private static final UUID CART = UUID.randomUUID();
@@ -48,6 +56,7 @@ class CheckoutControllerTest {
     @Autowired MockMvcTester mvc;
     @MockitoBean QuoteCheckoutUseCase quoteCheckout;
     @MockitoBean PlaceOrderUseCase placeOrder;
+    @MockitoBean GetGuestOrderUseCase getGuestOrder;
 
     private static final String ORDER =
             """
@@ -125,7 +134,10 @@ class CheckoutControllerTest {
                                 "SS-2026-000123",
                                 OrderStatus.PENDING_PAYMENT,
                                 vnd(1_830_000),
-                                Instant.parse("2026-12-11T10:15:00Z")));
+                                Instant.parse("2026-12-11T10:15:00Z"),
+                                new PaymentIntentView(
+                                        PaymentProvider.STRIPE, "pi_123", "pi_123_secret_abc"),
+                                "token-abc"));
 
         var result =
                 mvc.post()
@@ -137,8 +149,17 @@ class CheckoutControllerTest {
 
         assertThat(result).hasStatus(HttpStatus.CREATED);
         assertThat(result.getResponse().getHeader(HttpHeaders.LOCATION))
-                .isEqualTo("/api/v1/orders/SS-2026-000123");
+                .isEqualTo("/api/v1/checkout/orders/SS-2026-000123");
+        assertThat(result.getResponse().getHeader(HttpHeaders.SET_COOKIE))
+                .contains("order_access=token-abc")
+                .contains("Path=/api/v1/checkout/orders")
+                .contains("Max-Age=3600")
+                .contains("HttpOnly")
+                .contains("SameSite=Lax");
         var json = assertThat(result).bodyJson();
+        json.extractingPath("$.data.payment.provider").isEqualTo("STRIPE");
+        json.extractingPath("$.data.payment.clientSecret").isEqualTo("pi_123_secret_abc");
+        json.doesNotHavePath("$.data.accessToken");
         json.extractingPath("$.data.orderNumber").isEqualTo("SS-2026-000123");
         json.extractingPath("$.data.status").isEqualTo("PENDING_PAYMENT");
         json.extractingPath("$.data.total.amount").isEqualTo(1_830_000);
@@ -149,6 +170,99 @@ class CheckoutControllerTest {
         assertThat(sent.getValue().email().value()).isEqualTo("guest@example.com");
         assertThat(sent.getValue().shippingAddress().phone()).isEqualTo("0900000000");
         assertThat(sent.getValue().paymentMethod()).isEqualTo(PaymentMethod.CARD);
+    }
+
+    @Test
+    void placeOrder_cod_hasNoPayment() {
+        when(placeOrder.place(any()))
+                .thenReturn(
+                        new PlacedOrderView(
+                                "SS-2026-000124",
+                                OrderStatus.CONFIRMED_COD,
+                                vnd(1_830_000),
+                                null,
+                                null,
+                                "token-cod"));
+
+        var result =
+                mvc.post()
+                        .uri("/api/v1/checkout/orders")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(ORDER.formatted("COD"))
+                        .exchange();
+
+        assertThat(result).hasStatus(HttpStatus.CREATED);
+        assertThat(result).bodyJson().extractingPath("$.data.payment").isNull();
+    }
+
+    @Test
+    void guestOrder_readsTheAccessCookie_andShowsTheOrder() {
+        when(getGuestOrder.get("SS-2026-000123", "token-abc")).thenReturn(detail());
+
+        var result =
+                mvc.get()
+                        .uri("/api/v1/checkout/orders/SS-2026-000123")
+                        .cookie(new Cookie("order_access", "token-abc"))
+                        .exchange();
+
+        assertThat(result).hasStatus(HttpStatus.OK);
+        assertThat(result.getResponse().getHeader(HttpHeaders.CACHE_CONTROL)).isEqualTo("no-store");
+        var json = assertThat(result).bodyJson();
+        json.extractingPath("$.data.orderNumber").isEqualTo("SS-2026-000123");
+        json.extractingPath("$.data.status").isEqualTo("PENDING_PAYMENT");
+        json.extractingPath("$.data.paymentMethod").isEqualTo("CARD");
+        json.extractingPath("$.data.placedAt").isEqualTo("2026-12-11T10:00:00Z");
+        json.extractingPath("$.data.email").isEqualTo("guest@example.com");
+        json.extractingPath("$.data.shippingAddress.fullName").isEqualTo("Nguyen Van A");
+        json.extractingPath("$.data.shippingAddress.ward").isEqualTo("");
+        json.extractingPath("$.data.lines[0].skuId").isEqualTo(SKU.toString());
+        json.extractingPath("$.data.lines[0].productName").isEqualTo("Evo Runner");
+        json.extractingPath("$.data.lines[0].colorName").isEqualTo("Core Black");
+        json.extractingPath("$.data.lines[0].sizeLabel").isEqualTo("42");
+        json.extractingPath("$.data.lines[0].imageUrl").isEqualTo("https://cdn.example/1.webp");
+        json.extractingPath("$.data.lines[0].unitPrice.amount").isEqualTo(900_000);
+        json.extractingPath("$.data.lines[0].quantity").isEqualTo(2);
+        json.extractingPath("$.data.lines[0].lineTotal.amount").isEqualTo(1_800_000);
+        json.extractingPath("$.data.subtotal.amount").isEqualTo(1_800_000);
+        json.extractingPath("$.data.discount.amount").isEqualTo(0);
+        json.extractingPath("$.data.shippingFee.amount").isEqualTo(30_000);
+        json.extractingPath("$.data.total.amount").isEqualTo(1_830_000);
+    }
+
+    @Test
+    void guestOrder_withoutCookie_isNotFound() {
+        when(getGuestOrder.get("SS-2026-000123", null))
+                .thenThrow(new OrderNotFoundException("SS-2026-000123"));
+
+        var result = mvc.get().uri("/api/v1/checkout/orders/SS-2026-000123").exchange();
+
+        assertThat(result).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("ORDER_NOT_FOUND");
+    }
+
+    private static OrderDetailView detail() {
+        return new OrderDetailView(
+                "SS-2026-000123",
+                OrderStatus.PENDING_PAYMENT,
+                PaymentMethod.CARD,
+                Instant.parse("2026-12-11T10:00:00Z"),
+                "guest@example.com",
+                new ShippingAddress(
+                        "Nguyen Van A", "0900000000", "1 Duong ABC", null, null, null, "Ha Noi"),
+                List.of(
+                        new OrderDetailView.Line(
+                                SKU,
+                                "Evo Runner",
+                                "Core Black",
+                                "42",
+                                "https://cdn.example/1.webp",
+                                vnd(900_000),
+                                2,
+                                vnd(1_800_000))),
+                vnd(1_800_000),
+                vnd(0),
+                vnd(30_000),
+                vnd(1_830_000));
     }
 
     @ParameterizedTest

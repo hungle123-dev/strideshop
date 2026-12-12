@@ -45,8 +45,8 @@ public class IdempotencyStore {
     public Optional<IdempotencyRecord> find(UUID key, String endpoint) {
         return jdbc.sql(
                         "SELECT request_hash, status, response_status, response_content_type,"
-                                + " response_location, response_body FROM common.idempotency_key"
-                                + " WHERE idempotency_key = ? AND endpoint = ?")
+                            + " response_location, response_body, response_set_cookie FROM"
+                            + " common.idempotency_key WHERE idempotency_key = ? AND endpoint = ?")
                 .params(key, endpoint)
                 .query(
                         (rs, n) ->
@@ -56,11 +56,16 @@ public class IdempotencyStore {
                                         rs.getObject("response_status", Integer.class),
                                         rs.getString("response_content_type"),
                                         rs.getString("response_location"),
-                                        rs.getString("response_body")))
+                                        rs.getString("response_body"),
+                                        rs.getString("response_set_cookie")))
                 .optional();
     }
 
-    /** Lưu response để lần gửi lại nhận đúng response này. */
+    /**
+     * Lưu response để lần gửi lại nhận đúng response này.
+     *
+     * @param setCookie các {@code Set-Cookie}, mỗi dòng một cookie; {@code null} khi không có
+     */
     public void complete(
             UUID key,
             String endpoint,
@@ -68,13 +73,22 @@ public class IdempotencyStore {
             String contentType,
             String location,
             String body,
+            String setCookie,
             Instant now) {
         jdbc.sql(
                         "UPDATE common.idempotency_key SET status = 'DONE', response_status = ?,"
                                 + " response_content_type = ?, response_location = ?,"
-                                + " response_body = ?, completed_at = ? WHERE idempotency_key = ?"
-                                + " AND endpoint = ?")
-                .params(status, contentType, location, body, Timestamp.from(now), key, endpoint)
+                                + " response_body = ?, response_set_cookie = ?, completed_at = ?"
+                                + " WHERE idempotency_key = ? AND endpoint = ?")
+                .params(
+                        status,
+                        contentType,
+                        location,
+                        body,
+                        setCookie,
+                        Timestamp.from(now),
+                        key,
+                        endpoint)
                 .update();
     }
 

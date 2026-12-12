@@ -62,7 +62,7 @@ public class OrderPersistenceAdapter implements OrderRepositoryPort {
         return orders.findByOrderNumber(number.value()).map(this::toDomain);
     }
 
-    /** Những gì cố định từ lúc đặt: mã, khách, địa chỉ, tiền, dòng hàng. */
+    /** Những gì cố định từ lúc đặt: mã, khách, địa chỉ, tiền, dòng hàng, quyền xem của guest. */
     private static void copyPlacedFields(Order order, OrderJpaEntity entity) {
         entity.setId(order.getId());
         entity.setOrderNumber(order.getNumber().value());
@@ -84,6 +84,7 @@ public class OrderPersistenceAdapter implements OrderRepositoryPort {
         entity.setTotal(charges.total().amountMinor());
         entity.setPaymentMethod(order.getPaymentMethod());
         entity.setPlacedAt(order.getPlacedAt());
+        entity.setAccessTokenHash(order.getAccessTokenHash());
         order.getLines()
                 .forEach(
                         line ->
@@ -141,6 +142,7 @@ public class OrderPersistenceAdapter implements OrderRepositoryPort {
                 .trackingNo(entity.getTrackingNo())
                 .deliveredAt(entity.getDeliveredAt())
                 .refundRequired(entity.isRefundRequired())
+                .accessTokenHash(entity.getAccessTokenHash())
                 .history(
                         entity.getHistory().stream()
                                 .map(

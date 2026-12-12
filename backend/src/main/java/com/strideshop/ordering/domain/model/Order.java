@@ -1,5 +1,7 @@
 package com.strideshop.ordering.domain.model;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -40,6 +42,9 @@ public class Order extends AggregateRoot<UUID> {
     /** Thời hạn yêu cầu trả hàng tính từ lúc giao. */
     public static final Duration RETURN_WINDOW = Duration.ofDays(30);
 
+    /** Guest xem được trang xác nhận đơn trong bao lâu sau khi đặt (M3 plan D-10). */
+    public static final Duration GUEST_ACCESS_WINDOW = Duration.ofHours(1);
+
     private UUID id;
     private OrderNumber number;
 
@@ -57,6 +62,13 @@ public class Order extends AggregateRoot<UUID> {
     private String trackingNo;
     private Instant deliveredAt;
     private boolean refundRequired;
+
+    /**
+     * Băm của token trong cookie {@code order_access} (M3 plan D-10); chỉ lưu băm nên lộ DB cũng
+     * không đọc được đơn. {@code null} khi chưa cấp.
+     */
+    private String accessTokenHash;
+
     private List<StatusChange> history = new ArrayList<>();
 
     @Builder
@@ -75,6 +87,7 @@ public class Order extends AggregateRoot<UUID> {
             String trackingNo,
             Instant deliveredAt,
             boolean refundRequired,
+            String accessTokenHash,
             List<StatusChange> history) {
         Order order = new Order();
         order.id = id;
@@ -91,6 +104,7 @@ public class Order extends AggregateRoot<UUID> {
         order.trackingNo = trackingNo;
         order.deliveredAt = deliveredAt;
         order.refundRequired = refundRequired;
+        order.accessTokenHash = accessTokenHash;
         order.history = history == null ? new ArrayList<>() : new ArrayList<>(history);
         return order;
     }
@@ -195,6 +209,27 @@ public class Order extends AggregateRoot<UUID> {
         transitionTo(OrderStatus.RETURNED, now, "returned");
         this.refundRequired = true;
         registerEvent(OrderReturnedEvent.of(id, now));
+    }
+
+    /** Cho người đặt xem lại đơn qua cookie mà không cần đăng nhập (M3 plan D-10). */
+    public void grantGuestAccess(String tokenHash) {
+        this.accessTokenHash = Preconditions.requireNotBlank(tokenHash, "tokenHash");
+    }
+
+    /**
+     * Token băm ra {@code tokenHash} có mở được đơn này lúc {@code now} không: phải khớp băm đã cấp
+     * và còn trong {@link #GUEST_ACCESS_WINDOW} kể từ lúc đặt.
+     */
+    public boolean isViewableWith(String tokenHash, Instant now) {
+        if (accessTokenHash == null || tokenHash == null) {
+            return false;
+        }
+        // So sánh thời gian hằng định: không để đoán dần từng ký tự qua độ trễ.
+        boolean matches =
+                MessageDigest.isEqual(
+                        accessTokenHash.getBytes(StandardCharsets.US_ASCII),
+                        tokenHash.getBytes(StandardCharsets.US_ASCII));
+        return matches && now.isBefore(placedAt.plus(GUEST_ACCESS_WINDOW));
     }
 
     public boolean isGuest() {

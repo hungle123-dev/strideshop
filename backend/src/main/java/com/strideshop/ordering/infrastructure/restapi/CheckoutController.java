@@ -6,8 +6,11 @@ import java.util.UUID;
 import jakarta.validation.Valid;
 
 import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CookieValue;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -16,11 +19,13 @@ import org.springframework.web.bind.annotation.RestController;
 import com.strideshop.common.web.idempotency.IdempotencyFilter;
 import com.strideshop.common.web.response.UIApiResponse;
 import com.strideshop.ordering.application.dto.PlacedOrderView;
+import com.strideshop.ordering.application.port.driving.GetGuestOrderUseCase;
 import com.strideshop.ordering.application.port.driving.PlaceOrderUseCase;
 import com.strideshop.ordering.application.port.driving.QuoteCheckoutUseCase;
 import com.strideshop.ordering.infrastructure.restapi.uidto.PlaceOrderRequest;
 import com.strideshop.ordering.infrastructure.restapi.uidto.QuoteCheckoutRequest;
 import com.strideshop.ordering.infrastructure.restapi.uidto.response.CheckoutQuoteResponse;
+import com.strideshop.ordering.infrastructure.restapi.uidto.response.OrderDetailResponse;
 import com.strideshop.ordering.infrastructure.restapi.uidto.response.PlacedOrderResponse;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -44,6 +49,8 @@ public class CheckoutController {
 
     private final QuoteCheckoutUseCase quoteCheckout;
     private final PlaceOrderUseCase placeOrder;
+    private final GetGuestOrderUseCase getGuestOrder;
+    private final OrderAccessCookie accessCookie;
 
     @Operation(summary = "Tính thử tổng tiền của giỏ hiện tại: tạm tính, phí giao hàng, tổng")
     @PostMapping("/quote")
@@ -61,7 +68,8 @@ public class CheckoutController {
     @Operation(
             summary =
                     "Đặt đơn từ giỏ hiện tại: giữ hàng tất cả hoặc không, COD xác nhận ngay, thẻ"
-                            + " chờ thanh toán 15 phút")
+                            + " chờ thanh toán 15 phút và trả clientSecret của Stripe. Đặt cookie"
+                            + " order_access để xem lại đơn trong 1 giờ")
     @Parameter(
             name = IdempotencyFilter.HEADER,
             in = ParameterIn.HEADER,
@@ -75,9 +83,27 @@ public class CheckoutController {
             @CookieValue(name = CART_COOKIE, required = false) String cartId,
             @Valid @RequestBody PlaceOrderRequest request) {
         PlacedOrderView order = placeOrder.place(request.toCommand(parse(cartId)));
-        return ResponseEntity.created(URI.create("/api/v1/orders/" + order.orderNumber()))
+        return ResponseEntity.created(URI.create("/api/v1/checkout/orders/" + order.orderNumber()))
                 .cacheControl(CacheControl.noStore())
+                .header(HttpHeaders.SET_COOKIE, accessCookie.issue(order.accessToken()).toString())
                 .body(UIApiResponse.of(PlacedOrderResponse.from(order)));
+    }
+
+    @Operation(
+            summary =
+                    "Đơn vừa đặt, cho trang xác nhận của guest: cần cookie order_access của lần đặt"
+                            + " đó, trong 1 giờ; không có quyền thì 404 như không có đơn")
+    @GetMapping("/orders/{orderNumber}")
+    public ResponseEntity<UIApiResponse<OrderDetailResponse>> guestOrder(
+            @PathVariable String orderNumber,
+            @Parameter(hidden = true) @CookieValue(name = OrderAccessCookie.NAME, required = false)
+                    String accessToken) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(
+                        UIApiResponse.of(
+                                OrderDetailResponse.from(
+                                        getGuestOrder.get(orderNumber, accessToken))));
     }
 
     private static UUID parse(String raw) {

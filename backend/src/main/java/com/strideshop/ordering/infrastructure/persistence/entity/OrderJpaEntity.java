@@ -112,6 +112,10 @@ public class OrderJpaEntity {
     @Column(name = "delivered_at")
     private Instant deliveredAt;
 
+    /** SHA-256 của token cookie {@code order_access} (M3 plan D-10). */
+    @Column(name = "access_token_hash", updatable = false)
+    private String accessTokenHash;
+
     @ElementCollection
     @CollectionTable(
             name = "order_line",

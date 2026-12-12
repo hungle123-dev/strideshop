@@ -36,7 +36,7 @@ import com.strideshop.inventory.infrastructure.adapter.StockItemPersistenceAdapt
 import com.strideshop.support.IntegrationTest;
 
 /**
- * ORD-03 end to end on PostgreSQL, through HTTP: cart → {@code POST /checkout/orders}. Not
+ * ORD-03, ORD-05 end to end on PostgreSQL, through HTTP: cart → {@code POST /checkout/orders}. Not
  * {@code @Transactional}: a failed checkout must really roll back, so every test commits and {@link
  * #cleanUp()} deletes what it wrote.
  */
@@ -106,11 +106,13 @@ class PlaceOrderIT {
         String number = read(result, "$.data.orderNumber");
         assertThat(number).matches("SS-\\d{4}-\\d{6}");
         assertThat(result.getResponse().getHeader(HttpHeaders.LOCATION))
-                .isEqualTo("/api/v1/orders/" + number);
+                .isEqualTo("/api/v1/checkout/orders/" + number);
         var json = assertThat(result).bodyJson();
         json.extractingPath("$.data.status").isEqualTo("CONFIRMED_COD");
         json.extractingPath("$.data.total.amount").isEqualTo(1_830_000);
         json.extractingPath("$.data.reservationExpiresAt").isNull();
+        json.extractingPath("$.data.payment").isNull();
+        assertThat(count("ordering.payment")).isZero();
 
         assertThat(orderRow(number)).isEqualTo("CONFIRMED_COD|1830000|2");
         assertThat(stock(size42)).isEqualTo("3|0"); // on_hand|reserved: sold right away (D-12)
@@ -131,6 +133,86 @@ class PlaceOrderIT {
         assertThat(stock(size42)).isEqualTo("5|1");
         assertThat(holdStatus(number)).isEqualTo("ACTIVE");
         assertThat(cartCount(cart)).isEqualTo(1);
+    }
+
+    @Test
+    void card_returnsAClientSecret_andRecordsAPendingPaymentForTheTotal() {
+        Cookie cart = addToCart(null, size42, 1);
+
+        MvcTestResult result = place(cart, "CARD");
+
+        String number = read(result, "$.data.orderNumber");
+        var json = assertThat(result).bodyJson();
+        // No STRIPE_SECRET_KEY in tests: the fake gateway answers (M3 plan D-4).
+        json.extractingPath("$.data.payment.provider").isEqualTo("FAKE");
+        assertThat(read(result, "$.data.payment.clientSecret")).startsWith("pi_fake_");
+        assertThat(
+                        jdbc.sql(
+                                        "SELECT p.provider || '|' || p.status || '|' || p.amount"
+                                                + " || '|' || p.currency || '|' || (p.provider_ref"
+                                                + " LIKE 'pi_fake_%') FROM ordering.payment p JOIN"
+                                                + " ordering.orders o ON o.id = p.order_id WHERE"
+                                                + " o.order_number = ?")
+                                .param(number)
+                                .query(String.class)
+                                .single())
+                .isEqualTo("FAKE|PENDING|930000|VND|true");
+    }
+
+    @Test
+    void confirmationPage_opensWithTheCookieFromCheckout_only() {
+        Cookie cart = addToCart(null, size42, 1);
+        MvcTestResult placed = place(cart, "COD");
+        String number = read(placed, "$.data.orderNumber");
+        Cookie access = placed.getResponse().getCookie("order_access");
+        assertThat(access).isNotNull();
+        assertThat(access.isHttpOnly()).isTrue();
+        assertThat(access.getPath()).isEqualTo("/api/v1/checkout/orders");
+        assertThat(access.getMaxAge()).isEqualTo(3600);
+        // Only the hash is stored (D-10).
+        assertThat(
+                        jdbc.sql(
+                                        "SELECT access_token_hash FROM ordering.orders WHERE"
+                                                + " order_number = ?")
+                                .param(number)
+                                .query(String.class)
+                                .single())
+                .hasSize(64)
+                .isNotEqualTo(access.getValue());
+
+        MvcTestResult page =
+                mvc.get().uri("/api/v1/checkout/orders/" + number).cookie(access).exchange();
+
+        assertThat(page).hasStatusOk();
+        var json = assertThat(page).bodyJson();
+        json.extractingPath("$.data.orderNumber").isEqualTo(number);
+        json.extractingPath("$.data.status").isEqualTo("CONFIRMED_COD");
+        json.extractingPath("$.data.lines[0].productName").isEqualTo("Evo Runner");
+        json.extractingPath("$.data.total.amount").isEqualTo(930_000);
+
+        assertThat(mvc.get().uri("/api/v1/checkout/orders/" + number).exchange())
+                .hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(
+                        mvc.get()
+                                .uri("/api/v1/checkout/orders/" + number)
+                                .cookie(new Cookie("order_access", "someone-else"))
+                                .exchange())
+                .hasStatus(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void anotherOrdersCookie_doesNotOpenThisOrder() {
+        MvcTestResult first = place(addToCart(null, size42, 1), "COD");
+        MvcTestResult second = place(addToCart(null, size42, 1), "COD");
+
+        MvcTestResult page =
+                mvc.get()
+                        .uri("/api/v1/checkout/orders/" + read(first, "$.data.orderNumber"))
+                        .cookie(second.getResponse().getCookie("order_access"))
+                        .exchange();
+
+        assertThat(page).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(page).bodyJson().extractingPath("$.code").isEqualTo("ORDER_NOT_FOUND");
     }
 
     @Test

@@ -1,0 +1,124 @@
+package com.strideshop.ordering.infrastructure.adapter;
+
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.containing;
+import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
+import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.time.Duration;
+import java.util.Currency;
+import java.util.UUID;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import com.github.tomakehurst.wiremock.WireMockServer;
+import com.strideshop.common.domain.model.Money;
+import com.strideshop.ordering.application.dto.PaymentIntentView;
+import com.strideshop.ordering.domain.model.OrderNumber;
+import com.strideshop.ordering.domain.model.PaymentProvider;
+import com.strideshop.ordering.infrastructure.config.PaymentConfiguration;
+import com.strideshop.ordering.infrastructure.config.PaymentProperties;
+import com.stripe.exception.StripeException;
+
+/**
+ * ORD-05 acceptance: the Stripe adapter against a fake Stripe HTTP API (WireMock), so CI never
+ * calls the network. Checks what goes over the wire, not Stripe itself.
+ */
+class StripePaymentGatewayTest {
+
+    private static final UUID ORDER = UUID.fromString("0b9c6f5e-1111-4222-8333-944455556666");
+    private static final OrderNumber NUMBER = OrderNumber.of(2026, 123);
+    private static final Money AMOUNT = Money.ofMinor(1_830_000, Currency.getInstance("VND"));
+
+    private WireMockServer stripe;
+    private StripePaymentGateway gateway;
+
+    @BeforeEach
+    void start() {
+        stripe = new WireMockServer(wireMockConfig().dynamicPort());
+        stripe.start();
+        PaymentProperties.Stripe config = new PaymentProperties.Stripe();
+        config.setSecretKey("sk_test_123");
+        config.setApiBase(stripe.baseUrl());
+        config.setReadTimeout(Duration.ofSeconds(2));
+        config.setMaxNetworkRetries(0);
+        gateway = new StripePaymentGateway(PaymentConfiguration.stripeClient(config));
+    }
+
+    @AfterEach
+    void stop() {
+        stripe.stop();
+    }
+
+    @Test
+    void createsAnIntentForTheOrder_andReturnsItsClientSecret() {
+        stripe.stubFor(
+                post(urlEqualTo("/v1/payment_intents"))
+                        .willReturn(
+                                aResponse()
+                                        .withStatus(200)
+                                        .withHeader("Content-Type", "application/json")
+                                        .withBody(
+                                                """
+                                                {"id": "pi_3Abc", "object": "payment_intent",
+                                                 "amount": 1830000, "currency": "vnd",
+                                                 "client_secret": "pi_3Abc_secret_xyz",
+                                                 "status": "requires_payment_method"}
+                                                """)));
+
+        PaymentIntentView intent = gateway.createPaymentIntent(ORDER, NUMBER, AMOUNT);
+
+        assertThat(intent)
+                .isEqualTo(
+                        new PaymentIntentView(
+                                PaymentProvider.STRIPE, "pi_3Abc", "pi_3Abc_secret_xyz"));
+        stripe.verify(
+                postRequestedFor(urlEqualTo("/v1/payment_intents"))
+                        .withHeader("Authorization", equalTo("Bearer sk_test_123"))
+                        // Retries after a network error reuse the key: never a second intent.
+                        .withHeader("Idempotency-Key", equalTo(ORDER.toString()))
+                        // VND has no minor unit, here or at Stripe: 1 830 000 ₫ is 1830000.
+                        .withRequestBody(containing("amount=1830000"))
+                        .withRequestBody(containing("currency=vnd"))
+                        .withRequestBody(containing("=card"))
+                        .withRequestBody(containing("metadata[orderNumber]=SS-2026-000123"))
+                        .withRequestBody(containing("metadata[orderId]=" + ORDER)));
+    }
+
+    @Test
+    void stripeError_becomesAnIllegalState_soTheOrderRollsBack() {
+        stripe.stubFor(
+                post(urlEqualTo("/v1/payment_intents"))
+                        .willReturn(
+                                aResponse()
+                                        .withStatus(400)
+                                        .withHeader("Content-Type", "application/json")
+                                        .withBody(
+                                                """
+                                                {"error": {"type": "invalid_request_error",
+                                                 "code": "amount_too_small",
+                                                 "message": "Amount must be at least ..."}}
+                                                """)));
+
+        assertThatThrownBy(() -> gateway.createPaymentIntent(ORDER, NUMBER, AMOUNT))
+                .isInstanceOf(IllegalStateException.class)
+                .hasCauseInstanceOf(StripeException.class);
+    }
+
+    @Test
+    void stripeTooSlow_becomesAnIllegalState() {
+        stripe.stubFor(
+                post(urlEqualTo("/v1/payment_intents"))
+                        .willReturn(aResponse().withStatus(200).withFixedDelay(3_000)));
+
+        assertThatThrownBy(() -> gateway.createPaymentIntent(ORDER, NUMBER, AMOUNT))
+                .isInstanceOf(IllegalStateException.class);
+    }
+}
