@@ -56,7 +56,9 @@ public class IdempotencyFilter extends OncePerRequestFilter {
 
     public static final String HEADER = "Idempotency-Key";
     public static final String REPLAYED_HEADER = "Idempotent-Replayed";
-    static final Duration RETENTION = Duration.ofHours(24);
+
+    /** FR-CHK-05: key được nhớ 24 giờ; quá hạn thì {@code IdempotencyKeyCleanupJob} xóa. */
+    public static final Duration RETENTION = Duration.ofHours(24);
 
     private final IdempotencyStore store;
     private final HandlerExceptionResolver exceptionResolver;

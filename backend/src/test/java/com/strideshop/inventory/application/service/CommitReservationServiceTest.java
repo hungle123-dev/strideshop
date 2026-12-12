@@ -93,10 +93,11 @@ class CommitReservationServiceTest {
         verify(reservationRepository, never()).save(any());
     }
 
+    /** Dòng không theo thứ tự SKU, như khi đọc từ DB: commit phải tự sắp. */
     private Reservation hold() {
         return Reservation.create(
                 orderId,
-                List.of(new ReservationLine(LOW, 2), new ReservationLine(HIGH, 1)),
+                List.of(new ReservationLine(HIGH, 1), new ReservationLine(LOW, 2)),
                 Instant.parse("2026-12-11T10:00:00Z"),
                 Duration.ofMinutes(15));
     }

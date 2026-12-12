@@ -7,3 +7,6 @@ strideshop:
     stripe:
       # ORD-06: the IT signs its own webhook payloads with this secret (StripeTestEvents.SECRET)
       webhook-secret: whsec_test_strideshop
+  scheduling:
+    # ORD-07: timers off so jobs never fire in the middle of an IT; ITs call the jobs directly
+    enabled: false

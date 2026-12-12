@@ -25,6 +25,7 @@
     <springdoc.version>3.2.1</springdoc.version>
     <stripe.version>34.2.0</stripe.version>
     <wiremock.version>3.13.2</wiremock.version>
+    <shedlock.version>7.12.0</shedlock.version>
 
     <jacoco.version>0.8.16</jacoco.version>
     <spotless.version>3.12.0</spotless.version>
@@ -81,6 +82,17 @@
       <groupId>com.stripe</groupId>
       <artifactId>stripe-java</artifactId>
       <version>${stripe.version}</version>
+    </dependency>
+    <!-- One instance runs each scheduled job at a time, lock in common.shedlock (ORD-07) -->
+    <dependency>
+      <groupId>net.javacrumbs.shedlock</groupId>
+      <artifactId>shedlock-spring</artifactId>
+      <version>${shedlock.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>net.javacrumbs.shedlock</groupId>
+      <artifactId>shedlock-provider-jdbc-template</artifactId>
+      <version>${shedlock.version}</version>
     </dependency>
     <dependency>
       <groupId>org.projectlombok</groupId>
