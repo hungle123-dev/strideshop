@@ -1,0 +1,155 @@
+'use client';
+
+import { zodResolver } from '@hookform/resolvers/zod';
+import Link from 'next/link';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { FormProvider, useForm, useWatch } from 'react-hook-form';
+import { ApiError } from '@/shared/lib/api-client';
+import { t } from '@/shared/i18n';
+import { routes, withQuery } from '@/shared/lib/routes';
+import { Button } from '@/shared/ui/button';
+import { useCheckoutQuote, usePlaceOrder } from '../hooks/use-checkout';
+import {
+  checkoutSchema,
+  emptyCheckout,
+  toPlaceOrderRequest,
+  type CheckoutValues,
+} from '../lib/checkout-schema';
+import {
+  CHECKOUT_STEPS,
+  LAST_STEP,
+  STEP_FIELDS,
+  parseStep,
+  type CheckoutStep,
+} from '../lib/checkout-steps';
+import { ContactStep } from './contact-step';
+import { OrderSummary } from './order-summary';
+import { PaymentStep } from './payment-step';
+import { ShippingStep } from './shipping-step';
+
+/**
+ * Trang `/checkout` (WEB-10, M3 plan D-11): một form React Hook Form + Zod cho cả 3 bước, bước
+ * hiện tại ở `?step=`. Dữ liệu form chỉ sống trong trang: tải lại trang hoặc mở thẳng `?step=3`
+ * khi chưa qua bước trước thì quay về bước đầu tiên chưa hoàn thành.
+ */
+export function CheckoutFlow() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const requested = parseStep(params.get('step'));
+  // Bước xa nhất đã được phép vào (mọi bước trước đã hợp lệ).
+  const [unlocked, setUnlocked] = useState<CheckoutStep>(1);
+  const step = Math.min(requested, unlocked) as CheckoutStep;
+
+  const form = useForm<CheckoutValues>({
+    resolver: zodResolver(checkoutSchema),
+    defaultValues: emptyCheckout,
+    mode: 'onTouched',
+  });
+  const shippingMethod = useWatch({ control: form.control, name: 'shippingMethod' });
+  const quote = useCheckoutQuote(shippingMethod);
+  const placeOrder = usePlaceOrder();
+
+  const goTo = (target: CheckoutStep, replace = false) => {
+    const url = withQuery(pathname, target === 1 ? '' : `step=${target}`);
+    if (replace) router.replace(url, { scroll: false });
+    else router.push(url, { scroll: false });
+  };
+
+  useEffect(() => {
+    if (requested > unlocked) {
+      const url = withQuery(pathname, unlocked === 1 ? '' : `step=${unlocked}`);
+      router.replace(url, { scroll: false });
+    }
+  }, [requested, unlocked, pathname, router]);
+
+  const next = async () => {
+    if (!(await form.trigger(STEP_FIELDS[step], { shouldFocus: true }))) return;
+    const target = (step + 1) as CheckoutStep;
+    setUnlocked((u) => (u < target ? target : u));
+    goTo(target);
+  };
+
+  const submit = form.handleSubmit((values) =>
+    placeOrder.mutate(toPlaceOrderRequest(checkoutSchema.parse(values))),
+  );
+
+  if (quote.error instanceof ApiError && quote.error.code === 'CART_EMPTY') {
+    return (
+      <div className="space-y-4 py-12 text-center">
+        <p className="text-lg">{t.checkout.emptyCart}</p>
+        <Button asChild>
+          <Link href={routes.cart}>{t.checkout.backToCart}</Link>
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid gap-8 md:grid-cols-[1fr_20rem]">
+      <FormProvider {...form}>
+        <form
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (step === LAST_STEP) void submit(e);
+            else void next();
+          }}
+          className="space-y-6"
+        >
+          <ol className="flex gap-2 text-sm" aria-label={t.checkout.progress}>
+            {CHECKOUT_STEPS.map((n) => (
+              <li
+                key={n}
+                aria-current={n === step ? 'step' : undefined}
+                className={
+                  n === step
+                    ? 'flex-1 border-b-2 border-primary pb-2 font-medium'
+                    : 'flex-1 border-b-2 pb-2 text-muted-foreground'
+                }
+              >
+                {t.checkout.steps[n]}
+              </li>
+            ))}
+          </ol>
+          <h2 className="text-lg font-semibold">
+            <span className="sr-only">{t.checkout.stepOf(step, LAST_STEP)}: </span>
+            {t.checkout.steps[step]}
+          </h2>
+
+          {step === 1 && <ContactStep />}
+          {step === 2 && <ShippingStep quote={quote.data} />}
+          {step === 3 && <PaymentStep onEditAddress={() => goTo(1)} />}
+
+          <div className="flex justify-between gap-4">
+            {step > 1 ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="lg"
+                onClick={() => goTo((step - 1) as CheckoutStep)}
+              >
+                {t.checkout.back}
+              </Button>
+            ) : (
+              <Button asChild variant="outline" size="lg">
+                <Link href={routes.cart}>{t.checkout.backToCart}</Link>
+              </Button>
+            )}
+            {step < LAST_STEP ? (
+              <Button type="submit" size="lg">
+                {t.checkout.next}
+              </Button>
+            ) : (
+              <Button type="submit" size="lg" disabled={placeOrder.isPending || !quote.data}>
+                {placeOrder.isPending ? t.checkout.placing : t.checkout.placeOrder}
+              </Button>
+            )}
+          </div>
+        </form>
+      </FormProvider>
+      <OrderSummary quote={quote.data} isError={quote.isError} />
+    </div>
+  );
+}

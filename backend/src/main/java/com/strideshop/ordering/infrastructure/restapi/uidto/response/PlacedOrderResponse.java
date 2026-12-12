@@ -21,17 +21,19 @@ public record PlacedOrderResponse(
         OrderStatus status,
         MoneyView total,
         @Schema(nullable = true) Instant reservationExpiresAt,
-        @Schema(nullable = true) Payment payment) {
+        @Schema(nullable = true) PaymentResponse payment) {
 
     /**
      * Thanh toán thẻ: trình duyệt đưa {@code clientSecret} cho Stripe.js để nhập thẻ.
      *
      * @param provider {@code FAKE} khi server chạy không có key Stripe
      */
-    public record Payment(PaymentProvider provider, String clientSecret) {
+    public record PaymentResponse(PaymentProvider provider, String clientSecret) {
 
-        static Payment from(PaymentIntentView intent) {
-            return intent == null ? null : new Payment(intent.provider(), intent.clientSecret());
+        static PaymentResponse from(PaymentIntentView intent) {
+            return intent == null
+                    ? null
+                    : new PaymentResponse(intent.provider(), intent.clientSecret());
         }
     }
 
@@ -41,6 +43,6 @@ public record PlacedOrderResponse(
                 view.status(),
                 view.total(),
                 view.reservationExpiresAt(),
-                Payment.from(view.payment()));
+                PaymentResponse.from(view.payment()));
     }
 }

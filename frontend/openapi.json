@@ -739,7 +739,63 @@
           }
         }
       },
-      "Line" : {
+      "MoneyView" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "currency" : {
+            "type" : "string"
+          }
+        }
+      },
+      "OrderDetailResponse" : {
+        "type" : "object",
+        "properties" : {
+          "discount" : {
+            "$ref" : "#/components/schemas/MoneyView"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "lines" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OrderLineResponse"
+            }
+          },
+          "orderNumber" : {
+            "type" : "string"
+          },
+          "paymentMethod" : {
+            "type" : "string",
+            "enum" : [ "CARD", "COD" ]
+          },
+          "placedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "shippingAddress" : {
+            "$ref" : "#/components/schemas/ShippingAddressResponse"
+          },
+          "shippingFee" : {
+            "$ref" : "#/components/schemas/MoneyView"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PENDING_PAYMENT", "CONFIRMED_COD", "PAID", "PROCESSING", "SHIPPED", "DELIVERED", "RETURN_REQUESTED", "RETURNED", "CANCELLED", "EXPIRED" ]
+          },
+          "subtotal" : {
+            "$ref" : "#/components/schemas/MoneyView"
+          },
+          "total" : {
+            "$ref" : "#/components/schemas/MoneyView"
+          }
+        }
+      },
+      "OrderLineResponse" : {
         "type" : "object",
         "properties" : {
           "colorName" : {
@@ -770,63 +826,7 @@
           }
         }
       },
-      "MoneyView" : {
-        "type" : "object",
-        "properties" : {
-          "amount" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "currency" : {
-            "type" : "string"
-          }
-        }
-      },
-      "OrderDetailResponse" : {
-        "type" : "object",
-        "properties" : {
-          "discount" : {
-            "$ref" : "#/components/schemas/MoneyView"
-          },
-          "email" : {
-            "type" : "string"
-          },
-          "lines" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/Line"
-            }
-          },
-          "orderNumber" : {
-            "type" : "string"
-          },
-          "paymentMethod" : {
-            "type" : "string",
-            "enum" : [ "CARD", "COD" ]
-          },
-          "placedAt" : {
-            "type" : "string",
-            "format" : "date-time"
-          },
-          "shippingAddress" : {
-            "$ref" : "#/components/schemas/Address"
-          },
-          "shippingFee" : {
-            "$ref" : "#/components/schemas/MoneyView"
-          },
-          "status" : {
-            "type" : "string",
-            "enum" : [ "PENDING_PAYMENT", "CONFIRMED_COD", "PAID", "PROCESSING", "SHIPPED", "DELIVERED", "RETURN_REQUESTED", "RETURNED", "CANCELLED", "EXPIRED" ]
-          },
-          "subtotal" : {
-            "$ref" : "#/components/schemas/MoneyView"
-          },
-          "total" : {
-            "$ref" : "#/components/schemas/MoneyView"
-          }
-        }
-      },
-      "Payment" : {
+      "PaymentResponse" : {
         "type" : "object",
         "properties" : {
           "clientSecret" : {
@@ -868,7 +868,7 @@
           },
           "payment" : {
             "type" : "null",
-            "$ref" : "#/components/schemas/Payment"
+            "$ref" : "#/components/schemas/PaymentResponse"
           },
           "reservationExpiresAt" : {
             "type" : [ "string", "null" ],
@@ -1002,6 +1002,32 @@
           "count" : {
             "type" : "integer",
             "format" : "int32"
+          }
+        }
+      },
+      "ShippingAddressResponse" : {
+        "type" : "object",
+        "properties" : {
+          "district" : {
+            "type" : "string"
+          },
+          "fullName" : {
+            "type" : "string"
+          },
+          "line1" : {
+            "type" : "string"
+          },
+          "line2" : {
+            "type" : "string"
+          },
+          "phone" : {
+            "type" : "string"
+          },
+          "province" : {
+            "type" : "string"
+          },
+          "ward" : {
+            "type" : "string"
           }
         }
       },

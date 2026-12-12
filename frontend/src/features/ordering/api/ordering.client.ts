@@ -1,0 +1,32 @@
+import { apiData } from '@/shared/lib/api-client';
+import type { CheckoutQuote, OrderDetail, PlacedOrder, ShippingMethod } from '../lib/types';
+
+/**
+ * Gọi Checkout API (docs/06 §4.3) từ trình duyệt: giỏ (`cart_id`) và quyền xem đơn
+ * (`order_access`) là cookie HttpOnly nên phải đi qua `/api/v1` cùng domain, không cache.
+ */
+export const orderingApi = {
+  quote: (shippingMethod: ShippingMethod) =>
+    apiData<CheckoutQuote>('/checkout/quote', {
+      method: 'POST',
+      cache: 'no-store',
+      body: JSON.stringify({ shippingMethod }),
+    }),
+  /** `body` là JSON đã dựng sẵn: chính chuỗi này quyết định có dùng lại `idempotencyKey`. */
+  placeOrder: (body: string, idempotencyKey: string) =>
+    apiData<PlacedOrder>('/checkout/orders', {
+      method: 'POST',
+      cache: 'no-store',
+      headers: { 'Idempotency-Key': idempotencyKey },
+      body,
+    }),
+  order: (orderNumber: string) =>
+    apiData<OrderDetail>(`/checkout/orders/${encodeURIComponent(orderNumber)}`, {
+      cache: 'no-store',
+    }),
+};
+
+export const orderingKeys = {
+  quote: (shippingMethod: ShippingMethod) => ['checkout', 'quote', shippingMethod] as const,
+  order: (orderNumber: string) => ['checkout', 'order', orderNumber] as const,
+};

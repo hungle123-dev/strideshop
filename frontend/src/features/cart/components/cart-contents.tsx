@@ -5,6 +5,8 @@ import { routes } from '@/shared/lib/routes';
 import { t } from '@/shared/i18n';
 import { Button } from '@/shared/ui/button';
 import { useCart, useUpdateCartLine } from '../hooks/use-cart';
+import { useShortLines } from '../hooks/use-short-lines';
+import { forgetShortLine } from '../lib/short-lines';
 import { CartLineItem } from './cart-line-item';
 import { CartSummary } from './cart-summary';
 
@@ -12,6 +14,7 @@ import { CartSummary } from './cart-summary';
 export function CartContents() {
   const { data: cart, isPending, isError, refetch } = useCart();
   const update = useUpdateCartLine();
+  const shortLines = useShortLines();
 
   if (isPending) return <p className="text-muted-foreground">{t.cart.loading}</p>;
   if (isError) {
@@ -43,13 +46,20 @@ export function CartContents() {
             key={line.skuId}
             line={line}
             maxQuantity={cart.maxQuantityPerLine}
+            available={shortLines.find((short) => short.skuId === line.skuId)?.available}
             disabled={update.isPending}
-            onQuantity={(quantity) => update.mutate({ skuId: line.skuId, quantity })}
-            onRemove={() => update.mutate({ skuId: line.skuId, quantity: null })}
+            onQuantity={(quantity) => {
+              forgetShortLine(line.skuId);
+              update.mutate({ skuId: line.skuId, quantity });
+            }}
+            onRemove={() => {
+              forgetShortLine(line.skuId);
+              update.mutate({ skuId: line.skuId, quantity: null });
+            }}
           />
         ))}
       </ul>
-      <CartSummary cart={cart} />
+      <CartSummary cart={cart} blocked={shortLines.length > 0} />
     </div>
   );
 }

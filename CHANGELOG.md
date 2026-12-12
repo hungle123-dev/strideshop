@@ -8,6 +8,12 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ### Added
 
+- **Checkout trên web, bước 1–3 + COD** (WEB-10, FR-CHK-01): nút "Thanh toán" ở `/cart`; `/checkout` gồm thông tin giao hàng → giao hàng → thanh toán (bước ở `?step=`), báo lỗi tiếng Việt từng ô (React Hook Form + Zod), tóm tắt đơn do server tính. Bấm "Đặt hàng" nhiều lần hay mạng chập chờn vẫn một đơn: `Idempotency-Key` gắn với nội dung đơn, giữ trong `sessionStorage`. Thiếu hàng → về giỏ, dòng thiếu được đánh dấu. Trang xác nhận tối giản `/checkout/confirmation/{orderNumber}`. Thẻ hiện là "Sắp có" (WEB-11).
+
+### Fixed
+
+- OpenAPI: record lồng của chi tiết đơn và thanh toán đổi tên (`ShippingAddressResponse`, `OrderLineResponse`, `PaymentResponse`) để không đè schema `Address` của request đặt đơn (ORD-05).
+
 - **Thanh toán thẻ: Stripe PaymentIntent** (ORD-05, FR-CHK-06): đơn `CARD` nhận `payment.clientSecret` trong response của `POST /api/v1/checkout/orders` và một dòng `ordering.payment` (`PENDING`, đúng bằng tổng đơn). Cổng qua `PaymentGatewayPort`: `stripe-java` khi có `STRIPE_SECRET_KEY` (idempotency key Stripe = id đơn, metadata `orderNumber`), cổng giả `FAKE` khi không có key. Test adapter Stripe bằng WireMock, không gọi mạng. Key local: chép `backend/.env.example` thành `backend/.env` (profile `local` tự đọc).
 - **Trang xác nhận đơn của guest** (ORD-05, M3 plan D-10): đặt đơn trả cookie HttpOnly `order_access` (token ngẫu nhiên 256 bit, DB chỉ giữ SHA-256, 1 giờ); `GET /api/v1/checkout/orders/{orderNumber}` trả chi tiết đơn khi cookie khớp, không thì 404 `ORDER_NOT_FOUND`. `Location` của đơn mới trỏ về địa chỉ này. Gửi lại cùng `Idempotency-Key` trả lại cả cookie. `V8__card_payment.sql`.
 
