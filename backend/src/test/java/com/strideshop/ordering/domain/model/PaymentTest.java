@@ -9,6 +9,8 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 
+import com.strideshop.ordering.domain.exception.InvalidPaymentTransitionException;
+
 class PaymentTest {
 
     private static final UUID ORDER = UUID.randomUUID();
@@ -55,5 +57,65 @@ class PaymentTest {
                 .hasMessageContaining("amount");
         assertThatThrownBy(() -> Payment.start(ORDER, PaymentProvider.STRIPE, "pi", usd(1), null))
                 .hasMessageContaining("now");
+    }
+
+    // docs/03 §4.2: PENDING → SUCCEEDED → REFUNDED
+
+    @Test
+    void markSucceeded_fromPending_stampsTheTime() {
+        Payment payment = pending();
+
+        payment.markSucceeded(NOW.plusSeconds(60));
+
+        assertThat(payment.getStatus()).isEqualTo(PaymentStatus.SUCCEEDED);
+        assertThat(payment.getUpdatedAt()).isEqualTo(NOW.plusSeconds(60));
+        assertThat(payment.getCreatedAt()).isEqualTo(NOW);
+    }
+
+    @Test
+    void markSucceeded_twice_isRefused() {
+        Payment payment = pending();
+        payment.markSucceeded(NOW);
+
+        assertThatThrownBy(() -> payment.markSucceeded(NOW))
+                .isInstanceOf(InvalidPaymentTransitionException.class)
+                .hasFieldOrPropertyWithValue("code", "PAYMENT_INVALID_TRANSITION")
+                .hasFieldOrPropertyWithValue("from", PaymentStatus.SUCCEEDED)
+                .hasFieldOrPropertyWithValue("to", PaymentStatus.SUCCEEDED);
+    }
+
+    @Test
+    void markRefunded_afterSucceeded_once() {
+        Payment payment = pending();
+        payment.markSucceeded(NOW);
+
+        payment.markRefunded(NOW.plusSeconds(5));
+
+        assertThat(payment.getStatus()).isEqualTo(PaymentStatus.REFUNDED);
+        assertThat(payment.getUpdatedAt()).isEqualTo(NOW.plusSeconds(5));
+        // BD-16: at most one refund per payment
+        assertThatThrownBy(() -> payment.markRefunded(NOW))
+                .isInstanceOf(InvalidPaymentTransitionException.class);
+    }
+
+    @Test
+    void markRefunded_beforeAnyMoneyCameIn_isRefused() {
+        Payment payment = pending();
+
+        assertThatThrownBy(() -> payment.markRefunded(NOW))
+                .isInstanceOf(InvalidPaymentTransitionException.class)
+                .hasFieldOrPropertyWithValue("from", PaymentStatus.PENDING)
+                .hasFieldOrPropertyWithValue("to", PaymentStatus.REFUNDED);
+        assertThat(payment.getStatus()).isEqualTo(PaymentStatus.PENDING);
+        assertThat(payment.getUpdatedAt()).isEqualTo(NOW);
+    }
+
+    @Test
+    void transitionsNeedATime() {
+        assertThatThrownBy(() -> pending().markSucceeded(null)).hasMessageContaining("now");
+    }
+
+    private static Payment pending() {
+        return Payment.start(ORDER, PaymentProvider.STRIPE, "pi_1", usd(23_500), NOW);
     }
 }

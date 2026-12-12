@@ -28,4 +28,13 @@ public interface PaymentGatewayPort {
      *     hoặc không trả lời
      */
     PaymentIntentView retrievePaymentIntent(OrderNumber orderNumber, String providerRef);
+
+    /**
+     * Hoàn toàn bộ số tiền đã thu của PaymentIntent (BD-11, BD-16). Gọi lại cho cùng {@code
+     * providerRef} không hoàn lần hai (idempotency key của cổng suy từ {@code providerRef}).
+     *
+     * @throws com.strideshop.ordering.domain.exception.PaymentProviderUnavailableException cổng lỗi
+     *     hoặc không trả lời
+     */
+    void refundPaymentIntent(OrderNumber orderNumber, String providerRef);
 }

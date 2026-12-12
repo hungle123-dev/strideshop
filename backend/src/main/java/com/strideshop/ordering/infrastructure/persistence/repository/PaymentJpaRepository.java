@@ -10,4 +10,6 @@ import com.strideshop.ordering.infrastructure.persistence.entity.PaymentJpaEntit
 public interface PaymentJpaRepository extends JpaRepository<PaymentJpaEntity, UUID> {
 
     Optional<PaymentJpaEntity> findByOrderId(UUID orderId);
+
+    Optional<PaymentJpaEntity> findByProviderRef(String providerRef);
 }

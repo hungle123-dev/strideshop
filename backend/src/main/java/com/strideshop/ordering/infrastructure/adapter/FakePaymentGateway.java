@@ -25,6 +25,10 @@ public class FakePaymentGateway implements PaymentGatewayPort {
         return view(providerRef);
     }
 
+    /** Không có tiền thật để hoàn. */
+    @Override
+    public void refundPaymentIntent(OrderNumber orderNumber, String providerRef) {}
+
     private static PaymentIntentView view(String ref) {
         return new PaymentIntentView(PaymentProvider.FAKE, ref, ref + "_secret_fake");
     }

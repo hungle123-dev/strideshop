@@ -62,7 +62,7 @@ OpenTelemetry (Micrometer Tracing bridge) → Jaeger/Tempo ở local; trên clou
 2. Kiểm tra log `webhook` theo `paymentIntentId` → có nhận event không?
 3. Không nhận: kiểm tra Stripe Dashboard → Webhooks → lần gửi lỗi; gửi lại (Resend).
 4. Nhận nhưng lỗi: xem stack trace theo `traceId`, sửa, rồi gửi lại event (xử lý idempotent nên an toàn).
-5. Reservation đã hết hạn trước khi webhook tới → quy trình: nếu còn hàng thì commit lại; không còn → refund + email xin lỗi. Ghi postmortem.
+5. Reservation đã hết hạn trước khi webhook tới → hệ thống đã tự hoàn tiền (log `payment.late`, `payment.late.refunded`, `Payment` `REFUNDED`, ADR-0010); kiểm tra refund trên Stripe Dashboard, gửi email xin lỗi. Ghi postmortem nếu lặp lại.
 
 **RB-02: Đột biến 5xx sau deploy** → rollback về image trước (mục 6 của [10](10-devops.md)), rồi điều tra.
 

@@ -1,3 +1,9 @@
 # Test profile: activated by @ActiveProfiles("test"). Testcontainers settings arrive with INF-06.
 server:
   shutdown: immediate
+
+strideshop:
+  payment:
+    stripe:
+      # ORD-06: the IT signs its own webhook payloads with this secret (StripeTestEvents.SECRET)
+      webhook-secret: whsec_test_strideshop

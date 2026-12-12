@@ -19,13 +19,20 @@ public class PaymentProperties {
         /** {@code STRIPE_SECRET_KEY}; trống thì dùng cổng giả. Không bao giờ commit. */
         private String secretKey = "";
 
+        /**
+         * {@code STRIPE_WEBHOOK_SECRET} ({@code whsec_...}): kiểm chữ ký {@code Stripe-Signature}.
+         * Trống thì mọi webhook bị từ chối 400. Lấy ở Dashboard → Webhooks, hoặc in ra bởi {@code
+         * stripe listen} khi chạy local. Không bao giờ commit.
+         */
+        private String webhookSecret = "";
+
+        /** Webhook ký quá lâu trước lúc nhận thì từ chối, chống gửi lại gói tin cũ (replay). */
+        private Duration webhookTolerance = Duration.ofMinutes(5);
+
         /** Để trống là API thật; test trỏ sang WireMock. */
         private String apiBase = "";
 
-        /**
-         * Ngắn vì lúc gọi Stripe transaction đặt đơn vẫn đang giữ khóa dòng tồn kho (xem {@code
-         * PlaceOrderService}).
-         */
+        /** Ngắn: khách đang chờ ở bước thanh toán; lỗi thì 503 để thử lại (REV-01). */
         private Duration connectTimeout = Duration.ofSeconds(3);
 
         private Duration readTimeout = Duration.ofSeconds(10);

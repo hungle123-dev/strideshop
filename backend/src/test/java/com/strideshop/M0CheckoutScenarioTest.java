@@ -81,6 +81,7 @@ class M0CheckoutScenarioTest {
                 Order.place(
                         OrderNumber.of(2026, 42),
                         UUID.randomUUID(),
+                        UUID.randomUUID(),
                         Email.of("member@example.com"),
                         new ShippingAddress(
                                 "Tran Thi B",

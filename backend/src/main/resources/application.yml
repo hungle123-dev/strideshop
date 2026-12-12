@@ -60,3 +60,5 @@ strideshop:
     # M3 plan D-4: test-mode key from the Stripe Dashboard; empty → fake gateway (no card charged).
     stripe:
       secret-key: ${STRIPE_SECRET_KEY:}
+      # ORD-06: signs POST /api/v1/webhooks/stripe; empty → every webhook is rejected (400).
+      webhook-secret: ${STRIPE_WEBHOOK_SECRET:}

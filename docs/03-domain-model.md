@@ -312,7 +312,7 @@ stateDiagram-v2
 ```
 
 - `payment_intent.payment_failed` **không** đổi trạng thái: khách còn thử lại trên cùng PaymentIntent (BD-14); chỉ ghi log mã lỗi.
-- `V8` hiện có `PENDING | SUCCEEDED | FAILED`; ORD-06/07 thêm migration đổi sang `PENDING | SUCCEEDED | CANCELED | REFUNDED` (chưa có dòng nào `FAILED`).
+- `V11` (ORD-06) đổi CHECK thành `PENDING | SUCCEEDED | CANCELED | REFUNDED` (bỏ `FAILED` của `V8`, chưa dòng nào dùng). `Payment.markSucceeded`, `markRefunded` có ở ORD-06; hủy (`CANCELED`) thêm ở ORD-07. Đổi sai vòng đời → 409 `PAYMENT_INVALID_TRANSITION`.
 - Đơn COD không có `Payment`; hoàn tiền COD là việc thủ công, chỉ ghi cờ `refundRequired` và việc staff đánh dấu đã hoàn (BD-16, M5).
 
 ```java

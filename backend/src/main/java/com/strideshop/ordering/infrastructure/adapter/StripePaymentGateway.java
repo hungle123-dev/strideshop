@@ -12,8 +12,10 @@ import com.strideshop.ordering.domain.model.PaymentProvider;
 import com.stripe.StripeClient;
 import com.stripe.exception.StripeException;
 import com.stripe.model.PaymentIntent;
+import com.stripe.model.Refund;
 import com.stripe.net.RequestOptions;
 import com.stripe.param.PaymentIntentCreateParams;
+import com.stripe.param.RefundCreateParams;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -26,6 +28,8 @@ import lombok.extern.slf4j.Slf4j;
  *       VND là tiền không có số lẻ ở cả hai phía (1 = 1 ₫).
  *   <li>Idempotency key của Stripe = id đơn: thư viện tự gửi lại khi lỗi mạng mà không sinh
  *       PaymentIntent thứ hai.
+ *   <li>Hoàn tiền: không ghi số tiền nên Stripe hoàn toàn bộ (BD-16); idempotency key {@code
+ *       refund-<id PaymentIntent>} nên webhook gửi lại không hoàn lần hai.
  *   <li>Metadata {@code orderId}, {@code orderNumber}: tra trên Stripe Dashboard và đối chiếu ở
  *       webhook (ORD-06).
  * </ul>
@@ -65,6 +69,28 @@ public class StripePaymentGateway implements PaymentGatewayPort {
             return toView(stripe.v1().paymentIntents().retrieve(providerRef));
         } catch (StripeException e) {
             throw unavailable("retrieve", orderNumber, e);
+        }
+    }
+
+    @Override
+    public void refundPaymentIntent(OrderNumber orderNumber, String providerRef) {
+        RefundCreateParams params =
+                RefundCreateParams.builder()
+                        .setPaymentIntent(providerRef)
+                        .putMetadata("orderNumber", orderNumber.value())
+                        .build();
+        RequestOptions options =
+                RequestOptions.builder().setIdempotencyKey("refund-" + providerRef).build();
+        try {
+            Refund refund = stripe.v1().refunds().create(params, options);
+            log.info(
+                    "payment.refund.created order={} ref={} refund={} status={}",
+                    orderNumber,
+                    providerRef,
+                    refund.getId(),
+                    refund.getStatus());
+        } catch (StripeException e) {
+            throw unavailable("refund", orderNumber, e);
         }
     }
 
