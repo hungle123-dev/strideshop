@@ -317,4 +317,6 @@ Cập nhật khi làm. Có thể tự động hóa bằng cách gắn tag `@Tag(
 | Yêu cầu | Story | Mức | Test | Code |
 |---|---|---|---|---|
 | FR-CHK-02 | ORD-03 Reserve tồn kho | Đầy đủ (M3) | `InventoryReservationTest`, `CheckoutConcurrencyIT` | `inventory/application/ReserveStockService.java` |
+| FR-CHK-06 | ORD-05 Thanh toán thẻ Stripe (PaymentIntent) | Một phần (tạo PaymentIntent; `PAID` qua webhook ở ORD-06) | `PlaceOrderServiceTest`, `StripePaymentGatewayTest`, `FakePaymentGatewayTest`, `PaymentConfigurationTest`, `PaymentTest`, `PlaceOrderIT` | `ordering/infrastructure/adapter/StripePaymentGateway.java`, `FakePaymentGateway.java`, `PaymentPersistenceAdapter.java`, `ordering/domain/model/Payment.java`, `db/migration/V8__card_payment.sql` |
+| — (M3 plan D-10) | ORD-05 Trang xác nhận đơn của guest | Đầy đủ | `OrderGuestAccessTest`, `GetGuestOrderServiceTest`, `OrderAccessTokensTest`, `CheckoutControllerTest`, `PlaceOrderIT`, `IdempotencyIT` | `ordering/application/service/GetGuestOrderService.java`, `ordering/infrastructure/restapi/OrderAccessCookie.java` |
 | FR-CHK-05 | ORD-04 Idempotent đặt hàng | Đầy đủ | `IdempotencyFilterTest`, `IdempotencyIT`, `GlobalExceptionHandlerTest` | `common/web/idempotency/IdempotencyFilter.java`, `IdempotencyStore.java`, `db/migration/V7__idempotency_key.sql` |

@@ -23,6 +23,8 @@
 
     <archunit.version>1.5.1</archunit.version>
     <springdoc.version>3.2.1</springdoc.version>
+    <stripe.version>34.2.0</stripe.version>
+    <wiremock.version>3.13.2</wiremock.version>
 
     <jacoco.version>0.8.16</jacoco.version>
     <spotless.version>3.12.0</spotless.version>
@@ -74,6 +76,12 @@
       <artifactId>postgresql</artifactId>
       <scope>runtime</scope>
     </dependency>
+    <!-- Card payments (ORD-05, M3 plan D-4), behind PaymentGatewayPort -->
+    <dependency>
+      <groupId>com.stripe</groupId>
+      <artifactId>stripe-java</artifactId>
+      <version>${stripe.version}</version>
+    </dependency>
     <dependency>
       <groupId>org.projectlombok</groupId>
       <artifactId>lombok</artifactId>
@@ -107,6 +115,13 @@
       <groupId>com.tngtech.archunit</groupId>
       <artifactId>archunit-junit5</artifactId>
       <version>${archunit.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <!-- Fake Stripe HTTP API: the Stripe adapter is tested without network (ORD-05) -->
+    <dependency>
+      <groupId>org.wiremock</groupId>
+      <artifactId>wiremock-standalone</artifactId>
+      <version>${wiremock.version}</version>
       <scope>test</scope>
     </dependency>
   </dependencies>

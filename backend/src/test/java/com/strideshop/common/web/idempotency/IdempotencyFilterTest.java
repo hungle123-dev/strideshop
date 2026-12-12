@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -95,6 +96,8 @@ class IdempotencyFilterTest {
                     http.setStatus(201);
                     http.setContentType("application/json");
                     http.setHeader("Location", "/api/v1/orders/SS-2026-000001");
+                    http.addHeader("Set-Cookie", "order_access=abc; Path=/; HttpOnly");
+                    http.addHeader("Set-Cookie", "other=1");
                     http.getWriter().write("{\"data\":{}}");
                 };
 
@@ -108,6 +111,7 @@ class IdempotencyFilterTest {
                         "application/json",
                         "/api/v1/orders/SS-2026-000001",
                         "{\"data\":{}}",
+                        "order_access=abc; Path=/; HttpOnly\nother=1",
                         NOW);
         assertThat(response.getStatus()).isEqualTo(201);
         assertThat(response.getContentAsString()).isEqualTo("{\"data\":{}}");
@@ -119,7 +123,8 @@ class IdempotencyFilterTest {
 
         filter.doFilter(request(KEY.toString()), response, (req, res) -> respond(res, 409));
 
-        verify(store).complete(eq(KEY), eq(ENDPOINT), eq(409), any(), any(), any(), eq(NOW));
+        verify(store)
+                .complete(eq(KEY), eq(ENDPOINT), eq(409), any(), any(), any(), isNull(), eq(NOW));
         verify(store, never()).release(any(), any());
     }
 
@@ -130,7 +135,7 @@ class IdempotencyFilterTest {
         filter.doFilter(request(KEY.toString()), response, (req, res) -> respond(res, 503));
 
         verify(store).release(KEY, ENDPOINT);
-        verify(store, never()).complete(any(), any(), anyInt(), any(), any(), any(), any());
+        verify(store, never()).complete(any(), any(), anyInt(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -151,7 +156,7 @@ class IdempotencyFilterTest {
 
     @Test
     void sameKeyDifferentBody_isUnprocessable() throws Exception {
-        claimedElsewhere(new IdempotencyRecord("0".repeat(64), true, 201, null, null, "{}"));
+        claimedElsewhere(new IdempotencyRecord("0".repeat(64), true, 201, null, null, "{}", null));
         FilterChain chain = mock(FilterChain.class);
 
         filter.doFilter(request(KEY.toString()), response, chain);
@@ -162,7 +167,7 @@ class IdempotencyFilterTest {
 
     @Test
     void sameKeyStillRunning_isInProgress() throws Exception {
-        claimedElsewhere(new IdempotencyRecord(HASH, false, null, null, null, null));
+        claimedElsewhere(new IdempotencyRecord(HASH, false, null, null, null, null, null));
 
         filter.doFilter(request(KEY.toString()), response, mock(FilterChain.class));
 
@@ -188,7 +193,8 @@ class IdempotencyFilterTest {
                         201,
                         "application/json",
                         "/api/v1/orders/SS-2026-000001",
-                        "{\"data\":{\"orderNumber\":\"SS-2026-000001\"}}"));
+                        "{\"data\":{\"orderNumber\":\"SS-2026-000001\"}}",
+                        "order_access=abc; Path=/; HttpOnly\nother=1"));
         FilterChain chain = mock(FilterChain.class);
 
         filter.doFilter(request(KEY.toString()), response, chain);
@@ -198,6 +204,8 @@ class IdempotencyFilterTest {
         assertThat(response.getHeader("Idempotent-Replayed")).isEqualTo("true");
         assertThat(response.getHeader("Location")).isEqualTo("/api/v1/orders/SS-2026-000001");
         assertThat(response.getHeader("Cache-Control")).isEqualTo("no-store");
+        assertThat(response.getHeaders("Set-Cookie"))
+                .containsExactly("order_access=abc; Path=/; HttpOnly", "other=1");
         assertThat(response.getContentType()).startsWith("application/json");
         assertThat(response.getContentAsString())
                 .isEqualTo("{\"data\":{\"orderNumber\":\"SS-2026-000001\"}}");

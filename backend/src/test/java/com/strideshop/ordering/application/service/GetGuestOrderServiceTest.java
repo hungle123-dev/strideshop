@@ -1,0 +1,159 @@
+package com.strideshop.ordering.application.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.Currency;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import com.strideshop.common.application.dto.MoneyView;
+import com.strideshop.common.domain.model.Email;
+import com.strideshop.common.domain.model.Money;
+import com.strideshop.ordering.application.dto.OrderDetailView;
+import com.strideshop.ordering.application.port.driven.OrderRepositoryPort;
+import com.strideshop.ordering.domain.exception.OrderNotFoundException;
+import com.strideshop.ordering.domain.model.Order;
+import com.strideshop.ordering.domain.model.OrderCharges;
+import com.strideshop.ordering.domain.model.OrderLine;
+import com.strideshop.ordering.domain.model.OrderNumber;
+import com.strideshop.ordering.domain.model.OrderStatus;
+import com.strideshop.ordering.domain.model.PaymentMethod;
+import com.strideshop.ordering.domain.model.ShippingAddress;
+
+/** M3 plan D-10: every way of not being allowed looks the same as "no such order". */
+class GetGuestOrderServiceTest {
+
+    private static final Instant PLACED = Instant.parse("2026-12-11T10:00:00Z");
+    private static final Currency VND = Currency.getInstance("VND");
+    private static final OrderNumber NUMBER = OrderNumber.of(2026, 7);
+    private static final String TOKEN = "the-token";
+    private static final UUID SKU = UUID.randomUUID();
+
+    private final OrderRepositoryPort orders = mock(OrderRepositoryPort.class);
+
+    @Test
+    void rightTokenInTime_showsTheOrder() {
+        when(orders.findByNumber(NUMBER)).thenReturn(Optional.of(order()));
+
+        OrderDetailView view = service(PLACED.plusSeconds(60)).get(" ss-2026-000007 ", TOKEN);
+
+        assertThat(view.orderNumber()).isEqualTo("SS-2026-000007");
+        assertThat(view.status()).isEqualTo(OrderStatus.CONFIRMED_COD);
+        assertThat(view.paymentMethod()).isEqualTo(PaymentMethod.COD);
+        assertThat(view.placedAt()).isEqualTo(PLACED);
+        assertThat(view.email()).isEqualTo("guest@example.com");
+        assertThat(view.shippingAddress().province()).isEqualTo("Ha Noi");
+        assertThat(view.lines())
+                .containsExactly(
+                        new OrderDetailView.Line(
+                                SKU,
+                                "Evo Runner",
+                                "Core Black",
+                                "42",
+                                "https://cdn.example/1.webp",
+                                new MoneyView(900_000, "VND"),
+                                2,
+                                new MoneyView(1_800_000, "VND")));
+        assertThat(view.subtotal()).isEqualTo(new MoneyView(1_800_000, "VND"));
+        assertThat(view.discount()).isEqualTo(new MoneyView(0, "VND"));
+        assertThat(view.shippingFee()).isEqualTo(new MoneyView(30_000, "VND"));
+        assertThat(view.total()).isEqualTo(new MoneyView(1_830_000, "VND"));
+    }
+
+    @Test
+    void wrongToken_isNotFound() {
+        when(orders.findByNumber(NUMBER)).thenReturn(Optional.of(order()));
+
+        assertThatThrownBy(() -> service(PLACED).get(NUMBER.value(), "other"))
+                .isInstanceOf(OrderNotFoundException.class)
+                .hasFieldOrPropertyWithValue("code", "ORDER_NOT_FOUND");
+    }
+
+    @Test
+    void afterAnHour_isNotFound() {
+        when(orders.findByNumber(NUMBER)).thenReturn(Optional.of(order()));
+
+        assertThatThrownBy(
+                        () ->
+                                service(PLACED.plus(Order.GUEST_ACCESS_WINDOW))
+                                        .get(NUMBER.value(), TOKEN))
+                .isInstanceOf(OrderNotFoundException.class);
+    }
+
+    @Test
+    void unknownOrder_isNotFound() {
+        when(orders.findByNumber(any())).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service(PLACED).get(NUMBER.value(), TOKEN))
+                .isInstanceOf(OrderNotFoundException.class);
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", "  "})
+    void noToken_isNotFound_withoutLookingUp(String token) {
+        assertThatThrownBy(() -> service(PLACED).get(NUMBER.value(), token))
+                .isInstanceOf(OrderNotFoundException.class);
+        verifyNoInteractions(orders);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"SS-26-1", "not-an-order", ""})
+    void malformedNumber_isNotFound_withoutLookingUp(String number) {
+        assertThatThrownBy(() -> service(PLACED).get(number, TOKEN))
+                .isInstanceOf(OrderNotFoundException.class);
+        verifyNoInteractions(orders);
+    }
+
+    private GetGuestOrderService service(Instant now) {
+        return new GetGuestOrderService(orders, Clock.fixed(now, ZoneOffset.UTC));
+    }
+
+    private static Order order() {
+        Order order =
+                Order.place(
+                        NUMBER,
+                        null,
+                        new Email("guest@example.com"),
+                        new ShippingAddress(
+                                "Nguyen Van A",
+                                "0900000000",
+                                "1 Duong ABC",
+                                null,
+                                null,
+                                null,
+                                "Ha Noi"),
+                        List.of(
+                                new OrderLine(
+                                        SKU,
+                                        "Evo Runner",
+                                        "Core Black",
+                                        "42",
+                                        "https://cdn.example/1.webp",
+                                        vnd(900_000),
+                                        2)),
+                        new OrderCharges(vnd(1_800_000), vnd(0), vnd(30_000), vnd(1_830_000)),
+                        PaymentMethod.COD,
+                        PLACED);
+        order.grantGuestAccess(OrderAccessTokens.hash(TOKEN));
+        return order;
+    }
+
+    private static Money vnd(long amount) {
+        return Money.ofMinor(amount, VND);
+    }
+}

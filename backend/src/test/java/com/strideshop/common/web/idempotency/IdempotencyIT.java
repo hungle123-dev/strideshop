@@ -122,6 +122,9 @@ class IdempotencyIT {
         assertThat(body(again)).isEqualTo(body(first));
         assertThat(again.getResponse().getHeader("Location"))
                 .isEqualTo(first.getResponse().getHeader("Location"));
+        // ORD-05: a client that lost the first response still gets the order_access cookie.
+        assertThat(again.getResponse().getCookie("order_access").getValue())
+                .isEqualTo(first.getResponse().getCookie("order_access").getValue());
         assertThat(count("ordering.orders")).isOne();
         assertThat(reserved()).isOne();
     }

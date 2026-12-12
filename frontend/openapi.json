@@ -239,7 +239,34 @@
             "description" : "OK"
           }
         },
-        "summary" : "Đặt đơn từ giỏ hiện tại: giữ hàng tất cả hoặc không, COD xác nhận ngay, thẻ chờ thanh toán 15 phút",
+        "summary" : "Đặt đơn từ giỏ hiện tại: giữ hàng tất cả hoặc không, COD xác nhận ngay, thẻ chờ thanh toán 15 phút và trả clientSecret của Stripe. Đặt cookie order_access để xem lại đơn trong 1 giờ",
+        "tags" : [ "Checkout" ]
+      }
+    },
+    "/api/v1/checkout/orders/{orderNumber}" : {
+      "get" : {
+        "operationId" : "guestOrder",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "orderNumber",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UIApiResponseOrderDetailResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Đơn vừa đặt, cho trang xác nhận của guest: cần cookie order_access của lần đặt đó, trong 1 giờ; không có quyền thì 404 như không có đơn",
         "tags" : [ "Checkout" ]
       }
     },
@@ -712,6 +739,37 @@
           }
         }
       },
+      "Line" : {
+        "type" : "object",
+        "properties" : {
+          "colorName" : {
+            "type" : "string"
+          },
+          "imageUrl" : {
+            "type" : "string"
+          },
+          "lineTotal" : {
+            "$ref" : "#/components/schemas/MoneyView"
+          },
+          "productName" : {
+            "type" : "string"
+          },
+          "quantity" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "sizeLabel" : {
+            "type" : "string"
+          },
+          "skuId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "unitPrice" : {
+            "$ref" : "#/components/schemas/MoneyView"
+          }
+        }
+      },
       "MoneyView" : {
         "type" : "object",
         "properties" : {
@@ -721,6 +779,62 @@
           },
           "currency" : {
             "type" : "string"
+          }
+        }
+      },
+      "OrderDetailResponse" : {
+        "type" : "object",
+        "properties" : {
+          "discount" : {
+            "$ref" : "#/components/schemas/MoneyView"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "lines" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Line"
+            }
+          },
+          "orderNumber" : {
+            "type" : "string"
+          },
+          "paymentMethod" : {
+            "type" : "string",
+            "enum" : [ "CARD", "COD" ]
+          },
+          "placedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "shippingAddress" : {
+            "$ref" : "#/components/schemas/Address"
+          },
+          "shippingFee" : {
+            "$ref" : "#/components/schemas/MoneyView"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PENDING_PAYMENT", "CONFIRMED_COD", "PAID", "PROCESSING", "SHIPPED", "DELIVERED", "RETURN_REQUESTED", "RETURNED", "CANCELLED", "EXPIRED" ]
+          },
+          "subtotal" : {
+            "$ref" : "#/components/schemas/MoneyView"
+          },
+          "total" : {
+            "$ref" : "#/components/schemas/MoneyView"
+          }
+        }
+      },
+      "Payment" : {
+        "type" : "object",
+        "properties" : {
+          "clientSecret" : {
+            "type" : "string"
+          },
+          "provider" : {
+            "type" : "string",
+            "enum" : [ "STRIPE", "FAKE" ]
           }
         }
       },
@@ -751,6 +865,10 @@
         "properties" : {
           "orderNumber" : {
             "type" : "string"
+          },
+          "payment" : {
+            "type" : "null",
+            "$ref" : "#/components/schemas/Payment"
           },
           "reservationExpiresAt" : {
             "type" : [ "string", "null" ],
@@ -934,6 +1052,14 @@
             "items" : {
               "$ref" : "#/components/schemas/CategoryNodeResponse"
             }
+          }
+        }
+      },
+      "UIApiResponseOrderDetailResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/OrderDetailResponse"
           }
         }
       },

@@ -120,7 +120,7 @@ HTTP status suy từ loại exception, không khai báo từng mã:
 | Exception nghiệp vụ kế thừa | Status | Ví dụ mã |
 |---|---|---|
 | `ValidationException` | 400 | `VALIDATION_FAILED`, `INVALID_PRICE`, `CART_LINE_LIMIT_EXCEEDED`, `ORDER_TOTAL_MISMATCH`, `PROMO_CODE_INVALID`, `PROMO_CODE_EXPIRED` |
-| `ResourceNotFoundException` | 404 | `PRODUCT_NOT_FOUND`, `CART_ITEM_NOT_FOUND` |
+| `ResourceNotFoundException` | 404 | `PRODUCT_NOT_FOUND`, `CART_ITEM_NOT_FOUND`, `ORDER_NOT_FOUND` |
 | `UnprocessableException` | 422 | `IDEMPOTENCY_KEY_REUSED` |
 | `ResourceConflictException` | 409 | `REQUEST_IN_PROGRESS`, `PRODUCT_SLUG_TAKEN`, `DUPLICATE_COLORWAY`, `DUPLICATE_SIZE`, `PRODUCT_NOT_PUBLISHABLE`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK`, `RESERVATION_NOT_ACTIVE`, `PROMO_CODE_EXHAUSTED`, `ORDER_INVALID_TRANSITION`, `RETURN_WINDOW_EXPIRED` |
 
@@ -203,6 +203,7 @@ Danh mục mã lỗi nghiệp vụ (ổn định, frontend dựa vào đây đ�
 |---|---|---|---|
 | POST | `/checkout/quote` | Tính thử tổng tiền với địa chỉ + phương thức ship | Guest/Member |
 | POST | `/checkout/orders` | Đặt hàng (reserve + tạo đơn + PaymentIntent). **Idempotency-Key bắt buộc** | Guest/Member |
+| GET | `/checkout/orders/{orderNumber}` | Trang xác nhận của đơn vừa đặt (M3 plan D-10) | Cookie `order_access` |
 | GET | `/orders` | Lịch sử đơn | Member |
 | GET | `/orders/{orderNumber}` | Chi tiết đơn | Member (chủ đơn) |
 | POST | `/orders/{orderNumber}/cancel` | Hủy đơn | Member (chủ đơn) |
@@ -268,6 +269,17 @@ Location: /api/v1/orders/SS-2026-000123
 
 Bản đang chạy (ORD-03): body bọc `{ "data": … }` như mọi API; `payment` đến ở ORD-05, `Idempotency-Key` ở ORD-04. COD trả `status: "CONFIRMED_COD"`, `reservationExpiresAt: null` (hàng trừ ngay, M3 plan D-12) và xóa giỏ; thẻ trả `PENDING_PAYMENT`, giữ hàng 15 phút, giỏ còn nguyên tới khi trả tiền (D-6). Lỗi:
 
+Từ ORD-05:
+
+- Thẻ: `payment` là `{ "provider": "STRIPE" | "FAKE", "clientSecret": "…" }`, COD là `null`. Server không có `STRIPE_SECRET_KEY` thì `provider: "FAKE"` (M3 plan D-4): `clientSecret` giả, Stripe.js không dùng được. Server lưu một dòng `ordering.payment` `PENDING` cho PaymentIntent; `clientSecret` không lưu.
+- Stripe lỗi hoặc quá thời gian (`strideshop.payment.stripe.read-timeout`, mặc định 10 s) → 500, cả đơn rollback (không đơn, không giữ hàng); `Idempotency-Key` được nhả nên gửi lại cùng key là làm lại từ đầu.
+- Response đặt cookie `order_access` (HttpOnly, `SameSite=Lax`, `Path=/api/v1/checkout/orders`, 1 giờ). Đặt đơn khác ghi đè cookie: chỉ đơn mới nhất xem được.
+- `Location: /api/v1/checkout/orders/{orderNumber}` (không còn trỏ `/orders/…`, API của member ở M4).
+
+**Trang xác nhận**: `GET /api/v1/checkout/orders/{orderNumber}` gửi kèm cookie trên → `200 { "data": { orderNumber, status, paymentMethod, placedAt, email, shippingAddress, lines[] (skuId, productName, colorName, sizeLabel, imageUrl, unitPrice, quantity, lineTotal), subtotal, discount, shippingFee, total } }`, `Cache-Control: no-store`. Không có cookie, cookie của đơn khác, quá 1 giờ sau khi đặt, mã sai định dạng hay không có đơn đều là **cùng một** 404 `ORDER_NOT_FOUND`, để không dò được mã đơn nào có thật. Tra cứu bằng mã + email là FR-ORD-05 (M4).
+
+Lỗi của `POST /checkout/orders`:
+
 - 400 `VALIDATION_FAILED`: thiếu trường, email sai, số điện thoại không phải số Việt Nam 10–11 chữ số, trường dài quá 100 ký tự, `paymentMethod` không phải `CARD`/`COD`.
 - 409 `CART_EMPTY`, `CART_ITEM_UNAVAILABLE` (kèm `skuIds`) như `/checkout/quote`.
 - 409 `INSUFFICIENT_STOCK`: không SKU nào được giữ, không đơn nào được tạo (FR-CHK-03); body liệt kê mọi dòng thiếu:
@@ -285,7 +297,7 @@ Bản đang chạy (ORD-03): body bọc `{ "data": … }` như mọi API; `payme
 5. Có, khác hash → 422 `IDEMPOTENCY_KEY_REUSED`.
 6. Xóa key cũ hơn 24 h bằng job.
 
-Bản đang chạy (ORD-04, `common/web/idempotency/IdempotencyFilter`): đăng ký theo URL ở `IdempotencyConfiguration` (hiện chỉ `POST /api/v1/checkout/orders`). Thiếu key hoặc key không phải UUID → 400 `IDEMPOTENCY_KEY_REQUIRED`. Khóa là (`Idempotency-Key`, method + path), hash là SHA-256 của body. Mỗi thao tác trên bảng `common.idempotency_key` tự commit ngay, ngoài transaction đặt đơn, để request trùng chạy song song thấy khóa liền. Response 2xx **và 4xx** được lưu và trả lại nguyên văn (status, `Content-Type`, `Location`, body) kèm header `Idempotent-Replayed: true`; 5xx hoặc exception thì xóa khóa để gửi lại được xử lý lại. Vì 4xx cũng được lưu, client phải **sinh key mới** sau khi sửa giỏ (ví dụ sau `INSUFFICIENT_STOCK`). Key cũ hơn 24 giờ bị xóa khi có request mới cùng key; job dọn định kỳ ở ORD-07.
+Bản đang chạy (ORD-04, `common/web/idempotency/IdempotencyFilter`): đăng ký theo URL ở `IdempotencyConfiguration` (hiện chỉ `POST /api/v1/checkout/orders`). Thiếu key hoặc key không phải UUID → 400 `IDEMPOTENCY_KEY_REQUIRED`. Khóa là (`Idempotency-Key`, method + path), hash là SHA-256 của body. Mỗi thao tác trên bảng `common.idempotency_key` tự commit ngay, ngoài transaction đặt đơn, để request trùng chạy song song thấy khóa liền. Response 2xx **và 4xx** được lưu và trả lại nguyên văn (status, `Content-Type`, `Location`, `Set-Cookie` từ ORD-05, body) kèm header `Idempotent-Replayed: true`; 5xx hoặc exception thì xóa khóa để gửi lại được xử lý lại. Vì 4xx cũng được lưu, client phải **sinh key mới** sau khi sửa giỏ (ví dụ sau `INSUFFICIENT_STOCK`). Key cũ hơn 24 giờ bị xóa khi có request mới cùng key; job dọn định kỳ ở ORD-07.
 
 ### 4.4. Auth & Account
 

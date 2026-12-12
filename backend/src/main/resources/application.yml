@@ -56,3 +56,7 @@ strideshop:
       currency: VND
       free-threshold: ${SHIPPING_FREE_THRESHOLD:2000000}
       flat-fee: ${SHIPPING_FLAT_FEE:30000}
+  payment:
+    # M3 plan D-4: test-mode key from the Stripe Dashboard; empty → fake gateway (no card charged).
+    stripe:
+      secret-key: ${STRIPE_SECRET_KEY:}
