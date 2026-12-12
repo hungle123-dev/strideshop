@@ -51,6 +51,12 @@ public class Order extends AggregateRoot<UUID> {
     /** {@code null} với khách vãng lai (BD-02). */
     private UUID customerId;
 
+    /**
+     * Giỏ đã đặt ra đơn: xóa khi đơn chắc chắn (D-6), tìm đơn chờ cũ của cùng giỏ (BD-09). {@code
+     * null} với đơn đặt trước ORD-06.
+     */
+    private UUID cartId;
+
     private Email email;
     private ShippingAddress shippingAddress;
     private List<OrderLine> lines;
@@ -76,6 +82,7 @@ public class Order extends AggregateRoot<UUID> {
             UUID id,
             OrderNumber number,
             UUID customerId,
+            UUID cartId,
             Email email,
             ShippingAddress shippingAddress,
             List<OrderLine> lines,
@@ -93,6 +100,7 @@ public class Order extends AggregateRoot<UUID> {
         order.id = id;
         order.number = number;
         order.customerId = customerId;
+        order.cartId = cartId;
         order.email = email;
         order.shippingAddress = shippingAddress;
         order.lines = lines == null ? List.of() : List.copyOf(lines);
@@ -113,6 +121,7 @@ public class Order extends AggregateRoot<UUID> {
     public static Order place(
             OrderNumber number,
             UUID customerId,
+            UUID cartId,
             Email email,
             ShippingAddress shippingAddress,
             List<OrderLine> lines,
@@ -141,6 +150,7 @@ public class Order extends AggregateRoot<UUID> {
                         .id(UUID.randomUUID())
                         .number(number)
                         .customerId(customerId)
+                        .cartId(cartId)
                         .email(email)
                         .shippingAddress(shippingAddress)
                         .lines(lines)
@@ -150,7 +160,8 @@ public class Order extends AggregateRoot<UUID> {
                         .status(OrderStatus.PENDING_PAYMENT)
                         .build();
         order.history.add(new StatusChange(null, OrderStatus.PENDING_PAYMENT, now, "placed"));
-        order.registerEvent(OrderPlacedEvent.of(order.id, number.value(), paymentMethod, now));
+        order.registerEvent(
+                OrderPlacedEvent.of(order.id, number.value(), cartId, paymentMethod, now));
         if (paymentMethod == PaymentMethod.COD) {
             order.transitionTo(OrderStatus.CONFIRMED_COD, now, "cash on delivery");
         }
@@ -162,7 +173,7 @@ public class Order extends AggregateRoot<UUID> {
         String ref = Preconditions.requireNotBlank(paymentRef, "paymentRef").strip();
         transitionTo(OrderStatus.PAID, now, "payment " + ref);
         this.paymentRef = ref;
-        registerEvent(OrderPaidEvent.of(id, ref, now));
+        registerEvent(OrderPaidEvent.of(id, cartId, ref, now));
     }
 
     /** Giữ hàng hết hạn trước khi trả tiền (FR-CHK-04). */

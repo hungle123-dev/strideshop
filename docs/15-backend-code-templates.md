@@ -543,7 +543,7 @@ Như A1A: controller luôn trả `ResponseEntity`; đối tượng đơn bọc `
 
 ### 4.8. Publish và nghe domain event
 
-Tạo khi lần đầu cần (M3, đặt hàng). Port nằm ở `common`, adapter dùng `ApplicationEventPublisher` của Spring; M6 thay bằng outbox.
+✅ Đã có (ORD-06, TD-10): [`DomainEventPublisher`](../backend/src/main/java/com/strideshop/common/domain/event/DomainEventPublisher.java) ở `common/domain/event`, adapter [`SpringDomainEventPublisher`](../backend/src/main/java/com/strideshop/common/messaging/event/SpringDomainEventPublisher.java) ở `common/messaging/event` (như A1A) dùng `ApplicationEventPublisher` của Spring; M6 thay bằng outbox.
 
 ```java
 // common/domain/event/DomainEventPublisher.java
@@ -557,20 +557,33 @@ public interface DomainEventPublisher {
 }
 ```
 
-Listener ở module khác, trong `infrastructure/event`. Được import `ordering.domain.event`, **không** được import `ordering.domain.model` (ArchUnit). Listener chỉ gọi use case của module mình.
+Service phát **sau khi lưu**, trong transaction đang chạy, và lấy event từ đối tượng đã gọi method nghiệp vụ (bản `save` trả về là đối tượng dựng lại từ DB, không mang event):
 
 ```java
-package com.strideshop.inventory.infrastructure.event;
+order.markPaid(providerRef, now);
+orders.save(order);
+events.publishAll(order.pullDomainEvents());
+```
+
+Chỉ **phản ứng phụ** đi qua event (xóa giỏ, email, sau này điểm thành viên). Hỏi dữ liệu và lệnh phải thành công cùng thao tác (giữ hàng, trừ kho) vẫn gọi thẳng use case trong cùng transaction (TD-10).
+
+Listener nằm trong `infrastructure/event`. Nghe event của module khác thì chỉ được import `<module>.domain.event`, không `domain.model` (ArchUnit). Nếu module nghe đang được module phát gọi tới (`ordering` gọi `cart.application`), đặt listener ở **module phát** để không phụ thuộc vòng — như [`OrderEventsListener`](../backend/src/main/java/com/strideshop/ordering/infrastructure/event/OrderEventsListener.java):
+
+```java
+package com.strideshop.ordering.infrastructure.event;
 
 @Component
 @RequiredArgsConstructor
-public class OrderPaidListener {
+public class OrderEventsListener {
 
-    private final CommitReservationUseCase commitReservation;
+    private final ClearCartUseCase clearCart;
+    private final SendOrderConfirmationUseCase sendConfirmation;
 
-    @TransactionalEventListener
-    public void on(OrderPaidEvent event) {
-        commitReservation.execute(new CommitReservationCommand(event.orderId()));
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @Transactional(propagation = Propagation.REQUIRES_NEW) // transaction cũ đã commit, ghi vào đó sẽ mất
+    public void onPaid(OrderPaidEvent event) {
+        clearCart.clear(event.cartId());
+        sendConfirmation.send(event.orderId());
     }
 }
 ```

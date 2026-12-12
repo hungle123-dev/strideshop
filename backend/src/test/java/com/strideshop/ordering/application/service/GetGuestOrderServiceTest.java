@@ -129,6 +129,7 @@ class GetGuestOrderServiceTest {
                 Order.place(
                         NUMBER,
                         null,
+                        null,
                         new Email("guest@example.com"),
                         new ShippingAddress(
                                 "Nguyen Van A",

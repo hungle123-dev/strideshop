@@ -1,6 +1,7 @@
 package com.strideshop.ordering.application.port.driven;
 
 import java.util.Optional;
+import java.util.UUID;
 
 import com.strideshop.ordering.domain.model.Order;
 import com.strideshop.ordering.domain.model.OrderNumber;
@@ -11,4 +12,6 @@ public interface OrderRepositoryPort {
     Order save(Order order);
 
     Optional<Order> findByNumber(OrderNumber number);
+
+    Optional<Order> findById(UUID id);
 }

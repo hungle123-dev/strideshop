@@ -8,8 +8,8 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.strideshop.cart.application.port.driving.ClearCartUseCase;
 import com.strideshop.common.application.dto.MoneyView;
+import com.strideshop.common.domain.event.DomainEventPublisher;
 import com.strideshop.common.domain.model.Money;
 import com.strideshop.inventory.application.dto.ReservationView;
 import com.strideshop.inventory.application.dto.ReserveStockCommand;
@@ -46,8 +46,11 @@ import lombok.extern.slf4j.Slf4j;
  *   <li>Giữ hàng tất cả hoặc không cho id của đơn (FR-CHK-02/03). Thiếu hàng → {@code
  *       StockShortageException}, để nó bay ra cho transaction rollback.
  *   <li>Lưu đơn. Giữ hàng trước lưu đơn để lúc hết hàng khỏi tốn một lần ghi vô ích.
- *   <li>COD: trừ kho ngay (M3 plan D-12) và xóa giỏ (D-6). Thẻ: giữ hàng 15 phút, giỏ còn nguyên
- *       tới khi webhook báo đã trả (ORD-06) hoặc hết hạn (ORD-07).
+ *   <li>COD: trừ kho ngay (M3 plan D-12). Thẻ: giữ hàng 15 phút tới khi webhook báo đã trả (ORD-06)
+ *       hoặc hết hạn (ORD-07).
+ *   <li>Phát domain event của đơn. Xóa giỏ (D-6) và gửi xác nhận (BD-13) là phản ứng phụ, chạy
+ *       <b>sau commit</b> ở {@code OrderEventsListener} (TD-10): lỗi ở đó không làm hỏng đơn đã
+ *       đặt. Giữ hàng và trừ kho thì vẫn gọi thẳng vì phải thành công cùng đơn.
  * </ol>
  *
  * <p>Đơn thẻ <b>không</b> gọi cổng thanh toán ở đây: chờ mạng trong transaction sẽ giữ khóa dòng
@@ -64,7 +67,7 @@ public class PlaceOrderService implements PlaceOrderUseCase {
     private final ReserveStockUseCase reserveStock;
     private final CommitReservationUseCase commitReservation;
     private final OrderRepositoryPort orders;
-    private final ClearCartUseCase clearCart;
+    private final DomainEventPublisher events;
     private final Clock clock;
 
     @Override
@@ -91,6 +94,7 @@ public class PlaceOrderService implements PlaceOrderUseCase {
                 Order.place(
                         orderNumbers.next(),
                         null, // guest; member có ở M4
+                        command.cartId(),
                         command.email(),
                         command.shippingAddress(),
                         lines,
@@ -116,12 +120,14 @@ public class PlaceOrderService implements PlaceOrderUseCase {
         // 5. Lưu đơn (cùng transaction với lượt giữ hàng ở trên).
         Order saved = orders.save(order);
 
-        // 6. COD là đã bán: trừ kho ngay và dọn giỏ. Thẻ thì chờ thanh toán.
+        // 6. COD là đã bán: trừ kho ngay. Thẻ thì chờ thanh toán.
         boolean cashOnDelivery = command.paymentMethod() == PaymentMethod.COD;
         if (cashOnDelivery) {
             commitReservation.commit(saved.getId());
-            clearCart.clear(command.cartId());
         }
+
+        // 7. Event lấy từ `order` (đối tượng đã gọi place), không phải bản `saved` dựng lại từ DB.
+        events.publishAll(order.pullDomainEvents());
 
         log.info(
                 "order.placed number={} status={} lines={}",

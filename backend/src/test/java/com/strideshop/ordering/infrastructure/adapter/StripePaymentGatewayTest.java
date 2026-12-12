@@ -5,6 +5,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.containing;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.notContaining;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
@@ -167,5 +168,45 @@ class StripePaymentGatewayTest {
         assertThatThrownBy(() -> gateway.retrievePaymentIntent(NUMBER, "pi_gone"))
                 .isInstanceOf(PaymentProviderUnavailableException.class)
                 .hasCauseInstanceOf(StripeException.class);
+    }
+
+    @Test
+    void refund_isForTheWholeIntent_withAKeyThatPreventsASecondRefund() {
+        stripe.stubFor(
+                post(urlEqualTo("/v1/refunds"))
+                        .willReturn(
+                                aResponse()
+                                        .withStatus(200)
+                                        .withHeader("Content-Type", "application/json")
+                                        .withBody(
+                                                """
+                                                {"id": "re_1", "object": "refund",
+                                                 "amount": 1830000, "currency": "vnd",
+                                                 "payment_intent": "pi_3Abc", "status": "succeeded"}
+                                                """)));
+
+        gateway.refundPaymentIntent(NUMBER, "pi_3Abc");
+
+        stripe.verify(
+                postRequestedFor(urlEqualTo("/v1/refunds"))
+                        .withHeader("Idempotency-Key", equalTo("refund-pi_3Abc"))
+                        .withRequestBody(containing("payment_intent=pi_3Abc"))
+                        .withRequestBody(containing("metadata[orderNumber]=SS-2026-000123"))
+                        // BD-16: no amount → Stripe refunds everything
+                        .withRequestBody(notContaining("amount")));
+    }
+
+    @Test
+    void refundError_isProviderUnavailable_soTheWebhookIsRetried() {
+        stripe.stubFor(
+                post(urlEqualTo("/v1/refunds"))
+                        .willReturn(
+                                aResponse()
+                                        .withStatus(500)
+                                        .withHeader("Content-Type", "application/json")
+                                        .withBody("{\"error\": {\"type\": \"api_error\"}}")));
+
+        assertThatThrownBy(() -> gateway.refundPaymentIntent(NUMBER, "pi_3Abc"))
+                .isInstanceOf(PaymentProviderUnavailableException.class);
     }
 }

@@ -14,6 +14,7 @@ final class OrderFixtures {
 
     static final Currency USD = Currency.getInstance("USD");
     static final Instant NOW = Instant.parse("2026-12-10T10:00:00Z");
+    static final UUID CART = UUID.fromString("c0000000-0000-4000-8000-000000000001");
 
     private OrderFixtures() {}
 
@@ -57,6 +58,7 @@ final class OrderFixtures {
         return Order.place(
                 spec.number(),
                 spec.customerId(),
+                CART,
                 spec.email(),
                 spec.shippingAddress(),
                 spec.lines(),

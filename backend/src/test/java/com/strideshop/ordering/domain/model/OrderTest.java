@@ -323,6 +323,7 @@ class OrderTest {
                             OrderPlacedEvent.of(
                                     order.getId(),
                                     order.getNumber().value(),
+                                    OrderFixtures.CART,
                                     PaymentMethod.CARD,
                                     NOW));
         }
@@ -346,7 +347,7 @@ class OrderTest {
             assertThat(paid.pullDomainEvents())
                     .usingRecursiveFieldByFieldElementComparatorIgnoringFields("eventId")
                     .containsExactly(
-                            OrderPaidEvent.of(paid.getId(), "pi_1", NOW),
+                            OrderPaidEvent.of(paid.getId(), OrderFixtures.CART, "pi_1", NOW),
                             OrderCancelledEvent.of(paid.getId(), OrderStatus.PAID, true, NOW));
 
             Order shipped = orderIn(OrderStatus.SHIPPED);
@@ -464,6 +465,7 @@ class OrderTest {
                             OrderPlacedEvent.of(
                                     order.getId(),
                                     order.getNumber().value(),
+                                    OrderFixtures.CART,
                                     PaymentMethod.COD,
                                     NOW));
         }

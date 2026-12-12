@@ -6,6 +6,7 @@ import java.util.UUID;
 import com.strideshop.common.domain.model.AggregateRoot;
 import com.strideshop.common.domain.model.Money;
 import com.strideshop.common.domain.util.Preconditions;
+import com.strideshop.ordering.domain.exception.InvalidPaymentTransitionException;
 
 import lombok.AccessLevel;
 import lombok.Builder;
@@ -16,7 +17,8 @@ import lombok.NoArgsConstructor;
  * Một lần thu tiền thẻ của đơn (FR-CHK-06). Mỗi đơn thẻ có đúng một {@code Payment}, trỏ tới một
  * PaymentIntent ở cổng ({@link #providerRef}); khách nhập lại thẻ khác thì vẫn là PaymentIntent đó.
  *
- * <p>Bất biến: số tiền dương, bằng tổng tiền của đơn lúc tạo.
+ * <p>Bất biến: số tiền dương, bằng tổng tiền của đơn lúc tạo. Trạng thái đi theo docs/03 §4.2:
+ * {@code PENDING → SUCCEEDED → REFUNDED}, hoặc {@code PENDING → CANCELED}.
  */
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -77,5 +79,24 @@ public class Payment extends AggregateRoot<UUID> {
                 .createdAt(now)
                 .updatedAt(now)
                 .build();
+    }
+
+    /** Cổng báo đã thu tiền ({@code payment_intent.succeeded}, FR-CHK-07). */
+    public void markSucceeded(Instant now) {
+        transitionTo(PaymentStatus.PENDING, PaymentStatus.SUCCEEDED, now);
+    }
+
+    /** Đã hoàn toàn bộ số tiền qua cổng (BD-11, BD-16); chỉ một lần, chỉ khi đã thu. */
+    public void markRefunded(Instant now) {
+        transitionTo(PaymentStatus.SUCCEEDED, PaymentStatus.REFUNDED, now);
+    }
+
+    private void transitionTo(PaymentStatus required, PaymentStatus target, Instant now) {
+        Preconditions.requireNonNull(now, "now");
+        if (status != required) {
+            throw new InvalidPaymentTransitionException(status, target);
+        }
+        status = target;
+        updatedAt = now;
     }
 }

@@ -6,7 +6,7 @@
 | **Lịch** | 3 sprint × 2 tuần (Sprint 10–12, ~25 giờ/sprint), đúng roadmap ([13 §2](../13-roadmap-backlog.md)) |
 | **Velocity dùng để lập kế hoạch** | 13–15 SP/sprint (M1: 15/13/14; M2: 13/15/14 + WEB-09) |
 | **Phiên bản** | backend `0.4.0-SNAPSHOT`, frontend `0.4.0` → tag `v0.4.0` khi xong M3 |
-| **Trạng thái** | 🚧 Đang làm — §2 đã chốt (2026-12-11); DISC-02 (§2.1) chốt 2026-12-12; REV-01 + CART-04 (sửa sau deep review) xong |
+| **Trạng thái** | 🚧 Đang làm — §2 đã chốt (2026-12-11); DISC-02 (§2.1) chốt 2026-12-12; REV-01 + CART-04 (sửa sau deep review) xong; Sprint 12: ORD-06 xong |
 
 ## 1. Tiêu chí hoàn thành M3 (Exit criteria)
 
@@ -194,6 +194,7 @@ Ngoài kế hoạch ban đầu; chủ dự án yêu cầu sửa hết, đối ch
 - Acceptance: IT tự ký payload: hợp lệ → `PAID` + `on_hand` giảm; gửi lại cùng event → không đổi gì; chữ ký sai → 400; tiền về sau `EXPIRED` → refund được gọi.
 - **Phần cốt lõi**: dedupe + thứ tự commit do chủ dự án tự viết.
 - Thêm (chủ dự án chốt, TD-10): phát domain event trong cùng app sau khi lưu đơn; listener ở `ordering/infrastructure/event` (không ở `cart`, tránh phụ thuộc vòng — TD-10) nghe `OrderPaidEvent` để xóa giỏ (cần cột `cart_id` của đơn) và `OrderPlacedEvent` cho COD, gọi `ClearCartUseCase` — **chuyển nhánh COD của ORD-03 sang event**, bỏ lời gọi `ClearCartUseCase` trong `PlaceOrderService`. Listener chạy sau commit: xóa giỏ lỗi không làm hỏng đơn. Giữ hàng, trừ kho vẫn gọi trực tiếp (phải cùng transaction).
+- **Kết quả** ✅: `StripeWebhookController` + `StripeWebhookVerifier` (chữ ký, tolerance 5 phút) → `HandlePaymentEventService` (không transaction) → `CardPaymentRecorder.confirm` (một transaction: tìm payment/đơn → nhánh tiền về muộn không ghi gì → dedupe → `markSucceeded` + `markPaid` + commit kho → lưu → phát event). Tiền về muộn: hoàn qua cổng ngoài transaction rồi `recordRefund`. `V11__stripe_webhook.sql`. ADR-0010 đã có từ DISC-02, không viết lại. `OrderEventsListener` (`AFTER_COMMIT` + `REQUIRES_NEW`) xóa giỏ + gửi xác nhận cho COD lúc đặt và thẻ lúc trả; `PlaceOrderService` bỏ `ClearCartUseCase`. Test: `StripeWebhookIT` (8 ca, gồm 6 lần gửi đồng thời → trừ kho một lần), `CardPaymentRecorderTest`, `StripeWebhookVerifierTest`.
 
 ### ORD-07 — Job hết hạn reservation + đơn thay thế (5 SP)
 

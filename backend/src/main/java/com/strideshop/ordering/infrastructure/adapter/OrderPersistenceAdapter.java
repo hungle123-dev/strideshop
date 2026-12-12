@@ -3,6 +3,7 @@ package com.strideshop.ordering.infrastructure.adapter;
 import java.util.Currency;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -62,11 +63,18 @@ public class OrderPersistenceAdapter implements OrderRepositoryPort {
         return orders.findByOrderNumber(number.value()).map(this::toDomain);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<Order> findById(UUID id) {
+        return orders.findById(id).map(this::toDomain);
+    }
+
     /** Những gì cố định từ lúc đặt: mã, khách, địa chỉ, tiền, dòng hàng, quyền xem của guest. */
     private static void copyPlacedFields(Order order, OrderJpaEntity entity) {
         entity.setId(order.getId());
         entity.setOrderNumber(order.getNumber().value());
         entity.setCustomerId(order.getCustomerId());
+        entity.setCartId(order.getCartId());
         entity.setEmail(order.getEmail().value());
         ShippingAddress address = order.getShippingAddress();
         entity.setShipFullName(address.fullName());
@@ -106,6 +114,7 @@ public class OrderPersistenceAdapter implements OrderRepositoryPort {
                 .id(entity.getId())
                 .number(new OrderNumber(entity.getOrderNumber()))
                 .customerId(entity.getCustomerId())
+                .cartId(entity.getCartId())
                 .email(new Email(entity.getEmail()))
                 .shippingAddress(
                         new ShippingAddress(

@@ -20,8 +20,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
-import com.strideshop.cart.application.port.driving.ClearCartUseCase;
 import com.strideshop.common.application.dto.MoneyView;
+import com.strideshop.common.domain.event.DomainEvent;
+import com.strideshop.common.domain.event.DomainEventPublisher;
 import com.strideshop.common.domain.model.Email;
 import com.strideshop.common.domain.model.Money;
 import com.strideshop.inventory.application.dto.ReservationView;
@@ -37,6 +38,7 @@ import com.strideshop.ordering.application.dto.QuoteCheckoutCommand;
 import com.strideshop.ordering.application.port.driven.OrderNumberPort;
 import com.strideshop.ordering.application.port.driven.OrderRepositoryPort;
 import com.strideshop.ordering.application.port.driving.QuoteCheckoutUseCase;
+import com.strideshop.ordering.domain.event.OrderPlacedEvent;
 import com.strideshop.ordering.domain.exception.CartEmptyException;
 import com.strideshop.ordering.domain.model.Order;
 import com.strideshop.ordering.domain.model.OrderLine;
@@ -64,7 +66,7 @@ class PlaceOrderServiceTest {
     private ReserveStockUseCase reserveStock;
     private CommitReservationUseCase commitReservation;
     private OrderRepositoryPort orders;
-    private ClearCartUseCase clearCart;
+    private DomainEventPublisher events;
     private PlaceOrderService service;
 
     @BeforeEach
@@ -74,7 +76,7 @@ class PlaceOrderServiceTest {
         reserveStock = mock(ReserveStockUseCase.class);
         commitReservation = mock(CommitReservationUseCase.class);
         orders = mock(OrderRepositoryPort.class);
-        clearCart = mock(ClearCartUseCase.class);
+        events = mock(DomainEventPublisher.class);
         service =
                 new PlaceOrderService(
                         quoteCheckout,
@@ -82,7 +84,7 @@ class PlaceOrderServiceTest {
                         reserveStock,
                         commitReservation,
                         orders,
-                        clearCart,
+                        events,
                         Clock.fixed(NOW, ZoneOffset.UTC));
         when(quoteCheckout.quote(new QuoteCheckoutCommand(CART, ShippingMethod.STANDARD)))
                 .thenReturn(quote());
@@ -93,7 +95,7 @@ class PlaceOrderServiceTest {
     }
 
     @Test
-    void cod_holdsThenCommitsStock_clearsCart_andIsConfirmed() {
+    void cod_holdsThenCommitsStock_announcesThePlacedOrder_andIsConfirmed() {
         PlacedOrderView placed = service.place(command(PaymentMethod.COD));
 
         Order order = savedOrder();
@@ -120,7 +122,17 @@ class PlaceOrderServiceTest {
         assertThat(held.getValue().orderId()).isEqualTo(order.getId());
         assertThat(held.getValue().lines()).containsExactly(new ReserveStockCommand.Line(SKU, 2));
         verify(commitReservation).commit(order.getId());
-        verify(clearCart).clear(CART);
+        // The cart is emptied after commit by OrderEventsListener (TD-10), not in this transaction.
+        assertThat(published())
+                .singleElement()
+                .isInstanceOfSatisfying(
+                        OrderPlacedEvent.class,
+                        event -> {
+                            assertThat(event.orderId()).isEqualTo(order.getId());
+                            assertThat(event.cartId()).isEqualTo(CART);
+                            assertThat(event.isCashOnDelivery()).isTrue();
+                        });
+        assertThat(order.getCartId()).isEqualTo(CART);
 
         assertThat(placed)
                 .isEqualTo(
@@ -164,13 +176,17 @@ class PlaceOrderServiceTest {
         assertThat(order.getStatus()).isEqualTo(OrderStatus.PENDING_PAYMENT);
         verify(reserveStock).reserve(any());
         verify(commitReservation, never()).commit(any());
-        verify(clearCart, never()).clear(any());
+        assertThat(published())
+                .singleElement()
+                .isInstanceOfSatisfying(
+                        OrderPlacedEvent.class,
+                        event -> assertThat(event.isCashOnDelivery()).isFalse());
         assertThat(placed.status()).isEqualTo(OrderStatus.PENDING_PAYMENT);
         assertThat(placed.reservationExpiresAt()).isEqualTo(EXPIRES);
     }
 
     @Test
-    void shortStock_propagates_andNothingIsCommittedOrCleared() {
+    void shortStock_propagates_andNothingIsCommittedOrAnnounced() {
         when(reserveStock.reserve(any()))
                 .thenThrow(
                         new StockShortageException(
@@ -179,7 +195,7 @@ class PlaceOrderServiceTest {
         assertThatThrownBy(() -> service.place(command(PaymentMethod.COD)))
                 .isInstanceOf(StockShortageException.class);
         verify(commitReservation, never()).commit(any());
-        verify(clearCart, never()).clear(any());
+        verifyNoInteractions(events);
     }
 
     @Test
@@ -188,7 +204,14 @@ class PlaceOrderServiceTest {
 
         assertThatThrownBy(() -> service.place(command(PaymentMethod.COD)))
                 .isInstanceOf(CartEmptyException.class);
-        verifyNoInteractions(reserveStock, commitReservation, orders, clearCart);
+        verifyNoInteractions(reserveStock, commitReservation, orders, events);
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<DomainEvent> published() {
+        ArgumentCaptor<List<DomainEvent>> captor = ArgumentCaptor.forClass(List.class);
+        verify(events).publishAll(captor.capture());
+        return captor.getValue();
     }
 
     private Order savedOrder() {

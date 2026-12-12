@@ -49,6 +49,12 @@ public class PaymentPersistenceAdapter implements PaymentRepositoryPort {
         return payments.findByOrderId(orderId).map(PaymentPersistenceAdapter::toDomain);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<Payment> findByProviderRef(String providerRef) {
+        return payments.findByProviderRef(providerRef).map(PaymentPersistenceAdapter::toDomain);
+    }
+
     private static Payment toDomain(PaymentJpaEntity entity) {
         return Payment.builder()
                 .id(entity.getId())

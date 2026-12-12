@@ -297,6 +297,18 @@ Lỗi của `POST /checkout/orders`:
   "shortages": [ { "skuId": "…", "requested": 2, "available": 1 } ] }
 ```
 
+**Webhook Stripe** (ORD-06): `POST /api/v1/webhooks/stripe`, Stripe gọi, body là JSON sự kiện **nguyên văn** (chữ ký tính trên đúng chuỗi đó), header `Stripe-Signature: t=…,v1=…` ký bằng `STRIPE_WEBHOOK_SECRET`. Local: `stripe listen --forward-to localhost:8080/api/v1/webhooks/stripe` rồi chép secret nó in ra vào `backend/.env`.
+
+| Tình huống | Trả về | Tác dụng |
+|---|---|---|
+| Chữ ký sai, thiếu header, ký quá 5 phút trước, chưa cấu hình secret | 400 `INVALID_WEBHOOK_SIGNATURE` | Không đụng DB |
+| `payment_intent.succeeded`, đơn `PENDING_PAYMENT` | 200, body rỗng | Đơn `PAID`, `Payment` `SUCCEEDED`, trừ kho; sau commit xóa giỏ + xác nhận đơn |
+| Cùng sự kiện gửi lại / gửi đồng thời; đơn đã `PAID` | 200 | Không đổi gì (dedupe `ordering.processed_webhook_event`, FR-CHK-08) |
+| `succeeded` cho đơn `EXPIRED`/`CANCELLED` | 200 | Hoàn toàn bộ qua Stripe, `Payment` `REFUNDED`, đơn giữ nguyên (BD-11, ADR-0010) |
+| `payment_intent.payment_failed` | 200 | Chỉ ghi log mã lỗi; khách thử lại trên cùng PaymentIntent (BD-14) |
+| Sự kiện loại khác | 200 | Bỏ qua |
+| Chưa thấy PaymentIntent trong DB; Stripe lỗi lúc hoàn tiền | 500 / 503 | Không ghi gì; Stripe gửi lại (tới 3 ngày) |
+
 **Thuật toán Idempotency**
 1. Tính `hash(body)`. Tìm `Idempotency-Key`.
 2. Chưa có → `INSERT … ON CONFLICT DO NOTHING` (khóa chỗ), xử lý, lưu response.

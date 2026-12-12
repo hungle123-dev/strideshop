@@ -8,6 +8,7 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ### Changed
 
+- Đặt đơn COD không còn xóa giỏ trong transaction đặt đơn: giỏ được xóa ngay sau commit qua `OrderPlacedEvent` (TD-10), lỗi lúc xóa giỏ không làm hỏng đơn.
 - **Nghiệp vụ checkout và thanh toán** (DISC-02, đã chốt): luật BD-09..17 ở `docs/02` (mỗi giỏ một đơn chờ, chỉ hết hạn khi tiền không thể về, tiền về muộn thì hoàn tự động, email COD, hoàn tiền toàn bộ, đơn guest, mô hình kho); sửa câu chữ FR-CHK-01/02/04/07, FR-ORD-05/06; thêm FR-ORD-09 (staff hủy đơn đang xử lý / giao thất bại), FR-ORD-10 (trả hàng cả đơn); vòng đời đơn và thanh toán đầy đủ ở `docs/03 §4`; ADR-0010. FR-CART-05 / CART-03 dời sang M4.
 - **Bản đồ bài học theo mốc** (`docs/16-lesson-map.md`): mỗi mốc M0–M9 và mỗi story M3 dùng bài nào trong bộ Lessons, áp vào chỗ nào; ghi rõ chỗ code từng ngược bài (ORD-05 gọi Stripe trong transaction, G4.06 — đã sửa ở REV-01). `docs/README` thêm mục 15 và 16.
 - **Thanh toán thẻ là bước riêng sau khi đặt đơn** (REV-01, G4.06): `POST /api/v1/checkout/orders` chỉ ghi DB, không gọi Stripe nữa và response **không còn `payment`**. Đơn thẻ gọi tiếp `POST /api/v1/checkout/orders/{orderNumber}/payment` (cookie `order_access`) để nhận `{ provider, clientSecret }`: lần đầu tạo PaymentIntent và lưu `ordering.payment`, các lần sau đọc lại đúng PaymentIntent đó. `clientSecret` không còn bị lưu trong `common.idempotency_key`.
@@ -17,6 +18,9 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 - Frontend lưu dấu vân tay của body đặt đơn trong `sessionStorage` thay vì cả body (có email, địa chỉ).
 
 ### Added
+
+- **Webhook Stripe** (ORD-06; FR-CHK-07, FR-CHK-08, BD-11, BD-13, BD-14): `POST /api/v1/webhooks/stripe` kiểm chữ ký `Stripe-Signature` bằng `STRIPE_WEBHOOK_SECRET` (sai, thiếu, quá 5 phút hoặc chưa cấu hình secret → 400 `INVALID_WEBHOOK_SIGNATURE`, không đụng DB). `payment_intent.succeeded` → đơn `PAID`, `Payment` `SUCCEEDED`, trừ kho thật (commit reservation), trong một transaction cùng dòng dedupe `ordering.processed_webhook_event`: gửi lại hay gửi đồng thời cùng sự kiện chỉ có tác dụng một lần. `payment_intent.payment_failed` chỉ ghi log, đơn vẫn chờ. Đơn chưa thấy → 500 để Stripe gửi lại. Tiền về khi đơn đã `EXPIRED`/`CANCELLED` → hoàn toàn bộ qua cổng (gọi ngoài transaction, idempotency key `refund-<pi>`), `Payment` `REFUNDED`, đơn giữ nguyên (ADR-0010). `V11__stripe_webhook.sql`: bảng dedupe, `payment.status` thành `PENDING | SUCCEEDED | CANCELED | REFUNDED`, cột `orders.cart_id`.
+- **Domain event trong app** (TD-10): `DomainEventPublisher` (`common`) phát event sau khi lưu đơn; `OrderEventsListener` (`ordering/infrastructure/event`, sau commit, transaction riêng) xóa giỏ và gửi xác nhận đơn khi đơn COD được đặt hoặc đơn thẻ được trả. Xác nhận đơn M3 ghi ra log (`OrderNotificationPort`, D-8).
 
 - **Checkout trên web, bước 1–3 + COD** (WEB-10, FR-CHK-01): nút "Thanh toán" ở `/cart`; `/checkout` gồm thông tin giao hàng → giao hàng → thanh toán (bước ở `?step=`), báo lỗi tiếng Việt từng ô (React Hook Form + Zod), tóm tắt đơn do server tính. Bấm "Đặt hàng" nhiều lần hay mạng chập chờn vẫn một đơn: `Idempotency-Key` gắn với nội dung đơn, giữ trong `sessionStorage`. Thiếu hàng → về giỏ, dòng thiếu được đánh dấu. Trang xác nhận tối giản `/checkout/confirmation/{orderNumber}`. Thẻ hiện là "Sắp có" (WEB-11).
 

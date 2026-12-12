@@ -10,4 +10,7 @@ public interface PaymentRepositoryPort {
     Payment save(Payment payment);
 
     Optional<Payment> findByOrderId(UUID orderId);
+
+    /** Theo id PaymentIntent ở cổng: webhook chỉ biết id này (ORD-06). */
+    Optional<Payment> findByProviderRef(String providerRef);
 }

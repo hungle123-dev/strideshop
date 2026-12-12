@@ -32,6 +32,7 @@ class OrderPersistenceAdapterIT {
 
     private static final Currency VND = Currency.getInstance("VND");
     private static final Instant NOW = Instant.parse("2026-12-11T10:00:00Z");
+    private static final UUID CART = UUID.fromString("c0000000-0000-4000-8000-000000000002");
 
     @Autowired OrderPersistenceAdapter orders;
     @Autowired OrderNumberSequenceAdapter orderNumbers;
@@ -89,6 +90,7 @@ class OrderPersistenceAdapterIT {
         return Order.place(
                 orderNumbers.next(),
                 null,
+                CART,
                 new Email("guest@example.com"),
                 new ShippingAddress(
                         "Nguyen Van A", "0900000000", "1 Duong ABC", "", "", "", "Ha Noi"),

@@ -196,7 +196,7 @@ CREATE TABLE reservation (
 );
 CREATE INDEX ix_reservation_active_expiry ON reservation (expires_at) WHERE status = 'ACTIVE';
 
--- Bảng của ORD-06 (bản thật ở V9+); payment: xem "Schema ordering", idempotency_key: "Schema common" bên dưới
+-- Bảng của ORD-06 (bản thật ở V11, cột thêm event_type, processed_at); payment: xem "Schema ordering", idempotency_key: "Schema common" bên dưới
 
 CREATE TABLE processed_webhook_event (
   event_id    text PRIMARY KEY,         -- Stripe event id → chống xử lý trùng
@@ -229,7 +229,7 @@ ORD-05 (`V8__card_payment.sql`):
 
 | Bảng / cột | Cột chính | Ràng buộc |
 |---|---|---|
-| `ordering.payment` | `id`, `order_id`, `provider` (`STRIPE`/`FAKE`), `provider_ref` (id PaymentIntent), `currency`, `amount`, `status` (`PENDING`/`SUCCEEDED`/`FAILED`), `created_at`, `updated_at`, `version` | FK `order_id` → `orders` (xóa theo đơn); `UNIQUE order_id` (mỗi đơn thẻ một PaymentIntent); `UNIQUE (provider, provider_ref)` (webhook ORD-06 tìm theo id này); `amount > 0` |
+| `ordering.payment` | `id`, `order_id`, `provider` (`STRIPE`/`FAKE`), `provider_ref` (id PaymentIntent), `currency`, `amount`, `status` (`PENDING`/`SUCCEEDED`/`CANCELED`/`REFUNDED` từ V11), `created_at`, `updated_at`, `version` | FK `order_id` → `orders` (xóa theo đơn); `UNIQUE order_id` (mỗi đơn thẻ một PaymentIntent); `UNIQUE (provider, provider_ref)` (webhook ORD-06 tìm theo id này); `amount > 0` |
 | `ordering.orders.access_token_hash` | SHA-256 hex của token cookie `order_access` (M3 plan D-10) | NULL hoặc đúng 64 ký tự hex |
 
 Không lưu `client_secret`: trình duyệt nhận nó từ `POST /checkout/orders/{n}/payment`, server đọc lại từ Stripe khi cần (REV-01); nó cũng không nằm trong response đặt đơn được lưu ở `common.idempotency_key`. Hai ràng buộc `UNIQUE` là luật dữ liệu (như `uk_orders_order_number`), không phải index thêm cho hiệu năng.
@@ -242,6 +242,14 @@ REV-01 (`V9__single_currency.sql`, `V10__neutral_catalog_names.sql`):
 |---|---|
 | `ck_colorway_currency`, `ck_orders_currency`, `ck_payment_currency` | `currency = 'VND'` (BD-05: một tiền tệ; trước đó chỉ kiểm định dạng ISO, một colorway USD làm checkout 500) |
 | `ck_product_line` | `HERITAGE`, `PERFORMANCE`, `SPORTSWEAR`, `OTHER` (`ORIGINALS` đổi thành `HERITAGE`: không dùng tên dòng sản phẩm của thương hiệu thật). V10 cũng đổi tên màu của dữ liệu seed; dòng đơn là ảnh chụp nên giữ nguyên |
+
+ORD-06 (`V11__stripe_webhook.sql`):
+
+| Bảng / cột | Cột chính | Ràng buộc |
+|---|---|---|
+| `ordering.processed_webhook_event` | `event_id` (Stripe `evt_…`), `event_type`, `processed_at` | PK `event_id`. Ghi bằng `INSERT … ON CONFLICT DO NOTHING` trong cùng transaction đổi đơn sang `PAID` (FR-CHK-08): rollback thì dòng mất theo; hai lần gửi đồng thời thì lần sau chờ lần trước commit rồi thấy trùng |
+| `ordering.payment.status` | | CHECK đổi thành `PENDING`, `SUCCEEDED`, `CANCELED`, `REFUNDED` (docs/03 §4.2) |
+| `ordering.orders.cart_id` | Giỏ đã đặt ra đơn (NULL với đơn cũ) | Không FK sang `cart` (khác module). Dùng để xóa giỏ sau commit (D-6) và cho BD-09 (ORD-07) |
 
 ### Reservation (ORD-01, `V6__inventory_reservation.sql`)
 
@@ -333,8 +341,8 @@ WHERE sku_id = :skuId AND on_hand - reserved >= :qty;
 
 | Use case | Trong 1 transaction | Ngoài transaction |
 |---|---|---|
-| Đặt hàng | Reserve, insert order (+ COD: commit tồn kho, xóa giỏ) | Khóa idempotency (mỗi câu tự commit, ORD-04); gọi Stripe tạo PaymentIntent ở request riêng `POST /checkout/orders/{n}/payment` sau khi đơn đã commit, rồi lưu `payment` trong transaction ngắn (**không** gọi HTTP bên ngoài khi đang giữ lock, [G4.06](file:///D:/LearningSE/Lessons/gd4-backend/06-transaction.md)) |
-| Webhook thanh toán | Dedupe event, order → PAID, commit tồn kho, insert outbox | Gửi email (qua outbox) |
+| Đặt hàng | Reserve, insert order (+ COD: commit tồn kho); xóa giỏ sau commit qua event (TD-10) | Khóa idempotency (mỗi câu tự commit, ORD-04); gọi Stripe tạo PaymentIntent ở request riêng `POST /checkout/orders/{n}/payment` sau khi đơn đã commit, rồi lưu `payment` trong transaction ngắn (**không** gọi HTTP bên ngoài khi đang giữ lock, [G4.06](file:///D:/LearningSE/Lessons/gd4-backend/06-transaction.md)) |
+| Webhook thanh toán | Dedupe event, order → PAID, commit tồn kho (outbox từ M6) | Xóa giỏ + email sau commit (listener `AFTER_COMMIT`, transaction riêng; M6 qua outbox); hoàn tiền về muộn gọi Stripe giữa hai transaction ngắn (ADR-0010) |
 | Hủy đơn | order → CANCELLED, release/restock, outbox `OrderCancelled` | Refund Stripe (consumer xử lý, có retry) |
 
 ## 7. Caching (Redis)
