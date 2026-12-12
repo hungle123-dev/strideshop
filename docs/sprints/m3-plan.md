@@ -150,6 +150,7 @@ CART-03 (co giãn, cần ORD-02 để tính lại giá)
 - TD-07 theo D-7: đơn `EXPIRED`/`CANCELLED` mà tiền về → refund + cờ, không đổi trạng thái. Viết ADR-0010 "Thanh toán tới muộn".
 - Acceptance: IT tự ký payload: hợp lệ → `PAID` + `on_hand` giảm; gửi lại cùng event → không đổi gì; chữ ký sai → 400; tiền về sau `EXPIRED` → refund được gọi.
 - **Phần cốt lõi**: dedupe + thứ tự commit do chủ dự án tự viết.
+- Thêm (chủ dự án chốt, TD-10): phát domain event trong cùng app sau khi lưu đơn; `cart` nghe `OrderPaidEvent` để xóa giỏ (cần cột `cart_id` của đơn) và nghe `OrderPlacedEvent` cho COD — **chuyển nhánh COD của ORD-03 sang event**, bỏ lời gọi `ClearCartUseCase` trong `PlaceOrderService`. Listener chạy sau commit: xóa giỏ lỗi không làm hỏng đơn. Giữ hàng, trừ kho vẫn gọi trực tiếp (phải cùng transaction).
 
 ### ORD-07 — Job hết hạn reservation (3 SP)
 
