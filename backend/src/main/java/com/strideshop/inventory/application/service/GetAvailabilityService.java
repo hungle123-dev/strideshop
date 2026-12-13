@@ -21,7 +21,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class GetAvailabilityService implements GetAvailabilityUseCase {
 
-    /** Ngưỡng "sắp hết" (FR-CAT-06) để M4; tới lúc đó chỉ phân biệt còn / hết. */
+    /** Ngưỡng "sắp hết" (FR-CAT-06) để M6; tới lúc đó chỉ phân biệt còn / hết. */
     static final int LOW_THRESHOLD = 0;
 
     private final StockItemRepositoryPort stockItems;

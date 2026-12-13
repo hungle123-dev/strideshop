@@ -1,0 +1,250 @@
+# Kế hoạch M4 — Tài khoản và đơn hàng của tôi
+
+| | |
+|---|---|
+| **Mục tiêu M4** | Khách đăng ký, đăng nhập được; giỏ theo tài khoản; xem lại và hủy đơn của mình, hủy đơn đã trả thẻ thì tiền tự hoàn; nhân viên chuyển đơn tới `DELIVERED` qua API. Luồng mua hàng chính có test E2E chạy trong CI |
+| **Lịch** | 4 sprint × 2 tuần (Sprint 13–16, ~25 giờ/sprint). Roadmap ghi 2 sprint, nhưng ước lượng lại là 61 SP lõi + 5 SP co giãn, **sau khi** đã dời 3 việc sang M6 (Q-1) |
+| **Velocity dùng để lập kế hoạch** | 15 SP/sprint. M3 làm 61 SP trong 3 sprint, nhưng 18 SP là việc phát sinh, nên không lấy 20 SP/sprint làm chuẩn |
+| **Phiên bản** | backend `0.5.0-SNAPSHOT`, frontend `0.5.0` → tag `v0.5.0` khi xong M4 |
+| **Trạng thái** | 🚧 Sẵn sàng làm Sprint 13 — phạm vi (§2.1) chốt 2026-12-14; quyết định kỹ thuật (§2.2) chốt ở đầu story dùng tới nó |
+
+## 1. Tiêu chí hoàn thành M4 (Exit criteria)
+
+- [ ] Trên web: đăng ký → đăng nhập → tải lại trang vẫn đăng nhập → đăng xuất. Access token không nằm trong `localStorage` hay cookie mà JavaScript đọc được; refresh token là cookie `HttpOnly` (FR-ACC-01, FR-ACC-02).
+- [ ] Refresh token dùng lại sau khi đã xoay vòng → cả phiên bị thu hồi. Hai tab làm mới cùng lúc **không** bị đăng xuất.
+- [ ] Giỏ khách vãng lai theo vào tài khoản khi đăng nhập, mỗi SKU tối đa 5. Sau khi đăng xuất, cookie cũ không mở được giỏ của tài khoản (FR-CART-04).
+- [ ] Member đặt đơn được miễn phí giao hàng (FR-CHK-10), xem lịch sử và chi tiết đơn (FR-ORD-04). Người khác mở đơn đó → 404.
+- [ ] Member hủy đơn `PENDING_PAYMENT`, `PAID`, `CONFIRMED_COD` (FR-ORD-06): kho được cộng lại đúng một lần; đơn đã trả thẻ được hoàn đúng một lần, kể cả khi cổng thanh toán lỗi lúc bấm hủy.
+- [ ] Staff chuyển `PAID`/`CONFIRMED_COD → PROCESSING → SHIPPED → DELIVERED` và hủy đơn đang xử lý hoặc giao thất bại (FR-ORD-07, FR-ORD-09). Member gọi API này → 403. Lịch sử đơn ghi ai đã chuyển.
+- [ ] Quên mật khẩu: email có link dùng một lần, 30 phút; đổi xong thì mọi phiên cũ bị thu hồi (FR-ACC-04).
+- [ ] Giỏ báo dòng hết hàng hoặc thiếu hàng trước khi thanh toán (FR-CART-05); tổng tiền đổi → 409 `PRICE_CHANGED` (BD-12).
+- [ ] E2E-01..05 xanh. CI chạy trên mỗi PR mà không cần tài khoản Stripe; phần dùng thẻ Stripe thật chạy tay (D-11).
+- [ ] Mỗi luồng ghi mới có test với số lượt **thành công** cùng lúc lớn hơn cỡ connection pool (retro M3).
+- [ ] Đo lại đặt đơn sau khi có đăng nhập: p95 không tệ hơn mốc ở [perf/checkout.md](../perf/checkout.md) quá 20%.
+- [ ] Ma trận truy vết [02 §8](../02-srs.md#8-ma-trận-truy-vết-mẫu), CI xanh, JaCoCo ≥ 80%, PIT domain ≥ 80%; tag `v0.5.0`, CHANGELOG, retro M4.
+
+## 2. Cần chốt đầu M4
+
+### 2.1. Phạm vi
+
+Chủ dự án chốt 2026-12-14, theo cả ba đề xuất.
+
+| # | Câu hỏi | Quyết định | Phương án đã bỏ |
+|---|---|---|---|
+| Q-1 ✅ | Toàn bộ M4 theo SRS là khoảng 75 SP, gần 5 sprint. Bớt gì? | Dời sang **M6**: wishlist (FR-WISH-01), tra cứu đơn guest (FR-ORD-05), "sắp hết hàng" (FR-CAT-06). Wishlist của guest vốn đã ở M6; mã đơn chỉ tới tay guest khi có email thật, cũng ở M6. Sổ địa chỉ là phần co giãn | Giữ cả ba: thêm 1 sprint. Wishlist là *Must* M4 trong SRS nên dời là đổi yêu cầu, không chỉ đổi lịch |
+| Q-2 ✅ | Staff có màn hình ở M4 không? | Chỉ **API** (dùng Swagger UI). Màn hình làm cùng admin ở M5, một lần cho cả hai | Làm bảng đơn tối giản ở M4: +5 SP |
+| Q-3 ✅ | M5 đưa staging lên internet, còn khóa đăng nhập sai (FR-ACC-03) và rate limit ở M7. Để trống khoảng đó? | Giữ M7, nhưng **staging M5 đặt sau basic auth** cho tới khi M7 xong. Không tốn SP ở M4 | Kéo FR-ACC-03 về M4: +3 SP |
+
+### 2.2. Quyết định kỹ thuật
+
+Đề xuất, đánh dấu ✅ khi chốt ở đầu story tương ứng.
+
+| # | Câu hỏi | Đề xuất | Ghi ở |
+|---|---|---|---|
+| D-1 | Module nào? | `identity` (schema `identity`): tài khoản, mật khẩu, vai trò, phiên. Sổ địa chỉ ở module `customer` riêng, chỉ tạo nếu làm CUS-01, theo [ADR-0011](../adr/0011-bounded-contexts.md). Module khác chỉ biết `accountId` | 03, 04, AUTH-01 |
+| D-2 | Theo A1A tới đâu? A1A nhận token do gateway cấp và chỉ kiểm chữ ký (`JwksPort`), không có đăng ký, đăng nhập | Mượn cách chia tầng và phần kiểm token; phần **cấp** token tự thiết kế theo [ADR-0003](../adr/0003-auth-jwt-refresh-cookie.md). Ghi vào [15 §6](../15-backend-code-templates.md#6-những-chỗ-cố-ý-khác-a1a) | 15, AUTH-02 |
+| D-3 | Khóa ký JWT lấy từ đâu? | RS256, khóa riêng qua env `JWT_PRIVATE_KEY`. Profile `local` và test để trống thì tự sinh lúc khởi động: khởi động lại thì access token cũ hỏng, refresh token vẫn dùng được. Profile khác để trống → **không khởi động** | 08, 10, AUTH-02 |
+| D-4 | Hai tab cùng làm mới token: tab chậm gửi token vừa bị thay, trông giống hệt token bị trộm | Hai lớp. Trình duyệt: `navigator.locks` để mỗi lúc một tab làm mới. Server: token vừa bị thay trong **10 giây** → 409 `REFRESH_RACED`, không thu hồi phiên, client thử lại bằng cookie mới. Quá 10 giây → thu hồi cả phiên. Token cũ không bao giờ đổi được token mới | 08, AUTH-02 |
+| D-5 | Trình duyệt biết "có phiên" bằng cách nào mà không phải thử refresh ở mọi lượt xem? | Cookie phụ `signed_in=1`, JavaScript đọc được, không chứa dữ liệu. Chỉ để giao diện quyết định có gọi refresh và có vào `/account` không; quyền thật luôn do API kiểm | 07, WEB-12 |
+| D-6 | Giỏ guest vào tài khoản thế nào? | Frontend gọi `POST /cart/merge` sau khi đăng nhập (identity không gọi ngược `cart`). Tài khoản **chưa có giỏ** → nhận luôn giỏ guest, giữ nguyên id, nên đơn thẻ đang chờ từ giỏ đó vẫn khớp BD-09. **Đã có giỏ** → gộp rồi xóa giỏ guest. Gọi lại lần hai không cộng thêm | 06, CART-05 |
+| D-7 | Cookie `cart_id` sau khi gộp? | Xóa cookie, và giỏ đã có `customer_id` thì **không mở được bằng `cart_id`**. Thiếu bước này thì đăng xuất trên máy chung, người sau vẫn thấy giỏ | 08, CART-05 |
+| D-8 | Hoàn tiền khi hủy đơn `PAID`: gọi Stripe lỗi thì sao? | Hủy đơn, cộng kho và ghi "cần hoàn" (`payment.refund_requested_at`) trong **một** transaction. Gọi Stripe **sau** commit; lỗi thì job mỗi phút thử lại. Idempotency key của Stripe `refund-<pi>` (đã có) chặn hoàn hai lần. Khách thấy "đã hủy, đang hoàn tiền" | ADR-0013, ORD-09 |
+| D-9 | Cộng lại kho đúng một lần bằng cách nào? | Lượt giữ hàng có thêm trạng thái `RETURNED`: `COMMITTED → RETURNED` + `RESTOCK` trong sổ kho, khóa SKU theo thứ tự như mọi thao tác kho khác. Gọi lần hai thì trạng thái chặn | 05, ORD-09 |
+| D-10 | TD-18: hai tab đặt COD cùng giỏ thành hai đơn | Đơn lưu `cart_version`, index UNIQUE `(cart_id, cart_version)` cho đơn chưa `CANCELLED`/`EXPIRED`. Chỉ khóa dòng giỏ như TD-18 ghi là **chưa đủ**: giỏ được xóa sau commit, tab thứ hai chờ xong vẫn thấy giỏ còn hàng. Lỗi → 409 `CART_ALREADY_ORDERED` | 05, ORD-11 |
+| D-11 | E2E cần đơn đã trả thẻ, mà CI không có tài khoản Stripe | CI dùng cổng giả; helper của test tự ký webhook bằng secret test, như `StripeWebhookIT`. Riêng E2E-01 và E2E-04 nhập thẻ thật vào Stripe test mode: chạy tay trước khi phát hành, ghi kết quả vào PR | 09, QA-02 |
+| D-12 | Gửi email quên mật khẩu thế nào khi email bất đồng bộ ở M6? | SMTP qua `spring-boot-starter-mail`, local dùng **Mailpit** trong docker compose. Gửi sau commit bằng `@Async`. Không ghi link đặt lại mật khẩu ra log. Email đơn hàng vẫn để M6 | 10, AUTH-03 |
+| D-13 | Đăng ký email đã tồn tại thì trả gì? | 409 `EMAIL_TAKEN`. Câu này cho biết email có tài khoản, nhưng giấu đi thì cần luồng xác thực email. Đăng nhập sai và quên mật khẩu thì luôn trả lời giống nhau. Xem lại ở M7 | 08, AUTH-01 |
+| D-14 | Tài khoản staff từ đâu ra? | API đăng ký luôn tạo `CUSTOMER`. Tài khoản staff/admin đầu tiên tạo lúc khởi động từ env `BOOTSTRAP_STAFF_EMAIL`, `BOOTSTRAP_STAFF_PASSWORD`; để trống thì không tạo. Không có mật khẩu mặc định trong repo | 08, AUTH-02 |
+
+## 3. Tổng quan
+
+| Sprint | Mục tiêu | Story | SP |
+|---|---|---|---|
+| 13 | Đăng ký, đăng nhập qua API; E2E đầu tiên chạy trong CI | QA-02, AUTH-01, AUTH-02 | 16 |
+| 14 | Đăng nhập trên web, giỏ và đơn theo tài khoản | WEB-12, CART-05, ORD-08, WEB-13 | 16 |
+| 15 | Hủy đơn có hoàn tiền, staff xử lý đơn | ORD-09, ORD-10, WEB-14 | 15 |
+| 16 | Quên mật khẩu, cảnh báo ở giỏ, phát hành `v0.5.0` | AUTH-03, CART-03, ORD-11, QA-03, REL-05 (+ CUS-01 nếu kịp) | 14 (+5) |
+
+Tổng **61 SP lõi + 5 SP co giãn**.
+
+Thứ tự phụ thuộc:
+
+```
+QA-02 (độc lập) ──────────────────────────────────────────────► QA-03 ─► REL-05
+AUTH-01 ─► AUTH-02 ─┬─► WEB-12 ─┬─► CART-05 ─► ORD-08 ─► WEB-13 ─┐   ▲
+                    │           └─► CUS-01 (co giãn)             ├───┘
+                    ├─► ORD-09 ─► ORD-10                         │
+                    │       └──────────────────────► WEB-14 ─────┘
+                    └─► AUTH-03
+CART-03, ORD-11 (độc lập)
+```
+
+Khác với roadmap và SRS:
+
+| Thay đổi | Lý do |
+|---|---|
+| 2 sprint → 4 sprint | Roadmap chưa tính staff xử lý đơn, hoàn tiền khi hủy, và các việc M3 chuyển sang (CART-03, BD-12, TD-17, TD-18) |
+| Wishlist, tra cứu đơn guest, "sắp hết hàng" → M6 | Q-1, đã sửa mốc ở [02](../02-srs.md) |
+| E2E làm từ Sprint 13, không để cuối | Retro M3: đo tải để tới cuối mốc mới thấy lỗi nặng |
+
+---
+
+## 4. Sprint 13 — "Có tài khoản"
+
+**Sprint goal**: đăng ký, đăng nhập, làm mới phiên, đăng xuất qua API; mỗi PR chạy E2E mua hàng COD.
+
+### QA-02 — Playwright và E2E đầu tiên (3 SP)
+
+- `e2e/` ở gốc repo: Playwright, dựng PostgreSQL + backend + frontend với dữ liệu seed nhỏ, cố định. Job CI riêng, lưu ảnh và trace khi đỏ.
+- E2E-01 bản COD (PLP → lọc → PDP → giỏ → checkout → xác nhận), E2E-02 (size hết hàng).
+- Acceptance: chạy 10 lần liên tiếp không chập chờn; tổng thời gian job dưới 10 phút.
+
+### AUTH-01 — Module `identity`, đăng ký (5 SP)
+
+- Chốt D-1, D-13. `V15__identity.sql`: `account` (email duy nhất **không phân biệt hoa thường**, băm mật khẩu, vai trò, trạng thái), `refresh_token`.
+- `Account` trong domain; `POST /auth/register`. Mật khẩu ≥ 8 ký tự, không nằm trong danh sách phổ biến (file trong repo). BCrypt cost 12.
+- **Băm mật khẩu ngoài transaction**: cost 12 mất hàng trăm mili giây CPU; làm trong lúc giữ kết nối DB thì vài người đăng ký cùng lúc là cạn pool, đúng loại lỗi REV-03.
+- Acceptance: hai request đăng ký cùng email song song → một thành công, một 409. ArchUnit có `identity` trong `MODULES`. Log không chứa mật khẩu.
+
+### AUTH-02 — Đăng nhập, phiên, phân quyền (8 SP)
+
+- Chốt D-2, D-3, D-4, D-14. `POST /auth/login`, `/auth/refresh`, `/auth/logout`; access token 15 phút, refresh token 7 ngày, xoay vòng, DB chỉ giữ SHA-256.
+- Spring Security resource server theo [08 §2](../08-security.md#2-phân-quyền-authorization). API công khai hiện có phải chạy y như cũ khi không có token.
+- Lỗi 401/403 vẫn là `problem+json`. Endpoint dùng cookie (`/auth/refresh`, `/auth/logout`) kiểm header `Origin`.
+- Email không tồn tại vẫn chạy BCrypt một lần, để thời gian trả lời không lộ email nào có tài khoản.
+- Acceptance: IT cho từng nhánh: sai mật khẩu, hết hạn, dùng lại sau 10 giây → thu hồi cả phiên, đua trong 10 giây → 409 mà phiên còn. Token giả, token ký bằng khóa khác, `alg: none` → 401. **Bảng kiểm mọi endpoint × mọi vai trò.**
+- **Phần cốt lõi**: luồng xoay vòng refresh token, chủ dự án tự viết hoặc giải thích lại được từng dòng.
+
+**Demo cuối sprint**: Swagger UI đăng ký → đăng nhập → gọi `/me`; CI hiện job E2E xanh.
+
+---
+
+## 5. Sprint 14 — "Giỏ và đơn của tôi"
+
+**Sprint goal**: đăng nhập trên web, giỏ đi theo tài khoản, xem lại được đơn đã đặt.
+
+### WEB-12 — Đăng ký, đăng nhập trên web (5 SP)
+
+- Chốt D-5. Feature `features/identity` (ADR-0009): form đăng ký, đăng nhập, menu tài khoản ở header.
+- Access token chỉ trong bộ nhớ; API trả 401 thì làm mới **một lần** rồi gửi lại. Nhiều request cùng nhận 401 thì dùng chung một lần làm mới.
+- Đăng nhập, đăng xuất → xóa cache của TanStack Query, để người sau không thấy dữ liệu người trước.
+- `?next=` chỉ nhận đường dẫn nội bộ, chặn chuyển hướng ra trang lạ.
+- Acceptance: test hai tab, test 5 request cùng nhận 401 → một lần làm mới.
+
+### CART-05 — Giỏ của member, gộp giỏ (5 SP)
+
+- Chốt D-6, D-7. `Cart.mergeFrom` đã có từ DOM-08; thêm `POST /cart/merge`, đọc giỏ theo tài khoản, index UNIQUE `customer_id`.
+- SKU bị cắt còn 5 thì báo cho khách biết dòng nào.
+- TD-17: sau khi đặt, chỉ trừ số lượng **đã nằm trong đơn**, không xóa cả giỏ.
+- Acceptance: gộp hai lần song song không cộng đôi; đăng xuất rồi gửi lại `cart_id` cũ → giỏ rỗng; thêm món mới ngay sau khi đặt thì món đó còn.
+
+### ORD-08 — Đơn của member (3 SP)
+
+- Đặt đơn khi đã đăng nhập: đơn gắn `customer_id`, miễn phí giao hàng (FR-CHK-10). Guest vẫn đặt được như cũ.
+- `GET /orders` (mới nhất trước, phân trang), `GET /orders/{orderNumber}`. Kiểm chủ đơn ở tầng application: đơn của người khác → 404, không phải 403.
+- Đơn guest cũ không tự gắn vào tài khoản (BD-15).
+- Acceptance: test đọc đơn người khác; `EXPLAIN` cho index `(customer_id, placed_at DESC)` ghi ở `docs/perf/`.
+
+### WEB-13 — Trang tài khoản và lịch sử đơn (3 SP)
+
+- `/account/orders` và chi tiết đơn: trạng thái, dòng hàng, tiền, địa chỉ, lịch sử trạng thái. Checkout điền sẵn email.
+- Dùng lại phần hiển thị đơn của trang xác nhận (WEB-11).
+
+**Demo cuối sprint**: thêm giỏ khi chưa đăng nhập → đăng nhập → giỏ còn nguyên → đặt đơn → xem lại trong lịch sử.
+
+---
+
+## 6. Sprint 15 — "Hủy đơn, xử lý đơn"
+
+**Sprint goal**: hủy đơn thì tiền và hàng đều về đúng chỗ; staff đưa đơn tới `DELIVERED`.
+
+### ORD-09 — Member hủy đơn (8 SP)
+
+Story khó nhất mốc: đụng cả đơn, kho và tiền.
+
+- Chốt D-8, D-9, viết **ADR-0013** "Hoàn tiền khi hủy đơn".
+
+| Đơn đang ở | Hủy thì |
+|---|---|
+| `PENDING_PAYMENT` | Hỏi cổng trước, như đơn hết hạn (dùng lại `SettlePaymentUseCase`, `PendingOrderCloser`). Cổng báo đã thu → đơn thành `PAID` rồi hủy theo dòng dưới |
+| `PAID` | Một transaction: đơn `CANCELLED`, kho cộng lại, ghi cần hoàn. Sau commit: gọi cổng hoàn tiền |
+| `CONFIRMED_COD` | Một transaction: đơn `CANCELLED`, kho cộng lại. Không có tiền để hoàn |
+| Trạng thái khác | 409 |
+
+- `POST /orders/{orderNumber}/cancel`. `payment` có `RequestRefundUseCase` và job thử lại (ShedLock).
+- Acceptance:
+  - Bấm hủy hai lần cùng lúc → kho cộng một lần, hoàn một lần.
+  - Cổng lỗi lúc hủy → đơn vẫn `CANCELLED`, job hoàn được ở lượt sau.
+  - Member hủy đúng lúc staff bấm "đóng gói" → một bên thắng, bên kia 409, kho khớp.
+  - 50 đơn bị hủy cùng lúc → không treo pool.
+- **Phần cốt lõi**: thứ tự các bước quanh transaction, chủ dự án tự viết hoặc giải thích lại được từng dòng.
+
+### ORD-10 — Staff xử lý đơn qua API (5 SP)
+
+- `GET /admin/orders` (lọc trạng thái, ngày), `POST /admin/orders/{orderNumber}/transitions`. `AdminOrderController` nằm trong `ordering`.
+- Domain thêm `PROCESSING → CANCELLED`, `SHIPPED → CANCELLED` (FR-ORD-09). Đơn `SHIPPED` chỉ cộng kho khi staff xác nhận hàng đã về (BD-17). Chuyển sang `SHIPPED` phải có mã vận đơn.
+- `order_status_history` thêm cột người thực hiện.
+- Acceptance: member và guest gọi → 403/401; hai staff chuyển cùng đơn cùng lúc → một bên 409.
+
+### WEB-14 — Nút hủy đơn (2 SP)
+
+- Hỏi lại trước khi hủy; hiện "đang hoàn tiền" và "đã hoàn tiền". Đơn vừa đổi trạng thái → tải lại, nói rõ vì sao không hủy được nữa.
+
+**Demo cuối sprint**: trả thẻ test → hủy → thấy tiền hoàn ở Stripe Dashboard, kho cộng lại; một đơn khác đi hết tới `DELIVERED`.
+
+---
+
+## 7. Sprint 16 — "Hoàn thiện"
+
+**Sprint goal**: hết nợ từ M3, E2E-01..05 xanh, phát hành `v0.5.0`.
+
+### AUTH-03 — Quên mật khẩu (4 SP)
+
+- Chốt D-12. `POST /auth/password/forgot` luôn 202; `/auth/password/reset`; hai trang web tương ứng; Mailpit trong compose.
+- Token ngẫu nhiên, DB giữ bản băm, 30 phút, dùng một lần. Đổi xong thu hồi mọi phiên.
+- Acceptance: hai lần dùng cùng link song song → một thành công; địa chỉ trong link lấy từ cấu hình, **không** lấy từ header `Host`.
+
+### CART-03 — Cảnh báo ở giỏ (3 SP)
+
+- FR-CART-05: `GET /cart` kèm mức tồn kho từng dòng; dòng thiếu hàng được đánh dấu, nút "Thanh toán" khóa tới khi sửa. API chỉ trả mức, không trả số tồn chính xác ([08 §4](../08-security.md#4-threat-model-stride--luồng-checkout)).
+
+### ORD-11 — Tổng tiền đã thấy, đơn trùng (3 SP)
+
+- BD-12: `expectedTotal` bắt buộc khi đặt; khác tổng server → 409 `PRICE_CHANGED` kèm báo giá mới. Không đặt đơn, không giữ hàng.
+- TD-18 theo D-10: `V…__order_cart_version.sql`.
+- Acceptance: 8 tab cùng đặt COD một giỏ → đúng một đơn.
+
+### QA-03 — E2E cho tài khoản và hủy đơn (3 SP)
+
+- E2E-03 (gộp giỏ; phần địa chỉ đã lưu chỉ khi CUS-01 xong), E2E-04, E2E-05. Cách tạo đơn đã trả theo D-11.
+
+### REL-05 — Phát hành `v0.5.0` (1 SP)
+
+- Như REL-04: ma trận, CHANGELOG, đo lại đặt đơn, retro, tag + GitHub Release. Cập nhật [docs/17](../17-usecase-walkthrough.md) cho các use case mới.
+
+### CUS-01 — Sổ địa chỉ (5 SP, co giãn)
+
+- FR-ACC-05: module `customer`, tối đa 10 địa chỉ, một mặc định (index UNIQUE một phần); chọn địa chỉ ở checkout. Trễ thì dời đầu M5.
+
+**Demo cuối sprint**: chạy E2E-01..05 trước người xem.
+
+---
+
+## 8. Rủi ro và điều chỉnh phạm vi
+
+| Rủi ro | Xử lý |
+|---|---|
+| Thêm Spring Security làm hỏng API công khai đang chạy | Bảng kiểm endpoint × vai trò ở AUTH-02; QA-02 làm trước nên E2E mua hàng bắt được |
+| Hoàn tiền hai lần, hoặc hủy mà không hoàn | D-8: ghi "cần hoàn" cùng transaction với hủy; trạng thái + idempotency key của Stripe; test đua |
+| Lại một lỗi treo pool như REV-03 | Băm mật khẩu, gửi email, gọi cổng đều ngoài transaction; mỗi luồng ghi có test vượt cỡ pool |
+| Lộ dữ liệu giữa hai người dùng chung máy | D-7, xóa cache khi đăng xuất, test đọc đơn người khác |
+| Chưa có khóa đăng nhập sai tới M7 | Q-3 |
+| E2E chập chờn | Dữ liệu seed cố định, chờ theo trạng thái chứ không chờ theo giây; test đỏ chập chờn thì sửa ngay, không chạy lại cho xanh |
+| ORD-09 tràn sprint | Đường cắt theo thứ tự: CUS-01 → WEB-14 gộp vào WEB-13 → CART-03 sang M5. Không cắt test đua của ORD-09 |
+| AI viết hộ phần cốt lõi ([13 §6](../13-roadmap-backlog.md#6-dùng-ai-coding-tools-có-kiểm-soát)) | Hai phần đánh dấu "cốt lõi" (AUTH-02, ORD-09): không merge khi chủ dự án chưa giải thích lại được |
+
+Không làm ở M4: đăng nhập Google, xác thực email, khóa tài khoản, rate limit (M7); màn hình admin, trả hàng (M5); email đơn hàng, outbox, mã giảm giá (M6).
+
+## 9. Retro M4
+
+*(Điền khi xong M4.)*

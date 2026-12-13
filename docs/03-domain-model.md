@@ -45,7 +45,7 @@ Core/supporting/generic là phán đoán chiến lược cho StrideShop: core l�
 | **Catalog** | `catalog` | Product, Colorway, SKU | Giá sale < giá gốc, luật publish | ✅ M1 |
 | **Pricing & Promotion** | `pricing` | PriceBreakdown, PricingRule, PromoCode | Thứ tự áp dụng, tổng không âm | ✅ M0 |
 | **Inventory** | `inventory` | StockItem, Reservation, Movement | Không bán quá số có; mọi biến động có lý do; kiểm kê, đối soát kho | ✅ M1 |
-| **Shopping** | `cart` | Cart, CartLine; Wishlist (M4–M6) | Giới hạn số lượng, gộp giỏ khi đăng nhập | ✅ M2 |
+| **Shopping** | `cart` | Cart, CartLine; Wishlist (M6) | Giới hạn số lượng, gộp giỏ khi đăng nhập | ✅ M2 |
 | **Ordering** | `ordering` | Order, OrderStatus, StatusChange | State machine, chụp giá lúc mua, hết hạn, thay đơn | ✅ M3 |
 | **Payment** | `payment` | Payment, PaymentAttempt, Refund | Một đơn nhiều lần thử, tối đa một lần thành công; mỗi lần hoàn tối đa một lần; đối soát giao dịch | ✅ M3 (ARCH-01) |
 | **Identity & Access** | `identity` | Account, Credential, Role, Session | Mật khẩu, khóa tài khoản, quyền `CUSTOMER`/`STAFF`/`ADMIN` | M4 |
@@ -230,7 +230,7 @@ classDiagram
 - `Cart` (aggregate root): `cartId`, `customerId?`, `lines: List<CartLine>`, `updatedAt`.
 - `CartLine` (value object): `skuId`, `quantity (1..5)`.
 - Cart **không** lưu giá — giá luôn được tính lại khi đọc (tránh giá cũ).
-- `Wishlist` (M4–M6): aggregate thứ hai của context này, không phải module riêng ([ADR-0011](adr/0011-bounded-contexts.md)).
+- `Wishlist` (M6): aggregate thứ hai của context này, không phải module riêng ([ADR-0011](adr/0011-bounded-contexts.md)).
 
 ### 2.4. Ordering
 

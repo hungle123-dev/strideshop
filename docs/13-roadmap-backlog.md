@@ -20,16 +20,16 @@ Mỗi mốc kết thúc bằng **một bản chạy được** và một tag Git
 | **M1** Catalog & PLP (backend) | Spring Boot + Postgres + Flyway, API catalog, lọc/sort/phân trang, seed 1.500 sp | `/products`, `/products/{code}`, `/categories/tree`; EXPLAIN tối ưu | G2.03–G2.04, G4.01, G4.03–G4.05, G4.08 | 3 sprint (ban đầu 2) |
 | **M2** Frontend shop | Next.js: Home, PLP (filter ↔ URL), PDP, mini-cart; Cart API | Duyệt và thêm giỏ được trên web | G0.16, ADR-0004 | 3 sprint (ban đầu 2) |
 | **M3** Checkout & Order | Reserve tồn kho, idempotency, Stripe test, webhook, state machine, job hết hạn | Mua được hàng end-to-end; test concurrency pass | G4.06, G4.07, G4.12, G0.15, G3.05 | 3 sprint |
-| **M4** Tài khoản & chất lượng | Đăng ký/đăng nhập, gộp giỏ, lịch sử/hủy đơn, wishlist; Testcontainers, Playwright | E2E-01..05 xanh | G5.03–G5.06, G8.02 | 2 sprint |
-| **M5** Triển khai | Docker, CI/CD, staging, Admin cơ bản | URL staging; deploy tự động; admin CRUD | G6.01–G6.04, G6.06 | 2 sprint |
-| **M6** Sự kiện & tìm kiếm | Outbox + broker, email bất đồng bộ, OpenSearch facet/autocomplete, review, mã giảm giá | Search mượt, event không mất | G3.08, G4.09, G4.11, G9.05 | 3 sprint |
+| **M4** Tài khoản & chất lượng | Đăng ký/đăng nhập, gộp giỏ, lịch sử/hủy đơn có hoàn tiền, staff xử lý đơn (API); Playwright | E2E-01..05 xanh | G5.03–G5.06, G8.02 | 4 sprint (ban đầu 2) |
+| **M5** Triển khai | Docker, CI/CD, staging (sau basic auth), Admin cơ bản, màn hình đơn cho staff | URL staging; deploy tự động; admin CRUD | G6.01–G6.04, G6.06 | 2 sprint |
+| **M6** Sự kiện & tìm kiếm | Outbox + broker, email bất đồng bộ, OpenSearch facet/autocomplete, review, mã giảm giá, wishlist, tra cứu đơn guest | Search mượt, event không mất | G3.08, G4.09, G4.11, G9.05 | 3 sprint |
 | **M7** Bảo mật | OWASP checklist, rate limit, lockout, OAuth Google, audit log, threat model, security scan | Báo cáo threat model; CI scan sạch | G8.01–G8.06 | 1–2 sprint |
 | **M8** Quy mô & độ tin cậy | Metrics/tracing/SLO/alert; Drop + waiting room; load test; loyalty | Báo cáo load test; dashboard Grafana | G7.01–G7.05, G9.01–G9.06 | 3 sprint |
 | **M9** Nâng cao (tùy chọn) | Tách service search/notification, Kubernetes, Terraform | Chạy trên kind/k3d; IaC | G3.08, G6.05 | 2+ sprint |
 
 Cột "Bài học trọng tâm" chỉ nêu tên bài; bài nào áp vào story nào của StrideShop xem [16 Bản đồ bài học](16-lesson-map.md).
 
-**MVP = M0 → M5** (~13 sprint ≈ 6 tháng với 10–15 giờ/tuần). Sau MVP mới làm M6+.
+**MVP = M0 → M5** (~18 sprint ≈ 9 tháng với 10–15 giờ/tuần; ước lượng đầu là 13 sprint). Sau MVP mới làm M6+.
 
 > **Kế hoạch chi tiết và retro M0** (✅ xong, 3 sprint, `v0.1.0`/`v0.1.1`): [sprints/m0-plan.md](sprints/m0-plan.md)
 >
@@ -38,6 +38,8 @@ Cột "Bài học trọng tâm" chỉ nêu tên bài; bài nào áp vào story n
 > **Kế hoạch chi tiết và retro M2** (✅ xong, 3 sprint, `v0.3.0`): [sprints/m2-plan.md](sprints/m2-plan.md)
 >
 > **Kế hoạch chi tiết và retro M3** (✅ xong, 3 sprint, `v0.4.0`): [sprints/m3-plan.md](sprints/m3-plan.md)
+>
+> **Kế hoạch chi tiết M4** (🚧 4 sprint, Sprint 13–16): [sprints/m4-plan.md](sprints/m4-plan.md)
 
 ## 3. Epic và story (backlog ban đầu)
 

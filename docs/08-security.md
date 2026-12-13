@@ -31,7 +31,7 @@ sequenceDiagram
 | Access token | JWT ký **RS256/EdDSA** (khóa bất đối xứng), 15 phút, claims: `sub`, `roles`, `iat`, `exp`, `jti` |
 | Refresh token | Chuỗi ngẫu nhiên 256-bit, lưu **hash** trong DB, xoay vòng mỗi lần dùng, phát hiện dùng lại |
 | Logout | Thu hồi refresh token; access token tự hết hạn sau ≤ 15 phút |
-| Khóa tài khoản | 5 lần sai / 15 phút (FR-ACC-03) + rate limit theo IP |
+| Khóa tài khoản (M7) | 5 lần sai / 15 phút (FR-ACC-03) + rate limit theo IP. Trước đó staging (M5) đặt sau basic auth (M4 plan Q-3) |
 | Quên mật khẩu | Token một lần, lưu hash, 30 phút, vô hiệu hóa mọi refresh token sau khi đổi |
 | OAuth2 (M7) | Spring Security OAuth2 Client với Google, liên kết theo email đã xác thực |
 
