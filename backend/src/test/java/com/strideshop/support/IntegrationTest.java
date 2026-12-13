@@ -20,5 +20,5 @@ import org.springframework.test.context.ActiveProfiles;
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@Import(PostgresTestcontainer.class)
+@Import({PostgresTestcontainer.class, AsyncTasks.class})
 public @interface IntegrationTest {}

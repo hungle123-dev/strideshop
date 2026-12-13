@@ -25,9 +25,11 @@ export function OrderConfirmation({ orderNumber }: { orderNumber: string }) {
   const order = useOrderDetail(orderNumber, { pollWhilePending: true });
   const status = order.data?.status;
 
-  // Server xóa giỏ khi đơn thẻ được trả (D-6): mini-cart phải về 0.
+  // Server xóa giỏ ngay sau khi đơn chắc chắn (thẻ đã trả, COD đã đặt: D-6), trên thread riêng
+  // (REV-03) nên lúc đặt xong giỏ có thể chưa xóa kịp. Tới đây thì đọc lại để mini-cart về 0.
   useEffect(() => {
-    if (status === 'PAID') void queryClient.invalidateQueries({ queryKey: cartKeys.cart });
+    if (status === 'PAID' || status === 'CONFIRMED_COD')
+      void queryClient.invalidateQueries({ queryKey: cartKeys.cart });
   }, [status, queryClient]);
 
   return (

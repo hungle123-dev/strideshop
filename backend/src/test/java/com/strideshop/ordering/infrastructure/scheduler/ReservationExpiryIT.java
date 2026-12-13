@@ -46,6 +46,7 @@ import com.strideshop.ordering.application.port.driving.ExpireOverdueOrdersUseCa
 import com.strideshop.payment.application.dto.ProviderPaymentStatus;
 import com.strideshop.payment.application.port.driven.PaymentProviderPort;
 import com.strideshop.payment.infrastructure.adapter.FakePaymentProvider;
+import com.strideshop.support.AsyncTasks;
 import com.strideshop.support.IntegrationTest;
 
 /**
@@ -74,6 +75,7 @@ class ReservationExpiryIT {
     @Autowired ReservationExpiryJob job;
     @Autowired PaymentProviderPort provider;
     @Autowired JdbcClient jdbc;
+    @Autowired AsyncTasks asyncTasks;
 
     private UUID sku;
 
@@ -96,6 +98,7 @@ class ReservationExpiryIT {
 
     @AfterEach
     void cleanUp() {
+        asyncTasks.awaitIdle();
         for (String table :
                 new String[] {
                     "common.shedlock",

@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { cartKeys, rememberShortLines } from '@/features/cart';
+import { cartKeys, cartRevision, rememberShortLines } from '@/features/cart';
 import { routes } from '@/shared/lib/routes';
 import { orderingApi, orderingKeys } from '../api/ordering.client';
 import { attemptKey, forgetAttempt } from '../lib/idempotency-key';
@@ -75,7 +75,8 @@ export function useCardPayment(orderNumber: string, enabled: boolean) {
 /**
  * Gửi đơn (WEB-10). Bấm "Đặt hàng" nhiều lần hay mạng chập chờn vẫn chỉ một đơn:
  *
- * 1. Dựng body JSON một lần; {@link attemptKey} trả cùng key cho cùng body (xem idempotency-key).
+ * 1. Dựng body JSON một lần; {@link attemptKey} trả cùng key cho cùng body và cùng giỏ (xem
+ *    idempotency-key).
  * 2. Thành công → bỏ lượt đã xong, giỏ trên server đã đổi (COD xóa giỏ) nên tải lại cache giỏ;
  *    COD sang trang xác nhận, thẻ sang trang nhập thẻ (WEB-11).
  * 3. Lỗi:
@@ -95,7 +96,7 @@ export function usePlaceOrder() {
     mutationFn: async (request: PlaceOrderRequest) => {
       const body = JSON.stringify(request);
       try {
-        const placed = await orderingApi.placeOrder(body, attemptKey(body));
+        const placed = await orderingApi.placeOrder(body, attemptKey(body, cartRevision()));
         forgetAttempt();
         return placed;
       } catch (error) {

@@ -40,6 +40,7 @@ import com.strideshop.catalog.infrastructure.adapter.ProductPersistenceAdapter;
 import com.strideshop.common.domain.model.Money;
 import com.strideshop.inventory.domain.model.StockItem;
 import com.strideshop.inventory.infrastructure.adapter.StockItemPersistenceAdapter;
+import com.strideshop.support.AsyncTasks;
 import com.strideshop.support.IntegrationTest;
 
 /**
@@ -66,6 +67,7 @@ class IdempotencyIT {
     @Autowired StockItemPersistenceAdapter stockItems;
     @Autowired IdempotencyStore store;
     @Autowired JdbcClient jdbc;
+    @Autowired AsyncTasks asyncTasks;
 
     private UUID sku;
     private Cookie cart;
@@ -94,6 +96,7 @@ class IdempotencyIT {
 
     @AfterEach
     void cleanUp() {
+        asyncTasks.awaitIdle();
         for (String table :
                 new String[] {
                     "common.idempotency_key",

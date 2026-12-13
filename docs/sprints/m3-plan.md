@@ -6,7 +6,7 @@
 | **Lịch** | 3 sprint × 2 tuần (Sprint 10–12, ~25 giờ/sprint), đúng roadmap ([13 §2](../13-roadmap-backlog.md)) |
 | **Velocity dùng để lập kế hoạch** | 13–15 SP/sprint (M1: 15/13/14; M2: 13/15/14 + WEB-09) |
 | **Phiên bản** | backend `0.4.0-SNAPSHOT`, frontend `0.4.0` → tag `v0.4.0` khi xong M3 |
-| **Trạng thái** | 🚧 Đang làm — §2 đã chốt (2026-12-11); DISC-02 (§2.1) chốt 2026-12-12; REV-01 + CART-04 (sửa sau deep review) xong; Sprint 12: ORD-06, ORD-07, ARCH-01, REV-02 (sửa sau deep review) xong; WEB-11 xong |
+| **Trạng thái** | 🚧 Đang làm — §2 đã chốt (2026-12-11); DISC-02 (§2.1) chốt 2026-12-12; REV-01 + CART-04 (sửa sau deep review) xong; Sprint 12: ORD-06, ORD-07, ARCH-01, REV-02 (sửa sau deep review) xong; WEB-11 xong; REV-03 (sửa sau khi đo tải) xong |
 
 ## 1. Tiêu chí hoàn thành M3 (Exit criteria)
 
@@ -68,9 +68,9 @@ Hệ quả cho Sprint 12: ORD-07 thêm BD-09 (3 → 5 SP), CART-03 sang M4. Spri
 |---|---|---|---|
 | 10 | Đặt được đơn COD qua API, không oversell | ORD-01, ORD-02, ORD-03, TD-08 | 14 |
 | 11 | Đặt đơn an toàn khi gửi lại; thẻ Stripe; UI checkout | ORD-04, ORD-05, WEB-10 (+ REV-01, CART-04 sau deep review) | 15 + 4 |
-| 12 | Webhook, hết hạn, trang xác nhận; phát hành `v0.4.0` | ORD-06, ORD-07, WEB-11, REL-04 (+ ARCH-01, REV-02) | 14 + 11 |
+| 12 | Webhook, hết hạn, trang xác nhận; phát hành `v0.4.0` | ORD-06, ORD-07, WEB-11, REL-04 (+ ARCH-01, REV-02, REV-03) | 14 + 14 |
 
-Tổng 43 SP theo kế hoạch (DISC-02: ORD-07 +2, CART-03 sang M4), cộng 4 SP sửa sau deep review (REV-01, CART-04) 8 SP ARCH-01 và 3 SP REV-02 = 58. So với backlog ban đầu ([13 EPIC-3](../13-roadmap-backlog.md#epic-3-checkout-m3), 39 SP):
+Tổng 43 SP theo kế hoạch (DISC-02: ORD-07 +2, CART-03 sang M4), cộng 4 SP sửa sau deep review (REV-01, CART-04) 8 SP ARCH-01 3 SP REV-02 và 3 SP REV-03 = 61. So với backlog ban đầu ([13 EPIC-3](../13-roadmap-backlog.md#epic-3-checkout-m3), 39 SP):
 
 | Thay đổi | Lý do |
 |---|---|
@@ -238,7 +238,19 @@ Deep review trước khi merge ORD-07 và ARCH-01. Chi tiết từng case (kịc
 - Đặt đơn thẻ xong gọi `POST /checkout/orders/{n}/payment` (REV-01) lấy `clientSecret`, 503 thì cho thử lại; `@stripe/react-stripe-js` Payment Element với `clientSecret`; `return_url` → `/checkout/confirmation/[orderNumber]`; trang xác nhận đọc `GET /checkout/orders/{orderNumber}` (cookie D-10), hiện trạng thái (đang chờ webhook thì tự làm mới vài lần), dòng hàng, tổng, địa chỉ.
 - Không có publishable key → bước thẻ báo "chưa cấu hình", COD vẫn chạy.
 - Acceptance: thử tay thẻ `4242 4242 4242 4242` và thẻ bị từ chối `4000 0000 0000 0002` với `stripe listen`; ghi kết quả vào PR.
-- *Làm*: bước 4 là **trang riêng** `/checkout/payment/[orderNumber]` thay vì `?step=4` trong `/checkout` (D-11): sau khi đặt, đơn nằm trên server, còn state form thì mất khi tải lại trang, mà khách cần quay lại trả tiếp được (từ trang xác nhận, sau 3-D Secure thất bại). Lấy `clientSecret` bằng query (POST gọi lại an toàn từ REV-01, `staleTime: Infinity`, không gọi lại khi đổi tab vì Payment Element không đổi được `clientSecret`); `ORDER_NOT_PAYABLE`/`PAYMENT_CLOSED`/đơn đã hết chờ → trang xác nhận; `ORDER_NOT_FOUND` → mời đặt lại từ giỏ. `confirmPayment` với `redirect: 'if_required'` (thẻ không 3DS không rời trang); `payment_intent_unexpected_state` (PaymentIntent đã bị job hủy) → trang xác nhận; lỗi thẻ/nhập liệu hiện câu tiếng Việt của Stripe, lỗi khác câu chung. Backend dùng cổng `FAKE` (thiếu `STRIPE_SECRET_KEY`) mà frontend có publishable key → cũng báo "chưa cấu hình" thay vì mở Stripe với secret giả. Xác nhận hỏi lại mỗi 2 giây trong 30 giây (tính từ lúc mở trang); `PAID` → làm mới giỏ. Kèm thông báo cho 3 mã lỗi đặt lại từ giỏ của ORD-07/ARCH-01. Test: `card-payment.test.tsx` (12), `order-confirmation.test.tsx` (6), `payment-step.test.tsx` (2), `use-place-order.test.tsx` (+2); Stripe giả ở ranh giới `@stripe/react-stripe-js`. Chạy đầu-cuối 2026-12-13 trên Edge (Playwright điều khiển, không phải bấm tay) với Stripe test mode + `stripe listen`: `4242…` → webhook 200, đơn `PAID`, `on_hand` −1, giỏ về 0; `4000…0002` → báo "Thẻ của quý vị đã bị từ chối.", đơn vẫn chờ, tải lại trang rồi trả bằng `4242…` trên cùng lần thử → `PAID`; COD → `CONFIRMED_COD`, `on_hand` −1; 4 đơn thẻ bỏ dở → sau 15 phút `EXPIRED`, PaymentIntent hủy, `reserved` về 0. Chưa thử thẻ cần 3-D Secure.
+- *Làm*: bước 4 là **trang riêng** `/checkout/payment/[orderNumber]` thay vì `?step=4` trong `/checkout` (D-11): sau khi đặt, đơn nằm trên server, còn state form thì mất khi tải lại trang, mà khách cần quay lại trả tiếp được (từ trang xác nhận, sau 3-D Secure thất bại). Lấy `clientSecret` bằng query (POST gọi lại an toàn từ REV-01, `staleTime: Infinity`, không gọi lại khi đổi tab vì Payment Element không đổi được `clientSecret`); `ORDER_NOT_PAYABLE`/`PAYMENT_CLOSED`/đơn đã hết chờ → trang xác nhận; `ORDER_NOT_FOUND` → mời đặt lại từ giỏ. `confirmPayment` với `redirect: 'if_required'` (thẻ không 3DS không rời trang); `payment_intent_unexpected_state` (PaymentIntent đã bị job hủy) → trang xác nhận; lỗi thẻ/nhập liệu hiện câu tiếng Việt của Stripe, lỗi khác câu chung. Backend dùng cổng `FAKE` (thiếu `STRIPE_SECRET_KEY`) mà frontend có publishable key → cũng báo "chưa cấu hình" thay vì mở Stripe với secret giả. Xác nhận hỏi lại mỗi 2 giây trong 30 giây (tính từ lúc mở trang); `PAID` → làm mới giỏ. Kèm thông báo cho 3 mã lỗi đặt lại từ giỏ của ORD-07/ARCH-01. Test: `card-payment.test.tsx` (12), `order-confirmation.test.tsx` (6), `payment-step.test.tsx` (2), `use-place-order.test.tsx` (+2); Stripe giả ở ranh giới `@stripe/react-stripe-js`. Chạy đầu-cuối 2026-12-13 trên Edge (Playwright điều khiển, không phải bấm tay) với Stripe test mode + `stripe listen`: `4242…` → webhook 200, đơn `PAID`, `on_hand` −1, giỏ về 0; `4000…0002` → báo "Thẻ của quý vị đã bị từ chối.", đơn vẫn chờ, tải lại trang rồi trả bằng `4242…` trên cùng lần thử → `PAID`; COD → `CONFIRMED_COD`, `on_hand` −1; 4 đơn thẻ bỏ dở → sau 15 phút `EXPIRED`, PaymentIntent hủy, `reserved` về 0. Thẻ cần 3-D Secure `4000 0025 0000 3155` (cùng cách chạy, thử lúc làm REV-03): xác thực thành công → `PAID`; xác thực thất bại → báo lỗi, đơn vẫn chờ, trả lại bằng chính thẻ đó → `PAID`.
+
+### REV-03 — Sửa sau khi đo tải đặt đơn (3 SP) ✅
+
+Đo tải để chuẩn bị REL-04 làm treo backend. Chi tiết từng case ở [reviews/2026-12-13-checkout-load.md](../reviews/2026-12-13-checkout-load.md).
+
+| # | Lỗi | Sửa |
+|---|---|---|
+| 1 | Số đơn cùng lúc ≥ cỡ connection pool → cả pool chờ nhau 30 giây, hàng loạt 500, giỏ không xóa | `OrderEventsListener` chạy `@Async` |
+| 2 | Sửa giỏ rồi đặt lại sau lỗi mạng → nhận kết quả của giỏ cũ | Key gắn với `cartRevision` ở frontend |
+| 3 | Đơn đã commit, lưu `Idempotency-Key` lỗi → khách nhận 500 | Ghi log, vẫn trả 201; phần còn lại là TD-14 |
+| 4 | Connection pool dùng mặc định, chờ tới 30 giây | Khai báo `maximum-pool-size`, `connection-timeout` 5 giây |
+| 5 | Bấm "Thêm vào giỏ" liên tục → số mini-cart sai | Hoàn tác đúng phần đã cộng, đọc lại giỏ khi lượt cuối xong |
 
 ### CART-03 — Cảnh báo ở giỏ: hết hàng, đổi giá (3 SP) → dời M4 (DISC-02)
 
