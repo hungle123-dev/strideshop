@@ -95,6 +95,7 @@ Frontend: `output: "standalone"` trong `next.config.ts` để image nhỏ.
 PR mở / push nhánh
   ├─ backend: build → unit test → integration test (Testcontainers) → JaCoCo → ArchUnit → SpotBugs
   ├─ frontend: install → lint → typecheck → vitest → build
+  ├─ e2e: PostgreSQL trống + backend jar + frontend bản production → Playwright (QA-02)
   ├─ security: gitleaks → dependency scan (Trivy/OWASP DC) → CodeQL
   └─ (tùy chọn) preview deploy frontend (Vercel)
 

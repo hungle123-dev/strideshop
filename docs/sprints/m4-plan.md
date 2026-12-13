@@ -51,7 +51,7 @@ Chủ dự án chốt 2026-12-14, theo cả ba đề xuất.
 | D-8 | Hoàn tiền khi hủy đơn `PAID`: gọi Stripe lỗi thì sao? | Hủy đơn, cộng kho và ghi "cần hoàn" (`payment.refund_requested_at`) trong **một** transaction. Gọi Stripe **sau** commit; lỗi thì job mỗi phút thử lại. Idempotency key của Stripe `refund-<pi>` (đã có) chặn hoàn hai lần. Khách thấy "đã hủy, đang hoàn tiền" | ADR-0013, ORD-09 |
 | D-9 | Cộng lại kho đúng một lần bằng cách nào? | Lượt giữ hàng có thêm trạng thái `RETURNED`: `COMMITTED → RETURNED` + `RESTOCK` trong sổ kho, khóa SKU theo thứ tự như mọi thao tác kho khác. Gọi lần hai thì trạng thái chặn | 05, ORD-09 |
 | D-10 | TD-18: hai tab đặt COD cùng giỏ thành hai đơn | Đơn lưu `cart_version`, index UNIQUE `(cart_id, cart_version)` cho đơn chưa `CANCELLED`/`EXPIRED`. Chỉ khóa dòng giỏ như TD-18 ghi là **chưa đủ**: giỏ được xóa sau commit, tab thứ hai chờ xong vẫn thấy giỏ còn hàng. Lỗi → 409 `CART_ALREADY_ORDERED` | 05, ORD-11 |
-| D-11 | E2E cần đơn đã trả thẻ, mà CI không có tài khoản Stripe | CI dùng cổng giả; helper của test tự ký webhook bằng secret test, như `StripeWebhookIT`. Riêng E2E-01 và E2E-04 nhập thẻ thật vào Stripe test mode: chạy tay trước khi phát hành, ghi kết quả vào PR | 09, QA-02 |
+| D-11 ✅ | E2E cần đơn đã trả thẻ, mà CI không có tài khoản Stripe | CI dùng cổng giả; helper của test tự ký webhook bằng secret test, như `StripeWebhookIT`. Riêng E2E-01 và E2E-04 nhập thẻ thật vào Stripe test mode: chạy tay trước khi phát hành, ghi kết quả vào PR | 09, QA-02 |
 | D-12 | Gửi email quên mật khẩu thế nào khi email bất đồng bộ ở M6? | SMTP qua `spring-boot-starter-mail`, local dùng **Mailpit** trong docker compose. Gửi sau commit bằng `@Async`. Không ghi link đặt lại mật khẩu ra log. Email đơn hàng vẫn để M6 | 10, AUTH-03 |
 | D-13 | Đăng ký email đã tồn tại thì trả gì? | 409 `EMAIL_TAKEN`. Câu này cho biết email có tài khoản, nhưng giấu đi thì cần luồng xác thực email. Đăng nhập sai và quên mật khẩu thì luôn trả lời giống nhau. Xem lại ở M7 | 08, AUTH-01 |
 | D-14 | Tài khoản staff từ đâu ra? | API đăng ký luôn tạo `CUSTOMER`. Tài khoản staff/admin đầu tiên tạo lúc khởi động từ env `BOOTSTRAP_STAFF_EMAIL`, `BOOTSTRAP_STAFF_PASSWORD`; để trống thì không tạo. Không có mật khẩu mặc định trong repo | 08, AUTH-02 |
@@ -93,11 +93,12 @@ Khác với roadmap và SRS:
 
 **Sprint goal**: đăng ký, đăng nhập, làm mới phiên, đăng xuất qua API; mỗi PR chạy E2E mua hàng COD.
 
-### QA-02 — Playwright và E2E đầu tiên (3 SP)
+### QA-02 — Playwright và E2E đầu tiên (3 SP) ✅
 
 - `e2e/` ở gốc repo: Playwright, dựng PostgreSQL + backend + frontend với dữ liệu seed nhỏ, cố định. Job CI riêng, lưu ảnh và trace khi đỏ.
 - E2E-01 bản COD (PLP → lọc → PDP → giỏ → checkout → xác nhận), E2E-02 (size hết hàng).
 - Acceptance: chạy 10 lần liên tiếp không chập chờn; tổng thời gian job dưới 10 phút.
+- *Làm*: dữ liệu là `fixtures.sql` viết tay (3 sản phẩm) thay cho `DevDataSeedService`: seed sinh ngẫu nhiên nên không có sẵn phối màu hết sạch size, và đọc test không biết vì sao kết quả đúng. Backend chạy bằng jar, frontend chạy bản `standalone` như sẽ đóng Docker ở M5. `workers: 1`, `retries: 0`. Chạy 10 lần liên tiếp trên Edge: 30/30 xanh, cả build mất 3 phút. Ba lớp kiểm cuối luồng COD: trang xác nhận, mini-cart về trống, `on_hand` giảm 1.
 
 ### AUTH-01 — Module `identity`, đăng ký (5 SP)
 

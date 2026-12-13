@@ -37,7 +37,7 @@ frontend/
 │       ├── components/  breadcrumb, json-ld, price-tag (không biết nghiệp vụ)
 │       ├── lib/         api-client, api-types, money, routes, site, structured-data, utils
 │       └── i18n/        vi.ts — câu chữ giao diện
-└── tests/            setup Vitest, helper render; e2e Playwright (M5)
+└── tests/            setup Vitest, helper render (E2E ở e2e/ gốc repo, QA-02)
 ```
 
 - **Phân module như backend:** `catalog` gồm danh mục (menu, banner, lối vào) và PDP; `search` gồm PLP, bộ lọc ↔ URL, thẻ sản phẩm (read model ADR-0008), "Hàng mới"; `cart` là giỏ; `devseed` là ảnh giữ chỗ cho dữ liệu seed.

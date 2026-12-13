@@ -81,9 +81,18 @@ Thêm test: hai đơn khóa hai SKU theo thứ tự ngược nhau không deadloc
 
 ## 5. Kịch bản E2E (Playwright)
 
+Nằm ở [`e2e/`](../e2e), chạy mỗi PR (workflow `e2e`), không cần tài khoản Stripe. `playwright.config.ts` tự dựng PostgreSQL trống, backend (jar), frontend (bản production) ở cổng riêng; `support/fixtures.sql` nạp dữ liệu viết tay, cố định. Đã có: E2E-01 (bản COD), E2E-02.
+
+Quy ước để không chập chờn:
+- Không chờ theo giây, chỉ chờ theo trạng thái (`expect(...).toBeVisible()`). ESLint bắt lỗi quên `await`.
+- Không tự chạy lại (`retries: 0`): test lúc đỏ lúc xanh là lỗi phải sửa.
+- Tìm phần tử theo vai trò và tên như người dùng thấy. Đừng tìm bằng chữ trần: Next giữ trang trước (ẩn) trong DOM nên dễ trúng hai chỗ.
+- Test dùng chung một DB nên chạy lần lượt; mỗi test có SKU riêng nếu kiểm số tồn kho.
+
+
 | ID | Kịch bản | Yêu cầu phủ |
 |---|---|---|
-| E2E-01 | Guest: Home → PLP Men Shoes → lọc size 42 + màu đen → PDP → chọn size → Add to Bag → Checkout → thẻ test `4242…` → trang xác nhận | SRCH, CART, CHK |
+| E2E-01 | Guest: Home → PLP Men Shoes → lọc size 42 + màu đen → PDP → chọn size → Add to Bag → Checkout → thẻ test `4242…` → trang xác nhận. CI chạy bản COD, bản thẻ chạy tay trước khi phát hành (M4 plan D-11) | SRCH, CART, CHK |
 | E2E-02 | PDP: size hết hàng không chọn được; colorway sold out → nút bị khóa | CAT-05 |
 | E2E-03 | Member: đăng nhập, giỏ guest được gộp, dùng địa chỉ đã lưu | CART-04, ACC |
 | E2E-04 | Thanh toán thất bại (thẻ test bị từ chối) → đơn vẫn `PENDING_PAYMENT`, cho thử lại | CHK |
