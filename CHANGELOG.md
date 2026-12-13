@@ -6,6 +6,10 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ## [Unreleased]
 
+### Added
+
+- **Test E2E bằng Playwright** (QA-02): `e2e/` dựng cả hệ thống (database trống, backend, frontend bản production) rồi đi bằng trình duyệt thật: khách vãng lai tìm, lọc, thêm giỏ, đặt đơn COD (E2E-01); size hoặc sản phẩm hết hàng không mua được (E2E-02). Workflow `e2e` chạy ở mỗi PR, không cần tài khoản Stripe.
+
 ## [0.4.0] - 2026-12-14
 
 Xong M3: khách vãng lai mua được hàng từ giỏ tới đơn, trả khi nhận hàng hoặc bằng thẻ (Stripe test mode).

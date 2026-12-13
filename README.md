@@ -13,6 +13,7 @@ Website thương mại điện tử bán giày và đồ thể thao — project 
 strideshop/
 ├── backend/            Java 21, Maven, Spring Boot 4 — domain + API
 ├── frontend/           Next.js 16, TypeScript, Tailwind 4, shadcn/ui — web shop
+├── e2e/                Playwright — test cả hệ thống qua trình duyệt
 ├── infra/              (M5) Docker, K8s, Terraform
 ├── load-tests/         (M5) k6
 ├── docs/               Tài liệu kỹ thuật: yêu cầu, kiến trúc, ADR…  → bắt đầu ở docs/README.md
@@ -57,6 +58,19 @@ pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build   # 
 Đổi API backend thì chạy lại `OpenApiExportIT` (hoặc `./mvnw verify`): test ghi `frontend/openapi.json` mới và đỏ một lần để nhắc commit file đó.
 
 DB đã seed trước `v0.3.0` có URL ảnh cũ (không tồn tại): `docker exec -i strideshop-postgres-1 psql -U app -d strideshop < infra/docker/dev-seed-images.sql`.
+
+### Test E2E
+
+Trình duyệt thật đi hết luồng mua hàng. Cần Docker, JDK 21, Node 22 và `pnpm install` đã chạy ở `frontend/`. Playwright tự dựng database trống, backend và frontend ở cổng riêng (55440, 8180, 3100), không đụng server và dữ liệu dev.
+
+```bash
+cd e2e
+pnpm install
+pnpm exec playwright install chromium   # một lần; hoặc đặt E2E_CHANNEL=msedge để dùng Edge có sẵn
+pnpm test                               # khoảng 2 phút, phần lớn là build
+pnpm report                             # xem ảnh và trace khi có test đỏ
+pnpm db:stop                            # tắt database của E2E
+```
 
 ### Trả bằng thẻ (tùy chọn)
 

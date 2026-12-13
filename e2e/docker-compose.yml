@@ -1,0 +1,19 @@
+# Throwaway PostgreSQL for the E2E run: own port, data in memory, gone when the container stops.
+# Never the dev database of infra/docker: the fixtures wipe every table they fill.
+name: strideshop-e2e
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: strideshop_e2e
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+    ports: ['127.0.0.1:55440:5432']
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      # over TCP: the image's init phase only listens on the socket and restarts afterwards
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U app -d strideshop_e2e']
+      interval: 1s
+      timeout: 3s
+      retries: 30

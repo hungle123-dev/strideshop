@@ -52,7 +52,7 @@ frontend/
 │       ├── components/  breadcrumb (+ JSON-LD BreadcrumbList), json-ld, price-tag
 │       ├── lib/         api-client, api-types (+ api-schema.d.ts sinh từ OpenAPI), money, routes, site, structured-data, utils
 │       └── i18n/        vi.ts
-└── tests/               setup Vitest, renderWithQueryClient; e2e Playwright (M5)
+└── tests/               setup Vitest, renderWithQueryClient (E2E nằm ở e2e/ gốc repo, docs/09 §5)
 ```
 
 Luật (ESLint `no-restricted-imports`, chạy trong `pnpm lint`):
