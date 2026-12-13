@@ -20,7 +20,7 @@
 |---|---|---|---|
 | `local` | Phát triển | Docker Compose | Seed giả |
 | `test` (CI) | Test tự động | GitHub Actions + Testcontainers | Tạo/xóa mỗi lần chạy |
-| `staging` | Demo, E2E, load test nhẹ | Frontend: Vercel; Backend: Render / Fly.io / Railway / VPS nhỏ; DB: Neon / Supabase Postgres; Redis: Upstash | Seed giả |
+| `staging` | Demo, E2E, load test nhẹ. Đặt sau basic auth tới khi M7 có khóa đăng nhập và rate limit (M4 plan Q-3); trừ `/api/v1/webhooks/**` để cổng thanh toán gọi được | Frontend: Vercel; Backend: Render / Fly.io / Railway / VPS nhỏ; DB: Neon / Supabase Postgres; Redis: Upstash | Seed giả |
 | `prod` (tùy chọn) | Portfolio công khai | Như staging hoặc 1 VPS + Docker Compose + Caddy | Seed giả |
 
 Cấu hình theo **12-factor**: mọi khác biệt giữa môi trường nằm trong biến môi trường (`SPRING_DATASOURCE_URL`, `STRIPE_SECRET_KEY`, `JWT_PRIVATE_KEY`, `NEXT_PUBLIC_STRIPE_PK`…), cùng một image chạy mọi nơi.

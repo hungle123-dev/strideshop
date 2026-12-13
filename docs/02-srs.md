@@ -78,7 +78,7 @@ flowchart LR
 | FR-CAT-03 | Mỗi Product phải có ≥ 1 Colorway; mỗi Colorway có mã duy nhất, tên màu, ≥ 1 ảnh, list price, sale price (tùy chọn). | Must | M1 |
 | FR-CAT-04 | Mỗi Colorway phải có ≥ 1 SKU theo size; mỗi SKU có tồn kho riêng. | Must | M1 |
 | FR-CAT-05 | Khi tổng tồn kho khả dụng của mọi SKU trong Colorway = 0, hệ thống phải hiển thị "Sold out" và chặn thêm vào giỏ. | Must | M3 |
-| FR-CAT-06 | Khi tồn kho khả dụng của Colorway < ngưỡng `LOW_STOCK_THRESHOLD` (mặc định 5 SKU còn hàng hoặc tổng < 10), hệ thống phải hiển thị "Only a few sizes left". | Should | M4 (REV-01: M3 không còn chỗ; domain `StockItem.level` đã có) |
+| FR-CAT-06 | Khi tồn kho khả dụng của Colorway < ngưỡng `LOW_STOCK_THRESHOLD` (mặc định 5 SKU còn hàng hoặc tổng < 10), hệ thống phải hiển thị "Only a few sizes left". | Should | M6 (dời M4 → M6 ở M4 plan Q-1; domain `StockItem.level` đã có) |
 | FR-CAT-07 | Hệ thống phải hiển thị badge (New, Best Seller, Award Winning…) do admin gán; badge "New" tự hết hạn sau 30 ngày kể từ `releasedAt`. | Should | M3 |
 | FR-CAT-08 | Hệ thống phải hiển thị % giảm = `round((list - sale) / list × 100)` khi có sale price. | Must | M1 |
 | FR-CAT-09 | Hệ thống phải trả danh sách sản phẩm liên quan (cùng category và line, khác product, tối đa 12). | Should | M6 |
@@ -168,7 +168,7 @@ Scenario: Gửi lại request đặt hàng do mạng chập chờn
 | FR-ORD-02 | Đơn phải lưu **ảnh chụp** (snapshot) tên, màu, size, giá tại thời điểm mua; đổi giá sản phẩm sau đó không ảnh hưởng đơn. | Must | M3 |
 | FR-ORD-03 | Trạng thái đơn tuân theo state machine ở [03-domain-model.md](03-domain-model.md#4-state-machine-đơn-hàng); chuyển trạng thái không hợp lệ phải bị từ chối. | Must | M3 |
 | FR-ORD-04 | Member phải xem được lịch sử đơn (mới nhất trước) và chi tiết từng đơn. | Must | M4 |
-| FR-ORD-05 | Guest phải tra cứu được đơn bằng mã đơn + email; kết quả chỉ để xem và che bớt số điện thoại, địa chỉ (BD-15). | Should | M4 |
+| FR-ORD-05 | Guest phải tra cứu được đơn bằng mã đơn + email; kết quả chỉ để xem và che bớt số điện thoại, địa chỉ (BD-15). *(M4 plan Q-1: dời M4 → M6, cùng email đơn hàng)* | Should | M6 |
 | FR-ORD-06 | Member phải hủy được đơn khi trạng thái là `PENDING_PAYMENT`, `PAID` hoặc `CONFIRMED_COD` (tức trước khi kho bắt đầu xử lý); khi hủy đơn `PAID` phải hoàn tiền; đơn đã trừ kho (`PAID`, `CONFIRMED_COD`) phải trả lại tồn kho. Guest hủy qua hỗ trợ (BD-15). *(DISC-02: "khách" → member)* | Must | M4 |
 | FR-ORD-07 | Staff phải chuyển được đơn `PAID` hoặc `CONFIRMED_COD` `→ PROCESSING → SHIPPED → DELIVERED`. | Must | M4 |
 | FR-ORD-08 | Khi trạng thái đơn đổi, hệ thống phải gửi email thông báo (bất đồng bộ). | Should | M6 |
@@ -190,7 +190,7 @@ Scenario: Gửi lại request đặt hàng do mạng chập chờn
 
 | Mã | Yêu cầu | Ưu tiên | Mốc |
 |---|---|---|---|
-| FR-WISH-01 | Member phải thêm/bỏ Colorway khỏi wishlist bằng một thao tác (toggle) từ card hoặc PDP. | Must | M4 |
+| FR-WISH-01 | Member phải thêm/bỏ Colorway khỏi wishlist bằng một thao tác (toggle) từ card hoặc PDP. *(M4 plan Q-1: dời M4 → M6, làm cùng FR-WISH-02)* | Must | M6 |
 | FR-WISH-02 | Guest bấm wishlist phải được lưu tạm ở local storage và đồng bộ khi đăng nhập. | Could | M6 |
 | FR-REV-01 | Hệ thống phải hiển thị điểm trung bình và số review mỗi Product. | Must | M2 |
 | FR-REV-02 | Chỉ member đã có đơn `DELIVERED` chứa product đó mới được viết review (1 review/product/member). | Should | M6 |
