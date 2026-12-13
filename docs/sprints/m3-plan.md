@@ -6,22 +6,22 @@
 | **Lịch** | 3 sprint × 2 tuần (Sprint 10–12, ~25 giờ/sprint), đúng roadmap ([13 §2](../13-roadmap-backlog.md)) |
 | **Velocity dùng để lập kế hoạch** | 13–15 SP/sprint (M1: 15/13/14; M2: 13/15/14 + WEB-09) |
 | **Phiên bản** | backend `0.4.0-SNAPSHOT`, frontend `0.4.0` → tag `v0.4.0` khi xong M3 |
-| **Trạng thái** | 🚧 Đang làm — §2 đã chốt (2026-12-11); DISC-02 (§2.1) chốt 2026-12-12; REV-01 + CART-04 (sửa sau deep review) xong; Sprint 12: ORD-06, ORD-07, ARCH-01, REV-02 (sửa sau deep review) xong; WEB-11 xong; REV-03 (sửa sau khi đo tải) xong |
+| **Trạng thái** | ✅ Xong — `v0.4.0` (2026-12-14) |
 
 ## 1. Tiêu chí hoàn thành M3 (Exit criteria)
 
-- [ ] Chạy local: giỏ → `/checkout` → nhập email + địa chỉ → chọn giao hàng → chọn COD → trang xác nhận có mã `SS-YYYY-NNNNNN`; mini-cart về 0; tồn kho SKU giảm đúng số lượng.
-- [ ] Cùng luồng với thẻ test Stripe (`4242…`): đơn `PENDING_PAYMENT` → webhook → `PAID`, reservation được commit (`on_hand` và `reserved` cùng giảm).
-- [ ] **Concurrency**: IT N luồng cùng đặt SKU chỉ còn K đơn vị → đúng K đơn vị được giữ, phần còn lại nhận 409 `INSUFFICIENT_STOCK` kèm danh sách SKU thiếu; bất biến `on_hand − reserved ≥ 0` luôn đúng (NFR-CONS-01, FR-CHK-02/03).
-- [ ] **Idempotency**: gửi lại cùng `Idempotency-Key` + cùng body → cùng đơn, không reserve lần hai; khác body → 422; đang xử lý → 409 (FR-CHK-05).
-- [ ] **Webhook**: chữ ký sai → 400; cùng sự kiện gửi hai lần → trạng thái đổi một lần (FR-CHK-07/08).
-- [ ] **Hết hạn**: đơn thẻ không thanh toán sau 15 phút → `EXPIRED`, hàng được nhả; chạy hai instance job không nhả hai lần (FR-CHK-04). Tiền đã thu thì job không hết hạn đơn mà chuyển `PAID` (BD-10).
-- [ ] **Đặt lại từ cùng giỏ**: đơn thẻ đang chờ bị hủy `SUPERSEDED`, hàng được nhả trước khi giữ cho đơn mới (BD-09).
-- [ ] Tổng tiền chỉ tính ở server; request đặt hàng không có giá (FR-CHK-09); phí ship theo ngưỡng (FR-CHK-10).
-- [ ] Không secret nào trong repo; CI không cần tài khoản Stripe.
-- [ ] Ma trận truy vết [02 §8](../02-srs.md#8-ma-trận-truy-vết-mẫu): FR-CHK-01..10, FR-ORD-01..03 mức *Đầy đủ* (FR-CHK-07 phần email ghi rõ mức đạt, xem D-8). FR-CART-05 dời M4 (DISC-02).
-- [ ] CI xanh (verify, mutation, frontend); JaCoCo ≥ 80%, PIT domain ≥ 80%.
-- [ ] Tag `v0.4.0`, CHANGELOG, retro M3.
+- [x] Chạy local: giỏ → `/checkout` → nhập email + địa chỉ → chọn giao hàng → chọn COD → trang xác nhận có mã `SS-YYYY-NNNNNN`; mini-cart về 0; tồn kho SKU giảm đúng số lượng.
+- [x] Cùng luồng với thẻ test Stripe (`4242…`): đơn `PENDING_PAYMENT` → webhook → `PAID`, reservation được commit (`on_hand` và `reserved` cùng giảm).
+- [x] **Concurrency**: IT N luồng cùng đặt SKU chỉ còn K đơn vị → đúng K đơn vị được giữ, phần còn lại nhận 409 `INSUFFICIENT_STOCK` kèm danh sách SKU thiếu; bất biến `on_hand − reserved ≥ 0` luôn đúng (NFR-CONS-01, FR-CHK-02/03).
+- [x] **Idempotency**: gửi lại cùng `Idempotency-Key` + cùng body → cùng đơn, không reserve lần hai; khác body → 422; đang xử lý → 409 (FR-CHK-05).
+- [x] **Webhook**: chữ ký sai → 400; cùng sự kiện gửi hai lần → trạng thái đổi một lần (FR-CHK-07/08).
+- [x] **Hết hạn**: đơn thẻ không thanh toán sau 15 phút → `EXPIRED`, hàng được nhả; chạy hai instance job không nhả hai lần (FR-CHK-04). Tiền đã thu thì job không hết hạn đơn mà chuyển `PAID` (BD-10).
+- [x] **Đặt lại từ cùng giỏ**: đơn thẻ đang chờ bị hủy (`CANCELLED`, lý do "superseded"), hàng được nhả trước khi giữ cho đơn mới (BD-09).
+- [x] Tổng tiền chỉ tính ở server; request đặt hàng không có giá (FR-CHK-09); phí ship theo ngưỡng (FR-CHK-10).
+- [x] Không secret nào trong repo; CI không cần tài khoản Stripe.
+- [x] Ma trận truy vết [02 §8](../02-srs.md#8-ma-trận-truy-vết-mẫu): FR-CHK-01..10, FR-ORD-01..03 mức *Đầy đủ* (FR-CHK-07 phần email ghi rõ mức đạt, xem D-8). FR-CART-05 dời M4 (DISC-02).
+- [x] CI xanh (verify, mutation, frontend); JaCoCo ≥ 80%, PIT domain ≥ 80%.
+- [x] Tag `v0.4.0`, CHANGELOG, retro M3.
 
 ## 2. Quyết định cần chốt đầu M3
 
@@ -70,7 +70,7 @@ Hệ quả cho Sprint 12: ORD-07 thêm BD-09 (3 → 5 SP), CART-03 sang M4. Spri
 | 11 | Đặt đơn an toàn khi gửi lại; thẻ Stripe; UI checkout | ORD-04, ORD-05, WEB-10 (+ REV-01, CART-04 sau deep review) | 15 + 4 |
 | 12 | Webhook, hết hạn, trang xác nhận; phát hành `v0.4.0` | ORD-06, ORD-07, WEB-11, REL-04 (+ ARCH-01, REV-02, REV-03) | 14 + 14 |
 
-Tổng 43 SP theo kế hoạch (DISC-02: ORD-07 +2, CART-03 sang M4), cộng 4 SP sửa sau deep review (REV-01, CART-04) 8 SP ARCH-01 3 SP REV-02 và 3 SP REV-03 = 61. So với backlog ban đầu ([13 EPIC-3](../13-roadmap-backlog.md#epic-3-checkout-m3), 39 SP):
+Tổng 43 SP theo kế hoạch (DISC-02: ORD-07 +2, CART-03 sang M4), cộng 4 SP sửa sau deep review (REV-01, CART-04), 8 SP ARCH-01, 3 SP REV-02 và 3 SP REV-03 = 61. So với backlog ban đầu ([13 EPIC-3](../13-roadmap-backlog.md#epic-3-checkout-m3), 39 SP):
 
 | Thay đổi | Lý do |
 |---|---|
@@ -84,6 +84,8 @@ Tổng 43 SP theo kế hoạch (DISC-02: ORD-07 +2, CART-03 sang M4), cộng 4 S
 | TD-05 dời sang M6 | D-9 |
 | Thêm **ARCH-01** (8) | Sau ORD-07: thanh toán nằm trong `ordering` làm luồng job/đặt lại/webhook khó theo dõi, và lộ trình còn cổng thứ hai (MoMo), hoàn tiền khi hủy, đối soát. Chốt bản đồ bounded context ([ADR-0011](../adr/0011-bounded-contexts.md)) và tách module `payment` ([ADR-0012](../adr/0012-payment-module.md)) trước WEB-11, khi còn ít code phụ thuộc |
 | Thêm **REV-01** (3) + **CART-04** (1) | Deep review cuối Sprint 11: ORD-05 gọi Stripe trong transaction (ngược G4.06), tên thương hiệu thật trong code/seed, FR-CAT-05 chưa chặn ở API |
+| Thêm **REV-02** (3) | Deep review ORD-07 + ARCH-01 trước khi merge: 9 lỗi, nặng nhất là hai đơn chờ từ một giỏ |
+| Thêm **REV-03** (3) | Đo tải cho REL-04 làm treo backend |
 
 Thứ tự phụ thuộc:
 
@@ -257,7 +259,7 @@ Deep review trước khi merge ORD-07 và ARCH-01. Chi tiết từng case (kịc
 - FR-CART-05: `GET /cart` kèm `availability` từng dòng (`GetAvailabilityUseCase`), dòng thiếu hàng bị đánh dấu và nút "Thanh toán" khóa tới khi sửa. (Toast `OUT_OF_STOCK` khi Add to Bag đã làm ở CART-04.)
 - Trễ thì dời sang đầu M4: checkout đã chặn thiếu hàng ở ORD-03 nên không ảnh hưởng tiêu chí M3.
 
-### REL-04 — Phát hành `v0.4.0` (1 SP)
+### REL-04 — Phát hành `v0.4.0` (1 SP) ✅
 
 - Ma trận truy vết, CHANGELOG, đo `POST /checkout/orders` sơ bộ (p95 local, ghi `docs/perf/checkout.md` làm mốc cho NFR-PERF-02; k6 thật ở M5), tag + GitHub Release, retro M3 (§8), cập nhật README và [13](../13-roadmap-backlog.md).
 
@@ -273,11 +275,43 @@ Deep review trước khi merge ORD-07 và ARCH-01. Chi tiết từng case (kịc
 | Phụ thuộc Stripe (tài khoản, mạng, đổi API) | Mọi gọi Stripe sau `PaymentGatewayPort`; CI chỉ dùng adapter giả + WireMock + payload tự ký. Ghim phiên bản `stripe-java` và API version |
 | Lộ secret | Key chỉ ở env; `.env.example` để trống; bật GitHub secret scanning push protection nếu chưa |
 | Transaction dài giữ khóa `stock_item` khi gọi Stripe | ORD-05 lúc đầu làm ngược (gọi trong transaction); REV-01 sửa: đặt đơn chỉ ghi DB, `POST /checkout/orders/{n}/payment` gọi Stripe sau khi đơn đã commit; lỗi → 503, đơn vẫn `PENDING_PAYMENT`, khách gọi lại, không trả thì job dọn. BD-09 (ORD-07) cũng hủy PaymentIntent cũ ngoài transaction |
-| Job hết hạn chạy trùng khi scale (M5 chạy 2 instance) | ShedLock + `SKIP LOCKED` ngay từ M3 |
-| Webhook tới trước khi đơn kịp commit | Không tìm thấy đơn → trả 500 để Stripe gửi lại (Stripe retry tới 3 ngày); không ghi `processed_webhook_event` trong trường hợp này |
+| Job hết hạn chạy trùng khi scale (M5 chạy 2 instance) | ShedLock ngay từ M3. Không dùng `SKIP LOCKED` vì sẽ giữ khóa trong lúc gọi Stripe; hai lần chạy chồng nhau vẫn an toàn nhờ `requireActive` và `@Version` |
+| Webhook tới trước khi đơn kịp commit | Không tìm thấy đơn → trả 500 để Stripe gửi lại (Stripe retry tới 3 ngày); không ghi `processed_provider_event` trong trường hợp này |
 | AI viết hộ phần cốt lõi ([13 §6](../13-roadmap-backlog.md#6-dùng-ai-coding-tools-có-kiểm-soát)) | M2 để AI viết cả `filters.ts` và optimistic cart, lệch quy tắc. M3 **chủ dự án tự viết**: điều phối `PlaceOrderService`, luồng khóa idempotency, dedupe + commit ở webhook. AI viết migration, adapter, controller, UI form, test boilerplate và giải thích |
 | Lệch khuôn | Backend đối chiếu A1A-T-Pro như M1–M2; frontend theo [ADR-0009](../adr/0009-frontend-structure.md) |
 
 ## 8. Retro M3
 
-*(Điền khi xong M3.)*
+> **Bản nháp** — Claude soạn từ số liệu; phần cảm nhận cần chủ dự án tự viết lại.
+
+### 8.1. Số liệu
+
+| | Kế hoạch | Thực tế |
+|---|---|---|
+| Story | 43 SP | 61 SP: xong hết kế hoạch, thêm ARCH-01 (8), REV-01 (3), CART-04 (1), REV-02 (3), REV-03 (3). 10 SP là sửa lỗi sau khi đã "xong" |
+| Test backend | giữ ngưỡng | 734 unit + 200 IT (M2: 459 + 101), JaCoCo ≥ 80%, PIT 96% |
+| Test frontend | — | 122 test Vitest (M2: 55) |
+| Đặt đơn ở 20 RPS | ghi mốc | p95 59 ms ở máy dev ([perf/checkout.md](../perf/checkout.md)) |
+| Lỗi tìm ra khi review và đo tải | — | REV-01 (3 nhóm), REV-02 (9 + 4), REV-03 (5), ghi ở [reviews/](../reviews/README.md) |
+
+### 8.2. Làm tốt
+
+- Đúng dữ liệu dựa vào DB, không dựa vào `if`: `UPDATE` có điều kiện, khóa chính chống trùng, index UNIQUE, `version`. Không lượt đo nào bán quá tồn, kể cả lúc backend treo.
+- Viết test đỏ trước khi sửa, rồi mới sửa: lỗi treo pool và lỗi số mini-cart đều tái hiện được bằng test.
+- Chốt nghiệp vụ (DISC-02) trước webhook: "chỉ hết hạn khi tiền không thể về nữa" làm luồng trễ hạn đơn giản hẳn.
+- Tách module `payment` trước khi làm màn hình nhập thẻ, lúc còn ít code phụ thuộc.
+- Chạy đầu-cuối với Stripe test mode: thành công, bị từ chối, 3-D Secure, bỏ dở rồi hết hạn.
+
+### 8.3. Cần cải thiện
+
+- **Ba lần phải sửa lại thứ đã báo xong.** Hai lỗi nặng nhất (gọi Stripe trong transaction, hết kết nối DB) đều lọt qua lúc toàn bộ test đang xanh.
+- Test đồng thời chỉ cho 20 người mua 5 đôi nên không bao giờ vượt cỡ pool. Từ M4: luồng ghi nào cũng có test với số lượt **thành công** cùng lúc lớn hơn cỡ pool.
+- Đo tải để tới cuối mốc mới làm. Lẽ ra nên chạy ngay sau ORD-03, khi luồng đặt đơn vừa có.
+- Chưa có metrics (chỉ health, info): nguyên nhân treo phải suy ra từ log của HikariCP. Cần trước khi triển khai ở M5.
+- M3 plan §7 cam kết chủ dự án tự viết phần cốt lõi (điều phối đặt đơn, khóa idempotency, dedupe webhook). *(Chủ dự án bổ sung: thực tế tự viết được phần nào; phần nào đã giải thích lại được sau khi đọc [docs/17](../17-usecase-walkthrough.md).)*
+
+### 8.4. Mang sang M4
+
+- FR-CART-05 cảnh báo ở giỏ, FR-CAT-06 "sắp hết hàng", BD-12 `expectedTotal` + 409 `PRICE_CHANGED`.
+- TD-17 (món thêm ngay sau khi đặt có thể mất theo giỏ), TD-18 (hai tab cùng đặt COD thành hai đơn).
+- Staff chuyển trạng thái đơn (FR-ORD-07), hủy đơn kèm cộng lại kho và hoàn tiền (FR-ORD-06): domain đã có, chưa có API.

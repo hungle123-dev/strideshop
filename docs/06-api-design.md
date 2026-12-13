@@ -160,7 +160,7 @@ Danh mục mã lỗi nghiệp vụ (ổn định, frontend dựa vào đây đ�
 
 > PDP **không trả số lượng tồn kho chính xác** cho khách (tránh lộ dữ liệu kinh doanh, tránh bot), chỉ trả mức `IN_STOCK | LOW | OUT` mỗi size.
 
-`GET /products/{colorwayCode}` (CAT-04). Mã không tồn tại, sản phẩm `DRAFT` hoặc `ARCHIVED` → 404 `PRODUCT_NOT_FOUND`. Size sắp theo `sortOrder` (40 < 40 2/3 < 41); SKU chưa có tồn kho là `OUT`; `LOW` có từ M3 (FR-CAT-06). Không cache vì tồn kho đổi liên tục.
+`GET /products/{colorwayCode}` (CAT-04). Mã không tồn tại, sản phẩm `DRAFT` hoặc `ARCHIVED` → 404 `PRODUCT_NOT_FOUND`. Size sắp theo `sortOrder` (40 < 40 2/3 < 41); SKU chưa có tồn kho là `OUT`; `LOW` có từ M4 (FR-CAT-06). Không cache vì tồn kho đổi liên tục.
 
 ```json
 { "data": {

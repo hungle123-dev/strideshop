@@ -1,4 +1,4 @@
-// Đo sơ bộ POST /api/v1/checkout/orders (REL-04, NFR-PERF-02).
+// Đo sơ bộ POST /api/v1/checkout/orders (REL-04, NFR-PERF-02). Cách chạy: docs/perf/checkout.md.
 // Nhịp gửi cố định (không chờ request trước xong), như constant-arrival-rate của k6: server chậm
 // thì hàng đợi dài ra và lộ trong số đo, thay vì tự giảm tải.
 //

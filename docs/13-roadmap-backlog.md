@@ -36,6 +36,8 @@ Cột "Bài học trọng tâm" chỉ nêu tên bài; bài nào áp vào story n
 > **Kế hoạch chi tiết và retro M1** (✅ xong, 3 sprint, `v0.2.0`): [sprints/m1-plan.md](sprints/m1-plan.md)
 >
 > **Kế hoạch chi tiết và retro M2** (✅ xong, 3 sprint, `v0.3.0`): [sprints/m2-plan.md](sprints/m2-plan.md)
+>
+> **Kế hoạch chi tiết và retro M3** (✅ xong, 3 sprint, `v0.4.0`): [sprints/m3-plan.md](sprints/m3-plan.md)
 
 ## 3. Epic và story (backlog ban đầu)
 
@@ -84,7 +86,7 @@ Cột "Bài học trọng tâm" chỉ nêu tên bài; bài nào áp vào story n
 | CART-02 | Add to Bag + mini-cart (optimistic) + trang Cart | 5 |
 | REL-03 | Phát hành `v0.3.0`, retro M2 | 1 |
 
-> Từ DISC-01 cho các mốc sau: dọn giỏ guest quá 30 ngày (job, M5); FR-CART-04 gộp giỏ (M4); FR-CART-05 cảnh báo ở giỏ (M3).
+> Từ DISC-01 cho các mốc sau: dọn giỏ guest quá 30 ngày (job, M5); FR-CART-04 gộp giỏ (M4); FR-CART-05 cảnh báo ở giỏ (M4, DISC-02).
 
 ### EPIC-3: Checkout (M3)
 | Story | Mô tả | FR | SP |
@@ -123,7 +125,7 @@ Ghi lại khi cố tình đi tắt, để không quên trả.
 | TD-02 | Gửi email đồng bộ trong transaction | Chưa có broker | M6 (outbox) |
 | TD-03 | Admin dùng chung app Next.js | Tiết kiệm thời gian | Khi cần |
 | TD-04 | `main` chỉ được bảo vệ bằng hook pre-push local, không bắt buộc CI xanh trước khi gộp | GitHub không có branch protection cho repo private gói Free | Khi repo public hoặc lên GitHub Pro |
-| TD-05 | `Order.place` không tự gọi `PromoCode.redeem`; hai aggregate phải được điều phối ở application layer trong cùng transaction | Domain các module không được phụ thuộc nhau | M3 (use case đặt hàng) |
+| TD-05 | `Order.place` không tự gọi `PromoCode.redeem`; hai aggregate phải được điều phối ở application layer trong cùng transaction | Domain các module không được phụ thuộc nhau | M6, cùng API mã giảm giá (M3 plan D-9) |
 | TD-06 | ~~Chưa có cách dựng lại aggregate từ DB~~ — **đã có từ INF-07**: mọi aggregate có `rehydrate` + `@Builder` ([ADR-0007](adr/0007-a1a-code-style.md)); còn lại là viết adapter cho từng module | M0 chưa có persistence | M1 (CAT-02, INV-01), M2–M3 cho module còn lại |
 | TD-08 | ~~Lỗi optimistic lock (hai tab cùng sửa một giỏ, `cart.cart.version`) chưa được `GlobalExceptionHandler` đổi thành 409, client nhận 500~~ — **đã xử lý ở M3 (TD-08)**: `GlobalExceptionHandler` đổi `OptimisticLockingFailureException` thành 409 `CONCURRENT_MODIFICATION` | CART-01 chỉ làm phạm vi giỏ guest | M3 (cùng lúc với checkout, cũng cần 409 cho xung đột) |
 | TD-09 | PDP/PLP không tồn tại trả nội dung 404 + `noindex` nhưng mã HTTP 200: với Cache Components, phần đọc tham số nằm trong `<Suspense>` nên trang đã stream trước khi `notFound()` | Next.js 16 bắt buộc đọc dữ liệu request trong Suspense; `noindex` đủ cho M2 | M5 (xem lại cùng gate hiệu năng/SEO, hoặc khi Next.js hỗ trợ) |
