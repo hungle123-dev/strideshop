@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -152,6 +153,47 @@ class IdempotencyFilterTest {
                                         }))
                 .isInstanceOf(IllegalStateException.class);
         verify(store).release(KEY, ENDPOINT);
+    }
+
+    @Test
+    void responseCannotBeStored_clientStillGetsIt_andTheKeyStaysTaken() throws Exception {
+        // REV-03: the order is committed by now; a 500 here would be a lie
+        when(store.claim(any(), any(), any(), any(), any())).thenReturn(true);
+        doThrow(new IllegalStateException("database down"))
+                .when(store)
+                .complete(any(), any(), anyInt(), any(), any(), any(), any(), any());
+
+        filter.doFilter(
+                request(KEY.toString()),
+                response,
+                (req, res) -> {
+                    respond(res, 201);
+                    res.getWriter().write("{\"data\":{}}");
+                });
+
+        assertThat(response.getStatus()).isEqualTo(201);
+        assertThat(response.getContentAsString()).isEqualTo("{\"data\":{}}");
+        verify(store, never()).release(any(), any()); // a resend gets 409, never a second order
+    }
+
+    @Test
+    void keyCannotBeReleased_clientStillGetsTheOriginalError() throws Exception {
+        when(store.claim(any(), any(), any(), any(), any())).thenReturn(true);
+        doThrow(new IllegalStateException("database down")).when(store).release(any(), any());
+
+        filter.doFilter(request(KEY.toString()), response, (req, res) -> respond(res, 503));
+        assertThat(response.getStatus()).isEqualTo(503);
+
+        assertThatThrownBy(
+                        () ->
+                                filter.doFilter(
+                                        request(KEY.toString()),
+                                        new MockHttpServletResponse(),
+                                        (req, res) -> {
+                                            throw new IllegalArgumentException("boom");
+                                        }))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("boom");
     }
 
     @Test

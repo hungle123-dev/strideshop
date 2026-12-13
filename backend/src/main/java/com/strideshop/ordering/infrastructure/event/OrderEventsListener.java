@@ -1,5 +1,6 @@
 package com.strideshop.ordering.infrastructure.event;
 
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,10 +22,14 @@ import lombok.extern.slf4j.Slf4j;
  *
  * <ul>
  *   <li>{@code AFTER_COMMIT}: chỉ chạy khi đơn đã thật sự lưu; rollback thì không xóa giỏ, không
- *       gửi mail. Chạy cùng thread, trước khi response trả về.
- *   <li>{@code REQUIRES_NEW}: lúc này transaction của đơn đã commit nhưng vẫn còn gắn với thread;
- *       ghi DB mà nhập vào nó thì không bao giờ được commit. Spring bắt listener có
- *       {@code @Transactional} phải dùng {@code REQUIRES_NEW}.
+ *       gửi mail.
+ *   <li>{@code @Async} (REV-03): chạy trên thread khác, response không chờ. Bước sau commit của
+ *       thread đặt đơn <b>vẫn giữ kết nối DB của đơn</b>; mở transaction thứ hai ngay ở đó là một
+ *       request cần hai kết nối, và khi số đơn cùng lúc bằng cỡ pool thì tất cả chờ nhau. Trên
+ *       thread riêng, kết nối của đơn được trả ngay, mỗi thread chỉ cần một kết nối.
+ *   <li>{@code REQUIRES_NEW}: Spring bắt listener {@code AFTER_COMMIT} có {@code @Transactional}
+ *       phải dùng giá trị này. Trên thread mới chưa có transaction nào, nên nó chỉ đơn giản là mở
+ *       một transaction.
  *   <li>Lỗi ở đây (giỏ đang bị sửa ở tab khác → 409, …) không làm hỏng đơn: Spring ghi log rồi bỏ
  *       qua, request đặt đơn / webhook vẫn thành công. Giỏ còn lại thì khách tự xóa; mất event khi
  *       app chết giữa chừng là giới hạn đã biết tới khi có outbox (M6, TD-02).
@@ -38,6 +43,7 @@ public class OrderEventsListener {
     private final ClearCartUseCase clearCart;
     private final SendOrderConfirmationUseCase sendConfirmation;
 
+    @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void onPlaced(OrderPlacedEvent event) {
@@ -48,6 +54,7 @@ public class OrderEventsListener {
         }
     }
 
+    @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void onPaid(OrderPaidEvent event) {

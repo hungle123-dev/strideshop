@@ -41,6 +41,7 @@ import com.strideshop.inventory.domain.model.StockItem;
 import com.strideshop.inventory.infrastructure.adapter.StockItemPersistenceAdapter;
 import com.strideshop.payment.application.dto.ProviderEventCommand;
 import com.strideshop.payment.application.port.driving.HandleProviderEventUseCase;
+import com.strideshop.support.AsyncTasks;
 import com.strideshop.support.IntegrationTest;
 
 /**
@@ -67,6 +68,7 @@ class StripeWebhookIT {
     @Autowired StockItemPersistenceAdapter stockItems;
     @Autowired HandleProviderEventUseCase handleProviderEvent;
     @Autowired JdbcClient jdbc;
+    @Autowired AsyncTasks asyncTasks;
 
     private UUID sku;
 
@@ -89,6 +91,7 @@ class StripeWebhookIT {
 
     @AfterEach
     void cleanUp() {
+        asyncTasks.awaitIdle();
         for (String table :
                 new String[] {
                     "payment.processed_provider_event",
@@ -119,6 +122,7 @@ class StripeWebhookIT {
         assertThat(attemptStatus(order)).isEqualTo("SUCCEEDED");
         assertThat(stock()).isEqualTo("4|0"); // on_hand and reserved both down (ADR-0005)
         assertThat(holdStatus(order)).isEqualTo("COMMITTED");
+        asyncTasks.awaitIdle();
         assertThat(cartCount(order.cart())).isZero(); // after commit, OrderEventsListener (D-6)
         assertThat(count("payment.processed_provider_event")).isOne();
         assertThat(
@@ -229,6 +233,7 @@ class StripeWebhookIT {
         assertThat(paymentStatus(order)).isEqualTo("AWAITING");
         assertThat(attemptStatus(order)).isEqualTo("OPEN");
         assertThat(stock()).isEqualTo("5|1");
+        asyncTasks.awaitIdle();
         assertThat(cartCount(order.cart())).isEqualTo(1);
     }
 
@@ -255,6 +260,7 @@ class StripeWebhookIT {
         assertThat(paymentStatus(order)).isEqualTo("CLOSED");
         assertThat(orderStatus(order)).isEqualTo("EXPIRED");
         assertThat(stock()).isEqualTo("5|0"); // not sold again
+        asyncTasks.awaitIdle();
         assertThat(cartCount(order.cart())).isEqualTo(1);
         assertThat(count("payment.processed_provider_event")).isZero();
 

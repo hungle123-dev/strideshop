@@ -31,7 +31,8 @@ describe('OrderConfirmation (WEB-11)', () => {
 
   it('đơn COD: trạng thái, dòng hàng, tiền, địa chỉ, email; không hỏi lại', async () => {
     const calls = stubOrder('CONFIRMED_COD');
-    renderWithQueryClient(<OrderConfirmation orderNumber={ORDER_NUMBER} />);
+    const { client } = renderWithQueryClient(<OrderConfirmation orderNumber={ORDER_NUMBER} />);
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
 
     expect(await screen.findByText('Đã xác nhận, thanh toán khi nhận hàng')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Cảm ơn bạn đã đặt hàng');
@@ -45,6 +46,8 @@ describe('OrderConfirmation (WEB-11)', () => {
     expect(screen.getByText('1 Duong ABC, Phuong 1, Ha Noi')).toBeInTheDocument();
     expect(screen.getByText('Thông tin đơn hàng gửi tới guest@example.com.')).toBeInTheDocument();
     expect(calls()).toBe(1);
+    // server xóa giỏ sau khi trả response: trang đọc lại giỏ (REV-03)
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ['cart'] }));
   });
 
   it('đơn thẻ chờ webhook: tự hỏi lại tới khi PAID, rồi làm mới giỏ (server đã xóa giỏ)', async () => {

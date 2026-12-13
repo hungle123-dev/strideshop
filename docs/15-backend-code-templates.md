@@ -609,8 +609,9 @@ public class OrderEventsListener {
     private final ClearCartUseCase clearCart;
     private final SendOrderConfirmationUseCase sendConfirmation;
 
+    @Async // thread riêng: cùng thread thì còn giữ kết nối DB của transaction cũ (REV-03)
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    @Transactional(propagation = Propagation.REQUIRES_NEW) // transaction cũ đã commit, ghi vào đó sẽ mất
+    @Transactional(propagation = Propagation.REQUIRES_NEW) // Spring bắt buộc với AFTER_COMMIT
     public void onPaid(OrderPaidEvent event) {
         clearCart.clear(event.cartId());
         sendConfirmation.send(event.orderId());

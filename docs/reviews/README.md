@@ -5,6 +5,7 @@ Mỗi lần deep review một file. Ghi **cái sai** chứ không chỉ cái đ�
 | Lần | Phạm vi | Story sửa | Số case |
 |---|---|---|---|
 | [2026-12-12 — ORD-07 + ARCH-01](2026-12-12-ord07-arch01.md) | Job hết hạn, đơn thay thế, module `payment` | REV-02 | 9 + 4 tự phát hiện |
+| [2026-12-13 — đo tải đặt đơn](2026-12-13-checkout-load.md) | Đặt đơn khi nhiều người cùng lúc, `Idempotency-Key`, số trên mini-cart | REV-03 | 5 |
 
 Lần trước đó (cuối Sprint 11) ghi ở [m3-plan REV-01](../sprints/m3-plan.md#rev-01--sửa-sau-deep-review-3-sp-): gọi Stripe trong transaction đặt đơn (ngược G4.06), tên thương hiệu thật trong seed, FR-CAT-05 chưa chặn ở API.
 
@@ -20,3 +21,5 @@ Tổng hợp từ các lần review, để soát trước khi mở PR:
 6. **Cấu hình đổi giữa chừng** (đổi cổng thanh toán): dữ liệu cũ thuộc cấu hình cũ. Gặp nó phải để lại cho người xem, không được làm hỏng cả luồng.
 7. **Test dựng dữ liệu "đẹp"** (đã sắp sẵn, chạy tuần tự) nên không bao giờ thấy lỗi thứ tự hay lỗi đua. Muốn biết test có giá trị không: tắt phần sửa đi, test phải đỏ.
 8. **Tách PR mà không kiểm trạng thái giữa**: mỗi PR xanh riêng chưa đủ, `main` sau từng PR cũng không được tệ hơn trước. Migration gộp nhiều việc dễ đem một ràng buộc vào trước code cần nó.
+9. **Một request cần hai kết nối DB**: mở transaction thứ hai khi transaction đầu chưa trả kết nối (listener `AFTER_COMMIT` + `REQUIRES_NEW` cùng thread). Chạy ít người thì không thấy; số request cùng lúc bằng cỡ pool là treo cả app.
+10. **Test đồng thời ít hơn cỡ connection pool hoặc toàn đường lỗi**: 20 người mua 5 đôi thì chỉ 5 đơn đi hết đường thành công. Phải có test mà số lượt **thành công** cùng lúc vượt cỡ pool.

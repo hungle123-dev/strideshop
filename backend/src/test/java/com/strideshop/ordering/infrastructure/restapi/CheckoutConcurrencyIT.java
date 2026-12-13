@@ -17,6 +17,7 @@ import java.util.concurrent.Future;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.RepeatedTest;
+import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -43,7 +44,9 @@ import com.strideshop.ordering.domain.exception.CheckoutInProgressException;
 import com.strideshop.ordering.domain.model.PaymentMethod;
 import com.strideshop.ordering.domain.model.ShippingAddress;
 import com.strideshop.ordering.domain.model.ShippingMethod;
+import com.strideshop.support.AsyncTasks;
 import com.strideshop.support.IntegrationTest;
+import com.zaxxer.hikari.HikariDataSource;
 
 /**
  * ORD-03 acceptance (FR-CHK-02/03, NFR-CONS-01): {@value #BUYERS} guests check out the last {@value
@@ -63,6 +66,8 @@ class CheckoutConcurrencyIT {
     @Autowired ProductPersistenceAdapter products;
     @Autowired StockItemPersistenceAdapter stockItems;
     @Autowired JdbcClient jdbc;
+    @Autowired HikariDataSource hikari;
+    @Autowired AsyncTasks asyncTasks;
 
     private UUID sku;
 
@@ -83,6 +88,7 @@ class CheckoutConcurrencyIT {
 
     @AfterEach
     void cleanUp() {
+        asyncTasks.awaitIdle();
         for (String table :
                 new String[] {
                     "payment.payment",
@@ -157,6 +163,26 @@ class CheckoutConcurrencyIT {
                 .isOne();
         assertThat(stock()).isEqualTo(PAIRS + "|1");
         assertThat(count("SELECT count(*) FROM payment.payment WHERE status = 'AWAITING'")).isOne();
+    }
+
+    @Test
+    void moreBuyersThanPooledConnections_everyOrderIsPlaced_andEveryCartEmptied() throws Exception {
+        // REV-03: an order holds its connection until its AFTER_COMMIT listeners return. While the
+        // listeners ran on the same thread and opened a second transaction, as many orders as the
+        // pool has connections waited for each other until the pool timed out.
+        int buyers = 5 * hikari.getMaximumPoolSize();
+        jdbc.sql("UPDATE inventory.stock_item SET on_hand = ?").param(buyers).update();
+        List<UUID> carts = new ArrayList<>();
+        for (int i = 0; i < buyers; i++) {
+            carts.add(addToCart.execute(new AddCartItemCommand(null, sku, 1)).id());
+        }
+
+        List<Outcome> outcomes = checkOutAtOnce(carts, PaymentMethod.COD);
+
+        assertThat(outcomes).hasSize(buyers).containsOnly(Outcome.PLACED);
+        assertThat(stock()).isEqualTo("0|0");
+        asyncTasks.awaitIdle();
+        assertThat(count("SELECT count(*) FROM cart.cart_line")).isZero();
     }
 
     private enum Outcome {

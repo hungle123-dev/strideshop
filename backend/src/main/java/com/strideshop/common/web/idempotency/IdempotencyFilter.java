@@ -41,7 +41,9 @@ import lombok.extern.slf4j.Slf4j;
  *   <li>Thiếu key hoặc key không phải UUID → 400 {@code IDEMPOTENCY_KEY_REQUIRED}.
  *   <li>Giành khóa bằng {@code INSERT … ON CONFLICT DO NOTHING} (tự commit ngay).
  *   <li>Giành được → xử lý request bình thường, ghi lại response. Lỗi server (5xx) thì bỏ khóa để
- *       client thử lại; 2xx/4xx thì lưu, lần gửi lại nhận đúng response đó.
+ *       client thử lại; 2xx/4xx thì lưu, lần gửi lại nhận đúng response đó. Không lưu được (DB lỗi
+ *       đúng lúc đó) thì vẫn trả response thật cho client, vì đơn đã commit; khóa ở lại {@code
+ *       IN_PROGRESS} nên gửi lại nhận 409, không ra đơn thứ hai (REV-03, TD-14).
  *   <li>Không giành được → đọc khóa: body khác → 422 {@code IDEMPOTENCY_KEY_REUSED}; chưa xong →
  *       409 {@code REQUEST_IN_PROGRESS}; xong rồi → trả lại response cũ, header {@code
  *       Idempotent-Replayed: true}.
@@ -102,13 +104,25 @@ public class IdempotencyFilter extends OncePerRequestFilter {
         try {
             chain.doFilter(request, captured);
         } catch (ServletException | IOException | RuntimeException e) {
-            store.release(key, endpoint);
+            release(key, endpoint);
             throw e;
         }
         int status = captured.getStatus();
         if (status >= 500) {
-            store.release(key, endpoint);
+            release(key, endpoint);
         } else {
+            complete(key, endpoint, status, captured);
+        }
+        captured.copyBodyToResponse();
+    }
+
+    /**
+     * Tới đây đơn đã commit: lưu key lỗi mà để exception bay ra thì khách nhận 500 cho một đơn đã
+     * đặt xong. Ghi log error để người vận hành biết, còn khách vẫn nhận response thật.
+     */
+    private void complete(
+            UUID key, String endpoint, int status, ContentCachingResponseWrapper captured) {
+        try {
             store.complete(
                     key,
                     endpoint,
@@ -118,8 +132,18 @@ public class IdempotencyFilter extends OncePerRequestFilter {
                     new String(captured.getContentAsByteArray(), StandardCharsets.UTF_8),
                     joinCookies(captured.getHeaders(HttpHeaders.SET_COOKIE)),
                     Instant.now(clock));
+        } catch (RuntimeException e) {
+            log.error("idempotency.complete.failed key={} endpoint={}", key, endpoint, e);
         }
-        captured.copyBodyToResponse();
+    }
+
+    /** Bỏ khóa lỗi thì giữ nguyên lỗi gốc cho client; khóa kẹt tới khi hết {@link #RETENTION}. */
+    private void release(UUID key, String endpoint) {
+        try {
+            store.release(key, endpoint);
+        } catch (RuntimeException e) {
+            log.error("idempotency.release.failed key={} endpoint={}", key, endpoint, e);
+        }
     }
 
     /** Có request khác giữ khóa này. */

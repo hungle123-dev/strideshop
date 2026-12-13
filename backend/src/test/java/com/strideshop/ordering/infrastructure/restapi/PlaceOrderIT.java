@@ -33,6 +33,7 @@ import com.strideshop.catalog.infrastructure.adapter.ProductPersistenceAdapter;
 import com.strideshop.common.domain.model.Money;
 import com.strideshop.inventory.domain.model.StockItem;
 import com.strideshop.inventory.infrastructure.adapter.StockItemPersistenceAdapter;
+import com.strideshop.support.AsyncTasks;
 import com.strideshop.support.IntegrationTest;
 
 /**
@@ -57,6 +58,7 @@ class PlaceOrderIT {
     @Autowired ProductPersistenceAdapter products;
     @Autowired StockItemPersistenceAdapter stockItems;
     @Autowired JdbcClient jdbc;
+    @Autowired AsyncTasks asyncTasks;
 
     private UUID size42;
     private UUID size43;
@@ -82,6 +84,7 @@ class PlaceOrderIT {
 
     @AfterEach
     void cleanUp() {
+        asyncTasks.awaitIdle();
         for (String table :
                 new String[] {
                     "common.idempotency_key",
@@ -119,6 +122,7 @@ class PlaceOrderIT {
         assertThat(orderRow(number)).isEqualTo("CONFIRMED_COD|1830000|2");
         assertThat(stock(size42)).isEqualTo("3|0"); // on_hand|reserved: sold right away (D-12)
         assertThat(holdStatus(number)).isEqualTo("COMMITTED");
+        asyncTasks.awaitIdle(); // the cart is emptied after the response (REV-03)
         assertThat(cartCount(cart)).isZero();
     }
 
@@ -134,6 +138,7 @@ class PlaceOrderIT {
         assertThat(result).bodyJson().extractingPath("$.data.reservationExpiresAt").isNotNull();
         assertThat(stock(size42)).isEqualTo("5|1");
         assertThat(holdStatus(number)).isEqualTo("ACTIVE");
+        asyncTasks.awaitIdle();
         assertThat(cartCount(cart)).isEqualTo(1);
         // ADR-0012: the payment is opened with the order, in the same transaction
         assertThat(

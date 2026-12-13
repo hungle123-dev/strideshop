@@ -4,6 +4,7 @@ import { onlineManager } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithQueryClient } from '@tests/render';
+import { useAddToCart } from '@/features/cart';
 import { usePlaceOrder } from '../hooks/use-checkout';
 import type { PlaceOrderRequest } from '../lib/types';
 
@@ -76,6 +77,11 @@ function PlaceButton() {
   );
 }
 
+function AddButton() {
+  const add = useAddToCart();
+  return <button onClick={() => add.mutate({ skuId: 'sku-1' })}>Thêm</button>;
+}
+
 async function clickPlace() {
   await userEvent.click(screen.getByRole('button', { name: 'Đặt hàng' }));
 }
@@ -84,6 +90,7 @@ describe('usePlaceOrder (Idempotency-Key, WEB-10)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     sessionStorage.clear();
+    localStorage.clear();
   });
   afterEach(() => vi.unstubAllGlobals());
 
@@ -157,6 +164,33 @@ describe('usePlaceOrder (Idempotency-Key, WEB-10)', () => {
     await waitFor(() => expect(keys).toHaveLength(2));
 
     expect(keys[1]).not.toBe(keys[0]);
+  });
+
+  it('mất mạng, khách thêm hàng vào giỏ rồi đặt lại: key mới, không nhận kết quả của giỏ cũ (REV-03)', async () => {
+    const keys = stubOrders(
+      networkDown,
+      () =>
+        Response.json({
+          data: { lines: [], totalQuantity: 2, subtotal: null, maxQuantityPerLine: 5 },
+        }),
+      placedCod,
+    );
+    renderWithQueryClient(
+      <>
+        <PlaceButton />
+        <AddButton />
+      </>,
+    );
+
+    await clickPlace();
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    await userEvent.click(screen.getByRole('button', { name: 'Thêm' }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    await clickPlace();
+    await waitFor(() => expect(push).toHaveBeenCalled());
+
+    expect(keys[2]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(keys[2]).not.toBe(keys[0]);
   });
 
   it('thiếu hàng: bỏ lượt, đánh dấu dòng thiếu và về giỏ', async () => {

@@ -20,12 +20,15 @@ function AddButton() {
 function stubApi(addResponse: () => Response) {
   let release!: () => void;
   const gate = new Promise<void>((resolve) => (release = resolve));
+  let count = 2;
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => {
-      if (url.endsWith('/cart/count')) return Response.json({ data: { count: 2 } });
+      if (url.endsWith('/cart/count')) return Response.json({ data: { count } });
       await gate;
-      return addResponse();
+      const res = addResponse();
+      if (res.ok) count = 4;
+      return res;
     }),
   );
   return release;
@@ -80,6 +83,69 @@ describe('useAddToCart (optimistic)', () => {
     release();
     await waitFor(() => expect(badge()).toHaveTextContent('2'));
     expect(toast.error).toHaveBeenCalledWith('Sản phẩm này đã đạt số lượng tối đa trong giỏ.');
+  });
+});
+
+describe('useAddToCart: bấm liên tục (REV-03)', () => {
+  beforeEach(() => vi.clearAllMocks());
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** Mỗi POST chờ tới khi test trả lời nó; GET /cart/count trả số thật trên server. */
+  function stubServer(initial: number) {
+    const server = { count: initial };
+    const posts: ((res: Response) => void)[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) =>
+        url.endsWith('/cart/count')
+          ? Promise.resolve(Response.json({ data: { count: server.count } }))
+          : new Promise<Response>((resolve) => posts.push(resolve)),
+      ),
+    );
+    const added = (totalQuantity: number) =>
+      Response.json({ data: { lines: [], totalQuantity, subtotal: null, maxQuantityPerLine: 5 } });
+    const refused = () =>
+      Response.json(
+        { status: 409, code: 'OUT_OF_STOCK' },
+        { status: 409, headers: { 'content-type': 'application/problem+json' } },
+      );
+    return { server, posts, added, refused };
+  }
+
+  async function clickTwice(posts: unknown[]) {
+    renderCart();
+    await waitFor(() => expect(badge()).toHaveTextContent('1'));
+    const button = screen.getByRole('button', { name: 'Thêm' });
+    await userEvent.click(button);
+    await userEvent.click(button);
+    await waitFor(() => expect(posts).toHaveLength(2));
+    expect(badge()).toHaveTextContent('3');
+  }
+
+  it('lượt sau thành công trước, lượt đầu lỗi sau: số vẫn đúng như server', async () => {
+    const { server, posts, added, refused } = stubServer(1);
+    await clickTwice(posts);
+
+    server.count = 2; // chỉ lượt thứ hai vào giỏ
+    posts[1](added(2));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1));
+    posts[0](refused());
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
+
+    await waitFor(() => expect(badge()).toHaveTextContent('2'));
+  });
+
+  it('cả hai thành công nhưng response cũ về sau: không bị số cũ ghi đè', async () => {
+    const { server, posts, added } = stubServer(1);
+    await clickTwice(posts);
+
+    server.count = 3;
+    posts[1](added(3));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1));
+    posts[0](added(2));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(2));
+
+    await waitFor(() => expect(badge()).toHaveTextContent('3'));
   });
 });
 
