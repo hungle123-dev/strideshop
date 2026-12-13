@@ -4,5 +4,13 @@ export type CheckoutQuote = Schemas['CheckoutQuoteResponse'];
 export type PlaceOrderRequest = Schemas['PlaceOrderRequest'];
 export type PlacedOrder = Schemas['PlacedOrderResponse'];
 export type OrderDetail = Schemas['OrderDetailResponse'];
+export type OrderStatus = OrderDetail['status'];
+export type CardPayment = Schemas['PaymentIntentResponse'];
 export type ShippingMethod = PlaceOrderRequest['shippingMethod'];
 export type PaymentMethod = PlaceOrderRequest['paymentMethod'];
+
+/** Phần chung của quote và đơn đã đặt mà tóm tắt đơn cần. */
+export type OrderTotals = Pick<
+  CheckoutQuote,
+  'lines' | 'subtotal' | 'discount' | 'shippingFee' | 'total'
+>;

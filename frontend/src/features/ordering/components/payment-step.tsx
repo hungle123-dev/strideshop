@@ -5,15 +5,17 @@ import { t } from '@/shared/i18n';
 import { Label } from '@/shared/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/shared/ui/radio-group';
 import type { CheckoutValues } from '../lib/checkout-schema';
+import { stripePublishableKey } from '../lib/stripe';
 
 const p = t.checkout.payment;
 
 /**
- * Bước 3: cách trả tiền + nơi giao. Thẻ (Stripe Elements) đến ở WEB-11 nên tạm khóa; backend đã
- * nhận `CARD` từ ORD-05.
+ * Bước 3: cách trả tiền + nơi giao. Thẻ được nhập ở bước sau khi đơn đã đặt (WEB-11, DISC-02 B2);
+ * thiếu publishable key thì khóa thẻ, không để khách đặt một đơn không trả được.
  */
 export function PaymentStep({ onEditAddress }: { onEditAddress: () => void }) {
   const { control } = useFormContext<CheckoutValues>();
+  const cardReady = stripePublishableKey() !== null;
   const [fullName, phone, line1, line2, ward, district, province] = useWatch({
     control,
     name: ['fullName', 'phone', 'line1', 'line2', 'ward', 'district', 'province'],
@@ -37,10 +39,17 @@ export function PaymentStep({ onEditAddress }: { onEditAddress: () => void }) {
                 </Label>
               </div>
               <div className="flex items-start gap-3 rounded-lg border p-4">
-                <RadioGroupItem id="payment-CARD" value="CARD" className="mt-0.5" disabled />
+                <RadioGroupItem
+                  id="payment-CARD"
+                  value="CARD"
+                  className="mt-0.5"
+                  disabled={!cardReady}
+                />
                 <Label htmlFor="payment-CARD" className="flex-col items-start gap-1">
                   <span>{p.CARD}</span>
-                  <span className="text-xs font-normal text-muted-foreground">{p.cardSoon}</span>
+                  <span className="text-xs font-normal text-muted-foreground">
+                    {cardReady ? p.cardHint : p.cardNotConfigured}
+                  </span>
                 </Label>
               </div>
             </RadioGroup>

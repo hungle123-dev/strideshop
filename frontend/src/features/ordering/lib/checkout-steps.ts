@@ -2,7 +2,8 @@ import type { CheckoutValues } from './checkout-schema';
 
 /**
  * Các bước của `/checkout` (M3 plan D-11): một route, bước hiện tại ở `?step=` để back/forward của
- * trình duyệt đi đúng bước. Bước 4 (nhập thẻ Stripe) đến ở WEB-11.
+ * trình duyệt đi đúng bước. Bước 4 (nhập thẻ) là trang riêng `/checkout/payment/[orderNumber]`
+ * (WEB-11): khi đó đơn đã nằm trên server, không còn là state của form.
  */
 export const CHECKOUT_STEPS = [1, 2, 3] as const;
 export type CheckoutStep = (typeof CHECKOUT_STEPS)[number];

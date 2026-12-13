@@ -26,19 +26,21 @@ const request: PlaceOrderRequest = {
   paymentMethod: 'COD',
 };
 
-const placed = () =>
-  Response.json(
-    {
-      data: {
-        orderNumber: 'SS-2026-000123',
-        status: 'CONFIRMED_COD',
-        total: { amount: 930000, currency: 'VND' },
-        reservationExpiresAt: null,
-        payment: null,
+const placed =
+  (status = 'CONFIRMED_COD') =>
+  () =>
+    Response.json(
+      {
+        data: {
+          orderNumber: 'SS-2026-000123',
+          status,
+          total: { amount: 930000, currency: 'VND' },
+          reservationExpiresAt: status === 'PENDING_PAYMENT' ? '2026-12-12T10:15:00Z' : null,
+        },
       },
-    },
-    { status: 201 },
-  );
+      { status: 201 },
+    );
+const placedCod = placed();
 const problem = (status: number, code: string, extra: object = {}) =>
   Response.json(
     { status, code, ...extra },
@@ -86,7 +88,7 @@ describe('usePlaceOrder (Idempotency-Key, WEB-10)', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('mất mạng rồi bấm lại: gửi cùng một key, server trả lại đúng đơn cũ', async () => {
-    const keys = stubOrders(networkDown, placed);
+    const keys = stubOrders(networkDown, placedCod);
     renderWithQueryClient(<PlaceButton />);
 
     await clickPlace();
@@ -121,7 +123,7 @@ describe('usePlaceOrder (Idempotency-Key, WEB-10)', () => {
     const keys = stubOrders(
       () => problem(500, 'INTERNAL_ERROR'),
       () => problem(409, 'REQUEST_IN_PROGRESS'),
-      placed,
+      placedCod,
     );
     renderWithQueryClient(<PlaceButton />);
 
@@ -134,7 +136,7 @@ describe('usePlaceOrder (Idempotency-Key, WEB-10)', () => {
   });
 
   it('đặt xong thì lượt sau dùng key mới', async () => {
-    const keys = stubOrders(placed, placed);
+    const keys = stubOrders(placedCod, placedCod);
     renderWithQueryClient(<PlaceButton />);
 
     await clickPlace();
@@ -146,7 +148,7 @@ describe('usePlaceOrder (Idempotency-Key, WEB-10)', () => {
   });
 
   it('sửa thông tin (body khác) thì dùng key khác, không bị 422', async () => {
-    const keys = stubOrders(networkDown, placed);
+    const keys = stubOrders(networkDown, placedCod);
     renderWithQueryClient(<PlaceButton />);
 
     await clickPlace();
@@ -163,7 +165,7 @@ describe('usePlaceOrder (Idempotency-Key, WEB-10)', () => {
         problem(409, 'INSUFFICIENT_STOCK', {
           shortages: [{ skuId: 'sku-1', requested: 2, available: 1 }],
         }),
-      placed,
+      placedCod,
     );
     renderWithQueryClient(<PlaceButton />);
 
@@ -179,5 +181,28 @@ describe('usePlaceOrder (Idempotency-Key, WEB-10)', () => {
     await clickPlace();
     await waitFor(() => expect(keys).toHaveLength(2));
     expect(keys[1]).not.toBe(keys[0]); // server đã lưu 409 theo key cũ
+  });
+
+  it('đơn thẻ (chờ thanh toán): sang trang nhập thẻ thay vì trang xác nhận (WEB-11)', async () => {
+    stubOrders(placed('PENDING_PAYMENT'));
+    renderWithQueryClient(<PlaceButton />);
+
+    await clickPlace();
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/checkout/payment/SS-2026-000123'));
+  });
+
+  it('đơn trước từ giỏ vừa được trả: báo rõ thay vì lỗi chung', async () => {
+    stubOrders(() => problem(409, 'PREVIOUS_ORDER_PAID'));
+    renderWithQueryClient(<PlaceButton />);
+
+    await clickPlace();
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        'Đơn trước từ giỏ này vừa được thanh toán xong, nên không đặt thêm đơn mới.',
+      ),
+    );
+    expect(push).not.toHaveBeenCalled();
   });
 });
