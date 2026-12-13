@@ -6,7 +6,7 @@
 | **Lịch** | 3 sprint × 2 tuần (Sprint 10–12, ~25 giờ/sprint), đúng roadmap ([13 §2](../13-roadmap-backlog.md)) |
 | **Velocity dùng để lập kế hoạch** | 13–15 SP/sprint (M1: 15/13/14; M2: 13/15/14 + WEB-09) |
 | **Phiên bản** | backend `0.4.0-SNAPSHOT`, frontend `0.4.0` → tag `v0.4.0` khi xong M3 |
-| **Trạng thái** | 🚧 Đang làm — §2 đã chốt (2026-12-11); DISC-02 (§2.1) chốt 2026-12-12; REV-01 + CART-04 (sửa sau deep review) xong; Sprint 12: ORD-06, ORD-07, ARCH-01, REV-02 (sửa sau deep review) xong |
+| **Trạng thái** | 🚧 Đang làm — §2 đã chốt (2026-12-11); DISC-02 (§2.1) chốt 2026-12-12; REV-01 + CART-04 (sửa sau deep review) xong; Sprint 12: ORD-06, ORD-07, ARCH-01, REV-02 (sửa sau deep review) xong; WEB-11 xong |
 
 ## 1. Tiêu chí hoàn thành M3 (Exit criteria)
 
@@ -233,11 +233,12 @@ Deep review trước khi merge ORD-07 và ARCH-01. Chi tiết từng case (kịc
 | 8 | Job đếm `failed` cho cuộc đua bình thường | Đơn vừa kết thúc → bỏ qua; chỉ lượt giữ còn `ACTIVE` mới là lỗi |
 | 9 | Quy ước exception trong CLAUDE.md, docs/14 còn ba nhánh | Năm nhánh như `common.domain.error` |
 
-### WEB-11 — Stripe Elements + trang xác nhận (3 SP)
+### WEB-11 — Stripe Elements + trang xác nhận (3 SP) ✅
 
 - Đặt đơn thẻ xong gọi `POST /checkout/orders/{n}/payment` (REV-01) lấy `clientSecret`, 503 thì cho thử lại; `@stripe/react-stripe-js` Payment Element với `clientSecret`; `return_url` → `/checkout/confirmation/[orderNumber]`; trang xác nhận đọc `GET /checkout/orders/{orderNumber}` (cookie D-10), hiện trạng thái (đang chờ webhook thì tự làm mới vài lần), dòng hàng, tổng, địa chỉ.
 - Không có publishable key → bước thẻ báo "chưa cấu hình", COD vẫn chạy.
 - Acceptance: thử tay thẻ `4242 4242 4242 4242` và thẻ bị từ chối `4000 0000 0000 0002` với `stripe listen`; ghi kết quả vào PR.
+- *Làm*: bước 4 là **trang riêng** `/checkout/payment/[orderNumber]` thay vì `?step=4` trong `/checkout` (D-11): sau khi đặt, đơn nằm trên server, còn state form thì mất khi tải lại trang, mà khách cần quay lại trả tiếp được (từ trang xác nhận, sau 3-D Secure thất bại). Lấy `clientSecret` bằng query (POST gọi lại an toàn từ REV-01, `staleTime: Infinity`, không gọi lại khi đổi tab vì Payment Element không đổi được `clientSecret`); `ORDER_NOT_PAYABLE`/`PAYMENT_CLOSED`/đơn đã hết chờ → trang xác nhận; `ORDER_NOT_FOUND` → mời đặt lại từ giỏ. `confirmPayment` với `redirect: 'if_required'` (thẻ không 3DS không rời trang); `payment_intent_unexpected_state` (PaymentIntent đã bị job hủy) → trang xác nhận; lỗi thẻ/nhập liệu hiện câu tiếng Việt của Stripe, lỗi khác câu chung. Backend dùng cổng `FAKE` (thiếu `STRIPE_SECRET_KEY`) mà frontend có publishable key → cũng báo "chưa cấu hình" thay vì mở Stripe với secret giả. Xác nhận hỏi lại mỗi 2 giây trong 30 giây (tính từ lúc mở trang); `PAID` → làm mới giỏ. Kèm thông báo cho 3 mã lỗi đặt lại từ giỏ của ORD-07/ARCH-01. Test: `card-payment.test.tsx` (12), `order-confirmation.test.tsx` (6), `payment-step.test.tsx` (2), `use-place-order.test.tsx` (+2); Stripe giả ở ranh giới `@stripe/react-stripe-js`. Chạy đầu-cuối 2026-12-13 trên Edge (Playwright điều khiển, không phải bấm tay) với Stripe test mode + `stripe listen`: `4242…` → webhook 200, đơn `PAID`, `on_hand` −1, giỏ về 0; `4000…0002` → báo "Thẻ của quý vị đã bị từ chối.", đơn vẫn chờ, tải lại trang rồi trả bằng `4242…` trên cùng lần thử → `PAID`; COD → `CONFIRMED_COD`, `on_hand` −1; 4 đơn thẻ bỏ dở → sau 15 phút `EXPIRED`, PaymentIntent hủy, `reserved` về 0. Chưa thử thẻ cần 3-D Secure.
 
 ### CART-03 — Cảnh báo ở giỏ: hết hàng, đổi giá (3 SP) → dời M4 (DISC-02)
 

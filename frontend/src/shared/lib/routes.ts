@@ -6,6 +6,7 @@ export const routes = {
   home: '/',
   cart: '/cart',
   checkout: '/checkout',
+  orderPayment: (orderNumber: string) => `/checkout/payment/${orderNumber}`,
   orderConfirmation: (orderNumber: string) => `/checkout/confirmation/${orderNumber}`,
   category: (slug: string) => `/categories/${slug}`,
   product: (slug: string, code: string) => `/products/${slug}/${code}`,

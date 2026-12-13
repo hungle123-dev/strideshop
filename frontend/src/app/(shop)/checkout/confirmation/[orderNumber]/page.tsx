@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 type Props = PageProps<'/checkout/confirmation/[orderNumber]'>;
 
-/** Xác nhận đơn (WEB-10 bản tối giản): đọc `params` trong `<Suspense>` theo Cache Components. */
+/** Xác nhận đơn (WEB-11): đọc `params` trong `<Suspense>` theo Cache Components. */
 export default function OrderConfirmationPage(props: Props) {
   return (
     <div className="mx-auto max-w-2xl px-4 py-8">

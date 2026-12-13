@@ -1,12 +1,15 @@
 import Image from 'next/image';
 import { t } from '@/shared/i18n';
 import { formatMoney } from '@/shared/lib/money';
-import type { CheckoutQuote } from '../lib/types';
+import type { OrderTotals } from '../lib/types';
 
 const s = t.checkout.summary;
 
-/** Tóm tắt bên phải: dòng hàng và tiền do server tính (`/checkout/quote`). */
-export function OrderSummary({ quote, isError }: { quote?: CheckoutQuote; isError: boolean }) {
+/**
+ * Tóm tắt bên phải: dòng hàng và tiền do server tính — quote khi đang checkout, đơn đã đặt ở bước
+ * nhập thẻ và trang xác nhận.
+ */
+export function OrderSummary({ quote, isError }: { quote?: OrderTotals; isError: boolean }) {
   return (
     <aside className="h-fit space-y-4 rounded-lg bg-muted p-5" aria-label={s.title}>
       <h2 className="font-heading text-xl font-bold uppercase">{s.title}</h2>

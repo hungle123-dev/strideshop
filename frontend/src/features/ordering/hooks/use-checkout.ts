@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 import { toast } from 'sonner';
 import { cartKeys, rememberShortLines } from '@/features/cart';
 import { routes } from '@/shared/lib/routes';
@@ -24,11 +25,50 @@ export function useCheckoutQuote(shippingMethod: ShippingMethod) {
   });
 }
 
-export function useOrderDetail(orderNumber: string) {
-  return useQuery({
+/** Đơn thẻ vừa trả xong: webhook thường tới trong vài giây, nên hỏi lại mỗi 2 giây trong 30 giây. */
+export const PAYMENT_POLL_INTERVAL_MS = 2000;
+export const PAYMENT_POLL_WINDOW_MS = 30_000;
+
+/**
+ * Đơn vừa đặt (cookie `order_access`). `pollWhilePending`: đơn còn `PENDING_PAYMENT` thì hỏi lại
+ * tới khi webhook đổi trạng thái hoặc hết thời gian chờ (tính từ lúc mở trang); `pollingStopped`
+ * cho trang biết đã thôi chờ để mời khách tải lại hoặc quay lại nhập thẻ.
+ */
+export function useOrderDetail(orderNumber: string, { pollWhilePending = false } = {}) {
+  const [openedAt] = useState(() => Date.now());
+  const query = useQuery({
     queryKey: orderingKeys.order(orderNumber),
     queryFn: () => orderingApi.order(orderNumber),
     retry: false,
+    refetchInterval: (q) =>
+      pollWhilePending &&
+      q.state.data?.status === 'PENDING_PAYMENT' &&
+      q.state.dataUpdatedAt - openedAt < PAYMENT_POLL_WINDOW_MS
+        ? PAYMENT_POLL_INTERVAL_MS
+        : false,
+  });
+  const pollingStopped =
+    query.data?.status === 'PENDING_PAYMENT' &&
+    (!pollWhilePending || query.dataUpdatedAt - openedAt >= PAYMENT_POLL_WINDOW_MS);
+  return { ...query, pollingStopped };
+}
+
+/**
+ * PaymentIntent cho bước nhập thẻ (WEB-11). Là POST nhưng gọi lại an toàn (REV-01), nên dùng
+ * query: mở lại trang thì hỏi lại, server trả đúng lần thử đang mở hoặc tạo lần mới nếu lần cũ đã
+ * bị hủy. Không tự hỏi lại khi đổi tab: `clientSecret` đang dùng trong Payment Element không
+ * được đổi giữa chừng.
+ */
+export function useCardPayment(orderNumber: string, enabled: boolean) {
+  return useQuery({
+    queryKey: orderingKeys.payment(orderNumber),
+    queryFn: () => orderingApi.startPayment(orderNumber),
+    enabled,
+    retry: false,
+    staleTime: Infinity,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 }
 
@@ -36,8 +76,8 @@ export function useOrderDetail(orderNumber: string) {
  * Gửi đơn (WEB-10). Bấm "Đặt hàng" nhiều lần hay mạng chập chờn vẫn chỉ một đơn:
  *
  * 1. Dựng body JSON một lần; {@link attemptKey} trả cùng key cho cùng body (xem idempotency-key).
- * 2. Thành công → bỏ lượt đã xong, giỏ trên server đã đổi (COD xóa giỏ) nên tải lại cache giỏ,
- *    sang trang xác nhận.
+ * 2. Thành công → bỏ lượt đã xong, giỏ trên server đã đổi (COD xóa giỏ) nên tải lại cache giỏ;
+ *    COD sang trang xác nhận, thẻ sang trang nhập thẻ (WEB-11).
  * 3. Lỗi:
  *    - 4xx mà server đã lưu → bỏ lượt, lần sau là lượt mới;
  *    - lỗi mạng, 5xx, `REQUEST_IN_PROGRESS` → giữ key, bấm lại an toàn;
@@ -65,7 +105,12 @@ export function usePlaceOrder() {
     },
     onSuccess: (placed) => {
       void queryClient.invalidateQueries({ queryKey: cartKeys.cart });
-      router.push(routes.orderConfirmation(placed.orderNumber));
+      // Thẻ: đơn đã giữ hàng, chờ nhập thẻ (bước 4). COD: đã xác nhận.
+      router.push(
+        placed.status === 'PENDING_PAYMENT'
+          ? routes.orderPayment(placed.orderNumber)
+          : routes.orderConfirmation(placed.orderNumber),
+      );
     },
     onError: (error) => {
       toast.error(orderingErrorMessage(error));

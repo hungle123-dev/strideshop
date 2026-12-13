@@ -1,5 +1,11 @@
 import { apiData } from '@/shared/lib/api-client';
-import type { CheckoutQuote, OrderDetail, PlacedOrder, ShippingMethod } from '../lib/types';
+import type {
+  CardPayment,
+  CheckoutQuote,
+  OrderDetail,
+  PlacedOrder,
+  ShippingMethod,
+} from '../lib/types';
 
 /**
  * Gọi Checkout API (docs/06 §4.3) từ trình duyệt: giỏ (`cart_id`) và quyền xem đơn
@@ -24,9 +30,19 @@ export const orderingApi = {
     apiData<OrderDetail>(`/checkout/orders/${encodeURIComponent(orderNumber)}`, {
       cache: 'no-store',
     }),
+  /**
+   * PaymentIntent để nhập thẻ (REV-01). Gọi lại an toàn: server trả lại lần thử đang mở, hoặc tạo
+   * lần thử mới khi lần trước đã bị hủy (ARCH-01). Cổng lỗi → 503, gọi lại sau.
+   */
+  startPayment: (orderNumber: string) =>
+    apiData<CardPayment>(`/checkout/orders/${encodeURIComponent(orderNumber)}/payment`, {
+      method: 'POST',
+      cache: 'no-store',
+    }),
 };
 
 export const orderingKeys = {
   quote: (shippingMethod: ShippingMethod) => ['checkout', 'quote', shippingMethod] as const,
   order: (orderNumber: string) => ['checkout', 'order', orderNumber] as const,
+  payment: (orderNumber: string) => ['checkout', 'payment', orderNumber] as const,
 };
