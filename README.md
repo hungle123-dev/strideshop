@@ -5,7 +5,7 @@
 
 Website thương mại điện tử bán giày và đồ thể thao — project cá nhân luyện kỹ năng Software Engineer (Java Spring Boot + Next.js). Tính năng lấy cảm hứng từ các website bán lẻ thể thao lớn; không dùng thương hiệu, logo hay hình ảnh của bên nào. Dữ liệu sản phẩm là dữ liệu giả.
 
-> Trạng thái: **`v0.3.0` — xong M2 (Frontend shop)**: web Next.js với mega menu, PLP lọc/sắp xếp đồng bộ URL, PDP chọn màu và size, mini-cart và trang giỏ; Cart API cho guest. Tiếp theo: M3 checkout và đặt hàng. Xem [CHANGELOG](CHANGELOG.md).
+> Trạng thái: **`v0.4.0` — xong M3 (Checkout & Order)**: khách vãng lai mua được hàng từ giỏ tới đơn, trả khi nhận hàng hoặc bằng thẻ (Stripe test mode); không bán quá tồn, gửi lại không ra đơn trùng, đơn thẻ quá 15 phút tự nhả hàng. Tiếp theo: M4 tài khoản và quản lý đơn. Xem [CHANGELOG](CHANGELOG.md).
 
 ## Cấu trúc
 
@@ -14,7 +14,7 @@ strideshop/
 ├── backend/            Java 21, Maven, Spring Boot 4 — domain + API
 ├── frontend/           Next.js 16, TypeScript, Tailwind 4, shadcn/ui — web shop
 ├── infra/              (M5) Docker, K8s, Terraform
-├── load-tests/         (M3+) k6
+├── load-tests/         (M5) k6
 ├── docs/               Tài liệu kỹ thuật: yêu cầu, kiến trúc, ADR…  → bắt đầu ở docs/README.md
 └── .github/workflows/  CI
 ```
@@ -57,6 +57,14 @@ pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build   # 
 Đổi API backend thì chạy lại `OpenApiExportIT` (hoặc `./mvnw verify`): test ghi `frontend/openapi.json` mới và đỏ một lần để nhắc commit file đó.
 
 DB đã seed trước `v0.3.0` có URL ảnh cũ (không tồn tại): `docker exec -i strideshop-postgres-1 psql -U app -d strideshop < infra/docker/dev-seed-images.sql`.
+
+### Trả bằng thẻ (tùy chọn)
+
+Không có key Stripe thì COD vẫn chạy, backend dùng cổng thanh toán giả. Muốn thử thẻ, cần tài khoản Stripe ở **test mode** và [Stripe CLI](https://docs.stripe.com/stripe-cli):
+
+1. Chép `backend/.env.example` thành `backend/.env`, `frontend/.env.example` thành `frontend/.env.local` rồi điền key test (`sk_test_…`, `pk_test_…`).
+2. Chạy `stripe listen --forward-to localhost:8080/api/v1/webhooks/stripe`, chép secret `whsec_…` nó in ra vào `backend/.env`, khởi động lại backend và frontend.
+3. Thử thẻ `4242 4242 4242 4242` (thành công), `4000 0000 0000 0002` (bị từ chối), `4000 0025 0000 3155` (cần 3-D Secure).
 
 Báo cáo coverage: `backend/target/site/jacoco/index.html`.
 Mutation testing (chậm hơn, ~1–2 phút): `./mvnw test-compile org.pitest:pitest-maven:mutationCoverage` → `backend/target/pit-reports/index.html`.
