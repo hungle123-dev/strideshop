@@ -26,7 +26,7 @@ export function productJsonLd(product: ProductDetail, url: string) {
     color: colorway.colorName,
     sku: colorway.code,
     url,
-    image: colorway.images,
+    image: colorway.images.map((image) => new URL(image, url).href), // ảnh seed là đường dẫn tương đối
     ...(product.description && { description: product.description }),
     brand: { '@type': 'Brand', name: SITE_NAME },
     offers: {
