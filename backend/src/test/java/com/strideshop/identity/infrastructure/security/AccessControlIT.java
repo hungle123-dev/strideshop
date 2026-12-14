@@ -63,6 +63,8 @@ class AccessControlIT {
                             Map.entry(
                                     "POST /api/v1/checkout/orders/{orderNumber}/payment",
                                     EVERYBODY),
+                            Map.entry("GET /api/v1/orders", SIGNED_IN),
+                            Map.entry("GET /api/v1/orders/{orderNumber}", SIGNED_IN),
                             Map.entry("POST /api/v1/webhooks/stripe", EVERYBODY),
                             Map.entry("POST /api/v1/auth/register", EVERYBODY),
                             Map.entry("POST /api/v1/auth/login", EVERYBODY),

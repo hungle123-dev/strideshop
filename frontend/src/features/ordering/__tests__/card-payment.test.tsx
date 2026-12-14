@@ -166,7 +166,9 @@ describe('CardPayment (bước nhập thẻ, WEB-11)', () => {
     stubApi([() => problem(404, 'ORDER_NOT_FOUND')], () => problem(404, 'ORDER_NOT_FOUND'));
     renderWithQueryClient(<CardPayment orderNumber={ORDER_NUMBER} />);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('phiên đã quá 1 giờ');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Không mở được đơn này để thanh toán',
+    );
     expect(screen.getByRole('link', { name: 'Về giỏ hàng' })).toHaveAttribute('href', '/cart');
   });
 

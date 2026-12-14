@@ -222,7 +222,7 @@ onSettled: () => {
 
 ### Bước 2 — Service
 
-📄 [AddCartItemService.java:49](../backend/src/main/java/com/strideshop/cart/application/service/AddCartItemService.java#L49)
+📄 [AddCartItemService.java:51](../backend/src/main/java/com/strideshop/cart/application/service/AddCartItemService.java#L51)
 
 ```java
 @Transactional
@@ -263,7 +263,7 @@ public void addItem(UUID skuId, int quantity, Instant now) {
 
 ### Bước 4 — Adapter lưu
 
-📄 [CartPersistenceAdapter.java:28](../backend/src/main/java/com/strideshop/cart/infrastructure/adapter/CartPersistenceAdapter.java#L28)
+📄 [CartPersistenceAdapter.java:33](../backend/src/main/java/com/strideshop/cart/infrastructure/adapter/CartPersistenceAdapter.java#L33)
 
 ```java
 CartJpaEntity entity = carts.findById(cart.getId()).orElseGet(CartJpaEntity::new);  // ①
@@ -292,9 +292,9 @@ Controller trả thêm cookie `cart_id = X`, `HttpOnly` (JavaScript không đọ
 
 | Việc | Request | Service |
 |---|---|---|
-| Xem | `GET /api/v1/cart` | [CartQueryService.java:27](../backend/src/main/java/com/strideshop/cart/application/service/CartQueryService.java#L27) |
-| Đổi số lượng | `PATCH /api/v1/cart/items/{skuId}` | [ChangeCartItemService.java:29](../backend/src/main/java/com/strideshop/cart/application/service/ChangeCartItemService.java#L29) |
-| Xóa dòng | `DELETE /api/v1/cart/items/{skuId}` | [RemoveCartItemService.java:32](../backend/src/main/java/com/strideshop/cart/application/service/RemoveCartItemService.java#L32) |
+| Xem | `GET /api/v1/cart` | [CartQueryService.java:29](../backend/src/main/java/com/strideshop/cart/application/service/CartQueryService.java#L29) |
+| Đổi số lượng | `PATCH /api/v1/cart/items/{skuId}` | [ChangeCartItemService.java:30](../backend/src/main/java/com/strideshop/cart/application/service/ChangeCartItemService.java#L30) |
+| Xóa dòng | `DELETE /api/v1/cart/items/{skuId}` | [RemoveCartItemService.java:33](../backend/src/main/java/com/strideshop/cart/application/service/RemoveCartItemService.java#L33) |
 
 Cùng một nhịp như mục 4: **đọc giỏ → gọi method của `Cart` → save → trả view**.
 
@@ -440,7 +440,7 @@ IdempotencyFilter (mục 7)
 
 **Vì sao tách `PlaceOrderService` và `OrderPlacer`?** Lo đơn cũ có thể phải gọi Stripe, mà gọi Stripe thì không được nằm trong transaction. `@Transactional` của Spring chỉ có tác dụng khi gọi **từ bean khác** vào, nên phần có transaction phải là một class riêng.
 
-An không có đơn cũ nên đi thẳng vào 📄 [OrderPlacer.java:88](../backend/src/main/java/com/strideshop/ordering/application/service/OrderPlacer.java#L88).
+An không có đơn cũ nên đi thẳng vào 📄 [OrderPlacer.java:89](../backend/src/main/java/com/strideshop/ordering/application/service/OrderPlacer.java#L89).
 
 ### Bước 1–3 — Tính lại tiền và chụp lại
 
@@ -454,7 +454,7 @@ List<OrderLine> lines = quote.lines().stream().map(line -> toOrderLine(line, cur
 
 ### Bước 4 — Tạo đơn
 
-📄 [Order.java:121](../backend/src/main/java/com/strideshop/ordering/domain/model/Order.java#L121)
+📄 [Order.java:123](../backend/src/main/java/com/strideshop/ordering/domain/model/Order.java#L123)
 
 ```java
 if (!linesTotal.equals(charges.subtotal())) throw new OrderTotalMismatchException(…);  // ①
@@ -469,7 +469,7 @@ if (paymentMethod == PaymentMethod.COD)
 - ③ Ghi vào sổ của đơn: "đã có chuyện đặt đơn". **Chưa ai biết**, đây chỉ là một danh sách trong bộ nhớ.
 - ④ COD chuyển tiếp ngay sang "đã xác nhận".
 
-`transitionTo` là cửa duy nhất để đổi trạng thái (📄 [Order.java:250](../backend/src/main/java/com/strideshop/ordering/domain/model/Order.java#L250), bảng được phép ở [OrderStatus.java:23](../backend/src/main/java/com/strideshop/ordering/domain/model/OrderStatus.java#L23)):
+`transitionTo` là cửa duy nhất để đổi trạng thái (📄 [Order.java:268](../backend/src/main/java/com/strideshop/ordering/domain/model/Order.java#L268), bảng được phép ở [OrderStatus.java:23](../backend/src/main/java/com/strideshop/ordering/domain/model/OrderStatus.java#L23)):
 
 ```java
 if (!status.canTransitionTo(target)) throw new InvalidOrderTransitionException(status, target);
@@ -569,7 +569,7 @@ public void onPlaced(OrderPlacedEvent event) {
                 → không ai trả, vì ai cũng đang chờ → đứng 30 giây rồi lỗi
 ```
 
-Có `@Async`, thread của đơn trả kết nối ngay; thread kia chỉ cần đúng một kết nối. Test 50 người đặt cùng lúc (📄 [CheckoutConcurrencyIT.java:169](../backend/src/test/java/com/strideshop/ordering/infrastructure/restapi/CheckoutConcurrencyIT.java#L169)): code cũ đỏ, code mới xanh.
+Có `@Async`, thread của đơn trả kết nối ngay; thread kia chỉ cần đúng một kết nối. Test 50 người đặt cùng lúc (📄 [CheckoutConcurrencyIT.java:172](../backend/src/test/java/com/strideshop/ordering/infrastructure/restapi/CheckoutConcurrencyIT.java#L172)): code cũ đỏ, code mới xanh.
 
 **Database sau khi An đặt COD**
 
@@ -611,7 +611,7 @@ Sau bước này frontend chuyển An sang `/checkout/payment/SS-2026-000123`.
 
 ### Bước 1 — Có quyền không, đơn còn trả được không
 
-📄 [StartCardPaymentService.java:28](../backend/src/main/java/com/strideshop/ordering/application/service/StartCardPaymentService.java#L28)
+📄 [StartCardPaymentService.java:29](../backend/src/main/java/com/strideshop/ordering/application/service/StartCardPaymentService.java#L29)
 
 ```java
 Order order = access.open(orderNumber, accessToken);        // sai cookie → 404 (mục 12)
@@ -738,17 +738,16 @@ Thẻ bị từ chối thì Stripe gửi `payment_intent.payment_failed`: server
 Lúc đặt đơn:
 
 ```java
-String accessToken = SecretTokens.newToken();                // 32 byte ngẫu nhiên → cookie order_access
-order.grantGuestAccess(SecretTokens.hash(accessToken));      // DB chỉ lưu bản băm SHA-256
+String token = SecretTokens.newToken();                // 32 byte ngẫu nhiên → cookie order_access
+order.grantGuestAccess(SecretTokens.hash(token));      // DB chỉ lưu bản băm SHA-256
 ```
 
-Lúc xem: 📄 [GuestOrderAccess.java:29](../backend/src/main/java/com/strideshop/ordering/application/service/GuestOrderAccess.java#L29) · [Order.java:234](../backend/src/main/java/com/strideshop/ordering/domain/model/Order.java#L234)
+Lúc xem: 📄 [OrderAccess.java:37](../backend/src/main/java/com/strideshop/ordering/application/service/OrderAccess.java#L37) · [Order.java:252](../backend/src/main/java/com/strideshop/ordering/domain/model/Order.java#L252)
 
 ```java
 return parse(orderNumber)
-        .filter(number -> accessToken != null && !accessToken.isBlank())
         .flatMap(orders::findByNumber)
-        .filter(order -> order.isViewableWith(SecretTokens.hash(accessToken), now))
+        .filter(order -> mayOpen(order, viewer))      // chủ đơn, hoặc đúng token của đơn guest
         .orElseThrow(() -> new OrderNotFoundException(orderNumber));
 ```
 
@@ -756,6 +755,8 @@ return parse(orderNumber)
 2. Không có đơn, sai cookie, hết giờ: **cùng một câu 404**. Trả 403 là thừa nhận "đơn này có thật".
 3. DB chỉ giữ bản băm: lộ database cũng không dựng lại được cookie.
 4. `isViewableWith` so sánh bằng `MessageDigest.isEqual`, thời gian chạy không phụ thuộc sai ở ký tự nào, nên không đoán dần từng ký tự được.
+
+**Đặt lúc đã đăng nhập thì sao?** (ORD-08) Đơn ghi `customer_id` và **không có cookie**: `isPlacedBy` so tài khoản trong access token với chủ đơn. Không cấp cookie vì cookie sống 1 giờ kể cả sau khi đăng xuất, người sau trên máy chung sẽ mở được đơn có địa chỉ nhà. `GET /orders/{mã}` dùng lại đúng chỗ kiểm này. Đơn Lan đặt **trước** khi có tài khoản không tự về tài khoản: email trên đơn là gõ tay, chưa ai xác nhận đó là email của Lan (BD-15).
 
 ---
 
@@ -1027,12 +1028,12 @@ export async function renewToken(rejected) {
 
 ### Người gác cổng: ai gọi được gì
 
-📄 [SecurityConfig.java:36](../backend/src/main/java/com/strideshop/identity/infrastructure/security/SecurityConfig.java#L36)
+📄 [SecurityConfig.java:38](../backend/src/main/java/com/strideshop/identity/infrastructure/security/SecurityConfig.java#L38)
 
 | API | Khách vãng lai | CUSTOMER | STAFF | ADMIN |
 |---|---|---|---|---|
 | Xem hàng, giỏ, đặt đơn, đăng nhập | ✅ | ✅ | ✅ | ✅ |
-| `/me`, `/cart/merge` | 401 | ✅ | ✅ | ✅ |
+| `/me`, `/cart/merge`, `/orders/**` | 401 | ✅ | ✅ | ✅ |
 | `/admin/orders/**` | 401 | 403 | ✅ | ✅ |
 | `/admin/**` còn lại | 401 | 403 | 403 | ✅ |
 

@@ -91,7 +91,8 @@ public class OrderPlacer {
         // 1. Server tự tính: giỏ rỗng / hàng ngừng bán thì lỗi ngay ở đây, chưa đụng tới kho.
         CheckoutQuoteView quote =
                 quoteCheckout.quote(
-                        new QuoteCheckoutCommand(command.cartId(), command.shippingMethod()));
+                        new QuoteCheckoutCommand(
+                                command.customerId(), command.cartId(), command.shippingMethod()));
 
         // 2. Đơn cũ nhả hàng trước, để đơn mới giữ được cả phần đó (BD-09). Nhả rồi giữ là hai lượt
         // khóa, mỗi lượt theo thứ tự SKU, nhưng nối lại thì không: khóa trước cả hai tập SKU theo
@@ -116,7 +117,7 @@ public class OrderPlacer {
         Order order =
                 Order.place(
                         orderNumbers.next(),
-                        null, // guest; member có ở M4
+                        command.customerId(),
                         command.cartId(),
                         command.email(),
                         command.shippingAddress(),
@@ -124,9 +125,7 @@ public class OrderPlacer {
                         charges,
                         command.paymentMethod(),
                         now);
-        // Chỉ người nhận response này mới xem lại được đơn (cookie order_access, D-10).
-        String accessToken = SecretTokens.newToken();
-        order.grantGuestAccess(SecretTokens.hash(accessToken));
+        String accessToken = command.customerId() == null ? grantGuestAccess(order) : null;
 
         // 5. Giữ hàng tất cả hoặc không. Thiếu hàng thì ném lỗi → rollback cả transaction.
         ReservationView hold =
@@ -167,6 +166,16 @@ public class OrderPlacer {
                 quote.total(),
                 cashOnDelivery ? null : hold.expiresAt(),
                 accessToken);
+    }
+
+    /**
+     * Đơn guest: chỉ người nhận response này mới xem lại được (cookie order_access, D-10). Đơn của
+     * tài khoản thì không cấp: đăng xuất trên máy chung, người sau không mở được đơn bằng cookie.
+     */
+    private static String grantGuestAccess(Order order) {
+        String token = SecretTokens.newToken();
+        order.grantGuestAccess(SecretTokens.hash(token));
+        return token;
     }
 
     private List<UUID> skusOf(CheckoutQuoteView quote, List<UUID> superseded) {

@@ -37,6 +37,7 @@ export function order(status: OrderStatus, paymentMethod: 'CARD' | 'COD' = 'CARD
     discount: vnd(0),
     shippingFee: vnd(30000),
     total: vnd(930000),
+    statusHistory: [{ status: 'PENDING_PAYMENT', at: '2026-12-12T10:00:00Z' }],
   };
 }
 

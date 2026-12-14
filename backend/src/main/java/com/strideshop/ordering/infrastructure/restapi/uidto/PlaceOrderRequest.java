@@ -56,8 +56,9 @@ public record PlaceOrderRequest(
         return email == null || email.isBlank() || accepts(() -> new Email(email));
     }
 
-    public PlaceOrderCommand toCommand(UUID cartId) {
+    public PlaceOrderCommand toCommand(UUID customerId, UUID cartId) {
         return new PlaceOrderCommand(
+                customerId,
                 cartId,
                 new Email(email),
                 shippingAddress.toDomain(),

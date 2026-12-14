@@ -22,7 +22,7 @@ const ENDED = ['ORDER_NOT_PAYABLE', 'PAYMENT_CLOSED'];
 /**
  * Bước 4: nhập thẻ cho đơn đã đặt (WEB-11, DISC-02 B2). Trang riêng theo mã đơn chứ không là state
  * của `/checkout`: đơn đã nằm trên server, tải lại trang hay quay lại từ trang xác nhận vẫn trả
- * tiếp được (cookie `order_access`, 1 giờ).
+ * tiếp được (đang đăng nhập, hoặc cookie `order_access` trong 1 giờ).
  *
  * `clientSecret` lấy từ `POST /checkout/orders/{n}/payment`: cổng lỗi (503) thì cho thử lại; đơn
  * không còn chờ trả thì sang trang xác nhận.

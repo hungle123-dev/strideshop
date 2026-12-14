@@ -100,7 +100,7 @@
     },
     "/api/v1/cart" : {
       "get" : {
-        "operationId" : "get",
+        "operationId" : "get_1",
         "parameters" : [ {
           "in" : "cookie",
           "name" : "cart_id",
@@ -358,13 +358,13 @@
             "description" : "OK"
           }
         },
-        "summary" : "Đặt đơn từ giỏ hiện tại: giữ hàng tất cả hoặc không, COD xác nhận ngay, thẻ chờ thanh toán 15 phút (lấy PaymentIntent ở /orders/{orderNumber}/payment). Đặt cookie order_access để xem lại đơn trong 1 giờ",
+        "summary" : "Đặt đơn từ giỏ hiện tại: giữ hàng tất cả hoặc không, COD xác nhận ngay, thẻ chờ thanh toán 15 phút (lấy PaymentIntent ở /orders/{orderNumber}/payment). Khách vãng lai nhận cookie order_access để xem lại đơn trong 1 giờ",
         "tags" : [ "Checkout" ]
       }
     },
     "/api/v1/checkout/orders/{orderNumber}" : {
       "get" : {
-        "operationId" : "guestOrder",
+        "operationId" : "order",
         "parameters" : [ {
           "in" : "path",
           "name" : "orderNumber",
@@ -385,7 +385,7 @@
             "description" : "OK"
           }
         },
-        "summary" : "Đơn vừa đặt, cho trang xác nhận của guest: cần cookie order_access của lần đặt đó, trong 1 giờ; không có quyền thì 404 như không có đơn",
+        "summary" : "Đơn vừa đặt, cho trang xác nhận. Đơn của tài khoản: phải đang đăng nhập tài khoản đó. Đơn guest: cookie order_access, trong 1 giờ. Không có quyền thì 404 như không có đơn",
         "tags" : [ "Checkout" ]
       }
     },
@@ -412,7 +412,7 @@
             "description" : "OK"
           }
         },
-        "summary" : "PaymentIntent để nhập thẻ cho đơn thẻ vừa đặt (cookie order_access). Gọi lại bao nhiêu lần cũng ra cùng PaymentIntent; cổng lỗi thì 503, thử lại",
+        "summary" : "PaymentIntent để nhập thẻ cho đơn thẻ vừa đặt, quyền như khi xem đơn. Gọi lại bao nhiêu lần cũng ra cùng PaymentIntent; cổng lỗi thì 503, thử lại",
         "tags" : [ "Checkout" ]
       }
     },
@@ -473,6 +473,77 @@
         } ],
         "summary" : "Tài khoản đang đăng nhập",
         "tags" : [ "Account" ]
+      }
+    },
+    "/api/v1/orders" : {
+      "get" : {
+        "operationId" : "list",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 1
+          }
+        }, {
+          "in" : "query",
+          "name" : "pageSize",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 10
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UIPageResponseOrderSummaryResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Các đơn của tôi, mới nhất trước",
+        "tags" : [ "Orders" ]
+      }
+    },
+    "/api/v1/orders/{orderNumber}" : {
+      "get" : {
+        "operationId" : "get",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "orderNumber",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UIApiResponseOrderDetailResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Chi tiết một đơn của tôi; đơn của người khác thì 404 như không có",
+        "tags" : [ "Orders" ]
       }
     },
     "/api/v1/products" : {
@@ -1031,6 +1102,12 @@
             "type" : "string",
             "enum" : [ "PENDING_PAYMENT", "CONFIRMED_COD", "PAID", "PROCESSING", "SHIPPED", "DELIVERED", "RETURN_REQUESTED", "RETURNED", "CANCELLED", "EXPIRED" ]
           },
+          "statusHistory" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StatusStepResponse"
+            }
+          },
           "subtotal" : {
             "$ref" : "#/components/schemas/MoneyView"
           },
@@ -1067,6 +1144,39 @@
           },
           "unitPrice" : {
             "$ref" : "#/components/schemas/MoneyView"
+          }
+        }
+      },
+      "OrderSummaryResponse" : {
+        "type" : "object",
+        "properties" : {
+          "imageUrl" : {
+            "type" : "string"
+          },
+          "orderNumber" : {
+            "type" : "string"
+          },
+          "paymentMethod" : {
+            "type" : "string",
+            "enum" : [ "CARD", "COD" ]
+          },
+          "placedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "productName" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PENDING_PAYMENT", "CONFIRMED_COD", "PAID", "PROCESSING", "SHIPPED", "DELIVERED", "RETURN_REQUESTED", "RETURNED", "CANCELLED", "EXPIRED" ]
+          },
+          "total" : {
+            "$ref" : "#/components/schemas/MoneyView"
+          },
+          "totalQuantity" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         }
       },
@@ -1317,6 +1427,19 @@
           }
         }
       },
+      "StatusStepResponse" : {
+        "type" : "object",
+        "properties" : {
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PENDING_PAYMENT", "CONFIRMED_COD", "PAID", "PROCESSING", "SHIPPED", "DELIVERED", "RETURN_REQUESTED", "RETURNED", "CANCELLED", "EXPIRED" ]
+          }
+        }
+      },
       "UIApiResponseAccountResponse" : {
         "type" : "object",
         "properties" : {
@@ -1405,6 +1528,37 @@
         "properties" : {
           "data" : {
             "$ref" : "#/components/schemas/SignedInResponse"
+          }
+        }
+      },
+      "UIPageResponseOrderSummaryResponse" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OrderSummaryResponse"
+            }
+          },
+          "number" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "numberOfElements" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         }
       },

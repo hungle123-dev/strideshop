@@ -22,7 +22,11 @@ public record OrderDetailResponse(
         MoneyView subtotal,
         MoneyView discount,
         MoneyView shippingFee,
-        MoneyView total) {
+        MoneyView total,
+        List<StatusStepResponse> statusHistory) {
+
+    /** Các trạng thái đơn đã qua, cũ nhất trước. */
+    public record StatusStepResponse(OrderStatus status, Instant at) {}
 
     /**
      * Phần không bắt buộc là chuỗi rỗng, không {@code null}. Tên riêng (không phải {@code Address})
@@ -84,6 +88,9 @@ public record OrderDetailResponse(
                 view.subtotal(),
                 view.discount(),
                 view.shippingFee(),
-                view.total());
+                view.total(),
+                view.statusHistory().stream()
+                        .map(step -> new StatusStepResponse(step.status(), step.at()))
+                        .toList());
     }
 }

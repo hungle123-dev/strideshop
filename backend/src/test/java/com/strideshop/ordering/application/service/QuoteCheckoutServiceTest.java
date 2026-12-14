@@ -119,8 +119,22 @@ class QuoteCheckoutServiceTest {
                         new QuotePriceCommand.Line(PLAIN_SKU, CATEGORY, vnd(1_000_000), 1, false));
     }
 
+    /** FR-CHK-10: the free delivery itself is pricing's rule (ShippingRule). */
+    @Test
+    void signedInCustomer_isPricedAsAMember() {
+        when(cartQuery.items(CART)).thenReturn(List.of(new CartItemView(PLAIN_SKU, 1)));
+        when(skus.findPublished(List.of(PLAIN_SKU)))
+                .thenReturn(Map.of(PLAIN_SKU, sku(PLAIN_SKU, 1_000_000, null, false)));
+
+        service.quote(new QuoteCheckoutCommand(UUID.randomUUID(), CART, ShippingMethod.STANDARD));
+
+        ArgumentCaptor<QuotePriceCommand> sent = ArgumentCaptor.forClass(QuotePriceCommand.class);
+        verify(pricing).quote(sent.capture());
+        assertThat(sent.getValue().member()).isTrue();
+    }
+
     private static QuoteCheckoutCommand command(UUID cartId) {
-        return new QuoteCheckoutCommand(cartId, ShippingMethod.STANDARD);
+        return new QuoteCheckoutCommand(null, cartId, ShippingMethod.STANDARD);
     }
 
     private static SkuSummaryView sku(

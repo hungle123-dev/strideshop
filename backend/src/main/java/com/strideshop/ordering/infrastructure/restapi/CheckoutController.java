@@ -23,8 +23,9 @@ import com.strideshop.common.web.CookieValues;
 import com.strideshop.common.web.SignedInAccount;
 import com.strideshop.common.web.idempotency.IdempotencyFilter;
 import com.strideshop.common.web.response.UIApiResponse;
+import com.strideshop.ordering.application.dto.OrderViewer;
 import com.strideshop.ordering.application.dto.PlacedOrderView;
-import com.strideshop.ordering.application.port.driving.GetGuestOrderUseCase;
+import com.strideshop.ordering.application.port.driving.GetOrderUseCase;
 import com.strideshop.ordering.application.port.driving.PlaceOrderUseCase;
 import com.strideshop.ordering.application.port.driving.QuoteCheckoutUseCase;
 import com.strideshop.ordering.application.port.driving.StartCardPaymentUseCase;
@@ -56,7 +57,7 @@ public class CheckoutController {
     private final CartQueryUseCase cartQuery;
     private final QuoteCheckoutUseCase quoteCheckout;
     private final PlaceOrderUseCase placeOrder;
-    private final GetGuestOrderUseCase getGuestOrder;
+    private final GetOrderUseCase getOrder;
     private final StartCardPaymentUseCase startCardPayment;
     private final OrderAccessCookie accessCookie;
 
@@ -72,15 +73,17 @@ public class CheckoutController {
                         UIApiResponse.of(
                                 CheckoutQuoteResponse.from(
                                         quoteCheckout.quote(
-                                                request.toCommand(cartOf(caller, cartId))))));
+                                                request.toCommand(
+                                                        SignedInAccount.idOf(caller),
+                                                        cartOf(caller, cartId))))));
     }
 
     @Operation(
             summary =
                     "Đặt đơn từ giỏ hiện tại: giữ hàng tất cả hoặc không, COD xác nhận ngay, thẻ"
                         + " chờ thanh toán 15 phút (lấy PaymentIntent ở"
-                        + " /orders/{orderNumber}/payment). Đặt cookie order_access để xem lại đơn"
-                        + " trong 1 giờ")
+                        + " /orders/{orderNumber}/payment). Khách vãng lai nhận cookie order_access"
+                        + " để xem lại đơn trong 1 giờ")
     @Parameter(
             name = IdempotencyFilter.HEADER,
             in = ParameterIn.HEADER,
@@ -94,19 +97,27 @@ public class CheckoutController {
             Principal caller,
             @CookieValue(name = CookieValues.CART_ID, required = false) String cartId,
             @Valid @RequestBody PlaceOrderRequest request) {
-        PlacedOrderView order = placeOrder.place(request.toCommand(cartOf(caller, cartId)));
-        return ResponseEntity.created(URI.create("/api/v1/checkout/orders/" + order.orderNumber()))
-                .cacheControl(CacheControl.noStore())
-                .header(HttpHeaders.SET_COOKIE, accessCookie.issue(order.accessToken()).toString())
-                .body(UIApiResponse.of(PlacedOrderResponse.from(order)));
+        PlacedOrderView order =
+                placeOrder.place(
+                        request.toCommand(SignedInAccount.idOf(caller), cartOf(caller, cartId)));
+        ResponseEntity.BodyBuilder created =
+                ResponseEntity.created(URI.create("/api/v1/checkout/orders/" + order.orderNumber()))
+                        .cacheControl(CacheControl.noStore());
+        if (order.accessToken() != null) {
+            created.header(
+                    HttpHeaders.SET_COOKIE, accessCookie.issue(order.accessToken()).toString());
+        }
+        return created.body(UIApiResponse.of(PlacedOrderResponse.from(order)));
     }
 
     @Operation(
             summary =
-                    "Đơn vừa đặt, cho trang xác nhận của guest: cần cookie order_access của lần đặt"
-                            + " đó, trong 1 giờ; không có quyền thì 404 như không có đơn")
+                    "Đơn vừa đặt, cho trang xác nhận. Đơn của tài khoản: phải đang đăng nhập tài"
+                        + " khoản đó. Đơn guest: cookie order_access, trong 1 giờ. Không có quyền"
+                        + " thì 404 như không có đơn")
     @GetMapping("/orders/{orderNumber}")
-    public ResponseEntity<UIApiResponse<OrderDetailResponse>> guestOrder(
+    public ResponseEntity<UIApiResponse<OrderDetailResponse>> order(
+            Principal caller,
             @PathVariable String orderNumber,
             @Parameter(hidden = true) @CookieValue(name = OrderAccessCookie.NAME, required = false)
                     String accessToken) {
@@ -115,15 +126,16 @@ public class CheckoutController {
                 .body(
                         UIApiResponse.of(
                                 OrderDetailResponse.from(
-                                        getGuestOrder.get(orderNumber, accessToken))));
+                                        getOrder.get(orderNumber, viewer(caller, accessToken)))));
     }
 
     @Operation(
             summary =
-                    "PaymentIntent để nhập thẻ cho đơn thẻ vừa đặt (cookie order_access). Gọi lại"
+                    "PaymentIntent để nhập thẻ cho đơn thẻ vừa đặt, quyền như khi xem đơn. Gọi lại"
                         + " bao nhiêu lần cũng ra cùng PaymentIntent; cổng lỗi thì 503, thử lại")
     @PostMapping("/orders/{orderNumber}/payment")
     public ResponseEntity<UIApiResponse<PaymentIntentResponse>> startCardPayment(
+            Principal caller,
             @PathVariable String orderNumber,
             @Parameter(hidden = true) @CookieValue(name = OrderAccessCookie.NAME, required = false)
                     String accessToken) {
@@ -132,7 +144,12 @@ public class CheckoutController {
                 .body(
                         UIApiResponse.of(
                                 PaymentIntentResponse.from(
-                                        startCardPayment.start(orderNumber, accessToken))));
+                                        startCardPayment.start(
+                                                orderNumber, viewer(caller, accessToken)))));
+    }
+
+    private static OrderViewer viewer(Principal caller, String guestToken) {
+        return new OrderViewer(SignedInAccount.idOf(caller), guestToken);
     }
 
     private UUID cartOf(Principal caller, String cartCookie) {

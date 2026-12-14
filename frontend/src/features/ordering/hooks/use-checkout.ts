@@ -30,7 +30,7 @@ export const PAYMENT_POLL_INTERVAL_MS = 2000;
 export const PAYMENT_POLL_WINDOW_MS = 30_000;
 
 /**
- * Đơn vừa đặt (cookie `order_access`). `pollWhilePending`: đơn còn `PENDING_PAYMENT` thì hỏi lại
+ * Đơn vừa đặt. `pollWhilePending`: đơn còn `PENDING_PAYMENT` thì hỏi lại
  * tới khi webhook đổi trạng thái hoặc hết thời gian chờ (tính từ lúc mở trang); `pollingStopped`
  * cho trang biết đã thôi chờ để mời khách tải lại hoặc quay lại nhập thẻ.
  */
