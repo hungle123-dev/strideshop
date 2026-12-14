@@ -28,9 +28,14 @@ class CartViewAssembler {
     private final SkuSummaryQueryUseCase skuSummaries;
 
     CartView toView(Cart cart) {
+        return toView(
+                cart,
+                skuSummaries.findPublished(cart.getLines().stream().map(CartLine::skuId).toList()));
+    }
+
+    /** Khi bên gọi đã hỏi catalog rồi: {@code skus} phải gồm mọi SKU đang bán của giỏ. */
+    CartView toView(Cart cart, Map<UUID, SkuSummaryView> skus) {
         List<CartLine> lines = cart.getLines();
-        Map<UUID, SkuSummaryView> skus =
-                skuSummaries.findPublished(lines.stream().map(CartLine::skuId).toList());
 
         List<CartLineView> views = new ArrayList<>(lines.size());
         MoneyView subtotal = null;

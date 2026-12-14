@@ -1,7 +1,5 @@
 package com.strideshop.inventory.application.service;
 
-import java.util.Comparator;
-import java.util.List;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -39,13 +37,8 @@ public class CommitReservationService implements CommitReservationUseCase {
                         .orElseThrow(
                                 () -> new IllegalStateException("No reservation for " + orderId));
         reservation.commit();
-        // Cùng thứ tự SKU như lúc giữ (StockReserver): thứ tự đọc từ DB không được bảo đảm, mà
-        // hai transaction khóa dòng tồn kho khác thứ tự thì có thể deadlock nhau.
-        List<ReservationLine> lines =
-                reservation.getLines().stream()
-                        .sorted(Comparator.comparing(line -> line.skuId().toString()))
-                        .toList();
-        for (ReservationLine line : lines) {
+        // getLines() đã theo thứ tự khóa SKU, nên không deadlock với lượt giữ, bán, nhả khác
+        for (ReservationLine line : reservation.getLines()) {
             if (!stock.commit(line.skuId(), line.quantity(), orderId)) {
                 throw new IllegalStateException(
                         "SKU " + line.skuId() + " does not hold " + line.quantity() + " units");

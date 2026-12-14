@@ -21,8 +21,7 @@ class StockItemPersistenceAdapterIT {
     @Test
     void save_thenFind_returnsSameQuantities() {
         UUID sku = UUID.randomUUID();
-        StockItem item = StockItem.of(sku, 7);
-        item.reserve(2);
+        StockItem item = StockItem.builder().skuId(sku).onHand(7).reserved(2).build();
 
         adapter.save(item);
 

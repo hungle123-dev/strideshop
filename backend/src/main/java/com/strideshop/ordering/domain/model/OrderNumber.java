@@ -37,14 +37,6 @@ public record OrderNumber(String value) {
         return new OrderNumber(raw.strip().toUpperCase(Locale.ROOT));
     }
 
-    public int year() {
-        return Integer.parseInt(value.substring(3, 7));
-    }
-
-    public long sequence() {
-        return Long.parseLong(value.substring(8));
-    }
-
     @Override
     public String toString() {
         return value;

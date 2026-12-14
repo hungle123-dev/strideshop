@@ -119,10 +119,10 @@ HTTP status suy từ loại exception, không khai báo từng mã:
 
 | Exception nghiệp vụ kế thừa | Status | Ví dụ mã |
 |---|---|---|
-| `ValidationException` | 400 | `VALIDATION_FAILED`, `INVALID_PRICE`, `CART_LINE_LIMIT_EXCEEDED`, `ORDER_TOTAL_MISMATCH`, `PROMO_CODE_INVALID`, `PROMO_CODE_EXPIRED`, `PASSWORD_TOO_COMMON` |
+| `ValidationException` | 400 | `VALIDATION_FAILED`, `INVALID_PRICE`, `ORDER_TOTAL_MISMATCH`, `PROMO_CODE_INVALID`, `PROMO_CODE_EXPIRED`, `PASSWORD_TOO_COMMON` |
 | `ResourceNotFoundException` | 404 | `PRODUCT_NOT_FOUND`, `CART_ITEM_NOT_FOUND`, `ORDER_NOT_FOUND` |
 | `UnprocessableException` | 422 | `IDEMPOTENCY_KEY_REUSED` |
-| `ResourceConflictException` | 409 | `REQUEST_IN_PROGRESS`, `PRODUCT_SLUG_TAKEN`, `DUPLICATE_COLORWAY`, `DUPLICATE_SIZE`, `PRODUCT_NOT_PUBLISHABLE`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK`, `RESERVATION_NOT_ACTIVE`, `PROMO_CODE_EXHAUSTED`, `ORDER_INVALID_TRANSITION`, `ORDER_NOT_PAYABLE`, `PREVIOUS_ORDER_PAID`, `CHECKOUT_IN_PROGRESS`, `PAYMENT_CLOSED`, `RETURN_WINDOW_EXPIRED`, `EMAIL_TAKEN` |
+| `ResourceConflictException` | 409 | `REQUEST_IN_PROGRESS`, `PRODUCT_SLUG_TAKEN`, `DUPLICATE_COLORWAY`, `DUPLICATE_SIZE`, `PRODUCT_NOT_PUBLISHABLE`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK`, `RESERVATION_NOT_ACTIVE`, `PROMO_CODE_EXHAUSTED`, `ORDER_INVALID_TRANSITION`, `ORDER_NOT_PAYABLE`, `PREVIOUS_ORDER_PAID`, `CHECKOUT_IN_PROGRESS`, `PAYMENT_CLOSED`, `RETURN_WINDOW_EXPIRED`, `CART_LINE_LIMIT_EXCEEDED`, `EMAIL_TAKEN` |
 | `ServiceUnavailableException` | 503 | `PAYMENT_PROVIDER_UNAVAILABLE` (cổng thanh toán lỗi/quá giờ; gọi lại sau), `PREVIOUS_ORDER_PAYMENT_PENDING` (chưa chắc đơn cũ của giỏ còn nhận tiền hay không; gọi lại sau) |
 
 Hai request cùng sửa một bản ghi (cột `version` không khớp, optimistic lock) → 409 `CONCURRENT_MODIFICATION`: client tải lại rồi thử lại (TD-08).
@@ -322,7 +322,7 @@ Lỗi của `POST /checkout/orders`:
 5. Có, khác hash → 422 `IDEMPOTENCY_KEY_REUSED`.
 6. Xóa key cũ hơn 24 h bằng job.
 
-Bản đang chạy (ORD-04, `common/web/idempotency/IdempotencyFilter`): đăng ký theo URL ở `IdempotencyConfiguration` (hiện chỉ `POST /api/v1/checkout/orders`). Thiếu key hoặc key không phải UUID → 400 `IDEMPOTENCY_KEY_REQUIRED`. Khóa là (`Idempotency-Key`, method + path), hash là SHA-256 của body. Mỗi thao tác trên bảng `common.idempotency_key` tự commit ngay, ngoài transaction đặt đơn, để request trùng chạy song song thấy khóa liền. Response 2xx **và 4xx** được lưu và trả lại nguyên văn (status, `Content-Type`, `Location`, `Set-Cookie` từ ORD-05, body) kèm header `Idempotent-Replayed: true`; 5xx hoặc exception thì xóa khóa để gửi lại được xử lý lại. Vì 4xx cũng được lưu và body không chứa giỏ, client phải **sinh key mới** sau khi sửa giỏ (ví dụ sau `INSUFFICIENT_STOCK`); frontend làm việc này bằng `cartRevision` (REV-03). Không lưu được response (DB lỗi đúng lúc đó) thì client vẫn nhận response thật, khóa ở lại `IN_PROGRESS` và lần gửi lại nhận 409 (TD-14). Key cũ hơn 24 giờ bị xóa khi có request mới cùng key; job dọn định kỳ ở ORD-07.
+Bản đang chạy (ORD-04, `common/web/idempotency/IdempotencyFilter`): module có endpoint tự đăng ký theo URL, ví dụ `ordering/infrastructure/config/CheckoutIdempotencyConfig` (hiện chỉ `POST /api/v1/checkout/orders`). Thiếu key hoặc key không phải UUID → 400 `IDEMPOTENCY_KEY_REQUIRED`. Khóa là (`Idempotency-Key`, method + path), hash là SHA-256 của body. Mỗi thao tác trên bảng `common.idempotency_key` tự commit ngay, ngoài transaction đặt đơn, để request trùng chạy song song thấy khóa liền. Response 2xx **và 4xx** được lưu và trả lại nguyên văn (status, `Content-Type`, `Location`, `Set-Cookie` từ ORD-05, body) kèm header `Idempotent-Replayed: true`; 5xx hoặc exception thì xóa khóa để gửi lại được xử lý lại. Vì 4xx cũng được lưu và body không chứa giỏ, client phải **sinh key mới** sau khi sửa giỏ (ví dụ sau `INSUFFICIENT_STOCK`); frontend làm việc này bằng `cartRevision` (REV-03). Không lưu được response (DB lỗi đúng lúc đó) thì client vẫn nhận response thật, khóa ở lại `IN_PROGRESS` và lần gửi lại nhận 409 (TD-14). Key cũ hơn 24 giờ bị xóa khi có request mới cùng key; job dọn định kỳ ở ORD-07.
 
 ### 4.4. Auth & Account
 

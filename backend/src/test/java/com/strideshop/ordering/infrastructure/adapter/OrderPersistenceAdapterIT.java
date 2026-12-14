@@ -82,7 +82,7 @@ class OrderPersistenceAdapterIT {
 
         assertThat(first).isNotEqualTo(second);
         assertThat(first.value()).matches("SS-\\d{4}-\\d{6}");
-        assertThat(second.sequence()).isGreaterThan(first.sequence());
+        assertThat(second.value()).isGreaterThan(first.value()); // fixed width: text order works
     }
 
     private Order place(PaymentMethod paymentMethod) {

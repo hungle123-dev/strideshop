@@ -38,7 +38,7 @@ class CartTest {
             assertThat(cart.getId()).isNotNull();
             assertThat(cart.getCustomerId()).isNull();
             assertThat(cart.isGuest()).isTrue();
-            assertThat(cart.isEmpty()).isTrue();
+            assertThat(cart.getLines()).isEmpty();
             assertThat(cart.totalQuantity()).isZero();
             assertThat(cart.getUpdatedAt()).isEqualTo(NOW);
         }
@@ -97,7 +97,7 @@ class CartTest {
 
             assertThatThrownBy(() -> cart.addItem(a, qty, NOW))
                     .isInstanceOf(IllegalArgumentException.class);
-            assertThat(cart.isEmpty()).isTrue();
+            assertThat(cart.getLines()).isEmpty();
         }
 
         @Test
@@ -174,7 +174,7 @@ class CartTest {
 
             cart.clear(LATER);
 
-            assertThat(cart.isEmpty()).isTrue();
+            assertThat(cart.getLines()).isEmpty();
             assertThat(cart.getUpdatedAt()).isEqualTo(LATER);
         }
 
@@ -231,7 +231,7 @@ class CartTest {
             Cart cart = Cart.forGuest(NOW);
             cart.addItem(a, 1, NOW);
 
-            assertThat(cart.isEmpty()).isFalse();
+            assertThat(cart.getLines()).isNotEmpty();
         }
 
         @Test

@@ -148,14 +148,6 @@ public class Colorway {
         return !images.isEmpty() && !skus.isEmpty();
     }
 
-    public Money effectivePrice() {
-        return salePrice != null ? salePrice : listPrice;
-    }
-
-    public boolean isOnSale() {
-        return salePrice != null;
-    }
-
     public OptionalInt discountPercent() {
         return salePrice == null
                 ? OptionalInt.empty()

@@ -19,7 +19,7 @@ Ví dụ xuyên suốt: module `catalog`, luồng admin **tạo sản phẩm** (
 | 4 | Enum (có / không có quy tắc) | `<module>/domain/model/` | ✅ [`ProductStatus`](../backend/src/main/java/com/strideshop/catalog/domain/model/ProductStatus.java), [`OrderStatus`](../backend/src/main/java/com/strideshop/ordering/domain/model/OrderStatus.java) |
 | 5 | Exception nghiệp vụ | `<module>/domain/exception/` | ✅ [`DuplicateColorwayException`](../backend/src/main/java/com/strideshop/catalog/domain/exception/DuplicateColorwayException.java), [`InsufficientStockException`](../backend/src/main/java/com/strideshop/inventory/domain/exception/InsufficientStockException.java) (có field) |
 | 6 | Domain event | `<module>/domain/event/` | ✅ [`OrderPaidEvent`](../backend/src/main/java/com/strideshop/ordering/domain/event/OrderPaidEvent.java) |
-| 7 | Domain service | `<module>/domain/service/` | ✅ [`StockReserver`](../backend/src/main/java/com/strideshop/inventory/domain/service/StockReserver.java), [`PriceCalculator`](../backend/src/main/java/com/strideshop/pricing/domain/service/PriceCalculator.java) |
+| 7 | Domain service | `<module>/domain/service/` | ✅ [`PriceCalculator`](../backend/src/main/java/com/strideshop/pricing/domain/service/PriceCalculator.java) |
 | 8 | Test domain | `test/.../<module>/domain/model/XTest.java` | ✅ [`ProductTest`](../backend/src/test/java/com/strideshop/catalog/domain/model/ProductTest.java) |
 | 9 | Command / View | `<module>/application/dto/` | View: ✅ [`CategoryNodeView`](../backend/src/main/java/com/strideshop/catalog/application/dto/CategoryNodeView.java); Command: 📝 [§3.1](#31-command-và-view) |
 | 10 | Use case ghi (interface) | `<module>/application/port/driving/` | 📝 [§3.2](#32-use-case-interface) |
@@ -153,12 +153,15 @@ public record ProductView(
 
 ### 3.2. Use case interface
 
-Use case **ghi**: một interface cho mỗi thao tác, kế thừa `UseCase<Command, View>`.
+Use case **ghi**: một interface cho mỗi thao tác, một method có tên nghiệp vụ (`place`, `settle`, `expire`…) hoặc `execute` khi tên interface đã nói đủ.
 
 ```java
 package com.strideshop.catalog.application.port.driving;
 
-public interface CreateProductUseCase extends UseCase<CreateProductCommand, ProductView> {}
+public interface CreateProductUseCase {
+
+    ProductView execute(CreateProductCommand command);
+}
 ```
 
 Use case **đọc**: gom các truy vấn của một tài nguyên vào một interface có nhiều method, như `DowntimeQueryUseCase` của A1A.
@@ -380,7 +383,7 @@ public class ProductJpaEntity extends AuditEntity {
 }
 ```
 
-Quy tắc: tên cột viết rõ trong `@Column(name = …)`; `spring.jpa.hibernate.ddl-auto=validate` (schema do Flyway quản lý); không có logic trong entity; bảng con không có `created_at` thì không kế thừa `AuditEntity`.
+Quy tắc: tên cột viết rõ trong `@Column(name = …)`; `spring.jpa.hibernate.ddl-auto=validate` (schema do Flyway quản lý); không có logic trong entity. Bảng có `created_at`/`updated_at` thì kế thừa `AuditEntity`; chỉ tự khai báo hai cột đó khi **nghiệp vụ** đặt hoặc đọc giờ (ví dụ `Cart.updatedAt` cho job dọn giỏ), vì khi đó giờ phải từ `Clock`.
 
 ### 4.3. Spring Data repository
 
@@ -707,4 +710,6 @@ class ProductControllerTest {
 | Port ghi trả về | View (`insert` trả `…View`) | Domain (`save` trả `Product`), service đổi sang View | Service test đơn giản hơn; adapter không cần biết View |
 | Mã lỗi | Exception chỉ có message | Exception có `code` ổn định | Frontend dựa vào `code` ([06](06-api-design.md)) |
 | Domain event mang | Kiểu bất kỳ | Chỉ kiểu thường (UUID, String…) | Để module khác nghe mà không import `domain.model` |
+| Interface use case | `UseCase<I, O>` chung, dùng ở một phần nhỏ use case | Mỗi interface tự khai báo method | Interface chung không nơi nào gọi qua; phần lớn use case có tên method riêng (REV-04) |
+| `@Transactional` ở adapter | Ít (phần lớn ở service) | `save` và method đọc có collection lazy | Có service cố ý không mở transaction (gọi Stripe, băm mật khẩu), adapter phải tự lo |
 | Lọc danh sách | RSQL (`RsqlSpecifications`) | Tham số query rõ ràng + `JdbcClient` | API công khai ([06 §2](06-api-design.md#2-phân-trang-lọc-sắp-xếp)), không cần ngôn ngữ lọc tự do |

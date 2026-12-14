@@ -15,7 +15,7 @@ SET reserved = reserved + :qty, version = version + 1
 WHERE sku_id = :skuId AND on_hand - reserved >= :qty;   -- 0 dòng = không đủ hàng
 ```
 
-- Mỗi dòng đơn một câu như trên, cả đơn trong **một transaction** (`ReserveStockService`). Dòng được gộp theo SKU và sắp tăng dần (`StockReserver.mergeAndSort`) trước khi update.
+- Mỗi dòng đơn một câu như trên, cả đơn trong **một transaction** (`ReserveStockService`). Dòng được gộp theo SKU và sắp tăng dần (`Reservation.getLines`, trước REV-04 là `StockReserver.mergeAndSort`) trước khi update.
 - Có dòng trả 0 → thử nốt các dòng còn lại để báo đủ mọi dòng thiếu → ném `StockShortageException` → rollback cả đơn.
 - `CHECK (on_hand - reserved >= 0)` chặn ở DB nếu có đường ghi nào quên điều kiện.
 

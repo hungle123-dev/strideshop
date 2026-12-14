@@ -23,10 +23,6 @@ public record Email(String value) {
         }
     }
 
-    public static Email of(String raw) {
-        return new Email(raw);
-    }
-
     @Override
     public String toString() {
         int at = value.indexOf('@');

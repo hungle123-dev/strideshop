@@ -151,7 +151,6 @@ classDiagram
     Set~Badge~ badges
     +changePrice(list, sale)
     +addSku(size) Sku
-    +effectivePrice() Money
     +discountPercent() OptionalInt
   }
   class Sku {
@@ -202,18 +201,11 @@ classDiagram
     Instant createdAt
     Instant expiresAt
     ReservationStatus status
-    +isExpired(now) bool
-  }
-  class StockReserver {
-    <<Domain Service>>
-    +reserveAll(orderId, lines, stockItems, now, ttl) Reservation
-    +commit(reservation, stockItems)
-    +release(reservation, stockItems)
   }
 ```
 
 - Mọi id là `UUID` (không bọc thành `OrderId`, `SkuId`… — [ADR-0007](adr/0007-a1a-code-style.md)); inventory chỉ giữ `orderId` của ordering, không phụ thuộc kiểu của module đó.
-- `StockReserver` là domain service vì một thao tác đổi nhiều aggregate cùng lúc (nhiều `StockItem` + `Reservation`): kiểm tra hết rồi mới đổi (all-or-nothing), xử lý SKU theo thứ tự UUID của PostgreSQL để khóa DB không deadlock (M3).
+- Giữ, bán, nhả hàng **không** làm trên object `StockItem`: nhiều khách tranh một SKU nên phải là UPDATE có điều kiện ở DB ([ADR-0005](adr/0005-inventory-reservation.md)). `StockItem` để đọc mức tồn và cho nhân viên nhập, chỉnh kho. `Reservation.getLines()` luôn gộp theo SKU và theo thứ tự UUID của PostgreSQL, nên mọi transaction đi theo nó đều khóa cùng một thứ tự, không deadlock. (Bản M0 có `StockReserver` giữ hàng trong bộ nhớ; bỏ ở REV-04 vì không nơi nào dùng.)
 - `version` (optimistic locking) và lý do điều chỉnh (`adjust`) thuộc tầng persistence / sổ `inventory_movement`, thêm ở M1.
 
 **Bất biến cốt lõi (NFR-CONS-01)**: `0 ≤ reserved ≤ onHand`, tức `available = onHand − reserved ≥ 0`.

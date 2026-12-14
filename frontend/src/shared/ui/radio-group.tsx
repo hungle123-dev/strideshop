@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { cn } from 'cn';
+import { cn } from '@/shared/lib/utils';
 import { RadioGroup as RadioGroupPrimitive } from 'radix-ui';
 
 /** Nhóm lựa chọn một (shadcn/ui, Radix RadioGroup): phím mũi tên đổi lựa chọn. */

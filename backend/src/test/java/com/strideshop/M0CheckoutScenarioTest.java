@@ -82,7 +82,7 @@ class M0CheckoutScenarioTest {
                         OrderNumber.of(2026, 42),
                         UUID.randomUUID(),
                         UUID.randomUUID(),
-                        Email.of("member@example.com"),
+                        new Email("member@example.com"),
                         new ShippingAddress(
                                 "Tran Thi B",
                                 "+84 912 345 678",

@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { cn } from 'cn';
+import { cn } from '@/shared/lib/utils';
 
 /** Ô nhập (shadcn/ui). `aria-invalid` tô viền đỏ khi field lỗi. */
 function Input({ className, type, ...props }: React.ComponentProps<'input'>) {

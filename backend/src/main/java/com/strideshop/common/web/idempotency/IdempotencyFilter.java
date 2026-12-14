@@ -35,7 +35,7 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * {@code Idempotency-Key} cho các endpoint tạo tài nguyên (FR-CHK-05, docs/06 §4.3, M3 plan D-3).
- * Chỉ chạy cho URL được đăng ký ({@code IdempotencyConfiguration}), method POST.
+ * Chỉ chạy cho URL mà module đăng ký (ví dụ {@code CheckoutIdempotencyConfig}), method POST.
  *
  * <ol>
  *   <li>Thiếu key hoặc key không phải UUID → 400 {@code IDEMPOTENCY_KEY_REQUIRED}.

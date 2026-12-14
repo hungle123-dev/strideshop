@@ -74,7 +74,7 @@ final class OrderFixtures {
         return new OrderSpec(
                 OrderNumber.of(2026, 1),
                 UUID.randomUUID(),
-                Email.of("buyer@example.com"),
+                new Email("buyer@example.com"),
                 address(),
                 lines,
                 charges,

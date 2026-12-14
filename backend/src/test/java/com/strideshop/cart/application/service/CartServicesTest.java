@@ -113,6 +113,18 @@ class CartServicesTest {
     }
 
     @Test
+    void add_toAFilledCart_asksTheCatalogOnce_forEveryLine() {
+        Cart cart = cartWith(SALE_SKU, 1);
+
+        CartView view = add.execute(new AddCartItemCommand(cart.getId(), PLAIN_SKU, 1));
+
+        assertThat(view.lines())
+                .extracting(CartLineView::skuId, CartLineView::available)
+                .containsExactly(tuple(SALE_SKU, true), tuple(PLAIN_SKU, true));
+        verify(skus).findPublished(anyCollection());
+    }
+
+    @Test
     void add_overLimit_isConflictAndNothingSaved() {
         Cart cart = cartWith(SALE_SKU, 4);
 
@@ -201,7 +213,7 @@ class CartServicesTest {
         clear.clear(UUID.randomUUID());
         clear.clear(null);
 
-        assertThat(cart.isEmpty()).isTrue();
+        assertThat(cart.getLines()).isEmpty();
         verify(carts).save(cart);
     }
 

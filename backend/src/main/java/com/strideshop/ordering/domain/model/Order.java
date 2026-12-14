@@ -243,10 +243,6 @@ public class Order extends AggregateRoot<UUID> {
         return matches && now.isBefore(placedAt.plus(GUEST_ACCESS_WINDOW));
     }
 
-    public boolean isGuest() {
-        return customerId == null;
-    }
-
     public List<StatusChange> getHistory() {
         return Collections.unmodifiableList(history);
     }

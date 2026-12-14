@@ -2,7 +2,10 @@ package com.strideshop.inventory.domain.model;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.UUID;
 
 import com.strideshop.common.domain.model.AggregateRoot;
@@ -15,9 +18,12 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * Hàng được giữ cho một lần checkout (FR-CHK-02..04). Tạo qua {@code StockReserver.reserveAll}; kết
- * thúc đúng một lần: {@link #commit()} sau khi trả tiền hoặc {@link #release()} khi hết hạn / đơn
- * bị huỷ.
+ * Hàng được giữ cho một lần checkout (FR-CHK-02..04). Kết thúc đúng một lần: {@link #commit()} sau
+ * khi trả tiền hoặc {@link #release()} khi hết hạn / đơn bị huỷ.
+ *
+ * <p><b>{@link #getLines()} luôn theo {@link #SKU_ORDER}</b>, mỗi SKU một dòng, dù tạo mới hay đọc
+ * lên từ DB (DB không bảo đảm thứ tự dòng). Nơi nào khóa tồn kho thì chỉ việc đi theo danh sách
+ * này: mọi transaction khóa cùng một thứ tự nên không deadlock nhau.
  *
  * <p>{@code orderId} nối lần giữ hàng với đơn (mỗi đơn một lần giữ) để job hết hạn báo cho ordering
  * biết đơn nào hết hạn. Là {@link UUID} thường vì inventory không được phụ thuộc kiểu của ordering.
@@ -28,6 +34,12 @@ public class Reservation extends AggregateRoot<UUID> {
 
     /** Thời gian giữ hàng trong lúc khách thanh toán (BD-01, FR-CHK-02). */
     public static final Duration DEFAULT_TTL = Duration.ofMinutes(15);
+
+    /**
+     * Thứ tự khóa dòng tồn kho: theo chuỗi hex của UUID, tức thứ tự byte không dấu, giống {@code
+     * ORDER BY sku_id} của PostgreSQL. ({@link UUID#compareTo} so long có dấu nên khác.)
+     */
+    private static final Comparator<UUID> SKU_ORDER = Comparator.comparing(UUID::toString);
 
     private UUID id;
     private UUID orderId;
@@ -47,7 +59,7 @@ public class Reservation extends AggregateRoot<UUID> {
         Reservation reservation = new Reservation();
         reservation.id = id;
         reservation.orderId = orderId;
-        reservation.lines = lines == null ? List.of() : List.copyOf(lines);
+        reservation.lines = lines == null ? List.of() : inLockOrder(lines);
         reservation.createdAt = createdAt;
         reservation.expiresAt = expiresAt;
         reservation.status = status;
@@ -76,11 +88,6 @@ public class Reservation extends AggregateRoot<UUID> {
                 .build();
     }
 
-    /** Vẫn đang giữ hàng dù đã quá hạn: job hết hạn cần release. */
-    public boolean isExpired(Instant now) {
-        return status == ReservationStatus.ACTIVE && !now.isBefore(expiresAt);
-    }
-
     public void commit() {
         finish(ReservationStatus.COMMITTED);
     }
@@ -98,5 +105,16 @@ public class Reservation extends AggregateRoot<UUID> {
     private void finish(ReservationStatus target) {
         requireActive();
         status = target;
+    }
+
+    /** Gộp các dòng cùng SKU rồi sắp theo {@link #SKU_ORDER}. */
+    private static List<ReservationLine> inLockOrder(List<ReservationLine> lines) {
+        Map<UUID, Integer> merged = new TreeMap<>(SKU_ORDER);
+        for (ReservationLine line : lines) {
+            merged.merge(line.skuId(), line.quantity(), Math::addExact);
+        }
+        return merged.entrySet().stream()
+                .map(e -> new ReservationLine(e.getKey(), e.getValue()))
+                .toList();
     }
 }

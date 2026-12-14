@@ -221,26 +221,27 @@ onSettled: () => {
 
 ### Bước 2 — Service
 
-📄 [AddCartItemService.java:44](../backend/src/main/java/com/strideshop/cart/application/service/AddCartItemService.java#L44)
+📄 [AddCartItemService.java:49](../backend/src/main/java/com/strideshop/cart/application/service/AddCartItemService.java#L49)
 
 ```java
 @Transactional
 public CartView execute(AddCartItemCommand command) {
-    if (skuSummaries.findPublished(List.of(command.skuId())).isEmpty())       // ①
-        throw new SkuNotFoundException(command.skuId());                      //    404
-    if (OUT.equals(availability.levelsOf(…).get(command.skuId())))            // ②
-        throw new SkuOutOfStockException(command.skuId());                    //    409
     Cart cart = command.cartId() == null ? null : carts.findById(command.cartId()).orElse(null);
-    if (cart == null) cart = Cart.forGuest(now);                              // ③
+    if (cart == null) cart = Cart.forGuest(now);                              // ①
+    Map<UUID, SkuSummaryView> skus = skuSummaries.findPublished(skusOf(cart, command.skuId()));
+    if (!skus.containsKey(command.skuId()))                                   // ②
+        throw new SkuNotFoundException(command.skuId());                      //    404
+    if (OUT.equals(availability.levelsOf(…).get(command.skuId())))            // ③
+        throw new SkuOutOfStockException(command.skuId());                    //    409
     cart.addItem(command.skuId(), command.quantity(), now);                   // ④
     Cart saved = carts.save(cart);                                            // ⑤
-    return assembler.toView(saved);                                           // ⑥
+    return assembler.toView(saved, skus);                                     // ⑥
 }
 ```
 
-- ① Hỏi `catalog`: SKU này có đang bán không.
-- ② Hỏi `inventory`: hết sạch thì báo ngay, không đợi tới bước thanh toán.
-- ③ An chưa có cookie `cart_id` nên tạo giỏ mới. **Giỏ chỉ ra đời ở lần thêm đầu tiên**, người chỉ xem hàng không sinh dòng rác trong DB.
+- ① An chưa có cookie `cart_id` nên tạo giỏ mới, lúc này mới nằm trong bộ nhớ. **Giỏ chỉ vào DB ở lần thêm đầu tiên thành công**, người chỉ xem hàng không sinh dòng rác.
+- ② Hỏi `catalog` **một lần** cho cả món mới lẫn các món đang có: món mới có đang bán không, và dùng lại kết quả ở ⑥.
+- ③ Hỏi `inventory`: hết sạch thì báo ngay, không đợi tới bước thanh toán.
 - ④ Luật nằm trong domain, xem bước 3.
 - ⑤ Lưu. ⑥ Ghép tên, ảnh, **giá hiện tại** để trả về. Giỏ trong DB không lưu giá.
 
@@ -467,7 +468,7 @@ if (paymentMethod == PaymentMethod.COD)
 - ③ Ghi vào sổ của đơn: "đã có chuyện đặt đơn". **Chưa ai biết**, đây chỉ là một danh sách trong bộ nhớ.
 - ④ COD chuyển tiếp ngay sang "đã xác nhận".
 
-`transitionTo` là cửa duy nhất để đổi trạng thái (📄 [Order.java:254](../backend/src/main/java/com/strideshop/ordering/domain/model/Order.java#L254), bảng được phép ở [OrderStatus.java:23](../backend/src/main/java/com/strideshop/ordering/domain/model/OrderStatus.java#L23)):
+`transitionTo` là cửa duy nhất để đổi trạng thái (📄 [Order.java:250](../backend/src/main/java/com/strideshop/ordering/domain/model/Order.java#L250), bảng được phép ở [OrderStatus.java:23](../backend/src/main/java/com/strideshop/ordering/domain/model/OrderStatus.java#L23)):
 
 ```java
 if (!status.canTransitionTo(target)) throw new InvalidOrderTransitionException(status, target);
@@ -479,17 +480,17 @@ status = target;
 
 ### Bước 5 — Giữ hàng, phần quan trọng nhất
 
-📄 [ReserveStockService.java:51](../backend/src/main/java/com/strideshop/inventory/application/service/ReserveStockService.java#L51)
+📄 [ReserveStockService.java:49](../backend/src/main/java/com/strideshop/inventory/application/service/ReserveStockService.java#L49)
 
 ```java
-List<ReservationLine> lines = StockReserver.mergeAndSort(…);                      // ①
-for (ReservationLine line : lines) {
+Reservation hold = Reservation.create(orderId, lines, now, DEFAULT_TTL);          // ① hạn 15 phút
+for (ReservationLine line : hold.getLines()) {
     if (!reservations.tryReserve(line.skuId(), line.quantity(), orderId)) {       // ②
         shortages.add(new Shortage(line.skuId(), line.quantity(), available));    // ③
     }
 }
 if (!shortages.isEmpty()) throw new StockShortageException(shortages);            // ④
-reservationRepository.save(Reservation.create(orderId, lines, now, DEFAULT_TTL)); // ⑤ hạn 15 phút
+reservationRepository.save(hold);                                                 // ⑤
 ```
 
 ② `tryReserve` chạy câu SQL này (📄 [StockReservationJdbcAdapter.java:24](../backend/src/main/java/com/strideshop/inventory/infrastructure/adapter/StockReservationJdbcAdapter.java#L24)):
@@ -515,7 +516,7 @@ Viết theo kiểu "đọc số còn lại vào Java, `if` đủ thì ghi" thì 
 
 Các số còn lại:
 
-- ① **Sắp SKU theo thứ tự.** An mua {A, B}, Bình mua {B, A}. Không sắp thì An giữ A chờ B, Bình giữ B chờ A, chờ nhau mãi (**deadlock**). Ai cũng khóa A trước thì không xảy ra.
+- ① `Reservation` tự gộp dòng trùng và **sắp SKU theo thứ tự**, cả khi đọc lại từ DB, nên lúc bán và nhả cũng đi đúng thứ tự này. An mua {A, B}, Bình mua {B, A}. Không sắp thì An giữ A chờ B, Bình giữ B chờ A, chờ nhau mãi (**deadlock**). Ai cũng khóa A trước thì không xảy ra.
 - ③ Thiếu một dòng vẫn thử hết để báo **mọi** dòng thiếu một lượt.
 - ④ Ném lỗi thì cả transaction rollback, kể cả những dòng đã giữ được. Vì vậy không cần viết code "trả lại hàng". Khách nhận 409 `INSUFFICIENT_STOCK` kèm danh sách, trang giỏ đánh dấu dòng thiếu.
 
