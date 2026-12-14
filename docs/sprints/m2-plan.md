@@ -84,7 +84,7 @@ CART-01 là backend, không phụ thuộc frontend: làm song song được nế
 ### WEB-08 — Ảnh giữ chỗ cho dữ liệu seed (2 SP) *(mới)* ✅
 
 - Chốt D-4. Route `app/seed-img/[kind]/[colors]/[code]/[n]/route.ts` trả SVG (*làm*: thêm `kind` và họ màu vào path vì route không có cách nào khác biết màu; tham số phải nằm trong path chứ không ở query để URL kết thúc bằng `.svg` và `next/image` tự bỏ qua tối ưu): nền theo màu colorway, hình giày hoặc áo đơn giản, số thứ tự ảnh; cache lâu (`immutable`).
-- Backend: `strideshop.seed.image-base-url` (mặc định `http://localhost:3000/seed-img`); chạy lại seed. DB đã seed trước đó: `infra/docker/dev-seed-images.sql` đổi URL tại chỗ.
+- Backend: `strideshop.seed.image-base-url` (mặc định `http://localhost:3000/seed-img`; *đổi ở M4*: `/seed-img`, không kèm domain, để web chạy cổng nào cũng có ảnh); chạy lại seed. DB đã seed trước đó: `infra/docker/dev-seed-images.sql` đổi URL tại chỗ.
 - Không dùng ảnh, logo, tên thương hiệu thật.
 - Acceptance: PLP và PDP có ảnh, mỗi colorway một màu khác nhau; `next/image` hiển thị được (cấu hình `remotePatterns`).
 

@@ -9,7 +9,7 @@ const product = {
   colorway: {
     code: 'ZS1',
     colorName: 'Đen',
-    images: ['http://x/1.svg'],
+    images: ['/seed-img/shoe/black/ZS1/1.svg', 'https://cdn.example/2.webp'],
     badges: [],
     price: {
       list: { amount: 2_500_000, currency: 'VND' },
@@ -34,6 +34,13 @@ describe('productJsonLd', () => {
     expect(ld).not.toHaveProperty('description');
   });
 
+  it('ảnh luôn là URL tuyệt đối: tương đối thì ghép domain của trang, tuyệt đối giữ nguyên', () => {
+    expect(productJsonLd(product, 'https://shop/p/zen-strike/ZS1').image).toEqual([
+      'https://shop/seed-img/shoe/black/ZS1/1.svg',
+      'https://cdn.example/2.webp',
+    ]);
+  });
+
   it('hết mọi size → OutOfStock; USD có 2 chữ số lẻ', () => {
     const usd = {
       ...product,
@@ -43,7 +50,7 @@ describe('productJsonLd', () => {
         sizes: [{ skuId: 'a', label: '40', availability: 'OUT' }],
       },
     } as ProductDetail;
-    expect(productJsonLd(usd, 'u').offers).toMatchObject({
+    expect(productJsonLd(usd, 'https://shop/p/zen-strike/ZS1').offers).toMatchObject({
       price: '19.99',
       availability: 'https://schema.org/OutOfStock',
     });

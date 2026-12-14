@@ -86,7 +86,7 @@ public class DevDataSeedService implements SeedDevDataUseCase {
     private final SeedDatabasePort database;
     private final Clock clock;
 
-    @Value("${strideshop.seed.image-base-url:http://localhost:3000/seed-img}")
+    @Value("${strideshop.seed.image-base-url:/seed-img}")
     private String imageBaseUrl;
 
     @Override

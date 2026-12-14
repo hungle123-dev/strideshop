@@ -59,8 +59,8 @@ class DevDataSeedServiceIT {
                 .allMatch(
                         url ->
                                 url.matches(
-                                        "http://localhost:3000/seed-img/(shoe|apparel)/[a-z]+(-[a-z]+)?"
-                                            + "/SX\\d{6}/\\d\\.svg"));
+                                        "/seed-img/(shoe|apparel)/[a-z]+(-[a-z]+)?"
+                                                + "/SX\\d{6}/\\d\\.svg"));
     }
 
     @Test

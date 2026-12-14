@@ -19,6 +19,7 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 ### Fixed
 
 - Lỗi trùng khóa của PostgreSQL không còn ghi dữ liệu của dòng bị trùng (ví dụ email) vào log (AUTH-01).
+- Ảnh sản phẩm seed hỏng khi web không chạy ở cổng 3000: URL ảnh giờ là đường dẫn `/seed-img/...`, không kèm domain. DB đã seed thì chạy `infra/docker/dev-seed-images.sql`.
 
 ## [0.4.0] - 2026-12-14
 

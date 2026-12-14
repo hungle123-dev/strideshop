@@ -57,7 +57,7 @@ pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build   # 
 
 Đổi API backend thì chạy lại `OpenApiExportIT` (hoặc `./mvnw verify`): test ghi `frontend/openapi.json` mới và đỏ một lần để nhắc commit file đó.
 
-DB đã seed trước `v0.3.0` có URL ảnh cũ (không tồn tại): `docker exec -i strideshop-postgres-1 psql -U app -d strideshop < infra/docker/dev-seed-images.sql`.
+DB đã seed trước `v0.5.0` có URL ảnh cũ (ghi cứng `localhost:3000`, web chạy cổng khác thì ảnh hỏng): `docker exec -i strideshop-postgres-1 psql -U app -d strideshop < infra/docker/dev-seed-images.sql`.
 
 ### Test E2E
 
