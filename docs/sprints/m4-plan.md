@@ -45,7 +45,7 @@ Chủ dự án chốt 2026-12-14, theo cả ba đề xuất.
 | D-2 ✅ | Theo A1A tới đâu? A1A nhận token do gateway cấp và chỉ kiểm chữ ký (`JwksPort`), không có đăng ký, đăng nhập | Mượn cách chia tầng và phần kiểm token; phần **cấp** token tự thiết kế theo [ADR-0003](../adr/0003-auth-jwt-refresh-cookie.md). Ghi vào [15 §6](../15-backend-code-templates.md#6-những-chỗ-cố-ý-khác-a1a) | 15, AUTH-02 |
 | D-3 ✅ | Khóa ký JWT lấy từ đâu? | RS256, khóa riêng qua env `JWT_PRIVATE_KEY`. Profile `local` và test để trống thì tự sinh lúc khởi động: khởi động lại thì access token cũ hỏng, refresh token vẫn dùng được. Profile khác để trống → **không khởi động** | 08, 10, AUTH-02 |
 | D-4 ✅ | Hai tab cùng làm mới token: tab chậm gửi token vừa bị thay, trông giống hệt token bị trộm | Hai lớp. Trình duyệt: `navigator.locks` để mỗi lúc một tab làm mới. Server: token vừa bị thay trong **10 giây** → 409 `REFRESH_RACED`, không thu hồi phiên, client thử lại bằng cookie mới. Quá 10 giây → thu hồi cả phiên. Token cũ không bao giờ đổi được token mới | 08, AUTH-02 |
-| D-5 | Trình duyệt biết "có phiên" bằng cách nào mà không phải thử refresh ở mọi lượt xem? | Cookie phụ `signed_in=1`, JavaScript đọc được, không chứa dữ liệu. Chỉ để giao diện quyết định có gọi refresh và có vào `/account` không; quyền thật luôn do API kiểm | 07, WEB-12 |
+| D-5 ✅ | Trình duyệt biết "có phiên" bằng cách nào mà không phải thử refresh ở mọi lượt xem? | Cookie phụ `signed_in=1`, JavaScript đọc được, không chứa dữ liệu. Chỉ để giao diện quyết định có gọi refresh và có vào `/account` không; quyền thật luôn do API kiểm | 07, WEB-12 |
 | D-6 | Giỏ guest vào tài khoản thế nào? | Frontend gọi `POST /cart/merge` sau khi đăng nhập (identity không gọi ngược `cart`). Tài khoản **chưa có giỏ** → nhận luôn giỏ guest, giữ nguyên id, nên đơn thẻ đang chờ từ giỏ đó vẫn khớp BD-09. **Đã có giỏ** → gộp rồi xóa giỏ guest. Gọi lại lần hai không cộng thêm | 06, CART-05 |
 | D-7 | Cookie `cart_id` sau khi gộp? | Xóa cookie, và giỏ đã có `customer_id` thì **không mở được bằng `cart_id`**. Thiếu bước này thì đăng xuất trên máy chung, người sau vẫn thấy giỏ | 08, CART-05 |
 | D-8 | Hoàn tiền khi hủy đơn `PAID`: gọi Stripe lỗi thì sao? | Hủy đơn, cộng kho và ghi "cần hoàn" (`payment.refund_requested_at`) trong **một** transaction. Gọi Stripe **sau** commit; lỗi thì job mỗi phút thử lại. Idempotency key của Stripe `refund-<pi>` (đã có) chặn hoàn hai lần. Khách thấy "đã hủy, đang hoàn tiền" | ADR-0013, ORD-09 |
@@ -155,13 +155,20 @@ Bài học: domain viết sớm ở M0, trước khi biết DB sẽ làm gì, l�
 
 **Sprint goal**: đăng nhập trên web, giỏ đi theo tài khoản, xem lại được đơn đã đặt.
 
-### WEB-12 — Đăng ký, đăng nhập trên web (5 SP)
+### WEB-12 — Đăng ký, đăng nhập trên web (5 SP) ✅
 
 - Chốt D-5. Feature `features/identity` (ADR-0009): form đăng ký, đăng nhập, menu tài khoản ở header.
 - Access token chỉ trong bộ nhớ; API trả 401 thì làm mới **một lần** rồi gửi lại. Nhiều request cùng nhận 401 thì dùng chung một lần làm mới.
 - Đăng nhập, đăng xuất → xóa cache của TanStack Query, để người sau không thấy dữ liệu người trước.
 - `?next=` chỉ nhận đường dẫn nội bộ, chặn chuyển hướng ra trang lạ.
 - Acceptance: test hai tab, test 5 request cùng nhận 401 → một lần làm mới.
+- *Làm*: token và luật làm mới ở `shared/lib/session.ts`, `apiFetch` tự dùng nên `cart`, `ordering` không phải sửa. Đăng nhập, đăng xuất xếp hàng chung khóa với làm mới token, nếu không kết quả đổi token của phiên cũ về sau sẽ ghi đè cookie của phiên mới. Giải thích ở [docs/17 §17](../17-usecase-walkthrough.md#17-đăng-nhập-và-giữ-phiên), bước 6.
+- *Khác kế hoạch*: đăng xuất thì **tải lại cả trang**, không chỉ xóa cache TanStack Query. Next.js giữ vài trang vừa xem (ẩn) cùng form đang gõ, nên xóa cache thôi thì người sau mở `/checkout` vẫn thấy địa chỉ của người trước. Các tab khác cũng tải lại theo (`BroadcastChannel`).
+- *Thêm khi review*: ô nhập lại mật khẩu ở đăng ký và nút hiện mật khẩu ở cả hai form. Chưa có quên mật khẩu (AUTH-03) nên gõ nhầm lúc đăng ký là mất tài khoản. Ẩn nút hiện mật khẩu có sẵn của Edge (`::-ms-reveal`) để không có hai con mắt. Lỗi từ server (email đã có tài khoản, mật khẩu quá phổ biến) hiện ngay dưới ô sai, gõ lại thì mất; ô bỏ trống nói rõ thiếu gì, cả ở checkout.
+- *Không gửi lại* request khi phiên đã hết hoặc token mới là của tài khoản khác: thao tác của người này không được chạy dưới tên người kia.
+- *Kiểm test*: phá lần lượt 8 cơ chế (chung một lần đổi, khóa giữa các tab, thử lại khi 409, xóa cache…): lần nào cũng có test đỏ. E2E thêm `account.spec.ts`; cả bộ chạy 6 lần liên tiếp, 36/36 xanh.
+- *Phát hiện khi làm*: script E2E lấy jar đầu tiên trong `backend/target`, ở máy dev là bản `0.4.0` cũ. Giờ lấy đúng phiên bản trong `pom.xml`.
+- *Còn lại*: chặn khách chưa đăng nhập vào `/account` làm ở WEB-13, cùng trang đầu tiên của `/account`.
 
 ### CART-05 — Giỏ của member, gộp giỏ (5 SP)
 

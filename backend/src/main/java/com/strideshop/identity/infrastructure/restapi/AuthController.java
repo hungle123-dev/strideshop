@@ -42,7 +42,7 @@ public class AuthController {
     private final LoginUseCase login;
     private final RefreshSessionUseCase refreshSession;
     private final LogoutUseCase logout;
-    private final RefreshTokenCookie cookie;
+    private final SessionCookies cookies;
     private final AllowedOrigins origins;
 
     @Operation(
@@ -78,7 +78,8 @@ public class AuthController {
                         + " phải đăng nhập lại")
     @PostMapping("/refresh")
     public ResponseEntity<UIApiResponse<SignedInResponse>> refresh(
-            @Parameter(hidden = true) @CookieValue(name = RefreshTokenCookie.NAME, required = false)
+            @Parameter(hidden = true)
+                    @CookieValue(name = SessionCookies.REFRESH_TOKEN, required = false)
                     String refreshToken,
             HttpServletRequest request,
             HttpServletResponse response) {
@@ -87,7 +88,9 @@ public class AuthController {
             return signedIn(refreshSession.refresh(refreshToken));
         } catch (SessionEndedException e) {
             // REFRESH_RACED thì không được xóa: lúc đó trình duyệt đã giữ cookie mới của tab kia
-            response.addHeader(HttpHeaders.SET_COOKIE, cookie.clear().toString());
+            for (String cleared : cookies.clear()) {
+                response.addHeader(HttpHeaders.SET_COOKIE, cleared);
+            }
             throw e;
         }
     }
@@ -95,20 +98,19 @@ public class AuthController {
     @Operation(summary = "Đăng xuất: kết thúc phiên và xóa cookie. Chưa đăng nhập cũng trả 204")
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(
-            @Parameter(hidden = true) @CookieValue(name = RefreshTokenCookie.NAME, required = false)
+            @Parameter(hidden = true)
+                    @CookieValue(name = SessionCookies.REFRESH_TOKEN, required = false)
                     String refreshToken,
             HttpServletRequest request) {
         origins.check(request);
         logout.logout(refreshToken);
-        return ResponseEntity.noContent()
-                .header(HttpHeaders.SET_COOKIE, cookie.clear().toString())
-                .build();
+        return ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE, cookies.clear()).build();
     }
 
     private ResponseEntity<UIApiResponse<SignedInResponse>> signedIn(SignedInView view) {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
-                .header(HttpHeaders.SET_COOKIE, cookie.issue(view.refreshToken()).toString())
+                .header(HttpHeaders.SET_COOKIE, cookies.issue(view.refreshToken()))
                 .body(UIApiResponse.of(SignedInResponse.from(view)));
     }
 }

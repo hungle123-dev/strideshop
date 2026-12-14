@@ -81,7 +81,7 @@ Thêm test: hai đơn khóa hai SKU theo thứ tự ngược nhau không deadloc
 
 ## 5. Kịch bản E2E (Playwright)
 
-Nằm ở [`e2e/`](../e2e), chạy mỗi PR (workflow `e2e`), không cần tài khoản Stripe. `playwright.config.ts` tự dựng PostgreSQL trống, backend (jar), frontend (bản production) ở cổng riêng; `support/fixtures.sql` nạp dữ liệu viết tay, cố định. Đã có: E2E-01 (bản COD), E2E-02.
+Nằm ở [`e2e/`](../e2e), chạy mỗi PR (workflow `e2e`), không cần tài khoản Stripe. `playwright.config.ts` tự dựng PostgreSQL trống, backend (jar), frontend (bản production) ở cổng riêng; `support/fixtures.sql` nạp dữ liệu viết tay, cố định. Đã có: E2E-01 (bản COD), E2E-02, `account.spec.ts` (WEB-12: đăng ký, tải lại trang, nhiều tab, đăng xuất).
 
 Quy ước để không chập chờn:
 - Không chờ theo giây, chỉ chờ theo trạng thái (`expect(...).toBeVisible()`). ESLint bắt lỗi quên `await`.

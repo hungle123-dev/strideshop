@@ -360,7 +360,7 @@ Bản đang chạy (ORD-04, `common/web/idempotency/IdempotencyFilter`): module 
 
 | API | Thành công | Lỗi |
 |---|---|---|
-| `POST /auth/login` `{ email, password }` | 200 `{ "data": { "accessToken", "expiresIn": 900, "account": { "id", "email", "role" } } }` + cookie `refresh_token` | 401 `INVALID_CREDENTIALS`, giống hệt nhau cho sai email và sai mật khẩu; 400 `VALIDATION_FAILED` |
+| `POST /auth/login` `{ email, password }` | 200 `{ "data": { "accessToken", "expiresIn": 900, "account": { "id", "email", "role" } } }` + cookie `refresh_token`, `signed_in` | 401 `INVALID_CREDENTIALS`, giống hệt nhau cho sai email và sai mật khẩu; 400 `VALIDATION_FAILED` |
 | `POST /auth/refresh` (cookie, không body) | Như login: **cả hai token đều mới** | 409 `REFRESH_RACED`: tab khác vừa đổi, gọi lại ngay là được, **đừng** coi là đăng xuất. 401 `SESSION_ENDED`: phải đăng nhập lại, cookie bị xóa. 403 `ORIGIN_NOT_ALLOWED` |
 | `POST /auth/logout` (cookie) | 204, cookie bị xóa; chưa đăng nhập cũng 204 | 403 `ORIGIN_NOT_ALLOWED` |
 | `GET /me` | 200 `{ "data": { "id", "email", "role" } }` | 401 `UNAUTHENTICATED` |
@@ -368,6 +368,7 @@ Bản đang chạy (ORD-04, `common/web/idempotency/IdempotencyFilter`): module 
 - Gọi API cần đăng nhập: header `Authorization: Bearer <accessToken>`.
 - Client nhận 401 `UNAUTHENTICATED` ở bất kỳ API nào (kể cả API công khai khi có gửi token) thì gọi `/auth/refresh` **một lần** rồi gửi lại.
 - Refresh token không bao giờ nằm trong body: chỉ trong cookie `HttpOnly`, `SameSite=Strict`, `Path=/api/v1/auth`, 7 ngày.
+- Cookie `signed_in=1` (WEB-12) đi cùng: đặt, gia hạn và xóa cùng lúc với `refresh_token`, nhưng `Path=/` và JavaScript đọc được. Web dùng nó để biết có nên gọi `/auth/refresh` không. Không API nào đọc nó.
 
 ### 4.5. Admin (`/api/v1/admin/**`, role `ADMIN` hoặc `STAFF`)
 

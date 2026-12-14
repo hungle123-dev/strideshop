@@ -9,7 +9,7 @@
 
 TRUNCATE common.idempotency_key, payment.payment, payment.processed_provider_event,
   ordering.orders, inventory.reservation, inventory.inventory_movement, inventory.stock_item,
-  cart.cart, catalog.product, catalog.category CASCADE;
+  cart.cart, identity.account, catalog.product, catalog.category CASCADE;
 
 INSERT INTO catalog.category (id, parent_id, slug, name, path, sort_order) VALUES
   ('c0000000-0000-4000-8000-000000000001', NULL, 'men', 'Men', 'men', 0),

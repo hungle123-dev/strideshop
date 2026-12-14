@@ -8,6 +8,7 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ### Added
 
+- **Đăng ký, đăng nhập trên web** (WEB-12, FR-ACC-01, FR-ACC-02): trang `/register`, `/login` và menu tài khoản ở header. Tải lại trang vẫn đăng nhập; access token chỉ nằm trong bộ nhớ. Token hết hạn thì tự làm mới một lần rồi gửi lại, kể cả khi nhiều request hay nhiều tab cùng hết hạn. Đăng xuất ở một tab thì mọi tab ra theo. `?next=` chỉ nhận đường dẫn trong shop. API đăng nhập đặt thêm cookie `signed_in=1` (không chứa dữ liệu) để web biết có phiên.
 - **Đăng nhập và phân quyền** (AUTH-02, FR-ACC-02): `POST /api/v1/auth/{login,refresh,logout}`, `GET /api/v1/me`. Access token JWT RS256 15 phút, refresh token trong cookie `HttpOnly` 7 ngày, mỗi lần đổi là đổi cả hai; token đã dùng quay lại thì hủy cả phiên, hai tab đổi cùng lúc thì 409 `REFRESH_RACED`. API công khai không đổi; URL không khai báo thì phải đăng nhập. Cấu hình mới: `JWT_PRIVATE_KEY` (**bắt buộc** ngoài profile `local`), `AUTH_ALLOWED_ORIGINS`, `BOOTSTRAP_STAFF_EMAIL`, `BOOTSTRAP_STAFF_PASSWORD`. `V16__session.sql`.
 - **Đăng ký tài khoản** (AUTH-01, FR-ACC-01): `POST /api/v1/auth/register`, module `identity` mới (`V15__identity.sql`). Mật khẩu từ 8 ký tự, từ chối mật khẩu phổ biến (400 `PASSWORD_TOO_COMMON`), lưu bằng BCrypt cost 12; email không phân biệt hoa thường, trùng → 409 `EMAIL_TAKEN`. Chưa có đăng nhập.
 - **Test E2E bằng Playwright** (QA-02): `e2e/` dựng cả hệ thống (database trống, backend, frontend bản production) rồi đi bằng trình duyệt thật: khách vãng lai tìm, lọc, thêm giỏ, đặt đơn COD (E2E-01); size hoặc sản phẩm hết hàng không mua được (E2E-02). Workflow `e2e` chạy ở mỗi PR, không cần tài khoản Stripe.
@@ -18,6 +19,7 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ### Fixed
 
+- E2E chạy ở máy dev lấy nhầm jar backend của phiên bản cũ còn trong `target/` (WEB-12).
 - Lỗi trùng khóa của PostgreSQL không còn ghi dữ liệu của dòng bị trùng (ví dụ email) vào log (AUTH-01).
 - Ảnh sản phẩm seed hỏng khi web không chạy ở cổng 3000: URL ảnh giờ là đường dẫn `/seed-img/...`, không kèm domain. DB đã seed thì chạy `infra/docker/dev-seed-images.sql`.
 

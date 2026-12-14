@@ -66,7 +66,7 @@ describe('CheckoutFlow', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
 
     expect(await screen.findByLabelText('Email')).toHaveAccessibleDescription(
-      /Vui lòng nhập thông tin này/,
+      /Vui lòng nhập email/,
     );
     expect(screen.getByLabelText('Số điện thoại')).toHaveAttribute('aria-invalid', 'true');
     expect(push).not.toHaveBeenCalled();

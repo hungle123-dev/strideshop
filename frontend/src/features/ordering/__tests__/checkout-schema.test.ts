@@ -32,9 +32,9 @@ describe('checkoutSchema (cùng luật với backend)', () => {
 
   it('báo thiếu field bắt buộc bằng tiếng Việt', () => {
     expect(errorsOf({ fullName: '  ', line1: '', province: '' })).toEqual({
-      fullName: 'Vui lòng nhập thông tin này.',
-      line1: 'Vui lòng nhập thông tin này.',
-      province: 'Vui lòng nhập thông tin này.',
+      fullName: 'Vui lòng nhập họ và tên.',
+      line1: 'Vui lòng nhập địa chỉ.',
+      province: 'Vui lòng nhập tỉnh/thành phố.',
     });
   });
 

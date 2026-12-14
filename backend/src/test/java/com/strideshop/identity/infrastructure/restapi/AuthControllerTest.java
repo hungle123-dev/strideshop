@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.UUID;
 
 import jakarta.servlet.http.Cookie;
@@ -47,7 +48,7 @@ import com.strideshop.identity.infrastructure.restapi.uidto.RegisterRequest;
 import com.strideshop.identity.infrastructure.security.AllowedOrigins;
 
 @WebMvcTest(AuthController.class)
-@Import({RefreshTokenCookie.class, AllowedOrigins.class, AuthControllerTest.Config.class})
+@Import({SessionCookies.class, AllowedOrigins.class, AuthControllerTest.Config.class})
 class AuthControllerTest {
 
     private static final UUID ID = UUID.randomUUID();
@@ -161,9 +162,16 @@ class AuthControllerTest {
 
         assertThat(result).hasStatusOk();
         assertThat(result.getResponse().getHeader(HttpHeaders.CACHE_CONTROL)).isEqualTo("no-store");
-        assertThat(result.getResponse().getHeader(HttpHeaders.SET_COOKIE))
+        List<String> cookies = result.getResponse().getHeaders(HttpHeaders.SET_COOKIE);
+        assertThat(cookies).hasSize(2);
+        assertThat(cookies.get(0))
                 .startsWith("refresh_token=r1;")
                 .contains("HttpOnly", "SameSite=Strict", "Path=/api/v1/auth", "Max-Age=604800");
+        // the web page reads this one (D-5): it says "there is a session" and nothing else
+        assertThat(cookies.get(1))
+                .startsWith("signed_in=1;")
+                .contains("SameSite=Strict", "Path=/;", "Max-Age=604800")
+                .doesNotContain("HttpOnly");
         var json = assertThat(result).bodyJson();
         json.extractingPath("$.data.accessToken").isEqualTo("jwt");
         json.extractingPath("$.data.expiresIn").isEqualTo(900);
@@ -192,9 +200,7 @@ class AuthControllerTest {
         MvcTestResult raced = refresh("raced", null);
 
         assertThat(ended).hasStatus(HttpStatus.UNAUTHORIZED);
-        assertThat(ended.getResponse().getHeader(HttpHeaders.SET_COOKIE))
-                .startsWith("refresh_token=;")
-                .contains("Max-Age=0", "Path=/api/v1/auth");
+        assertBothCookiesCleared(ended);
         assertThat(raced).hasStatus(HttpStatus.CONFLICT);
         assertThat(raced).bodyJson().extractingPath("$.code").isEqualTo("REFRESH_RACED");
         // by now the browser holds the other tab's new cookie: clearing it would sign An out
@@ -231,9 +237,18 @@ class AuthControllerTest {
                         .exchange();
 
         assertThat(result).hasStatus(HttpStatus.NO_CONTENT);
-        assertThat(result.getResponse().getHeader(HttpHeaders.SET_COOKIE)).contains("Max-Age=0");
+        assertBothCookiesCleared(result);
         verify(logout).logout("r1");
         assertThat(mvc.post().uri("/api/v1/auth/logout")).hasStatus(HttpStatus.NO_CONTENT);
+    }
+
+    private static void assertBothCookiesCleared(MvcTestResult result) {
+        List<String> cookies = result.getResponse().getHeaders(HttpHeaders.SET_COOKIE);
+        assertThat(cookies).hasSize(2);
+        assertThat(cookies.get(0))
+                .startsWith("refresh_token=;")
+                .contains("Max-Age=0", "Path=/api/v1/auth");
+        assertThat(cookies.get(1)).startsWith("signed_in=;").contains("Max-Age=0", "Path=/;");
     }
 
     private static SignedInView signedIn() {
