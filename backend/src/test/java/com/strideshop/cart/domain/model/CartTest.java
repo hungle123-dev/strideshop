@@ -167,15 +167,30 @@ class CartTest {
             assertThat(cart.quantityOf(a)).isZero();
         }
 
+        /** TD-17: two pairs bought, the third and the other model were added after ordering. */
         @Test
-        void clear_emptiesCart() {
+        void takeOut_removesWhatWasBought_keepsWhatCameLater() {
+            Cart cart = Cart.forGuest(NOW);
+            cart.addItem(a, 3, NOW);
+            cart.addItem(b, 1, NOW);
+
+            cart.takeOut(a, 2, LATER);
+
+            assertThat(cart.getLines()).containsExactly(new CartLine(a, 1), new CartLine(b, 1));
+            assertThat(cart.getUpdatedAt()).isEqualTo(LATER);
+        }
+
+        @Test
+        void takeOut_everythingOrMore_removesTheLine() {
             Cart cart = Cart.forGuest(NOW);
             cart.addItem(a, 2, NOW);
+            cart.addItem(b, 1, NOW); // lowered from 3 after ordering
 
-            cart.clear(LATER);
+            cart.takeOut(a, 2, LATER);
+            cart.takeOut(b, 3, LATER);
+            cart.takeOut(UUID.randomUUID(), 1, LATER); // removed by the customer meanwhile
 
             assertThat(cart.getLines()).isEmpty();
-            assertThat(cart.getUpdatedAt()).isEqualTo(LATER);
         }
 
         @Test
@@ -185,6 +200,44 @@ class CartTest {
 
             assertThatThrownBy(() -> cart.getLines().clear())
                     .isInstanceOf(UnsupportedOperationException.class);
+        }
+    }
+
+    @Nested
+    class Claiming {
+        @Test
+        void guestCart_getsAnOwner_keepsIdAndLines() {
+            UUID customer = UUID.randomUUID();
+            Cart cart = Cart.forGuest(NOW);
+            cart.addItem(a, 2, NOW);
+            UUID id = cart.getId();
+
+            cart.claimBy(customer, LATER);
+
+            assertThat(cart.getId()).isEqualTo(id);
+            assertThat(cart.getCustomerId()).isEqualTo(customer);
+            assertThat(cart.isGuest()).isFalse();
+            assertThat(cart.getLines()).containsExactly(new CartLine(a, 2));
+            assertThat(cart.getUpdatedAt()).isEqualTo(LATER);
+        }
+
+        @Test
+        void ownedCart_cannotChangeHands() {
+            UUID owner = UUID.randomUUID();
+            Cart cart = Cart.forCustomer(owner, NOW);
+
+            assertThatThrownBy(() -> cart.claimBy(UUID.randomUUID(), NOW))
+                    .isInstanceOf(IllegalStateException.class);
+            assertThat(cart.getCustomerId()).isEqualTo(owner);
+        }
+
+        @Test
+        void ownerIsRequired() {
+            Cart cart = Cart.forGuest(NOW);
+
+            assertThatThrownBy(() -> cart.claimBy(null, NOW))
+                    .isInstanceOf(IllegalArgumentException.class);
+            assertThat(cart.isGuest()).isTrue();
         }
     }
 

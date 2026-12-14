@@ -57,9 +57,9 @@ import lombok.extern.slf4j.Slf4j;
  *   <li>Lưu đơn. Giữ hàng trước lưu đơn để lúc hết hàng khỏi tốn một lần ghi vô ích.
  *   <li>COD: trừ kho ngay (M3 plan D-12). Thẻ: mở thanh toán ở module payment (ADR-0012), giữ hàng
  *       15 phút tới khi thanh toán thành công (ORD-06) hoặc hết hạn (ORD-07).
- *   <li>Phát domain event của đơn. Xóa giỏ (D-6) và gửi xác nhận (BD-13) là phản ứng phụ, chạy
- *       <b>sau commit</b> ở {@code OrderEventsListener} (TD-10): lỗi ở đó không làm hỏng đơn đã
- *       đặt. Giữ hàng và trừ kho thì vẫn gọi thẳng vì phải thành công cùng đơn.
+ *   <li>Phát domain event của đơn. Bỏ hàng đã mua khỏi giỏ (D-6) và gửi xác nhận (BD-13) là phản
+ *       ứng phụ, chạy <b>sau commit</b> ở {@code OrderEventsListener} (TD-10): lỗi ở đó không làm
+ *       hỏng đơn đã đặt. Giữ hàng và trừ kho thì vẫn gọi thẳng vì phải thành công cùng đơn.
  * </ol>
  *
  * <p>Không gọi cổng thanh toán ở đây: chờ mạng trong transaction sẽ giữ khóa dòng tồn kho vừa giữ,

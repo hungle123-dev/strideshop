@@ -11,7 +11,7 @@ import com.strideshop.ordering.domain.model.ShippingMethod;
  * Đặt đơn từ giỏ hiện tại (FR-CHK-01). Không có dòng hàng hay giá: server lấy từ giỏ và tự tính
  * (FR-CHK-09).
  *
- * @param cartId giỏ của khách (cookie {@code cart_id}); {@code null} khi chưa có giỏ
+ * @param cartId giỏ của khách, lấy từ {@code CartQueryUseCase.findId}; {@code null} khi chưa có
  */
 public record PlaceOrderCommand(
         UUID cartId,

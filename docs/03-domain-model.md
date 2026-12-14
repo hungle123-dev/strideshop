@@ -90,7 +90,7 @@ flowchart LR
   GHN{{GHN}}
   SHOP -->|đọc SKU, giá| CAT
   SHOP -->|tính giá| PRO
-  ORD -->|snapshot giỏ, xóa giỏ| SHOP
+  ORD -->|snapshot giỏ, trừ hàng đã đặt| SHOP
   ORD -->|tính giá| PRO
   ORD -->|giữ / nhả / trừ hàng| INV
   ORD -->|mở, bắt đầu, chốt, đóng thanh toán| PAY
@@ -111,7 +111,7 @@ Mũi tên liền: gọi đồng bộ qua `application` (bên gọi là downstrea
 
 **Quy tắc giao tiếp giữa context**
 1. Gọi đồng bộ **chỉ qua tầng `application`** của module kia: interface use case ở `application/port/driving` và DTO ở `application/dto` (ví dụ `ordering` gọi `inventory` `ReserveStockUseCase`, nhận `ReservationView`). Không import `domain` hay `infrastructure` của module khác, kể cả repository/entity. Không có package `api` riêng: theo khuôn A1A ([ADR-0007](adr/0007-a1a-code-style.md)), `ArchitectureTest` kiểm tra.
-2. Phản ứng phụ (xóa giỏ, gửi mail, cộng điểm, cập nhật search index) đi qua **domain event**: listener ở `infrastructure` của module nghe, chỉ được import `domain.event` của module phát (`ArchitectureTest`). Module không được phụ thuộc vòng (`modules_have_no_dependency_cycles`): nếu module phát đã gọi `application` của module kia (ordering → cart), listener đặt ở module phát và gọi use case của module kia (TD-10). Event chạy trong cùng app **sau khi transaction commit** (`@TransactionalEventListener(AFTER_COMMIT)`, TD-10), listener có ghi DB thì chạy `@Async` trên thread riêng (REV-03): listener lỗi không làm hỏng giao dịch gốc. Bất đồng bộ thật (outbox + broker) ở M6 (TD-02). Lệnh phải thành công cùng giao dịch (giữ hàng, trừ kho) thì gọi trực tiếp theo luật 1, không qua event.
+2. Phản ứng phụ (trừ hàng đã đặt khỏi giỏ, gửi mail, cộng điểm, cập nhật search index) đi qua **domain event**: listener ở `infrastructure` của module nghe, chỉ được import `domain.event` của module phát (`ArchitectureTest`). Module không được phụ thuộc vòng (`modules_have_no_dependency_cycles`): nếu module phát đã gọi `application` của module kia (ordering → cart), listener đặt ở module phát và gọi use case của module kia (TD-10). Event chạy trong cùng app **sau khi transaction commit** (`@TransactionalEventListener(AFTER_COMMIT)`, TD-10), listener có ghi DB thì chạy `@Async` trên thread riêng (REV-03): listener lỗi không làm hỏng giao dịch gốc. Bất đồng bộ thật (outbox + broker) ở M6 (TD-02). Lệnh phải thành công cùng giao dịch (giữ hàng, trừ kho) thì gọi trực tiếp theo luật 1, không qua event.
 3. Ngoại lệ có chủ đích: module upstream cần module downstream đổi trạng thái **trong cùng transaction** thì phát event và downstream nghe **đồng bộ** (`@EventListener`, không `AFTER_COMMIT`). Hiện chỉ có một chỗ: `PaymentSucceededEvent` → `ordering` đánh dấu đơn `PAID` và trừ kho cùng commit với `Payment` `PAID` ([ADR-0012](adr/0012-payment-module.md)). `payment` không gọi ngược `ordering`.
 4. Context không dùng chung bảng. Tham chiếu chéo chỉ bằng **ID** (ví dụ Order lưu `skuId`, không lưu object `Sku`; `Payment` lưu `orderId`).
 
@@ -333,9 +333,9 @@ classDiagram
 |---|---|---|---|
 | `ProductPublishedEvent`, `ProductUpdatedEvent` | Catalog | Search | Cập nhật index |
 | `StockChangedEvent` | Inventory | Search, Catalog cache | Cập nhật "sold out", "low stock" |
-| `OrderPlacedEvent` (có `paymentMethod`) | Ordering | Cart, Notification (chỉ COD) | Đơn **COD**: xóa giỏ, email "đã nhận đơn" (BD-13). Trừ kho COD gọi trực tiếp trong transaction đặt đơn (M3 D-12, TD-10), không qua event |
+| `OrderPlacedEvent` (có `paymentMethod`) | Ordering | Cart, Notification (chỉ COD) | Đơn **COD**: trừ hàng đã đặt khỏi giỏ, email "đã nhận đơn" (BD-13). Trừ kho COD gọi trực tiếp trong transaction đặt đơn (M3 D-12, TD-10), không qua event |
 | `PaymentSucceededEvent` | Payment | Ordering (đồng bộ, cùng transaction) | Đơn `PAID`, trừ kho (commit reservation) cùng commit với `Payment` `PAID` ([ADR-0012](adr/0012-payment-module.md)) |
-| `OrderPaidEvent` | Ordering | Cart, Notification, Loyalty | Xóa giỏ, mail, chuẩn bị điểm (sau commit) |
+| `OrderPaidEvent` | Ordering | Cart, Notification, Loyalty | Trừ hàng đã đặt khỏi giỏ, mail, chuẩn bị điểm (sau commit) |
 | `OrderCancelledEvent` (có `previousStatus`, `refundRequired`) | Ordering | Inventory, Payment (M4: hoàn tiền) | `previousStatus = PENDING_PAYMENT` → release; `CONFIRMED_COD`/`PAID`/`PROCESSING`/`SHIPPED` → restock (với `SHIPPED`: staff chỉ hủy khi hàng đã về, BD-17); `refundRequired` → hoàn tiền |
 | `OrderDeliveredEvent` | Ordering | Loyalty, Review | Cộng điểm, mở quyền review |
 | `OrderReturnedEvent` | Ordering | Inventory (restock), Payment (hoàn tiền, M5) | Nhận lại hàng trả |

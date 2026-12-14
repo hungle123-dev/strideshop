@@ -2,6 +2,7 @@
 
 import { useMutation } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { mergeGuestCart } from '@/features/cart';
 import { t } from '@/shared/i18n';
 import { reloadAt } from '@/shared/lib/browser';
 import { routes } from '@/shared/lib/routes';
@@ -13,7 +14,10 @@ import type { Credentials } from '../lib/account-schema';
 const FORGET_PASSWORD = { gcTime: 0 };
 
 export function useSignIn() {
-  return useMutation({ ...FORGET_PASSWORD, mutationFn: signIn });
+  return useMutation({
+    ...FORGET_PASSWORD,
+    mutationFn: (credentials: Credentials) => signIn(credentials, mergeGuestCart),
+  });
 }
 
 /**
@@ -25,7 +29,7 @@ export function useRegister() {
     ...FORGET_PASSWORD,
     mutationFn: async (credentials: Credentials): Promise<boolean> => {
       await identityApi.register(credentials);
-      return signIn(credentials).then(
+      return signIn(credentials, mergeGuestCart).then(
         () => true,
         () => false,
       );

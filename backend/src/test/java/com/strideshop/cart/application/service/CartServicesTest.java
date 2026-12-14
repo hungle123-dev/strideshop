@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -22,12 +23,17 @@ import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.dao.OptimisticLockingFailureException;
 
 import com.strideshop.cart.application.dto.AddCartItemCommand;
 import com.strideshop.cart.application.dto.CartItemView;
 import com.strideshop.cart.application.dto.CartLineView;
+import com.strideshop.cart.application.dto.CartOwner;
 import com.strideshop.cart.application.dto.CartView;
 import com.strideshop.cart.application.dto.ChangeCartItemCommand;
+import com.strideshop.cart.application.dto.MergeCartCommand;
+import com.strideshop.cart.application.dto.MergedCartView;
 import com.strideshop.cart.application.dto.RemoveCartItemCommand;
 import com.strideshop.cart.application.port.driven.CartRepositoryPort;
 import com.strideshop.cart.domain.exception.CartItemNotFoundException;
@@ -35,6 +41,7 @@ import com.strideshop.cart.domain.exception.CartLineLimitExceededException;
 import com.strideshop.cart.domain.exception.SkuNotFoundException;
 import com.strideshop.cart.domain.exception.SkuOutOfStockException;
 import com.strideshop.cart.domain.model.Cart;
+import com.strideshop.cart.domain.model.CartLine;
 import com.strideshop.catalog.application.dto.SkuSummaryView;
 import com.strideshop.catalog.application.port.driving.SkuSummaryQueryUseCase;
 import com.strideshop.common.application.dto.MoneyView;
@@ -45,6 +52,7 @@ class CartServicesTest {
 
     private static final Instant NOW = Instant.parse("2026-12-11T00:00:00Z");
     private static final Clock CLOCK = Clock.fixed(NOW, ZoneOffset.UTC);
+    private static final UUID CUSTOMER = UUID.randomUUID();
     private static final UUID SALE_SKU = UUID.randomUUID();
     private static final UUID PLAIN_SKU = UUID.randomUUID();
 
@@ -55,6 +63,7 @@ class CartServicesTest {
     private ChangeCartItemService change;
     private RemoveCartItemService remove;
     private CartQueryService query;
+    private CartMerger merger;
 
     @BeforeEach
     void setUp() {
@@ -82,15 +91,17 @@ class CartServicesTest {
                                     .collect(Collectors.toMap(id -> id, all::get));
                         });
         CartViewAssembler assembler = new CartViewAssembler(skus);
-        add = new AddCartItemService(carts, skus, availability, assembler, CLOCK);
-        change = new ChangeCartItemService(carts, assembler, CLOCK);
-        remove = new RemoveCartItemService(carts, assembler, CLOCK);
-        query = new CartQueryService(carts, assembler);
+        CartFinder finder = new CartFinder(carts);
+        add = new AddCartItemService(carts, finder, skus, availability, assembler, CLOCK);
+        change = new ChangeCartItemService(carts, finder, assembler, CLOCK);
+        remove = new RemoveCartItemService(carts, finder, assembler, CLOCK);
+        query = new CartQueryService(carts, finder, assembler);
+        merger = new CartMerger(carts, finder, assembler, CLOCK);
     }
 
     @Test
     void add_withoutCart_createsGuestCart() {
-        CartView view = add.execute(new AddCartItemCommand(null, SALE_SKU, 2));
+        CartView view = add.execute(new AddCartItemCommand(CartOwner.guest(null), SALE_SKU, 2));
 
         assertThat(view.id()).isNotNull();
         assertThat(view.totalQuantity()).isEqualTo(2);
@@ -106,7 +117,8 @@ class CartServicesTest {
     void add_sameSku_addsUpQuantity() {
         Cart cart = cartWith(SALE_SKU, 2);
 
-        CartView view = add.execute(new AddCartItemCommand(cart.getId(), SALE_SKU, 3));
+        CartView view =
+                add.execute(new AddCartItemCommand(CartOwner.guest(cart.getId()), SALE_SKU, 3));
 
         assertThat(view.id()).isEqualTo(cart.getId());
         assertThat(view.lines()).singleElement().extracting(CartLineView::quantity).isEqualTo(5);
@@ -116,7 +128,8 @@ class CartServicesTest {
     void add_toAFilledCart_asksTheCatalogOnce_forEveryLine() {
         Cart cart = cartWith(SALE_SKU, 1);
 
-        CartView view = add.execute(new AddCartItemCommand(cart.getId(), PLAIN_SKU, 1));
+        CartView view =
+                add.execute(new AddCartItemCommand(CartOwner.guest(cart.getId()), PLAIN_SKU, 1));
 
         assertThat(view.lines())
                 .extracting(CartLineView::skuId, CartLineView::available)
@@ -128,14 +141,22 @@ class CartServicesTest {
     void add_overLimit_isConflictAndNothingSaved() {
         Cart cart = cartWith(SALE_SKU, 4);
 
-        assertThatThrownBy(() -> add.execute(new AddCartItemCommand(cart.getId(), SALE_SKU, 2)))
+        assertThatThrownBy(
+                        () ->
+                                add.execute(
+                                        new AddCartItemCommand(
+                                                CartOwner.guest(cart.getId()), SALE_SKU, 2)))
                 .isInstanceOf(CartLineLimitExceededException.class);
         verify(carts, never()).save(any());
     }
 
     @Test
     void add_unknownOrUnpublishedSku_isNotFound() {
-        assertThatThrownBy(() -> add.execute(new AddCartItemCommand(null, UUID.randomUUID(), 1)))
+        assertThatThrownBy(
+                        () ->
+                                add.execute(
+                                        new AddCartItemCommand(
+                                                CartOwner.guest(null), UUID.randomUUID(), 1)))
                 .isInstanceOf(SkuNotFoundException.class)
                 .hasFieldOrPropertyWithValue("code", "SKU_NOT_FOUND");
         verify(carts, never()).save(any());
@@ -145,7 +166,11 @@ class CartServicesTest {
     void add_outOfStockSku_isConflictAndNothingSaved() {
         when(availability.levelsOf(List.of(PLAIN_SKU))).thenReturn(Map.of(PLAIN_SKU, "OUT"));
 
-        assertThatThrownBy(() -> add.execute(new AddCartItemCommand(null, PLAIN_SKU, 1)))
+        assertThatThrownBy(
+                        () ->
+                                add.execute(
+                                        new AddCartItemCommand(
+                                                CartOwner.guest(null), PLAIN_SKU, 1)))
                 .isInstanceOf(SkuOutOfStockException.class)
                 .hasFieldOrPropertyWithValue("code", "OUT_OF_STOCK");
         verify(carts, never()).save(any());
@@ -156,7 +181,7 @@ class CartServicesTest {
         UUID lost = UUID.randomUUID();
         when(carts.findById(lost)).thenReturn(Optional.empty());
 
-        CartView view = add.execute(new AddCartItemCommand(lost, PLAIN_SKU, 1));
+        CartView view = add.execute(new AddCartItemCommand(CartOwner.guest(lost), PLAIN_SKU, 1));
 
         assertThat(view.id()).isNotEqualTo(lost);
     }
@@ -165,7 +190,9 @@ class CartServicesTest {
     void change_setsQuantity() {
         Cart cart = cartWith(PLAIN_SKU, 1);
 
-        CartView view = change.execute(new ChangeCartItemCommand(cart.getId(), PLAIN_SKU, 4));
+        CartView view =
+                change.execute(
+                        new ChangeCartItemCommand(CartOwner.guest(cart.getId()), PLAIN_SKU, 4));
 
         assertThat(view.totalQuantity()).isEqualTo(4);
         assertThat(view.subtotal()).isEqualTo(new MoneyView(4_000_000, "VND"));
@@ -176,9 +203,16 @@ class CartServicesTest {
         Cart cart = cartWith(PLAIN_SKU, 1);
 
         assertThatThrownBy(
-                        () -> change.execute(new ChangeCartItemCommand(cart.getId(), SALE_SKU, 2)))
+                        () ->
+                                change.execute(
+                                        new ChangeCartItemCommand(
+                                                CartOwner.guest(cart.getId()), SALE_SKU, 2)))
                 .isInstanceOf(CartItemNotFoundException.class);
-        assertThatThrownBy(() -> change.execute(new ChangeCartItemCommand(null, SALE_SKU, 2)))
+        assertThatThrownBy(
+                        () ->
+                                change.execute(
+                                        new ChangeCartItemCommand(
+                                                CartOwner.guest(null), SALE_SKU, 2)))
                 .isInstanceOf(CartItemNotFoundException.class);
     }
 
@@ -187,7 +221,8 @@ class CartServicesTest {
         Cart cart = cartWith(PLAIN_SKU, 1);
         cart.addItem(SALE_SKU, 1, NOW);
 
-        CartView view = remove.execute(new RemoveCartItemCommand(cart.getId(), PLAIN_SKU));
+        CartView view =
+                remove.execute(new RemoveCartItemCommand(CartOwner.guest(cart.getId()), PLAIN_SKU));
 
         assertThat(view.lines()).extracting(CartLineView::skuId).containsExactly(SALE_SKU);
     }
@@ -196,25 +231,96 @@ class CartServicesTest {
     void remove_missingLineOrCart_isNotFound() {
         Cart cart = cartWith(PLAIN_SKU, 1);
 
-        assertThatThrownBy(() -> remove.execute(new RemoveCartItemCommand(cart.getId(), SALE_SKU)))
+        assertThatThrownBy(
+                        () ->
+                                remove.execute(
+                                        new RemoveCartItemCommand(
+                                                CartOwner.guest(cart.getId()), SALE_SKU)))
                 .isInstanceOf(CartItemNotFoundException.class)
                 .hasFieldOrPropertyWithValue("code", "CART_ITEM_NOT_FOUND");
-        assertThatThrownBy(() -> remove.execute(new RemoveCartItemCommand(null, SALE_SKU)))
+        assertThatThrownBy(
+                        () ->
+                                remove.execute(
+                                        new RemoveCartItemCommand(CartOwner.guest(null), SALE_SKU)))
                 .isInstanceOf(CartItemNotFoundException.class);
         verify(carts, never()).save(any());
     }
 
     @Test
-    void clear_emptiesCart_andIgnoresMissingCart() {
-        Cart cart = cartWith(PLAIN_SKU, 2);
-        ClearCartService clear = new ClearCartService(carts, CLOCK);
+    void purchasedItems_areTakenOut_whatWasAddedSinceStays() {
+        Cart cart = cartWith(PLAIN_SKU, 3);
+        cart.addItem(SALE_SKU, 1, NOW);
+        RemovePurchasedItemsService service = new RemovePurchasedItemsService(carts, CLOCK);
 
-        clear.clear(cart.getId());
-        clear.clear(UUID.randomUUID());
-        clear.clear(null);
+        service.remove(cart.getId(), Map.of(PLAIN_SKU, 2));
+        service.remove(UUID.randomUUID(), Map.of(PLAIN_SKU, 1)); // no such cart
+        service.remove(null, Map.of(PLAIN_SKU, 1));
 
-        assertThat(cart.getLines()).isEmpty();
+        assertThat(cart.getLines())
+                .containsExactly(new CartLine(PLAIN_SKU, 1), new CartLine(SALE_SKU, 1));
         verify(carts).save(cart);
+    }
+
+    @Test
+    void signedIn_firstAdd_createsACartThatBelongsToTheAccount() {
+        add.execute(new AddCartItemCommand(CartOwner.customer(CUSTOMER), PLAIN_SKU, 1));
+
+        ArgumentCaptor<Cart> saved = ArgumentCaptor.forClass(Cart.class);
+        verify(carts).save(saved.capture());
+        assertThat(saved.getValue().getCustomerId()).isEqualTo(CUSTOMER);
+    }
+
+    @Test
+    void cookie_neverOpensACartThatBelongsToAnAccount() {
+        Cart mine = cartWith(PLAIN_SKU, 2);
+        mine.claimBy(CUSTOMER, NOW);
+        when(carts.findByCustomerId(CUSTOMER)).thenReturn(Optional.of(mine));
+
+        assertThat(query.count(CartOwner.guest(mine.getId()))).isZero();
+        assertThat(query.findId(CartOwner.guest(mine.getId()))).isEmpty();
+        assertThat(query.findId(CartOwner.customer(CUSTOMER))).contains(mine.getId());
+        assertThat(query.count(new CartOwner(CUSTOMER, UUID.randomUUID()))).isEqualTo(2);
+    }
+
+    @Test
+    void merge_intoAnExistingCart_deletesTheGuestCart_inTheSameTransaction() {
+        Cart guest = cartWith(PLAIN_SKU, 4);
+        Cart mine = Cart.forCustomer(CUSTOMER, NOW);
+        mine.addItem(PLAIN_SKU, 3, NOW);
+        when(carts.findByCustomerId(CUSTOMER)).thenReturn(Optional.of(mine));
+
+        MergedCartView merged = merger.merge(new MergeCartCommand(CUSTOMER, guest.getId()));
+
+        assertThat(merged.cart().totalQuantity()).isEqualTo(5);
+        assertThat(merged.cappedSkuIds()).containsExactly(PLAIN_SKU);
+        verify(carts).delete(guest);
+        verify(carts).save(mine);
+    }
+
+    @Test
+    void merge_withoutGuestCart_writesNothing() {
+        MergedCartView merged = merger.merge(new MergeCartCommand(CUSTOMER, null));
+
+        assertThat(merged.cart()).isEqualTo(CartView.empty());
+        verify(carts, never()).save(any());
+        verify(carts, never()).delete(any());
+    }
+
+    @Test
+    void merge_losingARace_triesAgain_butNotForever() {
+        CartMerger racing = mock(CartMerger.class);
+        MergeCartCommand command = new MergeCartCommand(CUSTOMER, UUID.randomUUID());
+        MergedCartView done = new MergedCartView(CartView.empty(), List.of());
+        when(racing.merge(command))
+                .thenThrow(new OptimisticLockingFailureException("raced"))
+                .thenReturn(done)
+                .thenThrow(new OptimisticLockingFailureException("raced"));
+        MergeCartService service = new MergeCartService(racing);
+
+        assertThat(service.merge(command)).isEqualTo(done);
+        assertThatThrownBy(() -> service.merge(command))
+                .isInstanceOf(OptimisticLockingFailureException.class);
+        verify(racing, times(2 + MergeCartService.MAX_ATTEMPTS)).merge(command);
     }
 
     @Test
@@ -222,10 +328,10 @@ class CartServicesTest {
         UUID lost = UUID.randomUUID();
         when(carts.findById(lost)).thenReturn(Optional.empty());
 
-        assertThat(query.get(null)).isEqualTo(CartView.empty());
-        assertThat(query.get(lost)).isEqualTo(CartView.empty());
-        assertThat(query.count(null)).isZero();
-        assertThat(query.count(lost)).isZero();
+        assertThat(query.get(CartOwner.guest(null))).isEqualTo(CartView.empty());
+        assertThat(query.get(CartOwner.guest(lost))).isEqualTo(CartView.empty());
+        assertThat(query.count(CartOwner.guest(null))).isZero();
+        assertThat(query.count(CartOwner.guest(lost))).isZero();
         assertThat(query.items(null)).isEmpty();
         assertThat(query.items(lost)).isEmpty();
     }
@@ -246,21 +352,21 @@ class CartServicesTest {
         Cart cart = cartWith(PLAIN_SKU, 2);
         cart.addItem(withdrawn, 1, NOW);
 
-        CartView view = query.get(cart.getId());
+        CartView view = query.get(CartOwner.guest(cart.getId()));
 
         assertThat(view.lines())
                 .extracting(CartLineView::skuId, CartLineView::available)
                 .containsExactly(tuple(PLAIN_SKU, true), tuple(withdrawn, false));
         assertThat(view.totalQuantity()).isEqualTo(3);
         assertThat(view.subtotal()).isEqualTo(new MoneyView(2_000_000, "VND"));
-        assertThat(query.count(cart.getId())).isEqualTo(3);
+        assertThat(query.count(CartOwner.guest(cart.getId()))).isEqualTo(3);
     }
 
     @Test
     void query_onlyUnavailableLines_hasNoSubtotal() {
         Cart cart = cartWith(UUID.randomUUID(), 1);
 
-        assertThat(query.get(cart.getId()).subtotal()).isNull();
+        assertThat(query.get(CartOwner.guest(cart.getId())).subtotal()).isNull();
         verify(skus).findPublished(List.of(cart.getLines().getFirst().skuId()));
     }
 

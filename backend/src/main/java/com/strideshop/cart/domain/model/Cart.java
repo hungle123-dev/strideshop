@@ -82,8 +82,28 @@ public class Cart extends AggregateRoot<UUID> {
         return removed;
     }
 
-    public void clear(Instant now) {
-        lines.clear();
+    /**
+     * Lấy hàng đã mua ra khỏi giỏ: trừ đúng {@code quantity}, hết thì bỏ dòng. Món hoặc số lượng
+     * khách thêm sau lúc đặt đơn vẫn còn (TD-17); SKU khách đã tự xóa thì bỏ qua.
+     */
+    public void takeOut(UUID skuId, int quantity, Instant now) {
+        int left = quantityOf(skuId) - quantity;
+        if (left > 0) {
+            put(new CartLine(skuId, left), now);
+        } else {
+            removeItem(skuId, now);
+        }
+    }
+
+    /**
+     * Giỏ khách vãng lai thành giỏ của tài khoản. Giữ nguyên id: đơn thẻ đang chờ trả tiền của giỏ
+     * vẫn nhận ra giỏ này (BD-09).
+     */
+    public void claimBy(UUID customerId, Instant now) {
+        if (!isGuest()) {
+            throw new IllegalStateException("Cart " + id + " already belongs to a customer");
+        }
+        this.customerId = Preconditions.requireNonNull(customerId, "customerId");
         touch(now);
     }
 

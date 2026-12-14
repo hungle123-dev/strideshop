@@ -15,7 +15,7 @@
 | Vỏ response (theo A1A) | Một đối tượng hoặc danh sách không phân trang: `{ "data": … }` (`UIApiResponse`). Danh sách phân trang: `UIPageResponse` phẳng (§2). Lỗi: `problem+json`, không bọc (§3). Controller đổi View sang `uidto/response/…Response` trước khi trả |
 | Tiền | `{ "amount": 1500000, "currency": "VND" }` — số nguyên đơn vị nhỏ nhất, kèm `formatted` nếu cần hiển thị |
 | Xác thực | `Authorization: Bearer <accessToken>`; refresh token trong cookie HttpOnly `/api/v1/auth/refresh` |
-| Guest cart | Cookie HttpOnly `cart_id` |
+| Giỏ hàng | Khách vãng lai: cookie HttpOnly `cart_id`. Đã đăng nhập: theo tài khoản trong access token, bỏ qua cookie |
 | Tracing | Request có thể gửi `X-Request-Id`; response luôn trả `X-Request-Id` |
 | Idempotency | Header `Idempotency-Key` (UUID) bắt buộc cho `POST /checkout/orders`. Hoàn tiền (M5) là thao tác của admin trên đơn, dùng idempotency key của Stripe (= id đơn), không cần header này |
 | Concurrency | Tài nguyên admin trả `ETag`; cập nhật gửi `If-Match` → 412 nếu đã bị người khác sửa |
@@ -189,6 +189,7 @@ Danh mục mã lỗi nghiệp vụ (ổn định, frontend dựa vào đây đ�
 | POST | `/cart/items` | `{ "skuId": "<uuid>", "quantity": 1 }` — cộng dồn nếu đã có (BD-06) |
 | PATCH | `/cart/items/{skuId}` | `{ "quantity": 2 }` — đặt lại số lượng 1–5 |
 | DELETE | `/cart/items/{skuId}` | Xóa dòng; không có → 404 `CART_ITEM_NOT_FOUND` |
+| POST | `/cart/merge` | Đưa giỏ vãng lai (cookie) vào tài khoản; cần đăng nhập |
 | POST | `/cart/promo-code` | Áp mã |
 | DELETE | `/cart/promo-code` | Bỏ mã |
 | GET | `/cart/count` | Số lượng cho mini-cart (nhẹ, cache được ở client) |
@@ -199,6 +200,12 @@ Danh mục mã lỗi nghiệp vụ (ổn định, frontend dựa vào đây đ�
 - `GET /cart`, `POST /cart/items`, `PATCH`, `DELETE` trả `{ "data": { "lines": [...], "totalQuantity": 3, "subtotal": { "amount": 8400000, "currency": "VND" }, "maxQuantityPerLine": 5 } }`; `maxQuantityPerLine` là giới hạn BD-06 để frontend không chép hằng số; mỗi dòng: `skuId`, `quantity`, `available`, `productSlug`, `productName`, `colorwayCode`, `colorName`, `sizeLabel`, `imageUrl`, `unitPrice` (giá hiệu lực hiện tại), `listPrice`, `lineTotal`. Sản phẩm bị gỡ: `available: false`, các trường thông tin `null`, không tính vào `subtotal`. Không trả id giỏ trong body.
 - `GET /cart/count` → `{ "data": { "count": 3 } }` (tổng đơn vị).
 - Lỗi: 400 `VALIDATION_FAILED` (thiếu `skuId`, `quantity` ngoài 1–5), 404 `SKU_NOT_FOUND` (SKU không có/chưa publish), 404 `CART_ITEM_NOT_FOUND`, 409 `CART_LINE_LIMIT_EXCEEDED` (cộng dồn vượt 5, BD-06), 409 `OUT_OF_STOCK` (`POST /cart/items` với SKU đang hết hàng, FR-CAT-05; giỏ không giữ hàng nên còn hàng lúc thêm vẫn có thể thiếu lúc đặt → `INSUFFICIENT_STOCK`).
+
+Đã làm ở CART-05 (member, M4):
+
+- Có access token thì mọi API giỏ và checkout dùng giỏ của tài khoản, **không** đọc cookie `cart_id`, cũng không đặt cookie này. Giỏ đã thuộc tài khoản thì không mở được bằng `cart_id`: gửi cookie cũ sau khi đăng xuất chỉ thấy giỏ rỗng (D-7).
+- `POST /cart/merge`, không body, gọi ngay sau khi đăng nhập → `{ "data": { "cart": { … như GET /cart }, "cappedSkuIds": ["<uuid>"] } }`. `cappedSkuIds` là các SKU bị cắt về `maxQuantityPerLine`. Tài khoản chưa có giỏ thì nhận luôn giỏ vãng lai (giữ nguyên id); có rồi thì cộng vào và xóa giỏ vãng lai. Response luôn xóa cookie `cart_id`.
+- Gọi lại, hoặc gọi khi không có giỏ vãng lai: 200, không cộng thêm gì. Chưa đăng nhập: 401. Đua với request khác mà sau 5 lần thử vẫn thua: 409 `CONCURRENT_MODIFICATION`, chưa gộp gì, gọi lại được.
 
 ### 4.3. Checkout & Orders
 
@@ -271,7 +278,7 @@ Set-Cookie: order_access=…; Path=/api/v1/checkout/orders; Max-Age=3600; HttpOn
 } }
 ```
 
-Body bọc `{ "data": … }` như mọi API; `Idempotency-Key` từ ORD-04. COD trả `status: "CONFIRMED_COD"`, `reservationExpiresAt: null` (hàng trừ ngay, M3 plan D-12) và xóa giỏ; thẻ trả `PENDING_PAYMENT`, giữ hàng 15 phút, giỏ còn nguyên tới khi trả tiền (D-6). Lỗi:
+Body bọc `{ "data": … }` như mọi API; `Idempotency-Key` từ ORD-04. COD trả `status: "CONFIRMED_COD"`, `reservationExpiresAt: null` (hàng trừ ngay, M3 plan D-12) và trừ hàng đã đặt khỏi giỏ; thẻ trả `PENDING_PAYMENT`, giữ hàng 15 phút, giỏ còn nguyên tới khi trả tiền (D-6). Lỗi:
 
 Đặt đơn **không gọi Stripe**: transaction đặt đơn chỉ ghi DB, để chờ cổng thanh toán không giữ khóa tồn kho ([G4.06](file:///D:/LearningSE/Lessons/gd4-backend/06-transaction.md)). Hệ quả: response đặt đơn (được lưu nguyên văn để replay idempotency) không chứa `clientSecret`.
 
@@ -309,7 +316,7 @@ Lỗi của `POST /checkout/orders`:
 | Tình huống | Trả về | Tác dụng |
 |---|---|---|
 | Chữ ký sai, thiếu header, ký quá 5 phút trước, chưa cấu hình secret | 400 `INVALID_WEBHOOK_SIGNATURE` | Không đụng DB |
-| `payment_intent.succeeded`, đơn `PENDING_PAYMENT` | 200, body rỗng | Lần thử `SUCCEEDED`, `Payment` `PAID`; cùng transaction (`PaymentSucceededEvent`, ADR-0012) đơn `PAID`, trừ kho; sau commit xóa giỏ + xác nhận đơn |
+| `payment_intent.succeeded`, đơn `PENDING_PAYMENT` | 200, body rỗng | Lần thử `SUCCEEDED`, `Payment` `PAID`; cùng transaction (`PaymentSucceededEvent`, ADR-0012) đơn `PAID`, trừ kho; sau commit trừ hàng đã đặt khỏi giỏ + xác nhận đơn |
 | Cùng sự kiện gửi lại / gửi đồng thời; đơn đã `PAID` | 200 | Không đổi gì (dedupe `payment.processed_provider_event`, FR-CHK-08) |
 | `succeeded` cho thanh toán đã `CLOSED` (đơn `EXPIRED`/`CANCELLED`), hoặc cho lần thử thứ hai khi đã có lần thử trả rồi | 200 | Hoàn toàn bộ lần thử đó qua Stripe, lần thử `REFUNDED`; thanh toán và đơn giữ nguyên (BD-11, ADR-0010) |
 | `payment_intent.payment_failed` | 200 | Chỉ ghi log mã lỗi; khách thử lại trên cùng PaymentIntent (BD-14) |

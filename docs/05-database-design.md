@@ -259,7 +259,7 @@ ORD-06 (`V11__stripe_webhook.sql`; hai dòng đầu dời/bỏ ở V14):
 |---|---|---|
 | `ordering.processed_webhook_event` | `event_id` (Stripe `evt_…`), `event_type`, `processed_at` | PK `event_id`. Ghi bằng `INSERT … ON CONFLICT DO NOTHING` trong cùng transaction đổi đơn sang `PAID` (FR-CHK-08): rollback thì dòng mất theo; hai lần gửi đồng thời thì lần sau chờ lần trước commit rồi thấy trùng |
 | `ordering.payment.status` | | CHECK đổi thành `PENDING`, `SUCCEEDED`, `CANCELED`, `REFUNDED` (docs/03 §4.2) |
-| `ordering.orders.cart_id` | Giỏ đã đặt ra đơn (NULL với đơn cũ) | Không FK sang `cart` (khác module). Dùng để xóa giỏ sau commit (D-6) và cho BD-09 (ORD-07) |
+| `ordering.orders.cart_id` | Giỏ đã đặt ra đơn (NULL với đơn cũ) | Không FK sang `cart` (khác module). Dùng để trừ hàng đã đặt khỏi giỏ sau commit (D-6, TD-17) và cho BD-09 (ORD-07) |
 
 ORD-07 (`V12__reservation_expiry.sql`):
 
@@ -303,16 +303,18 @@ Chuyển dữ liệu từ `ordering.payment` (V8/V11, một dòng mỗi đơn): 
 
 Không có index thêm: mọi truy vấn của filter đi theo khóa chính. Job dọn key > 24 h (ORD-07, `IdempotencyKeyCleanupJob`, mỗi giờ) quét cả bảng: bảng không giữ quá ~25 giờ key nên 12 ms ở 50 nghìn dòng; index `created_at` không đáng thêm một lần ghi cho mọi lần đặt đơn — đo ở [perf/idempotency-cleanup.md](perf/idempotency-cleanup.md).
 
-### Schema `cart` (CART-01, `V4__cart.sql`)
+### Schema `cart` (CART-01, `V4__cart.sql`; CART-05, `V17__one_cart_per_customer.sql`)
 
-Giỏ guest định danh bằng cookie `cart_id` = `cart.id` (D-7). Không lưu giá (BD-08), không FK sang `catalog.sku` (ranh giới module).
+Giỏ guest định danh bằng cookie `cart_id` = `cart.id` (D-7); giỏ member tìm theo `customer_id`, và không mở được bằng cookie. Không lưu giá (BD-08), không FK sang `catalog.sku` (ranh giới module).
 
 | Bảng | Cột chính | Ràng buộc |
 |---|---|---|
-| `cart.cart` | `id`, `customer_id` (NULL = guest, member ở M4), `created_at`, `updated_at` (từ domain, cho job dọn giỏ M5), `version` (optimistic lock) | PK `id` |
+| `cart.cart` | `id`, `customer_id` (NULL = guest), `created_at`, `updated_at` (từ domain, cho job dọn giỏ M5), `version` (optimistic lock) | PK `id`; `uk_cart_customer` UNIQUE (`customer_id`): mỗi tài khoản một giỏ, guest không bị ràng buộc vì NULL không trùng nhau |
 | `cart.cart_line` | `cart_id`, `position` (thứ tự thêm), `sku_id`, `quantity` | PK (`cart_id`, `position`); `UNIQUE (cart_id, sku_id) DEFERRABLE INITIALLY DEFERRED`; `CHECK quantity BETWEEN 1 AND 5` |
 
 `cart_line` là `@ElementCollection` + `@OrderColumn(position)`: xóa dòng giữa thì các dòng sau dịch lên trong cùng transaction, nên UNIQUE theo SKU phải kiểm ở cuối transaction (deferred), nếu không sẽ trùng tạm thời giữa các câu UPDATE.
+
+**Thứ tự khóa**: mọi thao tác ghi giỏ động vào dòng `cart` trước, `cart_line` sau. Riêng xóa giỏ thì Hibernate làm ngược (`cart_line` trước), nên `CartPersistenceAdapter.delete` khóa dòng `cart` (`SELECT … FOR UPDATE`) rồi mới xóa; thiếu câu đó thì gộp giỏ và thêm hàng cùng lúc sẽ deadlock.
 
 ### Schema `identity` (AUTH-01, AUTH-02; `V15__identity.sql`, `V16__session.sql`)
 
@@ -392,9 +394,10 @@ WHERE sku_id = :skuId AND on_hand - reserved >= :qty;
 
 | Use case | Trong 1 transaction | Ngoài transaction |
 |---|---|---|
-| Đặt hàng | Reserve, insert order (+ COD: commit tồn kho; thẻ: insert `payment.payment` `AWAITING`); xóa giỏ sau commit qua event, trên thread riêng (TD-10, REV-03) | Khóa idempotency (mỗi câu tự commit, ORD-04); gọi Stripe tạo lần thử (PaymentIntent) ở request riêng `POST /checkout/orders/{n}/payment` sau khi đơn đã commit, rồi ghi `payment_attempt` trong transaction ngắn (**không** gọi HTTP bên ngoài khi đang giữ lock, [G4.06](file:///D:/LearningSE/Lessons/gd4-backend/06-transaction.md)) |
-| Webhook thanh toán | Dedupe event, `payment` → PAID, rồi (listener đồng bộ `PaymentSucceededEvent`, ADR-0012) order → PAID, commit tồn kho (outbox từ M6) | Xóa giỏ + email sau commit (listener `AFTER_COMMIT` + `@Async`, transaction riêng; M6 qua outbox); hoàn tiền về muộn gọi Stripe giữa hai transaction ngắn (ADR-0010) |
+| Đặt hàng | Reserve, insert order (+ COD: commit tồn kho; thẻ: insert `payment.payment` `AWAITING`); trừ hàng đã đặt khỏi giỏ sau commit qua event, trên thread riêng (TD-10, REV-03) | Khóa idempotency (mỗi câu tự commit, ORD-04); gọi Stripe tạo lần thử (PaymentIntent) ở request riêng `POST /checkout/orders/{n}/payment` sau khi đơn đã commit, rồi ghi `payment_attempt` trong transaction ngắn (**không** gọi HTTP bên ngoài khi đang giữ lock, [G4.06](file:///D:/LearningSE/Lessons/gd4-backend/06-transaction.md)) |
+| Webhook thanh toán | Dedupe event, `payment` → PAID, rồi (listener đồng bộ `PaymentSucceededEvent`, ADR-0012) order → PAID, commit tồn kho (outbox từ M6) | Trừ hàng đã đặt khỏi giỏ + email sau commit (listener `AFTER_COMMIT` + `@Async`, transaction riêng; M6 qua outbox); hoàn tiền về muộn gọi Stripe giữa hai transaction ngắn (ADR-0010) |
 | Hết hạn giữ hàng (job ORD-07) | Mỗi đơn một transaction: release reservation + order → EXPIRED | Đọc lô reservation quá hạn; với từng đơn, module payment hỏi Stripe và hủy các lần thử còn mở, ghi lần thử `CANCELED` (transaction ngắn riêng); rồi mới mở transaction: `payment` → CLOSED, release reservation, order → EXPIRED. Không `FOR UPDATE SKIP LOCKED` qua cả lô vì sẽ giữ khóa trong lúc gọi Stripe; hai lần chạy chồng nhau bị chặn bởi ShedLock, `requireActive` của reservation và `@Version` |
+| Gộp giỏ (CART-05) | Cộng vào giỏ tài khoản **và** xóa giỏ guest; hoặc gắn `customer_id` cho giỏ guest nếu tài khoản chưa có giỏ. Thua request khác (`version`, `uk_cart_customer`) thì rollback cả hai rồi thử lại, tối đa 5 lần | — |
 | Đặt lại từ cùng giỏ (BD-09) | `payment` cũ → CLOSED, đơn cũ → CANCELLED + release, rồi reserve + insert đơn mới (+ `payment` mới) | Hỏi Stripe và hủy lần thử của đơn cũ **trước** transaction. Đơn mới thiếu hàng → rollback, đơn cũ vẫn `PENDING_PAYMENT`, `payment` `AWAITING` với lần thử đã hủy, job dọn sau |
 | Hủy đơn | order → CANCELLED, release/restock, outbox `OrderCancelled` | Refund Stripe (consumer xử lý, có retry) |
 

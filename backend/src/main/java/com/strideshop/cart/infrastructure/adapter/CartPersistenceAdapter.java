@@ -4,6 +4,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -13,6 +15,7 @@ import com.strideshop.cart.domain.model.CartLine;
 import com.strideshop.cart.infrastructure.persistence.entity.CartJpaEntity;
 import com.strideshop.cart.infrastructure.persistence.entity.CartLineJpaEmbeddable;
 import com.strideshop.cart.infrastructure.persistence.repository.CartJpaRepository;
+import com.strideshop.common.jpa.ConstraintViolations;
 
 import lombok.RequiredArgsConstructor;
 
@@ -20,6 +23,8 @@ import lombok.RequiredArgsConstructor;
 @Component
 @RequiredArgsConstructor
 public class CartPersistenceAdapter implements CartRepositoryPort {
+
+    private static final String ONE_PER_CUSTOMER = "uk_cart_customer";
 
     private final CartJpaRepository carts;
 
@@ -31,13 +36,42 @@ public class CartPersistenceAdapter implements CartRepositoryPort {
         entity.setCustomerId(cart.getCustomerId());
         entity.setUpdatedAt(cart.getUpdatedAt());
         syncLines(cart.getLines(), entity.getLines());
-        return toDomain(carts.save(entity));
+        try {
+            // Flush ngay để lỗi trùng khóa hiện ra ở đây chứ không phải lúc commit.
+            return toDomain(carts.saveAndFlush(entity));
+        } catch (DataIntegrityViolationException e) {
+            if (ConstraintViolations.isViolationOf(e, ONE_PER_CUSTOMER)) {
+                // Khách vừa có giỏ ở request khác: cùng nghĩa với "đã đổi từ lúc đọc".
+                throw new OptimisticLockingFailureException("Customer already has a cart", e);
+            }
+            throw e;
+        }
+    }
+
+    /**
+     * Xóa theo {@code version} đã đọc: giỏ vừa được thêm hàng ở tab khác thì báo lỗi, không mất.
+     *
+     * <p>Khóa dòng {@code cart} trước. Hibernate xóa {@code cart_line} rồi mới tới {@code cart},
+     * ngược với lúc thêm hàng, nên không khóa trước thì hai bên chờ chéo nhau (deadlock).
+     */
+    @Override
+    @Transactional
+    public void delete(Cart cart) {
+        carts.lockRow(cart.getId());
+        carts.findById(cart.getId()).ifPresent(carts::delete);
+        carts.flush();
     }
 
     @Override
     @Transactional(readOnly = true)
     public Optional<Cart> findById(UUID id) {
         return carts.findById(id).map(this::toDomain);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<Cart> findByCustomerId(UUID customerId) {
+        return carts.findByCustomerId(customerId).map(this::toDomain);
     }
 
     /**

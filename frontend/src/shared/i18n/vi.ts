@@ -184,6 +184,9 @@ export const vi = {
     removeLine: (name: string) => `Xóa ${name} khỏi giỏ`,
     added: 'Đã thêm vào giỏ hàng',
     viewCart: 'Xem giỏ',
+    capped: (max: number) => `Giỏ hàng nhận tối đa ${max} sản phẩm mỗi size`,
+    cappedLine: (name: string, size: string | null) => (size ? `${name} (size ${size})` : name),
+    mergeFailed: 'Chưa chuyển được giỏ hàng vào tài khoản. Vui lòng đăng nhập lại để thử lại.',
     errors: {
       CART_LINE_LIMIT_EXCEEDED: 'Sản phẩm này đã đạt số lượng tối đa trong giỏ.',
       SKU_NOT_FOUND: 'Sản phẩm này không còn bán.',

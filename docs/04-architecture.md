@@ -124,7 +124,7 @@ backend/
             │ application/service (PlaceOrderService, StartCardPaymentService)  │
             │     │  ──► inventory.application.port.driving.ReserveStockUseCase (gọi thẳng use case của module kia)
             │     │  ──► payment.application.port.driving.StartPaymentAttemptUseCase
-            │     │  ──► cart.application.port.driving.ClearCartUseCase
+            │     │  ──► cart.application.port.driving.RemovePurchasedItemsUseCase
             │     │  ──► port/driven: OrderRepositoryPort ──► infrastructure/adapter (JPA)
             │     ▼                                                             │
             │ domain (Order, OrderStatus, rules)                                │
@@ -244,7 +244,7 @@ sequenceDiagram
   S->>A: webhook payment_intent.succeeded (ký HMAC)
   A->>A: payment: verify signature
   A->>DB: BEGIN; dedupe eventId; attempt SUCCEEDED, payment PAID → PaymentSucceededEvent → ordering (đồng bộ): order PAID, inventory commit; COMMIT
-  A->>A: sau commit: OrderPaidEvent → xóa giỏ, email (outbox ở M6)
+  A->>A: sau commit: OrderPaidEvent → trừ hàng đã đặt khỏi giỏ, email (outbox ở M6)
   A-->>S: 200
 ```
 

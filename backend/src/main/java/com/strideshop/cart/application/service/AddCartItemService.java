@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.strideshop.cart.application.dto.AddCartItemCommand;
+import com.strideshop.cart.application.dto.CartOwner;
 import com.strideshop.cart.application.dto.CartView;
 import com.strideshop.cart.application.port.driven.CartRepositoryPort;
 import com.strideshop.cart.application.port.driving.AddCartItemUseCase;
@@ -39,6 +40,7 @@ public class AddCartItemService implements AddCartItemUseCase {
     private static final String OUT = "OUT";
 
     private final CartRepositoryPort carts;
+    private final CartFinder finder;
     private final SkuSummaryQueryUseCase skuSummaries;
     private final GetAvailabilityUseCase availability;
     private final CartViewAssembler assembler;
@@ -48,11 +50,14 @@ public class AddCartItemService implements AddCartItemUseCase {
     @Transactional
     public CartView execute(AddCartItemCommand command) {
         Instant now = Instant.now(clock);
-        Cart cart =
-                (command.cartId() == null ? null : carts.findById(command.cartId()).orElse(null));
+        CartOwner owner = command.owner();
+        Cart cart = finder.find(owner).orElse(null);
         boolean created = cart == null;
         if (created) {
-            cart = Cart.forGuest(now);
+            cart =
+                    owner.isSignedIn()
+                            ? Cart.forCustomer(owner.customerId(), now)
+                            : Cart.forGuest(now);
         }
         // Hỏi catalog một lần cho cả món mới lẫn các món đang có, dùng lại khi dựng response.
         Map<UUID, SkuSummaryView> skus = skuSummaries.findPublished(skusOf(cart, command.skuId()));

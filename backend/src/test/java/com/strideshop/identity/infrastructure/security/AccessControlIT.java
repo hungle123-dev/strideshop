@@ -56,6 +56,7 @@ class AccessControlIT {
                             Map.entry("POST /api/v1/cart/items", EVERYBODY),
                             Map.entry("PATCH /api/v1/cart/items/{skuId}", EVERYBODY),
                             Map.entry("DELETE /api/v1/cart/items/{skuId}", EVERYBODY),
+                            Map.entry("POST /api/v1/cart/merge", SIGNED_IN),
                             Map.entry("POST /api/v1/checkout/quote", EVERYBODY),
                             Map.entry("POST /api/v1/checkout/orders", EVERYBODY),
                             Map.entry("GET /api/v1/checkout/orders/{orderNumber}", EVERYBODY),

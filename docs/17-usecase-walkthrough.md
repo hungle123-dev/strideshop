@@ -435,7 +435,7 @@ IdempotencyFilter (mục 7)
              7. commit      bán thật     kho  8 | 0
              8. phát event  (chưa chạy, đợi commit)
                                         ══ COMMIT ══
-                                         └► thread khác: xóa giỏ, gửi xác nhận
+                                         └► thread khác: trừ hàng đã đặt khỏi giỏ, gửi xác nhận
 ```
 
 **Vì sao tách `PlaceOrderService` và `OrderPlacer`?** Lo đơn cũ có thể phải gọi Stripe, mà gọi Stripe thì không được nằm trong transaction. `@Transactional` của Spring chỉ có tác dụng khi gọi **từ bean khác** vào, nên phần có transaction phải là một class riêng.
@@ -547,7 +547,7 @@ Người nghe: 📄 [OrderEventsListener.java:49](../backend/src/main/java/com/s
 @Transactional(propagation = Propagation.REQUIRES_NEW)              // ③
 public void onPlaced(OrderPlacedEvent event) {
     if (event.isCashOnDelivery()) {
-        clearCart.clear(event.cartId());
+        purchasedItems.remove(event.cartId(), event.quantities());
         sendConfirmation.send(event.orderId());
     }
 }
@@ -555,11 +555,13 @@ public void onPlaced(OrderPlacedEvent event) {
 
 - ② **Chờ commit xong mới chạy.** Chạy ngay mà sau đó transaction rollback thì khách nhận xác nhận cho một đơn không tồn tại.
 - ① **Chạy ở thread khác**, An không phải chờ. Đây là chỗ sửa ở REV-03, chi tiết bên dưới.
-- ③ Trên thread mới, mở một transaction để ghi việc xóa giỏ.
+- ③ Trên thread mới, mở một transaction để ghi giỏ.
 
-**Vì sao xóa giỏ không nằm luôn trong transaction đặt đơn?** Xóa giỏ lỗi (ví dụ tab khác đang sửa giỏ) mà làm hỏng đơn thì vô lý: đơn là việc chính, xóa giỏ là việc phụ. Còn giữ hàng phải nằm trong, vì có đơn mà không có hàng là sai.
+**Vì sao trừ đúng số lượng chứ không xóa cả giỏ?** An đặt 2 đôi rồi thêm ngay 1 đôi khác, việc này lại chạy sau đó một chút. Xóa cả giỏ là mất luôn đôi vừa thêm (TD-17).
 
-**Lỗi treo server trước REV-03.** App có 10 kết nối DB. Trước đây bước sau commit chạy **cùng thread** với đơn, lúc thread đó còn cầm kết nối của đơn mà lại xin kết nối thứ hai để xóa giỏ:
+**Vì sao việc này không nằm luôn trong transaction đặt đơn?** Sửa giỏ lỗi (ví dụ tab khác đang sửa giỏ) mà làm hỏng đơn thì vô lý: đơn là việc chính, dọn giỏ là việc phụ. Còn giữ hàng phải nằm trong, vì có đơn mà không có hàng là sai.
+
+**Lỗi treo server trước REV-03.** App có 10 kết nối DB. Trước đây bước sau commit chạy **cùng thread** với đơn, lúc thread đó còn cầm kết nối của đơn mà lại xin kết nối thứ hai để sửa giỏ:
 
 ```
 10 đơn cùng lúc → cả 10 kết nối đều đang bị cầm
@@ -704,7 +706,7 @@ public void markPaid(UUID orderId, String paymentRef) {
     order.markPaid(paymentRef, Instant.now(clock)); // PENDING_PAYMENT → PAID
     commitReservation.commit(order.getId());        // kho 10|2 → 8|0
     orders.save(order);
-    events.publishAll(order.pullDomainEvents());    // OrderPaidEvent → sau commit: xóa giỏ, gửi xác nhận
+    events.publishAll(order.pullDomainEvents());    // OrderPaidEvent → sau commit: trừ hàng khỏi giỏ, gửi xác nhận
 }
 ```
 
@@ -715,7 +717,7 @@ public void markPaid(UUID orderId, String paymentRef) {
 | Annotation | `@EventListener` | `@Async` + `AFTER_COMMIT` |
 | Chạy khi | Ngay lập tức, trong cùng transaction | Sau commit, thread khác |
 | Nếu nó lỗi | **Hủy hết**, thanh toán cũng rollback | Đơn vẫn nguyên |
-| Dùng cho | Việc phải đúng cùng nhau: tiền, đơn, kho | Việc phụ: xóa giỏ, gửi xác nhận |
+| Dùng cho | Việc phải đúng cùng nhau: tiền, đơn, kho | Việc phụ: trừ hàng khỏi giỏ, gửi xác nhận |
 
 **Vì sao `payment` phát event thay vì gọi thẳng `ordering`?** `ordering` đã gọi `payment` rồi. `payment` gọi ngược lại thì hai module phụ thuộc vòng; `ArchitectureTest` chặn điều đó.
 
@@ -897,7 +899,7 @@ Nhìn cột giữa: gần như mọi dòng đều do **database** quyết địn
 ### Tự kiểm tra
 
 1. Vì sao `PlaceOrderService` không có `@Transactional` còn `OrderPlacer` thì có?
-2. Đổi `OrderEventsListener` thành `@EventListener` thường, rồi xóa giỏ bị lỗi: chuyện gì xảy ra với đơn?
+2. Đổi `OrderEventsListener` thành `@EventListener` thường, rồi sửa giỏ bị lỗi: chuyện gì xảy ra với đơn?
 3. Đổi `PaymentEventsListener` thành `AFTER_COMMIT` thì có thể sinh ra dữ liệu sai nào?
 4. An trả tiền ở giây 899, job chạy ở giây 901, webhook tới ở giây 905. Kể lại từng bước.
 5. Câu `UPDATE` giữ hàng mà bỏ `AND on_hand - reserved >= :qty` thì hỏng ở đâu?
@@ -1030,7 +1032,7 @@ export async function renewToken(rejected) {
 | API | Khách vãng lai | CUSTOMER | STAFF | ADMIN |
 |---|---|---|---|---|
 | Xem hàng, giỏ, đặt đơn, đăng nhập | ✅ | ✅ | ✅ | ✅ |
-| `/me` | 401 | ✅ | ✅ | ✅ |
+| `/me`, `/cart/merge` | 401 | ✅ | ✅ | ✅ |
 | `/admin/orders/**` | 401 | 403 | ✅ | ✅ |
 | `/admin/**` còn lại | 401 | 403 | 403 | ✅ |
 
@@ -1052,3 +1054,70 @@ sleep 11
 curl -s -b trom.txt -X POST $A/refresh              # quá 10 giây: 401, phiên bị hủy
 curl -s -b tui.txt -X POST $A/refresh               # An cũng 401, phải đăng nhập lại
 ```
+
+## 18. Đăng nhập thì giỏ đi theo
+
+Lan chưa đăng nhập, bỏ 3 đôi vào giỏ. Trong tài khoản của Lan đã có sẵn 1 đôi (cùng size) từ tuần trước. Đăng nhập xong, Lan phải thấy 4 đôi.
+
+Cộng 1 + 3 thì dễ. Khó là: **mạng chậm, trình duyệt gửi lại lần nữa, hoặc Lan đăng nhập ở hai tab cùng lúc, thì vẫn phải ra 4, không phải 7.**
+
+### Bước 1 — Giỏ này của ai
+
+📄 [CartFinder.java](../backend/src/main/java/com/strideshop/cart/application/service/CartFinder.java), chỗ duy nhất quyết định ai mở được giỏ nào:
+
+| Người gọi | Tìm giỏ theo |
+|---|---|
+| Đã đăng nhập | Tài khoản. Cookie ghi gì cũng mặc kệ |
+| Khách vãng lai | Cookie `cart_id`, và giỏ đó **chưa thuộc ai** |
+
+Dòng thứ hai chặn chuyện Lan đăng xuất ở máy chung, người ngồi sau gửi lại cookie cũ mà thấy giỏ của Lan.
+
+### Bước 2 — Gộp, trong một transaction
+
+📄 [CartMerger.java](../backend/src/main/java/com/strideshop/cart/application/service/CartMerger.java)
+
+```
+tìm giỏ vãng lai
+ ├─ không thấy            → không cộng gì, trả giỏ tài khoản
+ ├─ tài khoản chưa có giỏ → ghi tên Lan lên giỏ vãng lai, xong
+ └─ cả hai đều có         → cộng vào giỏ tài khoản + XÓA giỏ vãng lai   (cùng thành công hoặc cùng không)
+```
+
+Dòng cuối là chìa khóa. Giỏ vãng lai giống một **phiếu dùng một lần**: cộng xong là xé phiếu. Lần sau quay lại không còn phiếu thì không có gì để cộng.
+
+### Bước 3 — Hai lần gộp cùng một lúc
+
+Cả hai cùng đọc khi phiếu chưa bị xé, nên cả hai đều định cộng:
+
+```
+Tab A                                 Tab B
+đọc: giỏ vãng lai 3, tài khoản 1      đọc: giỏ vãng lai 3, tài khoản 1
+khóa giỏ vãng lai                     khóa giỏ vãng lai … phải chờ
+xóa giỏ vãng lai, ghi 4, COMMIT       …
+                                      tới lượt: giỏ vãng lai không còn → lỗi, HỦY HẾT
+                                      thử lại từ đầu: không thấy giỏ vãng lai → không cộng
+```
+
+Kết quả: 4. Tab B thua thì cả phép cộng của nó cũng bị hủy, nên thử lại luôn an toàn. Vòng thử lại ở 📄 [MergeCartService.java](../backend/src/main/java/com/strideshop/cart/application/service/MergeCartService.java), **ngoài** transaction, để mỗi lần thử đọc lại dữ liệu mới.
+
+Tài khoản chưa có giỏ mà hai máy đăng nhập cùng lúc thì không có dòng chung để khóa. Chốt nằm ở database: `UNIQUE (customer_id)`. Máy thứ hai bị từ chối, thử lại, lần này thấy tài khoản đã có giỏ nên cộng vào.
+
+### Bước 4 — Deadlock gặp phải khi làm
+
+Test "vừa gộp vừa thêm hàng ở tab khác" báo lỗi 500:
+
+```
+Gộp:   giữ dòng hàng, chờ dòng giỏ      (Hibernate xóa hàng trước, giỏ sau)
+Thêm:  giữ dòng giỏ,  chờ dòng hàng     (sửa giỏ trước, hàng sau)
+```
+
+Hai bên chờ nhau mãi, PostgreSQL phải hủy một bên. Cách chữa giống lúc giữ hàng ([§8](#8-đặt-đơn-cod)): **ai cũng khóa theo cùng một thứ tự**. Trước khi xóa, `CartPersistenceAdapter.delete` khóa dòng giỏ. Giờ bên đến sau chỉ việc chờ, rồi nhận 409 nếu giỏ đã đổi.
+
+### Bước 5 — Trình duyệt gọi lúc nào
+
+📄 [merge-cart.ts](../frontend/src/features/cart/lib/merge-cart.ts) chạy khi đã có token nhưng trang **chưa biết** là đã đăng nhập. Báo trước rồi mới gộp thì trang đi tải giỏ ngay, thấy giỏ chưa gộp. Gộp hỏng thì Lan vẫn đăng nhập được; giỏ vãng lai còn nguyên, lần đăng nhập sau gộp tiếp.
+
+### Tự thử
+
+1. Trong `CartMerger`, bỏ dòng `carts.delete(guest)`: test nào đỏ, vì sao?
+2. Nếu `MergeCartService` có `@Transactional` thì lần thử thứ hai thấy gì?

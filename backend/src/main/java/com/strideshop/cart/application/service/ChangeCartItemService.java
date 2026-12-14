@@ -21,6 +21,7 @@ import lombok.RequiredArgsConstructor;
 public class ChangeCartItemService implements ChangeCartItemUseCase {
 
     private final CartRepositoryPort carts;
+    private final CartFinder finder;
     private final CartViewAssembler assembler;
     private final Clock clock;
 
@@ -28,10 +29,8 @@ public class ChangeCartItemService implements ChangeCartItemUseCase {
     @Transactional
     public CartView execute(ChangeCartItemCommand command) {
         Cart cart =
-                (command.cartId() == null ? null : carts.findById(command.cartId()).orElse(null));
-        if (cart == null) {
-            throw new CartItemNotFoundException(command.skuId());
-        }
+                finder.find(command.owner())
+                        .orElseThrow(() -> new CartItemNotFoundException(command.skuId()));
         cart.changeQuantity(command.skuId(), command.quantity(), Instant.now(clock));
         return assembler.toView(carts.save(cart));
     }

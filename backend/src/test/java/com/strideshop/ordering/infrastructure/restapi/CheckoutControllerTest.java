@@ -8,10 +8,12 @@ import static org.mockito.Mockito.when;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import jakarta.servlet.http.Cookie;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -25,6 +27,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
+import com.strideshop.cart.application.dto.CartOwner;
+import com.strideshop.cart.application.port.driving.CartQueryUseCase;
 import com.strideshop.common.application.dto.MoneyView;
 import com.strideshop.inventory.domain.exception.StockShortageException;
 import com.strideshop.ordering.application.dto.CheckoutLineView;
@@ -58,6 +62,7 @@ class CheckoutControllerTest {
     @Autowired MockMvcTester mvc;
     @MockitoBean QuoteCheckoutUseCase quoteCheckout;
     @MockitoBean PlaceOrderUseCase placeOrder;
+    @MockitoBean CartQueryUseCase cartQuery;
     @MockitoBean GetGuestOrderUseCase getGuestOrder;
     @MockitoBean StartCardPaymentUseCase startCardPayment;
 
@@ -68,6 +73,11 @@ class CheckoutControllerTest {
                                  "line1": "1 Duong ABC", "province": "Ha Noi"},
              "shippingMethod": "STANDARD", "paymentMethod": "%s"}
             """;
+
+    @BeforeEach
+    void guestHasACart() {
+        when(cartQuery.findId(CartOwner.guest(CART))).thenReturn(Optional.of(CART));
+    }
 
     @Test
     void quote_readsCartCookie_andReturnsServerTotals() {
