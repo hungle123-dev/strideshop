@@ -36,13 +36,22 @@ public class Account extends AggregateRoot<UUID> {
 
     /** Khách tự đăng ký (FR-ACC-01): luôn là {@link Role#CUSTOMER}, không nhận vai trò từ ngoài. */
     public static Account registerCustomer(Email email, String passwordHash) {
+        return create(email, passwordHash, Role.CUSTOMER);
+    }
+
+    /** Nhân viên; chỉ tạo được từ cấu hình lúc khởi động (M4 plan D-14). */
+    public static Account staff(Email email, String passwordHash) {
+        return create(email, passwordHash, Role.STAFF);
+    }
+
+    private static Account create(Email email, String passwordHash, Role role) {
         Preconditions.requireNonNull(email, "email");
         Preconditions.requireNotBlank(passwordHash, "passwordHash");
         return Account.builder()
                 .id(UUID.randomUUID())
                 .email(email)
                 .passwordHash(passwordHash)
-                .role(Role.CUSTOMER)
+                .role(role)
                 .build();
     }
 }

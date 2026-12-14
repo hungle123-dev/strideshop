@@ -23,9 +23,11 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 import com.strideshop.common.domain.error.DomainException;
+import com.strideshop.common.domain.error.ForbiddenException;
 import com.strideshop.common.domain.error.ResourceConflictException;
 import com.strideshop.common.domain.error.ResourceNotFoundException;
 import com.strideshop.common.domain.error.ServiceUnavailableException;
+import com.strideshop.common.domain.error.UnauthenticatedException;
 import com.strideshop.common.domain.error.UnprocessableException;
 
 import lombok.extern.slf4j.Slf4j;
@@ -68,6 +70,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     public ResponseEntity<Object> handleDomain(DomainException ex, WebRequest request) {
         HttpStatus status =
                 switch (ex) {
+                    case UnauthenticatedException e -> HttpStatus.UNAUTHORIZED;
+                    case ForbiddenException e -> HttpStatus.FORBIDDEN;
                     case ResourceNotFoundException e -> HttpStatus.NOT_FOUND;
                     case ResourceConflictException e -> HttpStatus.CONFLICT;
                     case UnprocessableException e -> HttpStatus.UNPROCESSABLE_CONTENT;

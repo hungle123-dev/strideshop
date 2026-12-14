@@ -9,6 +9,66 @@
     "url" : "http://localhost"
   } ],
   "paths" : {
+    "/api/v1/auth/login" : {
+      "post" : {
+        "operationId" : "login",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UIApiResponseSignedInResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Đăng nhập: trả access token (15 phút) và đặt cookie refresh_token (7 ngày). Sai email hay sai mật khẩu đều 401 INVALID_CREDENTIALS",
+        "tags" : [ "Auth" ]
+      }
+    },
+    "/api/v1/auth/logout" : {
+      "post" : {
+        "operationId" : "logout",
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "Đăng xuất: kết thúc phiên và xóa cookie. Chưa đăng nhập cũng trả 204",
+        "tags" : [ "Auth" ]
+      }
+    },
+    "/api/v1/auth/refresh" : {
+      "post" : {
+        "operationId" : "refresh",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UIApiResponseSignedInResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Đổi cookie refresh_token lấy access token mới và cookie mới. 409 REFRESH_RACED: tab khác vừa đổi, gọi lại là được. 401 SESSION_ENDED: phải đăng nhập lại",
+        "tags" : [ "Auth" ]
+      }
+    },
     "/api/v1/auth/register" : {
       "post" : {
         "operationId" : "register",
@@ -361,6 +421,28 @@
         },
         "summary" : "Tính thử tổng tiền của giỏ hiện tại: tạm tính, phí giao hàng, tổng",
         "tags" : [ "Checkout" ]
+      }
+    },
+    "/api/v1/me" : {
+      "get" : {
+        "operationId" : "me",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UIApiResponseAccountResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Tài khoản đang đăng nhập",
+        "tags" : [ "Account" ]
       }
     },
     "/api/v1/products" : {
@@ -840,6 +922,22 @@
           }
         }
       },
+      "LoginRequest" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string",
+            "format" : "email",
+            "minLength" : 1
+          },
+          "password" : {
+            "type" : "string",
+            "format" : "password",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "email", "password" ]
+      },
       "MoneyView" : {
         "type" : "object",
         "properties" : {
@@ -1144,6 +1242,21 @@
           }
         }
       },
+      "SignedInResponse" : {
+        "type" : "object",
+        "properties" : {
+          "accessToken" : {
+            "type" : "string"
+          },
+          "account" : {
+            "$ref" : "#/components/schemas/AccountResponse"
+          },
+          "expiresIn" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
       "SizeResponse" : {
         "type" : "object",
         "properties" : {
@@ -1234,6 +1347,14 @@
           }
         }
       },
+      "UIApiResponseSignedInResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/SignedInResponse"
+          }
+        }
+      },
       "UIPageResponseProductCardResponse" : {
         "type" : "object",
         "properties" : {
@@ -1264,6 +1385,13 @@
             "format" : "int32"
           }
         }
+      }
+    },
+    "securitySchemes" : {
+      "accessToken" : {
+        "bearerFormat" : "JWT",
+        "scheme" : "bearer",
+        "type" : "http"
       }
     }
   }

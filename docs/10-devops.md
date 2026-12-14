@@ -25,6 +25,16 @@
 
 Cấu hình theo **12-factor**: mọi khác biệt giữa môi trường nằm trong biến môi trường (`SPRING_DATASOURCE_URL`, `STRIPE_SECRET_KEY`, `JWT_PRIVATE_KEY`, `NEXT_PUBLIC_STRIPE_PK`…), cùng một image chạy mọi nơi.
 
+Biến cho đăng nhập (AUTH-02):
+
+| Biến | Dùng để | Để trống |
+|---|---|---|
+| `JWT_PRIVATE_KEY` | Khóa RSA ký access token, PKCS#8 PEM, ít nhất 2048 bit. **Mọi instance phải cùng một khóa** | App không khởi động. Profile `local` và test tự sinh khóa mỗi lần chạy |
+| `AUTH_ALLOWED_ORIGINS` | Địa chỉ của web, cách nhau bằng dấu phẩy | `http://localhost:3000` |
+| `BOOTSTRAP_STAFF_EMAIL`, `BOOTSTRAP_STAFF_PASSWORD` | Tạo tài khoản nhân viên đầu tiên lúc khởi động nếu email chưa có | Không tạo |
+
+Tạo khóa: `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048`. Đổi khóa thì mọi access token đang có hỏng ngay, trình duyệt tự đổi bằng refresh token nên khách không phải đăng nhập lại.
+
 ## 3. Docker Compose (local)
 
 Đã có từ CAT-01: [`infra/docker/docker-compose.yml`](../infra/docker/docker-compose.yml) với `postgres`. Các service còn lại dưới đây thêm dần theo mốc (Redis, MinIO, Mailpit, `api`, `web`).

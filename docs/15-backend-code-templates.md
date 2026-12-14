@@ -712,4 +712,6 @@ class ProductControllerTest {
 | Domain event mang | Kiểu bất kỳ | Chỉ kiểu thường (UUID, String…) | Để module khác nghe mà không import `domain.model` |
 | Interface use case | `UseCase<I, O>` chung, dùng ở một phần nhỏ use case | Mỗi interface tự khai báo method | Interface chung không nơi nào gọi qua; phần lớn use case có tên method riêng (REV-04) |
 | `@Transactional` ở adapter | Ít (phần lớn ở service) | `save` và method đọc có collection lazy | Có service cố ý không mở transaction (gọi Stripe, băm mật khẩu), adapter phải tự lo |
+| Access token | Do gateway cấp, app chỉ kiểm chữ ký qua JWKS (`JwksPort`), filter tự viết | Tự cấp và tự kiểm (`AccessTokenPort`, Spring Security resource server) | StrideShop không có gateway đăng nhập ([ADR-0003](adr/0003-auth-jwt-refresh-cookie.md)) |
+| Thiếu khóa kiểm chữ ký | Ghi cảnh báo rồi **bỏ qua** việc kiểm | Không khởi động | Bỏ qua chữ ký là ai cũng tự làm token được |
 | Lọc danh sách | RSQL (`RsqlSpecifications`) | Tham số query rõ ràng + `JdbcClient` | API công khai ([06 §2](06-api-design.md#2-phân-trang-lọc-sắp-xếp)), không cần ngôn ngữ lọc tự do |

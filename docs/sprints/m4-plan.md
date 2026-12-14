@@ -42,9 +42,9 @@ Chủ dự án chốt 2026-12-14, theo cả ba đề xuất.
 | # | Câu hỏi | Đề xuất | Ghi ở |
 |---|---|---|---|
 | D-1 ✅ | Module nào? | `identity` (schema `identity`): tài khoản, mật khẩu, vai trò, phiên. Sổ địa chỉ ở module `customer` riêng, chỉ tạo nếu làm CUS-01, theo [ADR-0011](../adr/0011-bounded-contexts.md). Module khác chỉ biết `accountId` | 03, 04, AUTH-01 |
-| D-2 | Theo A1A tới đâu? A1A nhận token do gateway cấp và chỉ kiểm chữ ký (`JwksPort`), không có đăng ký, đăng nhập | Mượn cách chia tầng và phần kiểm token; phần **cấp** token tự thiết kế theo [ADR-0003](../adr/0003-auth-jwt-refresh-cookie.md). Ghi vào [15 §6](../15-backend-code-templates.md#6-những-chỗ-cố-ý-khác-a1a) | 15, AUTH-02 |
-| D-3 | Khóa ký JWT lấy từ đâu? | RS256, khóa riêng qua env `JWT_PRIVATE_KEY`. Profile `local` và test để trống thì tự sinh lúc khởi động: khởi động lại thì access token cũ hỏng, refresh token vẫn dùng được. Profile khác để trống → **không khởi động** | 08, 10, AUTH-02 |
-| D-4 | Hai tab cùng làm mới token: tab chậm gửi token vừa bị thay, trông giống hệt token bị trộm | Hai lớp. Trình duyệt: `navigator.locks` để mỗi lúc một tab làm mới. Server: token vừa bị thay trong **10 giây** → 409 `REFRESH_RACED`, không thu hồi phiên, client thử lại bằng cookie mới. Quá 10 giây → thu hồi cả phiên. Token cũ không bao giờ đổi được token mới | 08, AUTH-02 |
+| D-2 ✅ | Theo A1A tới đâu? A1A nhận token do gateway cấp và chỉ kiểm chữ ký (`JwksPort`), không có đăng ký, đăng nhập | Mượn cách chia tầng và phần kiểm token; phần **cấp** token tự thiết kế theo [ADR-0003](../adr/0003-auth-jwt-refresh-cookie.md). Ghi vào [15 §6](../15-backend-code-templates.md#6-những-chỗ-cố-ý-khác-a1a) | 15, AUTH-02 |
+| D-3 ✅ | Khóa ký JWT lấy từ đâu? | RS256, khóa riêng qua env `JWT_PRIVATE_KEY`. Profile `local` và test để trống thì tự sinh lúc khởi động: khởi động lại thì access token cũ hỏng, refresh token vẫn dùng được. Profile khác để trống → **không khởi động** | 08, 10, AUTH-02 |
+| D-4 ✅ | Hai tab cùng làm mới token: tab chậm gửi token vừa bị thay, trông giống hệt token bị trộm | Hai lớp. Trình duyệt: `navigator.locks` để mỗi lúc một tab làm mới. Server: token vừa bị thay trong **10 giây** → 409 `REFRESH_RACED`, không thu hồi phiên, client thử lại bằng cookie mới. Quá 10 giây → thu hồi cả phiên. Token cũ không bao giờ đổi được token mới | 08, AUTH-02 |
 | D-5 | Trình duyệt biết "có phiên" bằng cách nào mà không phải thử refresh ở mọi lượt xem? | Cookie phụ `signed_in=1`, JavaScript đọc được, không chứa dữ liệu. Chỉ để giao diện quyết định có gọi refresh và có vào `/account` không; quyền thật luôn do API kiểm | 07, WEB-12 |
 | D-6 | Giỏ guest vào tài khoản thế nào? | Frontend gọi `POST /cart/merge` sau khi đăng nhập (identity không gọi ngược `cart`). Tài khoản **chưa có giỏ** → nhận luôn giỏ guest, giữ nguyên id, nên đơn thẻ đang chờ từ giỏ đó vẫn khớp BD-09. **Đã có giỏ** → gộp rồi xóa giỏ guest. Gọi lại lần hai không cộng thêm | 06, CART-05 |
 | D-7 | Cookie `cart_id` sau khi gộp? | Xóa cookie, và giỏ đã có `customer_id` thì **không mở được bằng `cart_id`**. Thiếu bước này thì đăng xuất trên máy chung, người sau vẫn thấy giỏ | 08, CART-05 |
@@ -54,7 +54,7 @@ Chủ dự án chốt 2026-12-14, theo cả ba đề xuất.
 | D-11 ✅ | E2E cần đơn đã trả thẻ, mà CI không có tài khoản Stripe | CI dùng cổng giả; helper của test tự ký webhook bằng secret test, như `StripeWebhookIT`. Riêng E2E-01 và E2E-04 nhập thẻ thật vào Stripe test mode: chạy tay trước khi phát hành, ghi kết quả vào PR | 09, QA-02 |
 | D-12 | Gửi email quên mật khẩu thế nào khi email bất đồng bộ ở M6? | SMTP qua `spring-boot-starter-mail`, local dùng **Mailpit** trong docker compose. Gửi sau commit bằng `@Async`. Không ghi link đặt lại mật khẩu ra log. Email đơn hàng vẫn để M6 | 10, AUTH-03 |
 | D-13 ✅ | Đăng ký email đã tồn tại thì trả gì? | 409 `EMAIL_TAKEN`. Câu này cho biết email có tài khoản, nhưng giấu đi thì cần luồng xác thực email. Đăng nhập sai và quên mật khẩu thì luôn trả lời giống nhau. Xem lại ở M7 | 08, AUTH-01 |
-| D-14 | Tài khoản staff từ đâu ra? | API đăng ký luôn tạo `CUSTOMER`. Tài khoản staff/admin đầu tiên tạo lúc khởi động từ env `BOOTSTRAP_STAFF_EMAIL`, `BOOTSTRAP_STAFF_PASSWORD`; để trống thì không tạo. Không có mật khẩu mặc định trong repo | 08, AUTH-02 |
+| D-14 ✅ | Tài khoản staff từ đâu ra? | API đăng ký luôn tạo `CUSTOMER`. Tài khoản staff/admin đầu tiên tạo lúc khởi động từ env `BOOTSTRAP_STAFF_EMAIL`, `BOOTSTRAP_STAFF_PASSWORD`; để trống thì không tạo. Không có mật khẩu mặc định trong repo | 08, AUTH-02 |
 
 ## 3. Tổng quan
 
@@ -132,7 +132,7 @@ Giữ lại, vì có mốc dùng cụ thể: gộp giỏ, giao hàng, `restock` 
 
 Bài học: domain viết sớm ở M0, trước khi biết DB sẽ làm gì, là nguồn của phần lớn code thừa. Từ giờ chỉ viết method khi có use case gọi.
 
-### AUTH-02 — Đăng nhập, phiên, phân quyền (8 SP)
+### AUTH-02 — Đăng nhập, phiên, phân quyền (8 SP) ✅
 
 - Chốt D-2, D-3, D-4, D-14. `POST /auth/login`, `/auth/refresh`, `/auth/logout`; access token 15 phút, refresh token 7 ngày, xoay vòng, DB chỉ giữ SHA-256.
 - Spring Security resource server theo [08 §2](../08-security.md#2-phân-quyền-authorization). API công khai hiện có phải chạy y như cũ khi không có token.
@@ -140,6 +140,12 @@ Bài học: domain viết sớm ở M0, trước khi biết DB sẽ làm gì, l�
 - Email không tồn tại vẫn chạy BCrypt một lần, để thời gian trả lời không lộ email nào có tài khoản.
 - Acceptance: IT cho từng nhánh: sai mật khẩu, hết hạn, dùng lại sau 10 giây → thu hồi cả phiên, đua trong 10 giây → 409 mà phiên còn. Token giả, token ký bằng khóa khác, `alg: none` → 401. **Bảng kiểm mọi endpoint × mọi vai trò.**
 - **Phần cốt lõi**: luồng xoay vòng refresh token, chủ dự án tự viết hoặc giải thích lại được từng dòng.
+- *Chốt thêm với chủ dự án*: mỗi lần đổi token thì tính lại 7 ngày, nên khách vào shop đều không phải đăng nhập lại.
+- *Làm*: luật xoay vòng nằm trọn ở `Session.use` (Java thuần); `SessionLifecycle` lo khóa dòng và transaction, **trả kết quả thay vì ném lỗi** để việc hủy phiên được commit. Giải thích từng bước ở [docs/17 §17](../17-usecase-walkthrough.md#17-đăng-nhập-và-giữ-phiên).
+- *Khác kế hoạch*: khóa JWT tự sinh theo cấu hình `generate-missing-key` (bật ở `local` và test) thay vì theo tên profile, vì bộ E2E chạy không có profile. Cookie phụ `signed_in` (D-5) để WEB-12.
+- *Phát hiện khi làm*: `IdempotencyFilter` phải chạy sau lớp bảo mật, nếu không 401 vì token hết hạn bị lưu theo key và khách không đặt lại được đơn bằng key đó.
+- *Kiểm test*: cố ý ném lỗi trong cùng transaction, bỏ khóa dòng, đảo thứ tự filter: mỗi lần đều có đúng một test đỏ.
+- *Còn lại*: dọn phiên cũ (TD-20); access token vẫn dùng được tối đa 15 phút sau khi đăng xuất (ADR-0003).
 
 **Demo cuối sprint**: Swagger UI đăng ký → đăng nhập → gọi `/me`; CI hiện job E2E xanh.
 

@@ -1,5 +1,8 @@
 package com.strideshop.identity.infrastructure.adapter;
 
+import java.util.Optional;
+import java.util.UUID;
+
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,6 +49,16 @@ public class AccountPersistenceAdapter implements AccountRepositoryPort {
     @Override
     public boolean existsByEmail(Email email) {
         return accounts.existsByEmail(email.value());
+    }
+
+    @Override
+    public Optional<Account> findByEmail(Email email) {
+        return accounts.findByEmail(email.value()).map(AccountPersistenceAdapter::toDomain);
+    }
+
+    @Override
+    public Optional<Account> findById(UUID id) {
+        return accounts.findById(id).map(AccountPersistenceAdapter::toDomain);
     }
 
     private static Account toDomain(AccountJpaEntity entity) {

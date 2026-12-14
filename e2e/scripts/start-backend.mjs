@@ -3,7 +3,7 @@
 import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { run } from './run.mjs';
-import { BACKEND_PORT, DATABASE } from './stack.mjs';
+import { BACKEND_PORT, DATABASE, FRONTEND_URL } from './stack.mjs';
 
 const e2e = fileURLToPath(new URL('..', import.meta.url));
 const backend = fileURLToPath(new URL('../../backend', import.meta.url));
@@ -29,6 +29,9 @@ await run('java', ['-jar', `target/${jar}`], {
     SPRING_DATASOURCE_USERNAME: DATABASE.user,
     SPRING_DATASOURCE_PASSWORD: DATABASE.password,
     SPRING_PROFILES_ACTIVE: '',
+    // khóa ký access token chỉ cho lượt chạy này (AUTH-02)
+    STRIDESHOP_AUTH_GENERATEMISSINGKEY: 'true',
+    AUTH_ALLOWED_ORIGINS: FRONTEND_URL,
     // rỗng → cổng thanh toán giả: E2E không bao giờ gọi Stripe (M4 plan D-11)
     STRIPE_SECRET_KEY: '',
     STRIPE_WEBHOOK_SECRET: '',

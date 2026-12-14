@@ -29,6 +29,7 @@ import com.strideshop.common.domain.event.DomainEvent;
 import com.strideshop.common.domain.event.DomainEventPublisher;
 import com.strideshop.common.domain.model.Email;
 import com.strideshop.common.domain.model.Money;
+import com.strideshop.common.domain.util.SecretTokens;
 import com.strideshop.inventory.application.dto.ReservationView;
 import com.strideshop.inventory.application.dto.ReserveStockCommand;
 import com.strideshop.inventory.application.port.driving.CommitReservationUseCase;
@@ -169,10 +170,9 @@ class OrderPlacerTest {
         Order order = savedOrder();
         assertThat(placed.accessToken()).hasSize(43).matches("[A-Za-z0-9_-]+");
         assertThat(order.getAccessTokenHash())
-                .isEqualTo(OrderAccessTokens.hash(placed.accessToken()))
+                .isEqualTo(SecretTokens.hash(placed.accessToken()))
                 .isNotEqualTo(placed.accessToken());
-        assertThat(order.isViewableWith(OrderAccessTokens.hash(placed.accessToken()), NOW))
-                .isTrue();
+        assertThat(order.isViewableWith(SecretTokens.hash(placed.accessToken()), NOW)).isTrue();
         assertThat(placed.toString()).doesNotContain(placed.accessToken());
     }
 

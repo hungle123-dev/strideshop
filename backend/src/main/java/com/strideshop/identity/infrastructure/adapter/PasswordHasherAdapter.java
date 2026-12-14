@@ -3,10 +3,12 @@ package com.strideshop.identity.infrastructure.adapter;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Supplier;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
+import com.strideshop.common.domain.util.SecretTokens;
 import com.strideshop.identity.application.port.driven.PasswordHasherPort;
 import com.strideshop.identity.domain.model.RawPassword;
 
@@ -26,18 +28,35 @@ public class PasswordHasherAdapter implements PasswordHasherPort, AutoCloseable 
     private final PasswordEncoder encoder;
     private final ExecutorService hashing;
 
+    /** Bản băm không của ai, để kiểm cho đủ thời gian khi email không có tài khoản. */
+    private final String hashOfNobody;
+
     public PasswordHasherAdapter(PasswordEncoder encoder) {
         this.encoder = encoder;
         this.hashing =
                 Executors.newFixedThreadPool(
                         Math.max(1, Runtime.getRuntime().availableProcessors() / 2),
                         Thread.ofPlatform().name("password-hashing-", 0).daemon().factory());
+        this.hashOfNobody = encoder.encode(SecretTokens.newToken());
     }
 
     @Override
     public String hash(RawPassword password) {
-        return CompletableFuture.supplyAsync(() -> encoder.encode(password.value()), hashing)
-                .join();
+        return compute(() -> encoder.encode(password.value()));
+    }
+
+    @Override
+    public boolean matches(RawPassword password, String hash) {
+        boolean matches =
+                compute(
+                        () ->
+                                encoder.matches(
+                                        password.value(), hash == null ? hashOfNobody : hash));
+        return matches && hash != null;
+    }
+
+    private <T> T compute(Supplier<T> work) {
+        return CompletableFuture.supplyAsync(work, hashing).join();
     }
 
     /** Spring gọi khi app tắt. */

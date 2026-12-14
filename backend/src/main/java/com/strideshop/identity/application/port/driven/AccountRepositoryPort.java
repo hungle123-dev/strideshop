@@ -1,5 +1,8 @@
 package com.strideshop.identity.application.port.driven;
 
+import java.util.Optional;
+import java.util.UUID;
+
 import com.strideshop.common.domain.model.Email;
 import com.strideshop.identity.domain.model.Account;
 
@@ -12,4 +15,8 @@ public interface AccountRepositoryPort {
     Account save(Account account);
 
     boolean existsByEmail(Email email);
+
+    Optional<Account> findByEmail(Email email);
+
+    Optional<Account> findById(UUID id);
 }

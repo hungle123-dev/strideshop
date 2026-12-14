@@ -7,13 +7,19 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.time.Duration;
 import java.util.UUID;
+
+import jakarta.servlet.http.Cookie;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -22,21 +28,39 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 import com.strideshop.common.domain.model.Email;
+import com.strideshop.identity.application.dto.AccessTokenView;
 import com.strideshop.identity.application.dto.AccountView;
 import com.strideshop.identity.application.dto.RegisterAccountCommand;
+import com.strideshop.identity.application.dto.SignedInView;
+import com.strideshop.identity.application.port.driving.LoginUseCase;
+import com.strideshop.identity.application.port.driving.LogoutUseCase;
+import com.strideshop.identity.application.port.driving.RefreshSessionUseCase;
 import com.strideshop.identity.application.port.driving.RegisterAccountUseCase;
 import com.strideshop.identity.domain.exception.EmailTakenException;
+import com.strideshop.identity.domain.exception.InvalidCredentialsException;
 import com.strideshop.identity.domain.exception.PasswordTooCommonException;
+import com.strideshop.identity.domain.exception.RefreshRacedException;
+import com.strideshop.identity.domain.exception.SessionEndedException;
 import com.strideshop.identity.domain.model.RawPassword;
+import com.strideshop.identity.infrastructure.config.AuthProperties;
 import com.strideshop.identity.infrastructure.restapi.uidto.RegisterRequest;
+import com.strideshop.identity.infrastructure.security.AllowedOrigins;
 
 @WebMvcTest(AuthController.class)
+@Import({RefreshTokenCookie.class, AllowedOrigins.class, AuthControllerTest.Config.class})
 class AuthControllerTest {
 
     private static final UUID ID = UUID.randomUUID();
 
     @Autowired MockMvcTester mvc;
     @MockitoBean RegisterAccountUseCase registerAccount;
+    @MockitoBean LoginUseCase login;
+    @MockitoBean RefreshSessionUseCase refreshSession;
+    @MockitoBean LogoutUseCase logout;
+
+    @TestConfiguration
+    @EnableConfigurationProperties(AuthProperties.class)
+    static class Config {}
 
     @Test
     void register_isCreated_andNeverCached() {
@@ -123,6 +147,111 @@ class AuthControllerTest {
     private MvcTestResult register(String body) {
         return mvc.post()
                 .uri("/api/v1/auth/register")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body)
+                .exchange();
+    }
+
+    @Test
+    void login_putsTheRefreshTokenOnlyInAStrictHttpOnlyCookie() throws Exception {
+        when(login.login(any())).thenReturn(signedIn());
+
+        MvcTestResult result =
+                post("login", "{\"email\":\"an@example.com\",\"password\":\"giay chay bo\"}");
+
+        assertThat(result).hasStatusOk();
+        assertThat(result.getResponse().getHeader(HttpHeaders.CACHE_CONTROL)).isEqualTo("no-store");
+        assertThat(result.getResponse().getHeader(HttpHeaders.SET_COOKIE))
+                .startsWith("refresh_token=r1;")
+                .contains("HttpOnly", "SameSite=Strict", "Path=/api/v1/auth", "Max-Age=604800");
+        var json = assertThat(result).bodyJson();
+        json.extractingPath("$.data.accessToken").isEqualTo("jwt");
+        json.extractingPath("$.data.expiresIn").isEqualTo(900);
+        json.extractingPath("$.data.account.email").isEqualTo("an@example.com");
+        assertThat(result.getResponse().getContentAsString()).doesNotContain("r1");
+    }
+
+    @Test
+    void wrongCredentials_are401() {
+        when(login.login(any())).thenThrow(new InvalidCredentialsException());
+
+        MvcTestResult result =
+                post("login", "{\"email\":\"an@example.com\",\"password\":\"giay chay bo\"}");
+
+        assertThat(result).hasStatus(HttpStatus.UNAUTHORIZED);
+        assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("INVALID_CREDENTIALS");
+        assertThat(result.getResponse().getHeader(HttpHeaders.SET_COOKIE)).isNull();
+    }
+
+    @Test
+    void endedSession_clearsTheCookie_butARaceKeepsIt() {
+        when(refreshSession.refresh("old")).thenThrow(new SessionEndedException());
+        when(refreshSession.refresh("raced")).thenThrow(new RefreshRacedException());
+
+        MvcTestResult ended = refresh("old", null);
+        MvcTestResult raced = refresh("raced", null);
+
+        assertThat(ended).hasStatus(HttpStatus.UNAUTHORIZED);
+        assertThat(ended.getResponse().getHeader(HttpHeaders.SET_COOKIE))
+                .startsWith("refresh_token=;")
+                .contains("Max-Age=0", "Path=/api/v1/auth");
+        assertThat(raced).hasStatus(HttpStatus.CONFLICT);
+        assertThat(raced).bodyJson().extractingPath("$.code").isEqualTo("REFRESH_RACED");
+        // by now the browser holds the other tab's new cookie: clearing it would sign An out
+        assertThat(raced.getResponse().getHeader(HttpHeaders.SET_COOKIE)).isNull();
+    }
+
+    @Test
+    void cookieEndpoints_refuseOtherWebsites() {
+        when(refreshSession.refresh("r1")).thenReturn(signedIn());
+
+        for (String origin :
+                new String[] {"https://evil.example", "null", "http://localhost:30001"}) {
+            MvcTestResult refused = refresh("r1", origin);
+            assertThat(refused).hasStatus(HttpStatus.FORBIDDEN);
+            assertThat(refused).bodyJson().extractingPath("$.code").isEqualTo("ORIGIN_NOT_ALLOWED");
+        }
+        assertThat(
+                        mvc.post()
+                                .uri("/api/v1/auth/logout")
+                                .cookie(new Cookie("refresh_token", "r1"))
+                                .header(HttpHeaders.ORIGIN, "https://evil.example"))
+                .hasStatus(HttpStatus.FORBIDDEN);
+        verifyNoInteractions(refreshSession, logout);
+
+        assertThat(refresh("r1", "http://localhost:3000")).hasStatusOk(); // the shop
+    }
+
+    @Test
+    void logout_endsTheSession_andClearsTheCookie_signedInOrNot() {
+        MvcTestResult result =
+                mvc.post()
+                        .uri("/api/v1/auth/logout")
+                        .cookie(new Cookie("refresh_token", "r1"))
+                        .exchange();
+
+        assertThat(result).hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(result.getResponse().getHeader(HttpHeaders.SET_COOKIE)).contains("Max-Age=0");
+        verify(logout).logout("r1");
+        assertThat(mvc.post().uri("/api/v1/auth/logout")).hasStatus(HttpStatus.NO_CONTENT);
+    }
+
+    private static SignedInView signedIn() {
+        return new SignedInView(
+                new AccessTokenView("jwt", Duration.ofMinutes(15)),
+                "r1",
+                new AccountView(ID, "an@example.com", "CUSTOMER"));
+    }
+
+    private MvcTestResult refresh(String token, String origin) {
+        var request =
+                mvc.post().uri("/api/v1/auth/refresh").cookie(new Cookie("refresh_token", token));
+        return (origin == null ? request : request.header(HttpHeaders.ORIGIN, origin)).exchange();
+    }
+
+    private MvcTestResult post(String action, String body) {
+        return mvc.post()
+                .uri("/api/v1/auth/" + action)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)
                 .exchange();

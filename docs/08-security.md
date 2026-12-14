@@ -13,24 +13,30 @@ sequenceDiagram
   participant A as API
   participant DB as DB
   B->>A: POST /auth/login {email, password}
-  A->>DB: tìm user, BCrypt.verify
-  A->>DB: lưu refresh_token (hash SHA-256, family_id, expires_at)
-  A-->>B: 200 {accessToken (JWT 15')} + Set-Cookie refresh=...; HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth
-  Note over B: accessToken giữ trong bộ nhớ JS
-  B->>A: GET /me (Authorization: Bearer ...)
-  B->>A: POST /auth/refresh (cookie)
-  A->>DB: refresh hợp lệ? → thu hồi cái cũ, cấp cái mới (rotation)
-  alt refresh đã bị dùng rồi (reuse detection)
-    A->>DB: thu hồi cả family → buộc đăng nhập lại
+  A->>DB: tìm tài khoản, kiểm mật khẩu
+  A->>DB: mở session, lưu SHA-256 của R1
+  A-->>B: access token (JWT 15') + cookie refresh_token=R1
+  Note over B: access token giữ trong bộ nhớ JS
+  B->>A: GET /me (Authorization: Bearer …)
+  Note over A: chỉ kiểm chữ ký và hạn, không hỏi DB
+  B->>A: GET /me → 401, access token hết hạn
+  B->>A: POST /auth/refresh (cookie R1)
+  A->>DB: khóa dòng R1, đánh dấu đã dùng, lưu R2, gia hạn session 7 ngày
+  A-->>B: access token mới + cookie R2
+  alt R1 quay lại trong 10 giây
+    A-->>B: 409 REFRESH_RACED (hai tab), session còn nguyên
+  else R1 quay lại sau 10 giây
+    A->>DB: hủy cả session
+    A-->>B: 401 SESSION_ENDED, phải đăng nhập lại
   end
 ```
 
 | Mục | Quyết định |
 |---|---|
 | Hash mật khẩu | BCrypt cost 12 (`DelegatingPasswordEncoder` để đổi thuật toán sau). Băm **ngoài transaction**: mất hàng trăm ms, giữ kết nối DB trong lúc đó là cạn pool. Băm ở **nhóm thread thật riêng** (nửa số nhân CPU), không trên virtual thread của request: virtual thread không bị ép nhường, nhiều người đăng ký cùng lúc sẽ chiếm hết CPU của mọi request khác (AUTH-01) |
-| Access token | JWT ký **RS256/EdDSA** (khóa bất đối xứng), 15 phút, claims: `sub`, `roles`, `iat`, `exp`, `jti` |
-| Refresh token | Chuỗi ngẫu nhiên 256-bit, lưu **hash** trong DB, xoay vòng mỗi lần dùng, phát hiện dùng lại |
-| Logout | Thu hồi refresh token; access token tự hết hạn sau ≤ 15 phút |
+| Access token | JWT ký **RS256**, 15 phút, claims: `iss`, `sub` (id tài khoản), `roles`, `iat`, `exp`, `jti`; không có email vì ai cũng đọc được nội dung JWT. Chỉ nhận RS256 với đúng khóa của mình, nên `alg: none` hay khóa khác bị từ chối. Khóa ở env `JWT_PRIVATE_KEY`, thiếu thì app không khởi động (trừ local, test: tự sinh) |
+| Refresh token | Chuỗi ngẫu nhiên 256-bit, DB chỉ lưu SHA-256, mỗi token dùng **một lần**, mỗi lần đổi tính lại 7 ngày. Token đã dùng quay lại: trong 10 giây là hai tab đua nhau (409, thử lại), sau đó là bị trộm (hủy cả phiên). Luật nằm ở `Session.use`. **Cái giá chấp nhận**: server đã đổi token mà trình duyệt mất mạng trước khi nhận cookie mới thì nó còn giữ token cũ, nhìn giống hệt kẻ trộm, và khách phải đăng nhập lại. Server không phân biệt được hai trường hợp nên chọn bên an toàn |
+| Logout | Hủy phiên và xóa cookie; access token tự hết hạn sau ≤ 15 phút |
 | Khóa tài khoản (M7) | 5 lần sai / 15 phút (FR-ACC-03) + rate limit theo IP. Trước đó staging (M5) đặt sau basic auth (M4 plan Q-3) |
 | Quên mật khẩu | Token một lần, lưu hash, 30 phút, vô hiệu hóa mọi refresh token sau khi đổi |
 | OAuth2 (M7) | Spring Security OAuth2 Client với Google, liên kết theo email đã xác thực |
@@ -47,23 +53,13 @@ sequenceDiagram
 | Xem/xử lý mọi đơn | — | — | ✅ | ✅ |
 | CRUD catalog, tồn kho, khuyến mãi | — | — | — | ✅ |
 
-```java
-@Bean
-SecurityFilterChain api(HttpSecurity http) throws Exception {
-  return http
-      .csrf(csrf -> csrf.ignoringRequestMatchers("/api/v1/webhooks/**"))   // xem mục 3 về CSRF
-      .sessionManagement(s -> s.sessionCreationPolicy(STATELESS))
-      .authorizeHttpRequests(a -> a
-          .requestMatchers(HttpMethod.GET, "/api/v1/products/**", "/api/v1/categories/**").permitAll()
-          .requestMatchers("/api/v1/auth/**", "/api/v1/cart/**", "/api/v1/checkout/**",
-                           "/api/v1/order-tracking", "/api/v1/webhooks/**").permitAll()
-          .requestMatchers("/api/v1/admin/orders/**").hasAnyRole("STAFF", "ADMIN")
-          .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
-          .anyRequest().authenticated())
-      .oauth2ResourceServer(o -> o.jwt(Customizer.withDefaults()))
-      .build();
-}
-```
+Bảng URL × vai trò nằm ở **một chỗ**: [`SecurityConfig`](../backend/src/main/java/com/strideshop/identity/infrastructure/security/SecurityConfig.java) (AUTH-02).
+
+- Mặc định là cấm: API mới quên khai báo thì phải đăng nhập mới gọi được. `AccessControlIT` liệt kê mọi endpoint app thật sự có, so với bảng trong test rồi gọi thử bằng từng vai trò; thêm endpoint mà quên bảng thì test đỏ.
+- API công khai không cần token, nhưng **có gửi token thì token phải đúng**: hết hạn → 401 để client đổi token, thay vì lặng lẽ coi người đang đăng nhập là khách vãng lai. Riêng `/auth/**` bỏ qua header `Authorization`.
+- Response không tự đặt `Cache-Control` thì Spring Security đặt `no-store`: dữ liệu riêng tư không bị lưu lại vì quên. Muốn được cache thì API phải tự khai báo, như cây danh mục.
+- 401 `UNAUTHENTICATED` = chưa biết bạn là ai; 403 `FORBIDDEN` = biết rồi nhưng không được phép. Đều là problem+json.
+- Lớp này đứng **trước** `IdempotencyFilter`: ngược lại thì 401 bị lưu theo key, đổi token xong gửi lại vẫn nhận 401 cũ.
 
 Kiểm tra sở hữu đặt ở **tầng application**, không chỉ ở controller:
 `orderRepository.findByNumberAndCustomerId(number, currentUser.id())` → không thấy thì 404 (chống IDOR).
@@ -83,7 +79,7 @@ Kiểm tra sở hữu đặt ở **tầng application**, không chỉ ở contro
 | A09 Logging & Monitoring Failures | Log sự kiện bảo mật (login fail, đổi mật khẩu, thao tác admin), alert khi bất thường |
 | A10 SSRF | Không fetch URL do người dùng nhập; upload ảnh qua presigned URL thay vì server tải hộ |
 
-**CSRF**: API dùng Bearer token trong header → không bị CSRF. Riêng các endpoint dựa vào **cookie** (`/auth/refresh`, giỏ hàng guest `cart_id`) cần: `SameSite`, kiểm tra header `Origin`, hoặc double-submit token.
+**CSRF**: API dùng Bearer token trong header → không bị CSRF. Riêng các endpoint dựa vào **cookie** (`/auth/refresh`, giỏ hàng guest `cart_id`) cần: `SameSite`, kiểm tra header `Origin`, hoặc double-submit token. Đã làm (AUTH-02): cookie `refresh_token` là `SameSite=Strict`, và `/auth/refresh`, `/auth/logout` kiểm `Origin` theo `AUTH_ALLOWED_ORIGINS` (403 `ORIGIN_NOT_ALLOWED`). Giỏ dùng `SameSite=Lax`.
 
 **Security headers** (Next.js + Nginx): `Content-Security-Policy` (cho phép `js.stripe.com`), `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`.
 

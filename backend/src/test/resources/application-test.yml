@@ -3,6 +3,8 @@ server:
   shutdown: immediate
 
 strideshop:
+  auth:
+    generate-missing-key: true
   payment:
     stripe:
       # ORD-06: the IT signs its own webhook payloads with this secret (StripeTestEvents.SECRET)

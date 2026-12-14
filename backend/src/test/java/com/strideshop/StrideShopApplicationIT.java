@@ -43,8 +43,8 @@ class StrideShopApplicationIT {
 
     @Test
     void otherActuatorEndpoints_areNotExposed() {
-        assertThat(mvc.get().uri("/actuator/env")).hasStatus(HttpStatus.NOT_FOUND);
-        assertThat(mvc.get().uri("/actuator/beans")).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(mvc.get().uri("/actuator/env")).hasStatus(HttpStatus.UNAUTHORIZED);
+        assertThat(mvc.get().uri("/actuator/beans")).hasStatus(HttpStatus.UNAUTHORIZED);
     }
 
     @Test
@@ -54,7 +54,7 @@ class StrideShopApplicationIT {
 
     @Test
     void unknownApiRoute_returnsProblemJson() {
-        assertThat(mvc.get().uri("/api/v1/nothing-here"))
+        assertThat(mvc.get().uri("/api/v1/products/a/b/c"))
                 .hasStatus(HttpStatus.NOT_FOUND)
                 .hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
                 .bodyJson()

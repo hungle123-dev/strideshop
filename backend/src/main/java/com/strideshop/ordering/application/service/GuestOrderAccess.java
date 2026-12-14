@@ -6,6 +6,7 @@ import java.util.Optional;
 
 import org.springframework.stereotype.Component;
 
+import com.strideshop.common.domain.util.SecretTokens;
 import com.strideshop.ordering.application.port.driven.OrderRepositoryPort;
 import com.strideshop.ordering.domain.exception.OrderNotFoundException;
 import com.strideshop.ordering.domain.model.Order;
@@ -31,7 +32,7 @@ class GuestOrderAccess {
         return parse(orderNumber)
                 .filter(number -> accessToken != null && !accessToken.isBlank())
                 .flatMap(orders::findByNumber)
-                .filter(order -> order.isViewableWith(OrderAccessTokens.hash(accessToken), now))
+                .filter(order -> order.isViewableWith(SecretTokens.hash(accessToken), now))
                 .orElseThrow(() -> new OrderNotFoundException(orderNumber));
     }
 
