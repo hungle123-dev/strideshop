@@ -345,3 +345,4 @@ Cập nhật khi làm. Có thể tự động hóa bằng cách gắn tag `@Tag(
 | Yêu cầu | Story | Mức | Test | Code |
 |---|---|---|---|---|
 | FR-SRCH-02, FR-CART-02, FR-CART-06, FR-CHK-01 (COD), FR-CAT-05 — kiểm đầu-cuối | QA-02 | Đầy đủ | `e2e/tests/guest-checkout.spec.ts` (E2E-01 bản COD), `size-availability.spec.ts` (E2E-02) | `e2e/playwright.config.ts`, `e2e/support/fixtures.sql`, `.github/workflows/e2e.yml` |
+| FR-ACC-01, NFR-SEC-01 | AUTH-01 Đăng ký | API đầy đủ (trang web ở WEB-12) | `RawPasswordTest`, `AccountTest`, `RegisterAccountServiceTest`, `PasswordAdaptersTest`, `PasswordHashingStarvationTest`, `AuthControllerTest`, `RegisterAccountIT` | `identity/domain/model/{Account,RawPassword,Role}.java`, `identity/application/service/RegisterAccountService.java`, `identity/infrastructure/adapter/{AccountPersistenceAdapter,PasswordHasherAdapter,CommonPasswordsFileAdapter}.java`, `identity/infrastructure/restapi/AuthController.java`, `db/migration/V15__identity.sql` |

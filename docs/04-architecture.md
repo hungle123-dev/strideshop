@@ -101,7 +101,7 @@ backend/
     ├── cart/                        BC Shopping: giỏ (+ wishlist ở M6)                 ✅ M2
     ├── ordering/                    BC Ordering: đơn, trạng thái, hết hạn, thay đơn  ✅ M3
     ├── payment/                     BC Payment: lần thử trả, cổng, webhook, hoàn tiền, đối soát  ✅ M3 (ARCH-01)
-    ├── identity/                    BC Identity & Access: tài khoản, đăng nhập, vai trò (cả staff)  ⏳ M4
+    ├── identity/                    BC Identity & Access: tài khoản, đăng nhập, vai trò (cả staff)  🚧 M4
     ├── review/                      BC Review                        ⏳ M6
     ├── customer/, fulfillment/,     BC, làm khi có tính năng cần (sổ địa chỉ; tích hợp GHN, TD-13)
     │   loyalty/, drop/              ⏳ M8

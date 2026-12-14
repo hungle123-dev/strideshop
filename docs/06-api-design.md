@@ -119,10 +119,10 @@ HTTP status suy từ loại exception, không khai báo từng mã:
 
 | Exception nghiệp vụ kế thừa | Status | Ví dụ mã |
 |---|---|---|
-| `ValidationException` | 400 | `VALIDATION_FAILED`, `INVALID_PRICE`, `CART_LINE_LIMIT_EXCEEDED`, `ORDER_TOTAL_MISMATCH`, `PROMO_CODE_INVALID`, `PROMO_CODE_EXPIRED` |
+| `ValidationException` | 400 | `VALIDATION_FAILED`, `INVALID_PRICE`, `CART_LINE_LIMIT_EXCEEDED`, `ORDER_TOTAL_MISMATCH`, `PROMO_CODE_INVALID`, `PROMO_CODE_EXPIRED`, `PASSWORD_TOO_COMMON` |
 | `ResourceNotFoundException` | 404 | `PRODUCT_NOT_FOUND`, `CART_ITEM_NOT_FOUND`, `ORDER_NOT_FOUND` |
 | `UnprocessableException` | 422 | `IDEMPOTENCY_KEY_REUSED` |
-| `ResourceConflictException` | 409 | `REQUEST_IN_PROGRESS`, `PRODUCT_SLUG_TAKEN`, `DUPLICATE_COLORWAY`, `DUPLICATE_SIZE`, `PRODUCT_NOT_PUBLISHABLE`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK`, `RESERVATION_NOT_ACTIVE`, `PROMO_CODE_EXHAUSTED`, `ORDER_INVALID_TRANSITION`, `ORDER_NOT_PAYABLE`, `PREVIOUS_ORDER_PAID`, `CHECKOUT_IN_PROGRESS`, `PAYMENT_CLOSED`, `RETURN_WINDOW_EXPIRED` |
+| `ResourceConflictException` | 409 | `REQUEST_IN_PROGRESS`, `PRODUCT_SLUG_TAKEN`, `DUPLICATE_COLORWAY`, `DUPLICATE_SIZE`, `PRODUCT_NOT_PUBLISHABLE`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK`, `RESERVATION_NOT_ACTIVE`, `PROMO_CODE_EXHAUSTED`, `ORDER_INVALID_TRANSITION`, `ORDER_NOT_PAYABLE`, `PREVIOUS_ORDER_PAID`, `CHECKOUT_IN_PROGRESS`, `PAYMENT_CLOSED`, `RETURN_WINDOW_EXPIRED`, `EMAIL_TAKEN` |
 | `ServiceUnavailableException` | 503 | `PAYMENT_PROVIDER_UNAVAILABLE` (cổng thanh toán lỗi/quá giờ; gọi lại sau), `PREVIOUS_ORDER_PAYMENT_PENDING` (chưa chắc đơn cũ của giỏ còn nhận tiền hay không; gọi lại sau) |
 
 Hai request cùng sửa một bản ghi (cột `version` không khớp, optimistic lock) → 409 `CONCURRENT_MODIFICATION`: client tải lại rồi thử lại (TD-08).
@@ -339,6 +339,20 @@ Bản đang chạy (ORD-04, `common/web/idempotency/IdempotencyFilter`): đăng 
 | GET | `/me/wishlist` | Danh sách |
 | PUT / DELETE | `/me/wishlist/{colorwayCode}` | Toggle (PUT idempotent) |
 | POST | `/products/{productSlug}/reviews` | Viết review |
+
+Đã làm (AUTH-01):
+
+**`POST /auth/register`** `{ "email": "an@example.com", "password": "…" }` → `201 { "data": { "id", "email", "role": "CUSTOMER" } }`, `Cache-Control: no-store`. Đăng ký xong **chưa** đăng nhập.
+
+- Email chuẩn hóa về chữ thường, bỏ khoảng trắng hai đầu. Email chưa được xác thực (M7).
+- Mật khẩu: ít nhất 8 ký tự, nhiều nhất 72 byte UTF-8 (giới hạn của BCrypt; từ chối thay vì âm thầm cắt), chuẩn hóa Unicode NFKC, không cắt khoảng trắng, không bắt chữ hoa hay ký tự đặc biệt.
+- `role` trong body bị bỏ qua: API này chỉ tạo `CUSTOMER`.
+
+| Lỗi | Khi nào |
+|---|---|
+| 400 `VALIDATION_FAILED` | Email sai dạng (`emailValid`), mật khẩu quá ngắn hoặc quá dài (`passwordValid`), để trống (`email`, `password`). Response và log không bao giờ chứa giá trị mật khẩu |
+| 400 `PASSWORD_TOO_COMMON` | Mật khẩu nằm trong `resources/identity/common-passwords.txt`, không phân biệt hoa thường |
+| 409 `EMAIL_TAKEN` | Email đã có tài khoản (M4 plan D-13), kể cả khi hai request tới cùng lúc |
 
 ### 4.5. Admin (`/api/v1/admin/**`, role `ADMIN` hoặc `STAFF`)
 

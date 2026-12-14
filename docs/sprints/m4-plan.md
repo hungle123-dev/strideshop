@@ -41,7 +41,7 @@ Chủ dự án chốt 2026-12-14, theo cả ba đề xuất.
 
 | # | Câu hỏi | Đề xuất | Ghi ở |
 |---|---|---|---|
-| D-1 | Module nào? | `identity` (schema `identity`): tài khoản, mật khẩu, vai trò, phiên. Sổ địa chỉ ở module `customer` riêng, chỉ tạo nếu làm CUS-01, theo [ADR-0011](../adr/0011-bounded-contexts.md). Module khác chỉ biết `accountId` | 03, 04, AUTH-01 |
+| D-1 ✅ | Module nào? | `identity` (schema `identity`): tài khoản, mật khẩu, vai trò, phiên. Sổ địa chỉ ở module `customer` riêng, chỉ tạo nếu làm CUS-01, theo [ADR-0011](../adr/0011-bounded-contexts.md). Module khác chỉ biết `accountId` | 03, 04, AUTH-01 |
 | D-2 | Theo A1A tới đâu? A1A nhận token do gateway cấp và chỉ kiểm chữ ký (`JwksPort`), không có đăng ký, đăng nhập | Mượn cách chia tầng và phần kiểm token; phần **cấp** token tự thiết kế theo [ADR-0003](../adr/0003-auth-jwt-refresh-cookie.md). Ghi vào [15 §6](../15-backend-code-templates.md#6-những-chỗ-cố-ý-khác-a1a) | 15, AUTH-02 |
 | D-3 | Khóa ký JWT lấy từ đâu? | RS256, khóa riêng qua env `JWT_PRIVATE_KEY`. Profile `local` và test để trống thì tự sinh lúc khởi động: khởi động lại thì access token cũ hỏng, refresh token vẫn dùng được. Profile khác để trống → **không khởi động** | 08, 10, AUTH-02 |
 | D-4 | Hai tab cùng làm mới token: tab chậm gửi token vừa bị thay, trông giống hệt token bị trộm | Hai lớp. Trình duyệt: `navigator.locks` để mỗi lúc một tab làm mới. Server: token vừa bị thay trong **10 giây** → 409 `REFRESH_RACED`, không thu hồi phiên, client thử lại bằng cookie mới. Quá 10 giây → thu hồi cả phiên. Token cũ không bao giờ đổi được token mới | 08, AUTH-02 |
@@ -53,7 +53,7 @@ Chủ dự án chốt 2026-12-14, theo cả ba đề xuất.
 | D-10 | TD-18: hai tab đặt COD cùng giỏ thành hai đơn | Đơn lưu `cart_version`, index UNIQUE `(cart_id, cart_version)` cho đơn chưa `CANCELLED`/`EXPIRED`. Chỉ khóa dòng giỏ như TD-18 ghi là **chưa đủ**: giỏ được xóa sau commit, tab thứ hai chờ xong vẫn thấy giỏ còn hàng. Lỗi → 409 `CART_ALREADY_ORDERED` | 05, ORD-11 |
 | D-11 ✅ | E2E cần đơn đã trả thẻ, mà CI không có tài khoản Stripe | CI dùng cổng giả; helper của test tự ký webhook bằng secret test, như `StripeWebhookIT`. Riêng E2E-01 và E2E-04 nhập thẻ thật vào Stripe test mode: chạy tay trước khi phát hành, ghi kết quả vào PR | 09, QA-02 |
 | D-12 | Gửi email quên mật khẩu thế nào khi email bất đồng bộ ở M6? | SMTP qua `spring-boot-starter-mail`, local dùng **Mailpit** trong docker compose. Gửi sau commit bằng `@Async`. Không ghi link đặt lại mật khẩu ra log. Email đơn hàng vẫn để M6 | 10, AUTH-03 |
-| D-13 | Đăng ký email đã tồn tại thì trả gì? | 409 `EMAIL_TAKEN`. Câu này cho biết email có tài khoản, nhưng giấu đi thì cần luồng xác thực email. Đăng nhập sai và quên mật khẩu thì luôn trả lời giống nhau. Xem lại ở M7 | 08, AUTH-01 |
+| D-13 ✅ | Đăng ký email đã tồn tại thì trả gì? | 409 `EMAIL_TAKEN`. Câu này cho biết email có tài khoản, nhưng giấu đi thì cần luồng xác thực email. Đăng nhập sai và quên mật khẩu thì luôn trả lời giống nhau. Xem lại ở M7 | 08, AUTH-01 |
 | D-14 | Tài khoản staff từ đâu ra? | API đăng ký luôn tạo `CUSTOMER`. Tài khoản staff/admin đầu tiên tạo lúc khởi động từ env `BOOTSTRAP_STAFF_EMAIL`, `BOOTSTRAP_STAFF_PASSWORD`; để trống thì không tạo. Không có mật khẩu mặc định trong repo | 08, AUTH-02 |
 
 ## 3. Tổng quan
@@ -100,12 +100,18 @@ Khác với roadmap và SRS:
 - Acceptance: chạy 10 lần liên tiếp không chập chờn; tổng thời gian job dưới 10 phút.
 - *Làm*: dữ liệu là `fixtures.sql` viết tay (3 sản phẩm) thay cho `DevDataSeedService`: seed sinh ngẫu nhiên nên không có sẵn phối màu hết sạch size, và đọc test không biết vì sao kết quả đúng. Backend chạy bằng jar, frontend chạy bản `standalone` như sẽ đóng Docker ở M5. `workers: 1`, `retries: 0`. Chạy 10 lần liên tiếp trên Edge: 30/30 xanh, cả build mất 3 phút. Ba lớp kiểm cuối luồng COD: trang xác nhận, mini-cart về trống, `on_hand` giảm 1.
 
-### AUTH-01 — Module `identity`, đăng ký (5 SP)
+### AUTH-01 — Module `identity`, đăng ký (5 SP) ✅
 
 - Chốt D-1, D-13. `V15__identity.sql`: `account` (email duy nhất **không phân biệt hoa thường**, băm mật khẩu, vai trò, trạng thái), `refresh_token`.
 - `Account` trong domain; `POST /auth/register`. Mật khẩu ≥ 8 ký tự, không nằm trong danh sách phổ biến (file trong repo). BCrypt cost 12.
 - **Băm mật khẩu ngoài transaction**: cost 12 mất hàng trăm mili giây CPU; làm trong lúc giữ kết nối DB thì vài người đăng ký cùng lúc là cạn pool, đúng loại lỗi REV-03.
 - Acceptance: hai request đăng ký cùng email song song → một thành công, một 409. ArchUnit có `identity` trong `MODULES`. Log không chứa mật khẩu.
+- *Làm*: `RegisterAccountService` không có `@Transactional` (có test giữ). `RawPassword` là value object: tối thiểu 8 ký tự, tối đa 72 byte, chuẩn hóa NFKC để mật khẩu tiếng Việt gõ ở hai máy khác nhau vẫn khớp, `toString()` che. Chỉ thêm `spring-security-crypto`; filter chain để AUTH-02. Backend lên `0.5.0-SNAPSHOT`.
+- *Khác kế hoạch*: `V15` chỉ có bảng `account`. Bảng `refresh_token` chuyển sang AUTH-02, cùng code dùng nó; cột trạng thái tài khoản để M7, vì ở M4 chưa có gì khóa tài khoản.
+- *Test bắt được*: hai đăng ký trùng email cùng lúc làm email lọt vào log qua thông báo lỗi của PostgreSQL → `logServerErrorDetail: false`.
+- *Test bắt được (2)*: 50 người đăng ký cùng lúc thỉnh thoảng có một lỗi 500 hết kết nối, dù băm đã ở ngoài transaction. Băm chiếm hết thread thật bên dưới virtual thread, nên request khác cầm kết nối mà không được chạy tiếp. Sửa: băm ở nhóm thread riêng; `PasswordHashingStarvationTest` tái hiện chắc chắn (đỏ với cách cũ). AUTH-02 kiểm mật khẩu cũng phải đi qua nhóm này.
+- Giờ tạo, giờ sửa của tài khoản do `AuditEntity` điền, không nằm trong `Account`.
+- *Còn lại*: danh sách mật khẩu phổ biến tự soạn (222 mục), M7 thay bằng danh sách lộ lọt thật.
 
 ### AUTH-02 — Đăng nhập, phiên, phân quyền (8 SP)
 

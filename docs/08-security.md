@@ -27,7 +27,7 @@ sequenceDiagram
 
 | Mục | Quyết định |
 |---|---|
-| Hash mật khẩu | BCrypt cost 12 (`DelegatingPasswordEncoder` để đổi thuật toán sau) |
+| Hash mật khẩu | BCrypt cost 12 (`DelegatingPasswordEncoder` để đổi thuật toán sau). Băm **ngoài transaction**: mất hàng trăm ms, giữ kết nối DB trong lúc đó là cạn pool. Băm ở **nhóm thread thật riêng** (nửa số nhân CPU), không trên virtual thread của request: virtual thread không bị ép nhường, nhiều người đăng ký cùng lúc sẽ chiếm hết CPU của mọi request khác (AUTH-01) |
 | Access token | JWT ký **RS256/EdDSA** (khóa bất đối xứng), 15 phút, claims: `sub`, `roles`, `iat`, `exp`, `jti` |
 | Refresh token | Chuỗi ngẫu nhiên 256-bit, lưu **hash** trong DB, xoay vòng mỗi lần dùng, phát hiện dùng lại |
 | Logout | Thu hồi refresh token; access token tự hết hạn sau ≤ 15 phút |
@@ -119,5 +119,5 @@ Cài `gitleaks` vào pre-commit và CI. Khóa ký JWT xoay vòng được (JWKS 
 ## 6. Quyền riêng tư
 
 - Consent banner: mặc định **tắt** analytics/marketing cookie cho tới khi người dùng đồng ý (OBS-27).
-- PII (email, SĐT, địa chỉ) không ghi log; trang admin mask một phần.
+- PII (email, SĐT, địa chỉ) không ghi log; kể cả gián tiếp: `logServerErrorDetail: false` để lỗi trùng khóa của PostgreSQL không kéo email vào log (AUTH-01); trang admin mask một phần.
 - Cho phép người dùng xóa tài khoản: ẩn danh hóa dữ liệu cá nhân, giữ đơn hàng cho kế toán.
