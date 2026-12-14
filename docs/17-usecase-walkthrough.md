@@ -997,6 +997,32 @@ public Exchange exchange(String rawToken) {
 
 `POST /api/v1/auth/logout` hủy phiên và xóa cookie. Vòng tay đang có không thu hồi được, nhưng tự hết hạn trong tối đa 15 phút. Đó là cái giá của việc không hỏi database mỗi request.
 
+### Bước 6 — Cùng chuyện đó, nhìn từ trình duyệt
+
+📄 [session.ts](../frontend/src/shared/lib/session.ts) giữ vòng tay, 📄 [api-client.ts](../frontend/src/shared/lib/api-client.ts) dùng nó. Các feature chỉ gọi `apiFetch`, không biết có token.
+
+```ts
+export async function renewToken(rejected) {
+  if (accessToken !== null && accessToken !== rejected) return accessToken;  // ①
+  if (!hasSessionCookie()) return becomeGuest();                             // ②
+  renewing ??= exclusively(exchange).finally(() => { renewing = null; });    // ③ ④
+  return renewing;
+}
+```
+
+- ① `rejected` là vòng tay vừa bị 401. Nếu vòng tay đang có đã khác nó thì request khác vừa đổi xong: dùng luôn, đừng đổi nữa.
+- ② Không có cookie `signed_in` thì là khách vãng lai, khỏi hỏi server.
+- ③ **Xếp hàng trong một tab.** 5 request cùng nhận 401: cái đầu tạo `renewing`, bốn cái sau thấy đã có nên chờ chung. Một phiếu chỉ đổi được một lần, nên 5 lần đổi là 4 lần hỏng.
+- ④ **Xếp hàng giữa các tab.** Biến `renewing` không dùng chung được giữa hai tab, nên cần `navigator.locks`: trình duyệt cho mỗi lúc một tab vào. Tab sau gửi phiếu mà tab trước vừa nhận, không phải phiếu cũ. Đăng nhập và đăng xuất cũng qua khóa này.
+
+| Chuyện xảy ra | Trình duyệt làm gì |
+|---|---|
+| F5 | Vòng tay mất. Thấy `signed_in` → đổi phiếu lấy vòng tay mới, rồi mới gửi các request của trang |
+| Vòng tay hết hạn | 401 → đổi một lần → gửi lại request một lần |
+| Phiên đã hết (401 `SESSION_ENDED`) | Thành khách, xóa dữ liệu đã tải. Request đang dở báo lỗi, **không** gửi lại như khách vãng lai |
+| Backend lỗi lúc đổi (5xx, mất mạng) | Báo lỗi nhưng vẫn coi là đang đăng nhập, lần sau thử lại |
+| Đăng xuất | Tải lại cả trang ở **mọi** tab: quên vòng tay, dữ liệu đã tải và form đang gõ |
+
 ### Người gác cổng: ai gọi được gì
 
 📄 [SecurityConfig.java:36](../backend/src/main/java/com/strideshop/identity/infrastructure/security/SecurityConfig.java#L36)

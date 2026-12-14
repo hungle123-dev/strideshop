@@ -1,6 +1,6 @@
 // Dựng PostgreSQL trống, đóng gói backend rồi chạy jar (Playwright gọi file này, xem
 // playwright.config.ts). Chạy jar thay vì spring-boot:run: tắt là tắt hẳn, không còn tiến trình con.
-import { readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { run } from './run.mjs';
 import { BACKEND_PORT, DATABASE, FRONTEND_URL } from './stack.mjs';
@@ -14,12 +14,14 @@ const mvnw = process.platform === 'win32' ? 'mvnw.cmd' : './mvnw';
 await run(mvnw, ['-q', '-B', '-ntp', '-DskipTests', '-Dspotless.check.skip=true', 'package'], {
   cwd: backend,
 });
-const jar = readdirSync(`${backend}/target`).find((file) =>
-  /^strideshop-backend-.*\.jar$/.test(file),
-);
-if (!jar) throw new Error('No strideshop-backend jar in backend/target');
+// Đúng phiên bản trong pom: target/ ở máy dev còn jar của các phiên bản trước.
+const pom = readFileSync(`${backend}/pom.xml`, 'utf8');
+const version = /<artifactId>strideshop-backend<\/artifactId>\s*<version>(.+?)<\/version>/.exec(
+  pom,
+)?.[1];
+if (!version) throw new Error('No strideshop-backend version in backend/pom.xml');
 
-await run('java', ['-jar', `target/${jar}`], {
+await run('java', ['-jar', `target/strideshop-backend-${version}.jar`], {
   cwd: backend,
   shell: false,
   env: {

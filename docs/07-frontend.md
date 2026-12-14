@@ -18,6 +18,7 @@ Nguyên tắc: **trang càng công khai, càng cần SEO và càng ít thay đ�
 | `/search?q=` | Kết quả tìm | SSR, `noindex` | — |
 | `/cart` | Giỏ | **CSR** | Riêng tư, không SEO |
 | `/checkout/*` | Thanh toán | CSR, `noindex` | Riêng tư, Stripe Elements |
+| `/login`, `/register` | Đăng nhập, đăng ký | CSR, `noindex` | Riêng tư |
 | `/account/*` | Tài khoản | CSR, bảo vệ bằng middleware | Riêng tư |
 | `/order-tracking` | Tra đơn | CSR | — |
 | `/help/*`, `/size-guide` | Nội dung | **SSG** | Gần như không đổi |
@@ -44,13 +45,14 @@ frontend/
 │   │   ├── catalog/   danh mục (menu, banner, lối vào), PDP (gallery, màu, size, JSON-LD Product)
 │   │   ├── search/    PLP: bộ lọc ↔ URL, sắp xếp, phân trang, thẻ sản phẩm, "Hàng mới"
 │   │   ├── cart/      giỏ guest: hook optimistic, mini-cart, trang giỏ, đánh dấu dòng thiếu hàng
+│   │   ├── identity/  đăng ký, đăng nhập, menu tài khoản, xóa dữ liệu đã tải khi đổi người dùng
 │   │   ├── ordering/  checkout `/checkout` (3 bước, React Hook Form + Zod), đặt đơn idempotent, nhập thẻ (Stripe Elements), xác nhận
 │   │   └── devseed/   SVG giữ chỗ
 │   │       (mỗi feature: api/<module>.server.ts · api/<module>.client.ts · components/ · hooks/ · lib/ · __tests__/ · index.ts · server.ts)
 │   └── shared/
 │       ├── ui/          shadcn
 │       ├── components/  breadcrumb (+ JSON-LD BreadcrumbList), json-ld, price-tag
-│       ├── lib/         api-client, api-types (+ api-schema.d.ts sinh từ OpenAPI), money, routes, site, structured-data, utils
+│       ├── lib/         api-client, http, session, api-types (+ api-schema.d.ts sinh từ OpenAPI), money, routes, site, structured-data, utils
 │       └── i18n/        vi.ts
 └── tests/               setup Vitest, renderWithQueryClient (E2E nằm ở e2e/ gốc repo, docs/09 §5)
 ```
@@ -76,6 +78,8 @@ Thêm vào giỏ dùng **optimistic update**: tăng số ở mini-cart ngay, rol
 
 **Nhập thẻ và xác nhận** (WEB-11): đơn thẻ đặt xong (`PENDING_PAYMENT`) sang `/checkout/payment/[orderNumber]` — trang riêng theo mã đơn chứ không phải bước thứ 4 trong state của form, vì đơn đã nằm trên server: tải lại trang hay quay lại từ trang xác nhận vẫn trả tiếp được (cookie `order_access`, 1 giờ). Trang gọi `POST /checkout/orders/{n}/payment` (query, gọi lại an toàn, không tự gọi lại khi đổi tab) lấy `clientSecret` cho Payment Element (`@stripe/react-stripe-js`, locale `vi`); 503 → nút "Thử lại"; `ORDER_NOT_PAYABLE`/`PAYMENT_CLOSED` hoặc đơn đã hết chờ → sang trang xác nhận. `stripe.confirmPayment` với `redirect: 'if_required'`: thẻ không cần 3-D Secure xong ngay tại trang, thẻ cần thì Stripe về `return_url` = trang xác nhận. Thẻ bị từ chối → ở lại, hiện câu của Stripe, thử tiếp trên cùng PaymentIntent (BD-14). Trang xác nhận **không** tin client: đơn còn `PENDING_PAYMENT` thì hỏi lại mỗi 2 giây trong 30 giây chờ webhook; `PAID` → làm mới giỏ (server đã xóa giỏ); hết giờ → mời tải lại hoặc quay lại nhập thẻ; `EXPIRED`/`CANCELLED` → hàng đã nhả, tiền lỡ trừ được hoàn tự động (BD-11). Publishable key `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` (`frontend/.env.example`; Next.js đưa vào bundle lúc build); thiếu key hoặc backend dùng cổng giả `FAKE` → thẻ báo "chưa cấu hình", COD vẫn chạy.
 
+**Trang cũ vẫn còn trong DOM**: với Cache Components, Next.js chỉ ẩn vài trang vừa rời đi, mọi ô nhập còn nguyên chữ. Form có dữ liệu nhạy cảm phải tự xóa khi bị ẩn (`AuthForm` xóa mật khẩu trong cleanup của `useEffect`); id của ô phải có tiền tố theo form (`TextField` có prop `form`).
+
 ## 4. Component quan trọng (từ quan sát OBS)
 
 | Component | Hành vi | OBS |
@@ -92,9 +96,9 @@ Thêm vào giỏ dùng **optimistic update**: tăng số ở mini-cart ngay, rol
 
 - **Server Components** gọi backend trực tiếp qua mạng nội bộ (`API_INTERNAL_URL`), có `next: { revalidate, tags }`.
 - **Client** gọi qua cùng domain `/api/v1/*` (reverse proxy) để cookie HttpOnly hoạt động và tránh CORS.
-- Access token giữ **trong bộ nhớ** (không localStorage); hết hạn → gọi `/auth/refresh` (cookie) tự động một lần rồi retry.
+- Access token giữ **trong bộ nhớ** (không localStorage); hết hạn → gọi `/auth/refresh` (cookie) tự động một lần rồi retry. *WEB-12*: luật ở `shared/lib/session.ts`, `apiFetch` tự dùng, feature không phải biết gì về token. Request đầu tiên sau khi tải lại trang chờ xin xong token rồi mới gửi. `useSession()` (`features/identity`) cho component biết ai đang đăng nhập: `unknown` (trang vừa mở), `guest`, `signed-in`.
 - Types sinh từ OpenAPI (D-3): backend `OpenApiExportIT` ghi `frontend/openapi.json` (file commit vào repo; IT đỏ nếu file cũ). `pnpm install` tự chạy `pnpm gen:api` → `src/shared/lib/api-schema.d.ts` (không commit). Trường record Java mặc định là bắt buộc; trường có thể `null` thì backend đánh dấu `@Schema(nullable = true)`. Tên ngắn ở `lib/types.ts` của từng feature (phần chung ở `shared/lib/api-types.ts`).
-- `shared/lib/api-client.ts`: `apiFetch`/`apiData` bọc `fetch`, đọc `UIApiResponse`/`UIPageResponse`, lỗi problem+json → `ApiError` có `status`, `code`.
+- `shared/lib/api-client.ts`: `apiFetch`/`apiData` bọc `fetch` (phần gửi trần ở `http.ts`), đọc `UIApiResponse`/`UIPageResponse`, lỗi problem+json → `ApiError` có `status`, `code`.
 
 ### Cache với Cache Components (Next.js 16)
 

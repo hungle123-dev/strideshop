@@ -8,6 +8,8 @@ export const routes = {
   checkout: '/checkout',
   orderPayment: (orderNumber: string) => `/checkout/payment/${orderNumber}`,
   orderConfirmation: (orderNumber: string) => `/checkout/confirmation/${orderNumber}`,
+  login: '/login',
+  register: '/register',
   category: (slug: string) => `/categories/${slug}`,
   product: (slug: string, code: string) => `/products/${slug}/${code}`,
 } as const;

@@ -2,10 +2,11 @@ import Link from 'next/link';
 import { Suspense } from 'react';
 import { MiniCart } from '@/features/cart';
 import { CategoryMenu } from '@/features/catalog/server';
+import { AccountMenu } from '@/features/identity';
 import { t } from '@/shared/i18n';
 import { routes } from '@/shared/lib/routes';
 
-/** Khung shop: header (logo, menu danh mục WEB-02, mini-cart CART-02), nội dung, footer. */
+/** Khung shop: header (logo, menu danh mục WEB-02, tài khoản WEB-12, mini-cart CART-02), nội dung, footer. */
 export default function ShopLayout({ children }: LayoutProps<'/'>) {
   return (
     <>
@@ -22,6 +23,7 @@ export default function ShopLayout({ children }: LayoutProps<'/'>) {
             Stride<span className="text-brand">Shop</span>
           </Link>
           <div className="flex-1" />
+          <AccountMenu />
           <MiniCart />
         </div>
       </header>

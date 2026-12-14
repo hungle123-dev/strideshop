@@ -1,0 +1,62 @@
+'use client';
+
+import { LogOut, User } from 'lucide-react';
+import Link from 'next/link';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { t } from '@/shared/i18n';
+import { routes, withQuery } from '@/shared/lib/routes';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/shared/ui/dropdown-menu';
+import { useSignOut } from '../hooks/use-auth';
+import { useSession } from '../hooks/use-session';
+import { authLink, safeNext } from '../lib/next-path';
+
+const ICON_BUTTON =
+  'inline-flex size-10 items-center justify-center rounded-full hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none';
+
+/** Góc tài khoản ở header: khách thấy link đăng nhập, người đã đăng nhập thấy menu. */
+export function AccountMenu() {
+  const session = useSession();
+  // Chưa biết là ai (cả lúc render ở server): chừa chỗ, không nháy "Đăng nhập" rồi đổi.
+  if (session.status === 'unknown') return <span aria-hidden className="size-10" />;
+  if (session.status === 'guest') return <SignInLink />;
+  return <SignedInMenu email={session.account.email} />;
+}
+
+/** Chỉ vẽ ở trình duyệt (server luôn là `unknown`) nên đọc URL ở đây không cần `<Suspense>`. */
+function SignInLink() {
+  const pathname = usePathname();
+  const search = useSearchParams();
+  const onAuthPage = pathname === routes.login || pathname === routes.register;
+  const next = onAuthPage ? safeNext(search.get('next')) : withQuery(pathname, search);
+  return (
+    <Link href={authLink(routes.login, next)} aria-label={t.account.signIn} className={ICON_BUTTON}>
+      <User className="size-5" />
+    </Link>
+  );
+}
+
+function SignedInMenu({ email }: { email: string }) {
+  const signOut = useSignOut();
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger aria-label={t.account.menu} className={ICON_BUTTON}>
+        <User className="size-5 fill-current" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuLabel className="max-w-64 truncate">{email}</DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem disabled={signOut.isPending} onSelect={() => signOut.mutate()}>
+          <LogOut />
+          {t.account.signOut}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}

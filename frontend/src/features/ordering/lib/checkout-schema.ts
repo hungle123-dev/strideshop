@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { t } from '@/shared/i18n';
+import { emailField } from '@/shared/lib/email-field';
 import type { PlaceOrderRequest } from './types';
 
 /**
@@ -7,9 +8,12 @@ import type { PlaceOrderRequest } from './types';
  * khách thấy lỗi ngay, không phải chờ 400. Backend vẫn kiểm lại: client chỉ là lớp tiện lợi.
  */
 const MAX = 100;
-const v = t.checkout.validation;
+const v = t.validation;
 
-const required = (max = MAX) => z.string().trim().min(1, v.required).max(max, v.tooLong(max));
+const names = t.checkout.validation.required;
+
+const required = (name: string, max = MAX) =>
+  z.string().trim().min(1, v.required(name)).max(max, v.tooLong(max));
 const optional = () => z.string().trim().max(MAX, v.tooLong(MAX));
 
 /** Như `ShippingAddress.normalizePhone`: bỏ dấu cách . - ( ), đổi +84/84 thành 0. */
@@ -21,14 +25,17 @@ export function normalizePhone(raw: string): string {
 }
 
 export const checkoutSchema = z.object({
-  email: required(254).regex(/^[^@\s]+@[^@\s]+\.[^@\s]+$/, v.email),
-  fullName: required(),
-  phone: required(30).refine((raw) => /^0\d{9,10}$/.test(normalizePhone(raw)), v.phone),
-  line1: required(),
+  email: emailField,
+  fullName: required(names.fullName),
+  phone: required(names.phone, 30).refine(
+    (raw) => /^0\d{9,10}$/.test(normalizePhone(raw)),
+    t.checkout.validation.phone,
+  ),
+  line1: required(names.line1),
   line2: optional(),
   ward: optional(),
   district: optional(),
-  province: required(),
+  province: required(names.province),
   shippingMethod: z.enum(['STANDARD']),
   paymentMethod: z.enum(['COD', 'CARD']),
 });
