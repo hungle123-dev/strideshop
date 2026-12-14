@@ -25,8 +25,6 @@ class OrderNumberTest {
     void parse_roundTrips() {
         OrderNumber n = OrderNumber.parse("SS-2026-000123");
 
-        assertThat(n.year()).isEqualTo(2026);
-        assertThat(n.sequence()).isEqualTo(123);
         assertThat(n).isEqualTo(OrderNumber.of(2026, 123));
         assertThat(n.toString()).isEqualTo("SS-2026-000123");
     }

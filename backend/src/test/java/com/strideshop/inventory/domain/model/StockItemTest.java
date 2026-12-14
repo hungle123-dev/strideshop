@@ -50,87 +50,6 @@ class StockItemTest {
     }
 
     @Nested
-    class Reserve {
-        @Test
-        void reserve_reducesAvailable() {
-            StockItem s = StockItem.of(sku, 5);
-
-            s.reserve(2);
-
-            assertState(s, 5, 2);
-        }
-
-        @Test
-        void reserve_exactlyAvailable_isAllowed() {
-            StockItem s = StockItem.of(sku, 1);
-
-            s.reserve(1);
-
-            assertState(s, 1, 1);
-        }
-
-        @Test
-        void reserve_moreThanAvailable_throwsAndChangesNothing() {
-            StockItem s = StockItem.of(sku, 3);
-            s.reserve(2);
-
-            assertThatThrownBy(() -> s.reserve(2))
-                    .isInstanceOfSatisfying(
-                            InsufficientStockException.class,
-                            e -> {
-                                assertThat(e.getCode()).isEqualTo("INSUFFICIENT_STOCK");
-                                assertThat(e.getSkuId()).isEqualTo(sku);
-                                assertThat(e.getRequested()).isEqualTo(2);
-                                assertThat(e.getAvailable()).isEqualTo(1);
-                            });
-            assertState(s, 3, 2);
-        }
-    }
-
-    @Nested
-    class Release {
-        @Test
-        void release_returnsReservedToAvailable() {
-            StockItem s = StockItem.of(sku, 5);
-            s.reserve(3);
-
-            s.release(2);
-
-            assertState(s, 5, 1);
-        }
-
-        @Test
-        void release_moreThanReserved_isRejected() {
-            StockItem s = StockItem.of(sku, 5);
-            s.reserve(1);
-
-            assertThatThrownBy(() -> s.release(2)).isInstanceOf(IllegalStateException.class);
-            assertState(s, 5, 1);
-        }
-    }
-
-    @Nested
-    class Commit {
-        @Test
-        void commit_removesFromOnHandAndReserved() {
-            StockItem s = StockItem.of(sku, 5);
-            s.reserve(2);
-
-            s.commit(2);
-
-            assertState(s, 3, 0);
-        }
-
-        @Test
-        void commit_withoutReservation_isRejected() {
-            StockItem s = StockItem.of(sku, 5);
-
-            assertThatThrownBy(() -> s.commit(1)).isInstanceOf(IllegalStateException.class);
-            assertState(s, 5, 0);
-        }
-    }
-
-    @Nested
     class RestockAndAdjust {
         @Test
         void restock_increasesOnHand() {
@@ -154,8 +73,7 @@ class StockItemTest {
 
         @Test
         void adjust_cannotGoBelowReserved() {
-            StockItem s = StockItem.of(sku, 5);
-            s.reserve(4);
+            StockItem s = StockItem.builder().skuId(sku).onHand(5).reserved(4).build();
 
             assertThatThrownBy(() -> s.adjust(-2)).isInstanceOf(InsufficientStockException.class);
             assertState(s, 5, 4);
@@ -170,27 +88,11 @@ class StockItemTest {
 
     @ParameterizedTest
     @ValueSource(ints = {0, -1})
-    void quantities_mustBePositive(int qty) {
+    void restock_mustBePositive(int qty) {
         StockItem s = StockItem.of(sku, 5);
 
-        assertThatThrownBy(() -> s.reserve(qty)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> s.release(qty)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> s.commit(qty)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> s.restock(qty)).isInstanceOf(IllegalArgumentException.class);
-    }
-
-    @Test
-    void fullLifecycle_reserveCommitRestock() {
-        StockItem s = StockItem.of(sku, 2);
-
-        s.reserve(1); // khách A bắt đầu thanh toán
-        s.reserve(1); // khách B bắt đầu thanh toán
-        assertThat(s.available()).isZero();
-        s.release(1); // B hết hạn 15'
-        s.commit(1); // A thanh toán thành công
-        s.restock(1); // A hủy đơn đã trả tiền
-
-        assertState(s, 2, 0);
+        assertState(s, 5, 0);
     }
 
     // Public API exposes only a level, never the exact count (docs/06 §4.1)
@@ -204,10 +106,7 @@ class StockItemTest {
         "20, 3, IN_STOCK"
     })
     void level(int onHand, int reserved, StockLevel expected) {
-        StockItem s = StockItem.of(sku, onHand);
-        if (reserved > 0) {
-            s.reserve(reserved);
-        }
+        StockItem s = StockItem.builder().skuId(sku).onHand(onHand).reserved(reserved).build();
 
         assertThat(s.level(5)).isEqualTo(expected);
     }
@@ -229,6 +128,8 @@ class StockItemTest {
                     .isInstanceOfSatisfying(
                             InsufficientStockException.class,
                             e -> {
+                                assertThat(e.getCode()).isEqualTo("INSUFFICIENT_STOCK");
+                                assertThat(e.getSkuId()).isEqualTo(id);
                                 assertThat(e.getRequested()).isEqualTo(1);
                                 assertThat(e.getAvailable()).isZero();
                             });

@@ -12,14 +12,14 @@ class EmailTest {
 
     @Test
     void normalizesCaseAndWhitespace() {
-        Email email = Email.of("  Guest.User@Example.COM ");
+        Email email = new Email("  Guest.User@Example.COM ");
 
         assertThat(email.value()).isEqualTo("guest.user@example.com");
     }
 
     @Test
     void equalAfterNormalization() {
-        assertThat(Email.of("A@B.CO")).isEqualTo(Email.of("a@b.co"));
+        assertThat(new Email("A@B.CO")).isEqualTo(new Email("a@b.co"));
     }
 
     @ParameterizedTest
@@ -34,27 +34,27 @@ class EmailTest {
                 "a b@c.com"
             })
     void invalidFormat_isRejected(String raw) {
-        assertThatThrownBy(() -> Email.of(raw)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new Email(raw)).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void tooLong_isRejected() {
         String local = "a".repeat(250);
 
-        assertThatThrownBy(() -> Email.of(local + "@x.com"))
+        assertThatThrownBy(() -> new Email(local + "@x.com"))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void null_isRejected() {
-        assertThatThrownBy(() -> Email.of(null)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new Email(null)).isInstanceOf(IllegalArgumentException.class);
     }
 
     /** toString is masked so an email never leaks into logs by accident (docs/11 §1). */
     @ParameterizedTest
     @CsvSource({"guest.user@example.com, g***@example.com", "a@b.co, a***@b.co"})
     void toString_isMasked(String raw, String masked) {
-        assertThat(Email.of(raw).toString()).isEqualTo(masked);
+        assertThat(new Email(raw).toString()).isEqualTo(masked);
     }
 
     @Test
@@ -62,8 +62,8 @@ class EmailTest {
         String local = "a".repeat(64);
         String domain = "b".repeat(254 - 64 - 1 - 4) + ".com";
 
-        assertThat(Email.of(local + "@" + domain).value()).hasSize(254);
-        assertThatThrownBy(() -> Email.of(local + "@b" + domain))
+        assertThat(new Email(local + "@" + domain).value()).hasSize(254);
+        assertThatThrownBy(() -> new Email(local + "@b" + domain))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 }

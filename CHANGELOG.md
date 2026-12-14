@@ -11,6 +11,10 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 - **Đăng ký tài khoản** (AUTH-01, FR-ACC-01): `POST /api/v1/auth/register`, module `identity` mới (`V15__identity.sql`). Mật khẩu từ 8 ký tự, từ chối mật khẩu phổ biến (400 `PASSWORD_TOO_COMMON`), lưu bằng BCrypt cost 12; email không phân biệt hoa thường, trùng → 409 `EMAIL_TAKEN`. Chưa có đăng nhập.
 - **Test E2E bằng Playwright** (QA-02): `e2e/` dựng cả hệ thống (database trống, backend, frontend bản production) rồi đi bằng trình duyệt thật: khách vãng lai tìm, lọc, thêm giỏ, đặt đơn COD (E2E-01); size hoặc sản phẩm hết hàng không mua được (E2E-02). Workflow `e2e` chạy ở mỗi PR, không cần tài khoản Stripe.
 
+### Changed
+
+- Dọn code thừa và chỗ dùng sai (REV-04): bỏ cách giữ hàng trong bộ nhớ từ M0 (`StockReserver`) không nơi nào dùng; thứ tự khóa SKU chống deadlock nằm một chỗ ở `Reservation`; thêm vào giỏ chỉ hỏi catalog một lần. API không đổi.
+
 ### Fixed
 
 - Lỗi trùng khóa của PostgreSQL không còn ghi dữ liệu của dòng bị trùng (ví dụ email) vào log (AUTH-01).

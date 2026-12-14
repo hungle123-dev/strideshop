@@ -118,10 +118,6 @@ public class Cart extends AggregateRoot<UUID> {
         return lines.values().stream().mapToInt(CartLine::quantity).sum();
     }
 
-    public boolean isEmpty() {
-        return lines.isEmpty();
-    }
-
     public boolean isGuest() {
         return customerId == null;
     }

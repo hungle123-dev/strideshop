@@ -2,7 +2,11 @@ package com.strideshop.cart.application.service;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,6 +18,7 @@ import com.strideshop.cart.application.port.driving.AddCartItemUseCase;
 import com.strideshop.cart.domain.exception.SkuNotFoundException;
 import com.strideshop.cart.domain.exception.SkuOutOfStockException;
 import com.strideshop.cart.domain.model.Cart;
+import com.strideshop.catalog.application.dto.SkuSummaryView;
 import com.strideshop.catalog.application.port.driving.SkuSummaryQueryUseCase;
 import com.strideshop.inventory.application.port.driving.GetAvailabilityUseCase;
 
@@ -42,12 +47,6 @@ public class AddCartItemService implements AddCartItemUseCase {
     @Override
     @Transactional
     public CartView execute(AddCartItemCommand command) {
-        if (skuSummaries.findPublished(List.of(command.skuId())).isEmpty()) {
-            throw new SkuNotFoundException(command.skuId());
-        }
-        if (OUT.equals(availability.levelsOf(List.of(command.skuId())).get(command.skuId()))) {
-            throw new SkuOutOfStockException(command.skuId());
-        }
         Instant now = Instant.now(clock);
         Cart cart =
                 (command.cartId() == null ? null : carts.findById(command.cartId()).orElse(null));
@@ -55,11 +54,26 @@ public class AddCartItemService implements AddCartItemUseCase {
         if (created) {
             cart = Cart.forGuest(now);
         }
+        // Hỏi catalog một lần cho cả món mới lẫn các món đang có, dùng lại khi dựng response.
+        Map<UUID, SkuSummaryView> skus = skuSummaries.findPublished(skusOf(cart, command.skuId()));
+        if (!skus.containsKey(command.skuId())) {
+            throw new SkuNotFoundException(command.skuId());
+        }
+        if (OUT.equals(availability.levelsOf(List.of(command.skuId())).get(command.skuId()))) {
+            throw new SkuOutOfStockException(command.skuId());
+        }
         cart.addItem(command.skuId(), command.quantity(), now);
         Cart saved = carts.save(cart);
         if (created) {
             log.info("cart.created id={}", saved.getId());
         }
-        return assembler.toView(saved);
+        return assembler.toView(saved, skus);
+    }
+
+    private static Set<UUID> skusOf(Cart cart, UUID added) {
+        Set<UUID> skus = new LinkedHashSet<>();
+        cart.getLines().forEach(line -> skus.add(line.skuId()));
+        skus.add(added);
+        return skus;
     }
 }

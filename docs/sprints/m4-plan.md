@@ -60,7 +60,7 @@ Chủ dự án chốt 2026-12-14, theo cả ba đề xuất.
 
 | Sprint | Mục tiêu | Story | SP |
 |---|---|---|---|
-| 13 | Đăng ký, đăng nhập qua API; E2E đầu tiên chạy trong CI | QA-02, AUTH-01, AUTH-02 | 16 |
+| 13 | Đăng ký, đăng nhập qua API; E2E đầu tiên chạy trong CI | QA-02, AUTH-01, AUTH-02 (+ REV-04) | 16 + 3 |
 | 14 | Đăng nhập trên web, giỏ và đơn theo tài khoản | WEB-12, CART-05, ORD-08, WEB-13 | 16 |
 | 15 | Hủy đơn có hoàn tiền, staff xử lý đơn | ORD-09, ORD-10, WEB-14 | 15 |
 | 16 | Quên mật khẩu, cảnh báo ở giỏ, phát hành `v0.5.0` | AUTH-03, CART-03, ORD-11, QA-03, REL-05 (+ CUS-01 nếu kịp) | 14 (+5) |
@@ -112,6 +112,25 @@ Khác với roadmap và SRS:
 - *Test bắt được (2)*: 50 người đăng ký cùng lúc thỉnh thoảng có một lỗi 500 hết kết nối, dù băm đã ở ngoài transaction. Băm chiếm hết thread thật bên dưới virtual thread, nên request khác cầm kết nối mà không được chạy tiếp. Sửa: băm ở nhóm thread riêng; `PasswordHashingStarvationTest` tái hiện chắc chắn (đỏ với cách cũ). AUTH-02 kiểm mật khẩu cũng phải đi qua nhóm này.
 - Giờ tạo, giờ sửa của tài khoản do `AuditEntity` điền, không nằm trong `Account`.
 - *Còn lại*: danh sách mật khẩu phổ biến tự soạn (222 mục), M7 thay bằng danh sách lộ lọt thật.
+
+### REV-04 — Dọn code thừa, chỗ dùng sai (3 SP) ✅
+
+Ngoài kế hoạch; chủ dự án yêu cầu soát lại toàn bộ source sau AUTH-01. Tìm bằng phân tích bytecode (method không ai gọi trong code chính) rồi đọc lại từng chỗ.
+
+| Vấn đề | Sửa |
+|---|---|
+| `StockReserver.reserveAll/commit/release`, `StockItem.reserve/release/commit`: còn sót từ M0, kho thật chạy bằng SQL từ M1. Khoảng 12 test kiểm một luồng không có thật | Xóa |
+| Thứ tự khóa SKU (chống deadlock) viết ở ba nơi | Đưa vào `Reservation.getLines()`, đúng cả khi đọc lại từ DB |
+| Một mã `CART_LINE_LIMIT_EXCEEDED` mà giỏ trả 409, đơn trả 400 | Đơn không tới được lỗi này (giỏ chặn trước) nên là `IllegalArgumentException` |
+| `common` biết URL `/checkout/orders` | `ordering` tự đăng ký filter (`CheckoutIdempotencyConfig`) |
+| `UseCase<I, O>`: 4/31 interface dùng, không nơi nào gọi qua nó | Bỏ, sửa quy ước ở docs/14, 15 |
+| Thêm vào giỏ hỏi catalog hai lần | Một lần |
+| Method chỉ test gọi: `isExpired`, `isTerminal`, `Order.isGuest`, `OrderNumber.year/sequence`, `Colorway.effectivePrice/isOnSale`, `Cart.isEmpty`, `Email.of`, `UIPageResponse.from(page)` | Xóa |
+| Frontend: `cn` lấy từ hai chỗ; `index.ts` mở ra thứ không ai dùng | Một chỗ; bỏ, `search/index.ts` xóa hẳn |
+
+Giữ lại, vì có mốc dùng cụ thể: gộp giỏ, giao hàng, `restock` (M4); sửa sản phẩm, `adjust`, trả hàng (M5); mã giảm giá (M6). `Payment` mang giờ không cần thiết: TD-19.
+
+Bài học: domain viết sớm ở M0, trước khi biết DB sẽ làm gì, là nguồn của phần lớn code thừa. Từ giờ chỉ viết method khi có use case gọi.
 
 ### AUTH-02 — Đăng nhập, phiên, phân quyền (8 SP)
 

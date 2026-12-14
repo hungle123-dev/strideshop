@@ -365,11 +365,9 @@ class OrderTest {
         @Test
         void orderLine_totalAndValidation() {
             assertThat(line(10_000, 3).lineTotal()).isEqualTo(usd(30_000));
-            assertThatThrownBy(() -> line(10_000, 0)).isInstanceOf(DomainException.class);
-            assertThatThrownBy(() -> line(10_000, 6))
-                    .isInstanceOf(DomainException.class)
-                    .extracting(e -> ((DomainException) e).getCode())
-                    .isEqualTo("CART_LINE_LIMIT_EXCEEDED");
+            // the cart refuses these first, so here they can only be a programming error
+            assertThatThrownBy(() -> line(10_000, 0)).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> line(10_000, 6)).isInstanceOf(IllegalArgumentException.class);
         }
 
         @Test
@@ -418,11 +416,11 @@ class OrderTest {
         }
 
         @Test
-        void terminalStatuses() {
-            assertThat(OrderStatus.CANCELLED.isTerminal()).isTrue();
-            assertThat(OrderStatus.EXPIRED.isTerminal()).isTrue();
-            assertThat(OrderStatus.RETURNED.isTerminal()).isTrue();
-            assertThat(OrderStatus.DELIVERED.isTerminal()).isFalse();
+        void nothingLeavesATerminalStatus() {
+            for (OrderStatus end :
+                    List.of(OrderStatus.CANCELLED, OrderStatus.EXPIRED, OrderStatus.RETURNED)) {
+                assertThat(OrderStatus.values()).noneMatch(end::canTransitionTo);
+            }
         }
     }
 
@@ -520,7 +518,6 @@ class OrderTest {
                         .build();
 
         assertThat(stored).isEqualTo(placed);
-        assertThat(stored.isGuest()).isFalse();
         assertThat(stored.getHistory()).hasSize(1);
         stored.startProcessing(NOW);
         assertThat(stored.getStatus()).isEqualTo(OrderStatus.PROCESSING);

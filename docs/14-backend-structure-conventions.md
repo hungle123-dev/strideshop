@@ -64,12 +64,12 @@ ordering/
 │   │   └── ShippingAddress.java
 │   ├── event/                    Domain event (record, thì quá khứ): OrderPaidEvent…
 │   ├── exception/                Mỗi lỗi nghiệp vụ một class: InvalidOrderTransitionException…
-│   └── service/                  Domain service khi quy tắc cần nhiều aggregate (vd StockReserver)
+│   └── service/                  Domain service khi quy tắc không thuộc riêng một aggregate (vd PriceCalculator)
 │
 ├── application/
 │   ├── dto/                      PlaceOrderCommand (input), OrderView (output) — record
 │   ├── port/
-│   │   ├── driving/              Use case: interface PlaceOrderUseCase extends UseCase<Command, View>
+│   │   ├── driving/              Use case: interface PlaceOrderUseCase { PlacedOrderView place(PlaceOrderCommand) }
 │   │   └── driven/               Thứ application cần từ bên ngoài: OrderRepositoryPort, OrderNumberPort
 │   └── service/                  PlaceOrderService implements PlaceOrderUseCase (@Service, @Transactional)
 │
@@ -124,7 +124,7 @@ Theo `com.a1a.common`:
 
 ```
 common/
-├── application/       UseCase<I, O> (interface chung cho use case ghi); dto/MoneyView (tiền)
+├── application/       dto/MoneyView (tiền)
 ├── config/            ClockConfig (bean Clock)
 ├── job/               (ORD-07) SchedulingConfig (@EnableScheduling + ShedLock, bảng common.shedlock), job dùng chung (IdempotencyKeyCleanupJob)
 ├── domain/
@@ -238,6 +238,7 @@ public class Product extends AggregateRoot<UUID> {
 |---|---|
 | Constructor injection qua Lombok `@RequiredArgsConstructor`, field `private final` | Không `@Autowired` lên field |
 | `@Transactional` ở service của `application`; query dùng `readOnly = true` | Ranh giới transaction rõ |
+| Persistence adapter cũng có `@Transactional`, nhưng chỉ ở method cần: `save` (nhiều bước đọc rồi ghi) và method đọc entity có collection lazy | Service có transaction thì adapter nhập chung; service cố ý không có (gọi mạng, băm mật khẩu) thì adapter tự mở một cái ngắn. Câu hỏi một lệnh như `existsBy…` thì không cần |
 | Không gọi HTTP bên ngoài trong transaction | Tránh giữ lock lâu |
 | Controller mỏng: validate → đổi sang Command → gọi use case | Không có `if` nghiệp vụ trong controller |
 | Không trả `JpaEntity` hay domain ra HTTP | Luôn qua `…View` |

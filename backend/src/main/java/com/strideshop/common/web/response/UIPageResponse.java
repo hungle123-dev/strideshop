@@ -16,10 +16,6 @@ public record UIPageResponse<T>(
         int numberOfElements,
         List<T> content) {
 
-    public static <T> UIPageResponse<T> from(Page<T> page) {
-        return from(page.getContent(), page);
-    }
-
     /** {@code content} đã đổi sang kiểu response, {@code page} chỉ lấy số liệu trang. */
     public static <T> UIPageResponse<T> from(List<T> content, Page<?> page) {
         return new UIPageResponse<>(

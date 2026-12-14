@@ -64,7 +64,7 @@ public class StockReservationJdbcAdapter implements StockReservationPort {
             """;
 
     // ORDER BY trước FOR UPDATE: PostgreSQL sắp rồi mới khóa (LockRows trên Sort), nên dòng bị
-    // khóa theo thứ tự sku_id, đúng thứ tự StockReserver dùng (UUID so theo chuỗi).
+    // khóa theo thứ tự sku_id, đúng thứ tự Reservation dùng (UUID so theo chuỗi).
     private static final String LOCK =
             """
             SELECT sku_id FROM inventory.stock_item

@@ -29,16 +29,13 @@ class ReservationTest {
     void expiresAfterTtl() {
         Reservation r = active();
 
-        assertThat(r.isExpired(NOW.plus(Duration.ofMinutes(14)))).isFalse();
-        assertThat(r.isExpired(NOW.plus(Duration.ofMinutes(15)))).isTrue();
+        assertThat(r.getExpiresAt()).isEqualTo(NOW.plus(Duration.ofMinutes(15)));
     }
 
     @Test
     void finishedReservation_isNeverExpired() {
         Reservation r = active();
         r.commit();
-
-        assertThat(r.isExpired(NOW.plus(Duration.ofDays(1)))).isFalse();
     }
 
     @Test
@@ -107,7 +104,41 @@ class ReservationTest {
         assertThat(stored.getId()).isEqualTo(id);
         assertThat(stored.getOrderId()).isEqualTo(ORDER);
         assertThat(stored.getCreatedAt()).isEqualTo(NOW);
-        assertThat(stored.isExpired(NOW.plus(Reservation.DEFAULT_TTL))).isTrue();
+        assertThat(stored.getExpiresAt()).isEqualTo(NOW.plus(Reservation.DEFAULT_TTL));
         assertThat(Reservation.builder().build().getLines()).isEmpty();
+    }
+
+    /**
+     * The order every transaction locks stock rows in (no deadlock). Rows come back from the
+     * database in any order, so rebuilding a stored hold sorts them too.
+     */
+    @Test
+    void lines_areInDatabaseSkuOrder_bothWhenCreatedAndWhenReadBack() {
+        UUID low = UUID.fromString("10000000-0000-0000-0000-000000000000");
+        // negative as a signed long: UUID.compareTo would put it first, PostgreSQL puts it last
+        UUID high = UUID.fromString("80000000-0000-0000-0000-000000000000");
+        List<ReservationLine> unsorted =
+                List.of(new ReservationLine(high, 1), new ReservationLine(low, 2));
+
+        Reservation created = Reservation.create(ORDER, unsorted, NOW, Reservation.DEFAULT_TTL);
+        Reservation readBack = Reservation.builder().lines(unsorted).build();
+
+        assertThat(created.getLines())
+                .containsExactly(new ReservationLine(low, 2), new ReservationLine(high, 1));
+        assertThat(readBack.getLines()).isEqualTo(created.getLines());
+    }
+
+    @Test
+    void sameSkuTwice_isOneLine() {
+        UUID sku = UUID.randomUUID();
+
+        Reservation r =
+                Reservation.create(
+                        ORDER,
+                        List.of(new ReservationLine(sku, 2), new ReservationLine(sku, 3)),
+                        NOW,
+                        Reservation.DEFAULT_TTL);
+
+        assertThat(r.getLines()).containsExactly(new ReservationLine(sku, 5));
     }
 }

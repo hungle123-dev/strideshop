@@ -46,21 +46,17 @@ class ColorwayTest {
     class Pricing {
 
         @Test
-        void withoutSale_effectivePriceIsListPrice() {
+        void withoutSale_hasNoSalePriceAndNoDiscount() {
             assertThat(colorway.getSalePrice()).isNull();
-            assertThat(colorway.effectivePrice()).isEqualTo(usd(11000));
             assertThat(colorway.discountPercent()).isEmpty();
-            assertThat(colorway.isOnSale()).isFalse();
         }
 
         @Test
-        void withSale_effectivePriceIsSalePrice_andDiscountComputed() {
+        void withSale_discountIsComputed() {
             colorway.changePrice(usd(11000), usd(6600));
 
             assertThat(colorway.getSalePrice()).isEqualTo(usd(6600));
-            assertThat(colorway.effectivePrice()).isEqualTo(usd(6600));
             assertThat(colorway.discountPercent()).hasValue(40);
-            assertThat(colorway.isOnSale()).isTrue();
         }
 
         @Test
@@ -83,12 +79,12 @@ class ColorwayTest {
         }
 
         @Test
-        void removingSale_restoresListPrice() {
+        void removingSale_leavesTheListPrice() {
             colorway.changePrice(usd(11000), usd(6600));
 
             colorway.changePrice(usd(12000), null);
 
-            assertThat(colorway.effectivePrice()).isEqualTo(usd(12000));
+            assertThat(colorway.getListPrice()).isEqualTo(usd(12000));
             assertThat(colorway.getSalePrice()).isNull();
         }
     }

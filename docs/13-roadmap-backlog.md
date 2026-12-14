@@ -141,6 +141,7 @@ Ghi lại khi cố tình đi tắt, để không quên trả.
 | TD-16 | `OrderEventsListener` xóa giỏ rồi mới gửi xác nhận trong cùng một lượt: xóa giỏ lỗi (409 vì tab khác đang sửa) thì không gửi xác nhận | M3 xác nhận chỉ là ghi log (D-8) | M6, cùng email thật: tách hai việc, hoặc outbox |
 | TD-17 | Giỏ được xóa hết dòng sau khi đơn commit: khách kịp thêm món khác trong khoảng đó (vài mili giây) thì món mới mất theo | Hiếm; chưa mất đơn, khách thêm lại được | M4 (gộp giỏ): chỉ trừ các dòng đã nằm trong đơn |
 | TD-18 | Hai tab cùng đặt **COD** từ một giỏ thành hai đơn. BD-09 và `uk_orders_pending_cart` chỉ chặn đơn chờ trả tiền (thẻ) | Chưa có luật nghiệp vụ cho COD; staff gọi xác nhận trước khi giao | M4: chốt luật, khóa dòng giỏ khi đặt |
+| TD-19 | `Payment`, `PaymentAttempt` mang `createdAt`, `updatedAt` trong domain dù không luật nào đọc, chỉ để lưu | Chuyển sang `AuditEntity` thì `payment.updated_at` không đổi khi chỉ lần thử thay đổi, phải kiểm lại từng trường hợp; chưa gây hại | Khi sửa `payment` cho hoàn tiền (M4 ORD-09) |
 
 ## 6. Dùng AI coding tools có kiểm soát
 

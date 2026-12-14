@@ -23,8 +23,8 @@ class GetAvailabilityServiceTest {
         UUID inStock = UUID.randomUUID();
         UUID allReserved = UUID.randomUUID();
         UUID unknown = UUID.randomUUID();
-        StockItem reservedOut = StockItem.of(allReserved, 2);
-        reservedOut.reserve(2);
+        StockItem reservedOut =
+                StockItem.builder().skuId(allReserved).onHand(2).reserved(2).build();
         List<UUID> asked = List.of(unknown, inStock, allReserved);
         when(stockItems.findBySkuIds(asked))
                 .thenReturn(List.of(StockItem.of(inStock, 1), reservedOut));

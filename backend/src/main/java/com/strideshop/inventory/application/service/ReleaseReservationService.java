@@ -1,7 +1,5 @@
 package com.strideshop.inventory.application.service;
 
-import java.util.Comparator;
-import java.util.List;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -42,13 +40,8 @@ public class ReleaseReservationService implements ReleaseReservationUseCase {
                         .orElseThrow(
                                 () -> new IllegalStateException("No reservation for " + orderId));
         reservation.release();
-        // Cùng thứ tự SKU như lúc giữ (StockReserver): hai transaction khóa dòng tồn kho theo cùng
-        // một thứ tự thì không deadlock nhau.
-        List<ReservationLine> lines =
-                reservation.getLines().stream()
-                        .sorted(Comparator.comparing(line -> line.skuId().toString()))
-                        .toList();
-        for (ReservationLine line : lines) {
+        // getLines() đã theo thứ tự khóa SKU, nên không deadlock với lượt giữ, bán, nhả khác
+        for (ReservationLine line : reservation.getLines()) {
             if (!stock.release(line.skuId(), line.quantity(), orderId)) {
                 throw new IllegalStateException(
                         "SKU " + line.skuId() + " does not hold " + line.quantity() + " units");

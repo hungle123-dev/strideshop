@@ -293,13 +293,13 @@ Cập nhật khi làm. Có thể tự động hóa bằng cách gắn tag `@Tag(
 | FR-SRCH-01, FR-SRCH-02, FR-SRCH-03 (PLP: phân trang, lọc kể cả size còn hàng, sắp xếp) | CAT-05, CAT-06 | Đầy đủ (`GET /api/v1/products`, chưa có facet — M6) | `ProductSearchCriteriaTest`, `ProductSearchQueryServiceTest`, `ProductSearchControllerTest`, `UIPageRequestInputTest`, `ProductSearchIT` | `search/application/service/ProductSearchQueryService.java`, `search/infrastructure/adapter/ProductListingJdbcAdapter.java`, `search/infrastructure/restapi/ProductSearchController.java` |
 | NFR-PERF-01 (phần DB) | CAT-07 | Mức DB: p95 3,3–7,6 ms trên ~36.000 SKU (k6 ở mức API để M5) | `DevDataSeedServiceIT`; đo tay trong [perf/plp-query.md](perf/plp-query.md) | `devseed/application/service/DevDataSeedService.java`, `db/migration/V3__plp_indexes.sql` |
 | FR-CAT-06 (mức tồn kho) | DOM-03 | Domain | `StockItemTest` | `inventory/domain/model/StockItem.java` (`level`) |
-| NFR-CONS-01 (0 oversell, bất biến trong bộ nhớ) | DOM-03, DOM-07 | Domain | `StockItemTest`, `StockReserverTest` | `inventory/domain/model/StockItem.java`, `service/StockReserver.java` |
+| NFR-CONS-01 (0 oversell, bất biến trong bộ nhớ) | DOM-03, DOM-07 | Domain | `StockItemTest`, `ReservationTest` | `inventory/domain/model/StockItem.java`, `Reservation.java` |
 | NFR-CONS-01 (0 oversell ở DB, đồng thời) | INV-01 | Mức DB (checkout ở M3) | `StockReservationConcurrencyIT`, `ReserveStockServiceTest` | `db/migration/V2__inventory.sql`, `inventory/application/service/ReserveStockService.java`, `inventory/infrastructure/adapter/StockReservationJdbcAdapter.java` |
 | FR-ORD-01 | DOM-06 | Domain | `OrderNumberTest` | `ordering/domain/model/OrderNumber.java` |
 | FR-CHK-01 (địa chỉ, email) | DOM-06 | Domain | `ShippingAddressTest`, `EmailTest` | `ordering/domain/model/ShippingAddress.java`, `common/domain/model/Email.java` |
 | FR-ORD-02, FR-ORD-03, FR-ORD-06, FR-ORD-07, FR-CHK-06, FR-CHK-07 | DOM-04 | Domain | `OrderTest` | `ordering/domain/model/Order.java`, `OrderStatus.java`, `OrderLine.java` |
 | FR-CHK-09, FR-CHK-10, FR-PROMO-01, FR-PROMO-02, FR-CAT-10 | DOM-05 | Domain | `PriceCalculatorTest`, `PromoCodeTest`, `M0CheckoutScenarioTest` | `pricing/domain/service/PriceCalculator.java`, `*Rule.java`, `model/PromoCode.java`; `ordering/domain/OrderCharges.java` |
-| FR-CHK-02, FR-CHK-03, FR-CHK-04 | DOM-07 | Domain | `StockReserverTest`, `ReservationTest` | `inventory/domain/service/StockReserver.java`, `model/Reservation.java` |
+| FR-CHK-02, FR-CHK-03, FR-CHK-04 | DOM-07 | Domain | `ReservationTest` | `inventory/domain/model/Reservation.java` |
 | FR-CART-01, FR-CART-02, FR-CART-04 | DOM-08 | Domain | `CartTest` | `cart/domain/model/Cart.java`, `CartLine.java` |
 | NFR-MAINT-01 | INF-03, QA-01 | Đầy đủ (cho domain) | `ArchitectureTest`, JaCoCo gate 80%, PIT gate 80% | `backend/pom.xml`, `.github/workflows/backend.yml` |
 | NFR-OBS-01 (phần tối thiểu) | CAT-08 | `X-Request-Id` + log có `requestId`; chưa có trace phân tán (M4) | `GlobalExceptionHandlerTest`, `StrideShopApplicationIT` | `common/web/RequestIdFilter.java` |

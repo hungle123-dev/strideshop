@@ -33,9 +33,4 @@ public enum OrderStatus {
     public boolean canTransitionTo(OrderStatus next) {
         return ALLOWED.getOrDefault(this, Set.of()).contains(next);
     }
-
-    /** Không có chuyển trạng thái nào đi ra từ trạng thái này. */
-    public boolean isTerminal() {
-        return !ALLOWED.containsKey(this);
-    }
 }
