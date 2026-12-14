@@ -7,6 +7,7 @@ import java.util.Optional;
 import org.springframework.stereotype.Component;
 
 import com.strideshop.common.domain.util.SecretTokens;
+import com.strideshop.ordering.application.dto.OrderViewer;
 import com.strideshop.ordering.application.port.driven.OrderRepositoryPort;
 import com.strideshop.ordering.domain.exception.OrderNotFoundException;
 import com.strideshop.ordering.domain.model.Order;
@@ -15,25 +16,37 @@ import com.strideshop.ordering.domain.model.OrderNumber;
 import lombok.RequiredArgsConstructor;
 
 /**
- * Mở đơn của guest bằng token trong cookie {@code order_access} (M3 plan D-10), dùng chung cho xem
- * đơn và xin thanh toán thẻ. Mã sai định dạng, không có đơn, thiếu/sai token hay quá {@link
- * Order#GUEST_ACCESS_WINDOW} đều là cùng một 404: người ngoài không phân biệt được mã đơn có thật
- * hay không.
+ * Nơi duy nhất quyết định ai mở được đơn nào, dùng chung cho xem đơn và trả thẻ.
+ *
+ * <ul>
+ *   <li>Đơn của tài khoản: chỉ chính tài khoản đó (ORD-08).
+ *   <li>Đơn guest: token trong cookie {@code order_access}, trong {@link Order#GUEST_ACCESS_WINDOW}
+ *       (M3 plan D-10).
+ * </ul>
+ *
+ * Mã sai định dạng, không có đơn, đơn của người khác, sai token hay quá hạn đều là cùng một 404:
+ * người ngoài không phân biệt được mã đơn có thật hay không.
  */
 @Component
 @RequiredArgsConstructor
-class GuestOrderAccess {
+class OrderAccess {
 
     private final OrderRepositoryPort orders;
     private final Clock clock;
 
-    Order open(String orderNumber, String accessToken) {
-        Instant now = Instant.now(clock);
+    Order open(String orderNumber, OrderViewer viewer) {
         return parse(orderNumber)
-                .filter(number -> accessToken != null && !accessToken.isBlank())
                 .flatMap(orders::findByNumber)
-                .filter(order -> order.isViewableWith(SecretTokens.hash(accessToken), now))
+                .filter(order -> mayOpen(order, viewer))
                 .orElseThrow(() -> new OrderNotFoundException(orderNumber));
+    }
+
+    private boolean mayOpen(Order order, OrderViewer viewer) {
+        if (order.isPlacedBy(viewer.customerId())) {
+            return true;
+        }
+        String token = viewer.guestToken();
+        return token != null && order.isViewableWith(SecretTokens.hash(token), Instant.now(clock));
     }
 
     private static Optional<OrderNumber> parse(String raw) {

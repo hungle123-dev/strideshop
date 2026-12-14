@@ -213,13 +213,20 @@ Danh mục mã lỗi nghiệp vụ (ổn định, frontend dựa vào đây đ�
 |---|---|---|---|
 | POST | `/checkout/quote` | Tính thử tổng tiền với địa chỉ + phương thức ship | Guest/Member |
 | POST | `/checkout/orders` | Đặt hàng (reserve + tạo đơn, chỉ ghi DB). **Idempotency-Key bắt buộc** | Guest/Member |
-| POST | `/checkout/orders/{orderNumber}/payment` | Đơn thẻ: lấy `clientSecret` của PaymentIntent (tạo lần đầu, đọc lại các lần sau) | Cookie `order_access` |
-| GET | `/checkout/orders/{orderNumber}` | Trang xác nhận của đơn vừa đặt (M3 plan D-10) | Cookie `order_access` |
+| POST | `/checkout/orders/{orderNumber}/payment` | Đơn thẻ: lấy `clientSecret` của PaymentIntent (tạo lần đầu, đọc lại các lần sau) | Chủ đơn, hoặc cookie `order_access` với đơn guest |
+| GET | `/checkout/orders/{orderNumber}` | Trang xác nhận của đơn vừa đặt (M3 plan D-10) | Chủ đơn, hoặc cookie `order_access` với đơn guest |
 | GET | `/orders` | Lịch sử đơn | Member |
 | GET | `/orders/{orderNumber}` | Chi tiết đơn | Member (chủ đơn) |
 | POST | `/orders/{orderNumber}/cancel` | Hủy đơn | Member (chủ đơn) |
 | POST | `/order-tracking` | `{ orderNumber, email }` → trạng thái (guest) | Public, rate limit |
 | POST | `/webhooks/stripe` | Nhận sự kiện Stripe, xác thực chữ ký `Stripe-Signature` | Stripe |
+
+**Đơn của tôi** (ORD-08)
+
+- `GET /orders?page=1&pageSize=10` → `UIPageResponse`, mới nhất trước: `{ "number": 1, "size": 10, "totalElements": 3, "totalPages": 1, "numberOfElements": 3, "content": [ { "orderNumber": "SS-2026-000123", "status": "CONFIRMED_COD", "paymentMethod": "COD", "placedAt": "…", "total": { … }, "productName": "Evo Runner", "imageUrl": "…", "totalQuantity": 3 } ] }`. `productName`, `imageUrl` là của dòng hàng đầu tiên.
+- `GET /orders/{orderNumber}` → cùng body với `GET /checkout/orders/{orderNumber}`, gồm `statusHistory: [ { "status": "PENDING_PAYMENT", "at": "…" }, … ]` (cũ nhất trước; ghi chú nội bộ không trả ra).
+- Chủ đơn lấy từ access token. Đơn của người khác, đơn guest, mã không có đều là 404 `ORDER_NOT_FOUND`, không phân biệt được. Chưa đăng nhập: 401.
+- Đặt đơn khi đã đăng nhập: đơn thuộc tài khoản, `shippingFee` bằng 0 (FR-CHK-10), **không** có cookie `order_access`. Đăng xuất trên máy chung thì người sau không mở được đơn.
 
 **Tính thử tổng tiền** (ORD-02)
 
@@ -290,7 +297,7 @@ Body bọc `{ "data": … }` như mọi API; `Idempotency-Key` từ ORD-04. COD 
 
 Response đặt đơn:
 
-- Response đặt cookie `order_access` (HttpOnly, `SameSite=Lax`, `Path=/api/v1/checkout/orders`, 1 giờ). Đặt đơn khác ghi đè cookie: chỉ đơn mới nhất xem được.
+- Đơn của khách vãng lai: response đặt cookie `order_access` (HttpOnly, `SameSite=Lax`, `Path=/api/v1/checkout/orders`, 1 giờ). Đặt đơn khác ghi đè cookie: chỉ đơn mới nhất xem được.
 - `Location: /api/v1/checkout/orders/{orderNumber}` (không còn trỏ `/orders/…`, API của member ở M4).
 
 **Trang xác nhận**: `GET /api/v1/checkout/orders/{orderNumber}` gửi kèm cookie trên → `200 { "data": { orderNumber, status, paymentMethod, placedAt, email, shippingAddress, lines[] (skuId, productName, colorName, sizeLabel, imageUrl, unitPrice, quantity, lineTotal), subtotal, discount, shippingFee, total } }`, `Cache-Control: no-store`. Không có cookie, cookie của đơn khác, quá 1 giờ sau khi đặt, mã sai định dạng hay không có đơn đều là **cùng một** 404 `ORDER_NOT_FOUND`, để không dò được mã đơn nào có thật. Tra cứu bằng mã + email là FR-ORD-05 (M4).

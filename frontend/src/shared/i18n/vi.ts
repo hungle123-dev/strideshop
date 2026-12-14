@@ -232,7 +232,7 @@ export const vi = {
     shipping: {
       title: 'Phương thức giao hàng',
       STANDARD: 'Giao hàng tiêu chuẩn',
-      standardHint: 'Miễn phí cho đơn từ 2.000.000 ₫.',
+      standardHint: 'Miễn phí cho thành viên và đơn từ 2.000.000 ₫.',
       free: 'Miễn phí',
     },
     payment: {
@@ -286,7 +286,7 @@ export const vi = {
     providerUnavailable: 'Cổng thanh toán chưa trả lời. Vui lòng thử lại sau vài giây.',
     retry: 'Thử lại',
     notFound:
-      'Không mở được đơn này để thanh toán: phiên đã quá 1 giờ hoặc bạn đang ở trình duyệt khác. Hãy đặt lại từ giỏ hàng.',
+      'Không mở được đơn này để thanh toán. Nếu bạn đặt đơn bằng tài khoản, hãy đăng nhập lại. Nếu không, hãy đặt lại từ giỏ hàng.',
     declined: 'Thanh toán chưa thành công. Kiểm tra lại thẻ hoặc dùng thẻ khác.',
     generic: 'Chưa thanh toán được. Vui lòng thử lại — bạn sẽ không bị trừ tiền hai lần.',
   },
@@ -318,7 +318,8 @@ export const vi = {
     closed:
       'Hàng đã được nhả, giỏ của bạn vẫn còn để đặt lại. Nếu thẻ đã bị trừ tiền, khoản đó được hoàn tự động.',
     loading: 'Đang tải đơn hàng…',
-    unavailable: 'Không hiển thị được chi tiết đơn. Hãy giữ lại mã đơn để tra cứu sau.',
+    unavailable:
+      'Không hiển thị được chi tiết đơn. Nếu bạn đặt đơn bằng tài khoản, hãy đăng nhập để xem. Nếu không, hãy giữ lại mã đơn.',
     continueShopping: 'Tiếp tục mua sắm',
   },
 } as const;

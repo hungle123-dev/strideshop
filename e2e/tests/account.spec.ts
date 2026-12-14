@@ -158,6 +158,62 @@ test('CART-05: giỏ khách vãng lai theo vào tài khoản, đăng xuất thì
   });
 });
 
+test('ORD-08: thành viên đặt đơn được miễn phí giao hàng, đăng xuất thì đơn không mở được nữa', async ({
+  page,
+}) => {
+  await page.goto('/register');
+  await fillForm(page, newEmail('dung'), 'Đăng ký');
+  await expect(menu(page)).toBeVisible();
+  await addToCart(page, '42', 1);
+
+  await test.step('Đặt đơn COD: 900.000 tiền hàng, không có phí giao', async () => {
+    await page.goto('/checkout');
+    await page.getByLabel('Email').fill('dung@example.com');
+    await page.getByLabel('Họ và tên').fill('Tran Van Dung');
+    await page.getByLabel('Số điện thoại').fill('0901234567');
+    await page.getByLabel('Địa chỉ', { exact: true }).fill('1 Duong ABC');
+    await page.getByLabel('Tỉnh/Thành phố').fill('Ha Noi');
+    await page.getByRole('button', { name: 'Tiếp tục' }).click();
+    await page.getByRole('button', { name: 'Tiếp tục' }).click();
+    await page.getByRole('radio', { name: /Thanh toán khi nhận hàng/ }).click();
+    await page.getByRole('button', { name: 'Đặt hàng', exact: true }).click();
+    await expect(page).toHaveURL(/\/checkout\/confirmation\/SS-/);
+    await expect(page.getByRole('complementary', { name: 'Đơn hàng' })).toContainText(
+      /Tổng cộng\s*900\.000\s₫/,
+    );
+  });
+
+  const confirmation = page.url();
+
+  await test.step('Tải lại trang xác nhận: vẫn mở được bằng tài khoản', async () => {
+    await page.reload();
+    await expect(page.getByText('Tran Van Dung')).toBeVisible();
+  });
+
+  await test.step('Từ trang khác domain quay về, như sau 3-D Secure: vẫn mở được', async () => {
+    await page.route('https://bank.example/**', (route) =>
+      route.fulfill({
+        contentType: 'text/html; charset=utf-8',
+        body: `<a href="${confirmation}">Về shop</a>`,
+      }),
+    );
+    await page.goto('https://bank.example/3ds');
+    await page.getByRole('link', { name: 'Về shop' }).click();
+    await expect(page).toHaveURL(confirmation);
+    await expect(page.getByText('Tran Van Dung')).toBeVisible();
+  });
+
+  await test.step('Đăng xuất: người sau trên máy này không mở được đơn', async () => {
+    await menu(page).click();
+    await page.getByRole('menuitem', { name: 'Đăng xuất' }).click();
+    await expect(signInLink(page)).toBeVisible();
+    const refused = page.waitForResponse((r) => r.url().includes('/checkout/orders/SS-'));
+    await page.goto(confirmation);
+    expect((await refused).status()).toBe(404);
+    await expect(page.getByText('Tran Van Dung')).toHaveCount(0);
+  });
+});
+
 test('link đăng nhập kèm next trỏ ra ngoài: vẫn ở lại shop', async ({ page, baseURL }) => {
   await page.goto('/register?next=https://example.com/trang-gia');
   await fillForm(page, newEmail('chi'), 'Đăng ký');

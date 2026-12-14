@@ -14,8 +14,8 @@ import { OrderSummary } from './order-summary';
 const c = t.confirmation;
 
 /**
- * Trang xác nhận (WEB-11). Đọc đơn bằng cookie `order_access` (D-10): không đọc được (cookie hết 1
- * giờ, trình duyệt khác) thì vẫn hiện mã đơn.
+ * Trang xác nhận (WEB-11). Đơn của tài khoản đọc bằng phiên đăng nhập, đơn guest bằng cookie
+ * `order_access` (D-10). Không đọc được (hết 1 giờ, đã đăng xuất) thì vẫn hiện mã đơn.
  *
  * Đơn thẻ vừa trả còn `PENDING_PAYMENT` tới khi webhook tới: trang tự hỏi lại vài lần, hết lượt
  * thì mời khách tải lại hoặc quay lại nhập thẻ. Chỉ webhook (server) quyết định đơn đã trả.

@@ -539,4 +539,14 @@ class OrderTest {
                 order.getLines().get(0).skuId(), 2,
                 order.getLines().get(1).skuId(), 1);
     }
+
+    @Test
+    void isPlacedBy_onlyTheAccountThatPlacedIt_guestOrdersBelongToNobody() {
+        UUID lan = UUID.randomUUID();
+
+        assertThat(Order.builder().customerId(lan).build().isPlacedBy(lan)).isTrue();
+        assertThat(Order.builder().customerId(lan).build().isPlacedBy(UUID.randomUUID())).isFalse();
+        assertThat(Order.builder().customerId(lan).build().isPlacedBy(null)).isFalse();
+        assertThat(Order.builder().build().isPlacedBy(null)).isFalse();
+    }
 }

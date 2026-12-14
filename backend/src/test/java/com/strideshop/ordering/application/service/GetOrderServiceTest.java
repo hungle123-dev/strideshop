@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Currency;
@@ -25,6 +26,7 @@ import com.strideshop.common.domain.model.Email;
 import com.strideshop.common.domain.model.Money;
 import com.strideshop.common.domain.util.SecretTokens;
 import com.strideshop.ordering.application.dto.OrderDetailView;
+import com.strideshop.ordering.application.dto.OrderViewer;
 import com.strideshop.ordering.application.port.driven.OrderRepositoryPort;
 import com.strideshop.ordering.domain.exception.OrderNotFoundException;
 import com.strideshop.ordering.domain.model.Order;
@@ -36,12 +38,13 @@ import com.strideshop.ordering.domain.model.PaymentMethod;
 import com.strideshop.ordering.domain.model.ShippingAddress;
 
 /** M3 plan D-10: every way of not being allowed looks the same as "no such order". */
-class GetGuestOrderServiceTest {
+class GetOrderServiceTest {
 
     private static final Instant PLACED = Instant.parse("2026-12-11T10:00:00Z");
     private static final Currency VND = Currency.getInstance("VND");
     private static final OrderNumber NUMBER = OrderNumber.of(2026, 7);
     private static final String TOKEN = "the-token";
+    private static final UUID LAN = UUID.randomUUID();
     private static final UUID SKU = UUID.randomUUID();
 
     private final OrderRepositoryPort orders = mock(OrderRepositoryPort.class);
@@ -50,7 +53,8 @@ class GetGuestOrderServiceTest {
     void rightTokenInTime_showsTheOrder() {
         when(orders.findByNumber(NUMBER)).thenReturn(Optional.of(order()));
 
-        OrderDetailView view = service(PLACED.plusSeconds(60)).get(" ss-2026-000007 ", TOKEN);
+        OrderDetailView view =
+                service(PLACED.plusSeconds(60)).get(" ss-2026-000007 ", guest(TOKEN));
 
         assertThat(view.orderNumber()).isEqualTo("SS-2026-000007");
         assertThat(view.status()).isEqualTo(OrderStatus.CONFIRMED_COD);
@@ -79,7 +83,7 @@ class GetGuestOrderServiceTest {
     void wrongToken_isNotFound() {
         when(orders.findByNumber(NUMBER)).thenReturn(Optional.of(order()));
 
-        assertThatThrownBy(() -> service(PLACED).get(NUMBER.value(), "other"))
+        assertThatThrownBy(() -> service(PLACED).get(NUMBER.value(), guest("other")))
                 .isInstanceOf(OrderNotFoundException.class)
                 .hasFieldOrPropertyWithValue("code", "ORDER_NOT_FOUND");
     }
@@ -91,7 +95,7 @@ class GetGuestOrderServiceTest {
         assertThatThrownBy(
                         () ->
                                 service(PLACED.plus(Order.GUEST_ACCESS_WINDOW))
-                                        .get(NUMBER.value(), TOKEN))
+                                        .get(NUMBER.value(), guest(TOKEN)))
                 .isInstanceOf(OrderNotFoundException.class);
     }
 
@@ -99,61 +103,107 @@ class GetGuestOrderServiceTest {
     void unknownOrder_isNotFound() {
         when(orders.findByNumber(any())).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service(PLACED).get(NUMBER.value(), TOKEN))
+        assertThatThrownBy(() -> service(PLACED).get(NUMBER.value(), guest(TOKEN)))
                 .isInstanceOf(OrderNotFoundException.class);
     }
 
     @ParameterizedTest
     @NullSource
     @ValueSource(strings = {"", "  "})
-    void noToken_isNotFound_withoutLookingUp(String token) {
-        assertThatThrownBy(() -> service(PLACED).get(NUMBER.value(), token))
+    void noToken_isNotFound(String token) {
+        when(orders.findByNumber(NUMBER)).thenReturn(Optional.of(order()));
+
+        assertThatThrownBy(() -> service(PLACED).get(NUMBER.value(), guest(token)))
                 .isInstanceOf(OrderNotFoundException.class);
-        verifyNoInteractions(orders);
+    }
+
+    @Test
+    void customersOrder_opensForThatAccount_atAnyTime() {
+        when(orders.findByNumber(NUMBER)).thenReturn(Optional.of(orderOf(LAN)));
+
+        OrderDetailView view =
+                service(PLACED.plus(Duration.ofDays(400)))
+                        .get(NUMBER.value(), OrderViewer.customer(LAN));
+
+        assertThat(view.orderNumber()).isEqualTo(NUMBER.value());
+        assertThat(view.statusHistory())
+                .containsExactly(
+                        new OrderDetailView.StatusStep(OrderStatus.PENDING_PAYMENT, PLACED),
+                        new OrderDetailView.StatusStep(OrderStatus.CONFIRMED_COD, PLACED));
+    }
+
+    @Test
+    void customersOrder_isNotFound_forAnybodyElse() {
+        when(orders.findByNumber(NUMBER)).thenReturn(Optional.of(orderOf(LAN)));
+
+        for (OrderViewer other :
+                List.of(
+                        OrderViewer.customer(UUID.randomUUID()),
+                        guest(null),
+                        guest(TOKEN),
+                        new OrderViewer(UUID.randomUUID(), TOKEN))) {
+            assertThatThrownBy(() -> service(PLACED).get(NUMBER.value(), other))
+                    .isInstanceOf(OrderNotFoundException.class);
+        }
+    }
+
+    /** BD-15: signing in does not adopt guest orders; the browser that placed it still may look. */
+    @Test
+    void guestOrder_forASignedInCustomer_needsTheCookieToo() {
+        when(orders.findByNumber(NUMBER)).thenReturn(Optional.of(order()));
+
+        assertThatThrownBy(() -> service(PLACED).get(NUMBER.value(), OrderViewer.customer(LAN)))
+                .isInstanceOf(OrderNotFoundException.class);
+        assertThat(service(PLACED).get(NUMBER.value(), new OrderViewer(LAN, TOKEN))).isNotNull();
+    }
+
+    @Test
+    void viewer_neverPrintsTheToken() {
+        assertThat(new OrderViewer(LAN, TOKEN).toString()).doesNotContain(TOKEN);
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"SS-26-1", "not-an-order", ""})
     void malformedNumber_isNotFound_withoutLookingUp(String number) {
-        assertThatThrownBy(() -> service(PLACED).get(number, TOKEN))
+        assertThatThrownBy(() -> service(PLACED).get(number, guest(TOKEN)))
                 .isInstanceOf(OrderNotFoundException.class);
         verifyNoInteractions(orders);
     }
 
-    private GetGuestOrderService service(Instant now) {
-        return new GetGuestOrderService(
-                new GuestOrderAccess(orders, Clock.fixed(now, ZoneOffset.UTC)));
+    private GetOrderService service(Instant now) {
+        return new GetOrderService(new OrderAccess(orders, Clock.fixed(now, ZoneOffset.UTC)));
+    }
+
+    private static OrderViewer guest(String token) {
+        return new OrderViewer(null, token);
     }
 
     private static Order order() {
-        Order order =
-                Order.place(
-                        NUMBER,
-                        null,
-                        null,
-                        new Email("guest@example.com"),
-                        new ShippingAddress(
-                                "Nguyen Van A",
-                                "0900000000",
-                                "1 Duong ABC",
-                                null,
-                                null,
-                                null,
-                                "Ha Noi"),
-                        List.of(
-                                new OrderLine(
-                                        SKU,
-                                        "Evo Runner",
-                                        "Midnight Black",
-                                        "42",
-                                        "https://cdn.example/1.webp",
-                                        vnd(900_000),
-                                        2)),
-                        new OrderCharges(vnd(1_800_000), vnd(0), vnd(30_000), vnd(1_830_000)),
-                        PaymentMethod.COD,
-                        PLACED);
+        Order order = orderOf(null);
         order.grantGuestAccess(SecretTokens.hash(TOKEN));
         return order;
+    }
+
+    private static Order orderOf(UUID customerId) {
+        return Order.place(
+                NUMBER,
+                customerId,
+                null,
+                new Email("guest@example.com"),
+                new ShippingAddress(
+                        "Nguyen Van A", "0900000000", "1 Duong ABC", null, null, null, "Ha Noi"),
+                List.of(
+                        new OrderLine(
+                                SKU,
+                                "Evo Runner",
+                                "Midnight Black",
+                                "42",
+                                "https://cdn.example/1.webp",
+                                vnd(900_000),
+                                2)),
+                new OrderCharges(vnd(1_800_000), vnd(0), vnd(30_000), vnd(1_830_000)),
+                PaymentMethod.COD,
+                PLACED);
     }
 
     private static Money vnd(long amount) {

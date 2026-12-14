@@ -240,7 +240,7 @@ ORD-05 (`V8__card_payment.sql`; `ordering.payment` bị bỏ ở V14, xem [Schem
 | Bảng / cột | Cột chính | Ràng buộc |
 |---|---|---|
 | `ordering.payment` | `id`, `order_id`, `provider` (`STRIPE`/`FAKE`), `provider_ref` (id PaymentIntent), `currency`, `amount`, `status` (`PENDING`/`SUCCEEDED`/`CANCELED`/`REFUNDED` từ V11), `created_at`, `updated_at`, `version` | FK `order_id` → `orders` (xóa theo đơn); `UNIQUE order_id` (mỗi đơn thẻ một PaymentIntent); `UNIQUE (provider, provider_ref)` (webhook ORD-06 tìm theo id này); `amount > 0` |
-| `ordering.orders.access_token_hash` | SHA-256 hex của token cookie `order_access` (M3 plan D-10) | NULL hoặc đúng 64 ký tự hex |
+| `ordering.orders.access_token_hash` | SHA-256 hex của token cookie `order_access` (M3 plan D-10); NULL với đơn của tài khoản (ORD-08) | NULL hoặc đúng 64 ký tự hex |
 
 Không lưu `client_secret`: trình duyệt nhận nó từ `POST /checkout/orders/{n}/payment`, server đọc lại từ Stripe khi cần (REV-01); nó cũng không nằm trong response đặt đơn được lưu ở `common.idempotency_key`. Hai ràng buộc `UNIQUE` là luật dữ liệu (như `uk_orders_order_number`), không phải index thêm cho hiệu năng.
 
@@ -273,6 +273,12 @@ ORD-07, REV-02 (`V13__one_pending_order_per_cart.sql`):
 | Index | Cột chính | Ràng buộc |
 |---|---|---|
 | `uk_orders_pending_cart` | `UNIQUE ordering.orders (cart_id) WHERE status = 'PENDING_PAYMENT'` | Index một phần cho BD-09 (tìm đơn chờ của giỏ trước mỗi lần đặt), `UNIQUE` (REV-02) để hai lần đặt cùng lúc từ một giỏ không cùng thành đơn chờ: lần sau → 409 `CHECKOUT_IN_PROGRESS`. `status` phải là hằng trong câu SQL, không là tham số — đo ở [perf/superseded-order-lookup.md](perf/superseded-order-lookup.md) |
+
+ORD-08 (`V18__customer_orders_index.sql`):
+
+| Index | Cột chính | Dùng cho |
+|---|---|---|
+| `ix_orders_customer_placed_at` | `ordering.orders (customer_id, placed_at DESC) WHERE customer_id IS NOT NULL` | Danh sách đơn của một tài khoản, mới nhất trước, và đếm tổng. Index một phần vì đơn guest không ai tìm theo tài khoản — đo ở [perf/customer-orders.md](perf/customer-orders.md) |
 
 ### Schema `payment` (ARCH-01, `V14__payment_module.sql`)
 

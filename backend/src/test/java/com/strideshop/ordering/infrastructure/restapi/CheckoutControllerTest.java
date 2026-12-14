@@ -34,10 +34,11 @@ import com.strideshop.inventory.domain.exception.StockShortageException;
 import com.strideshop.ordering.application.dto.CheckoutLineView;
 import com.strideshop.ordering.application.dto.CheckoutQuoteView;
 import com.strideshop.ordering.application.dto.OrderDetailView;
+import com.strideshop.ordering.application.dto.OrderViewer;
 import com.strideshop.ordering.application.dto.PlaceOrderCommand;
 import com.strideshop.ordering.application.dto.PlacedOrderView;
 import com.strideshop.ordering.application.dto.QuoteCheckoutCommand;
-import com.strideshop.ordering.application.port.driving.GetGuestOrderUseCase;
+import com.strideshop.ordering.application.port.driving.GetOrderUseCase;
 import com.strideshop.ordering.application.port.driving.PlaceOrderUseCase;
 import com.strideshop.ordering.application.port.driving.QuoteCheckoutUseCase;
 import com.strideshop.ordering.application.port.driving.StartCardPaymentUseCase;
@@ -63,7 +64,7 @@ class CheckoutControllerTest {
     @MockitoBean QuoteCheckoutUseCase quoteCheckout;
     @MockitoBean PlaceOrderUseCase placeOrder;
     @MockitoBean CartQueryUseCase cartQuery;
-    @MockitoBean GetGuestOrderUseCase getGuestOrder;
+    @MockitoBean GetOrderUseCase getOrder;
     @MockitoBean StartCardPaymentUseCase startCardPayment;
 
     private static final String ORDER =
@@ -81,7 +82,7 @@ class CheckoutControllerTest {
 
     @Test
     void quote_readsCartCookie_andReturnsServerTotals() {
-        when(quoteCheckout.quote(new QuoteCheckoutCommand(CART, ShippingMethod.STANDARD)))
+        when(quoteCheckout.quote(new QuoteCheckoutCommand(null, CART, ShippingMethod.STANDARD)))
                 .thenReturn(quote());
 
         var result =
@@ -122,7 +123,7 @@ class CheckoutControllerTest {
 
         assertThat(result).hasStatus(HttpStatus.CONFLICT);
         assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("CART_EMPTY");
-        verify(quoteCheckout).quote(new QuoteCheckoutCommand(null, ShippingMethod.STANDARD));
+        verify(quoteCheckout).quote(new QuoteCheckoutCommand(null, null, ShippingMethod.STANDARD));
     }
 
     @ParameterizedTest
@@ -206,7 +207,7 @@ class CheckoutControllerTest {
 
     @Test
     void startCardPayment_readsTheAccessCookie_andReturnsTheClientSecretOnly() {
-        when(startCardPayment.start("SS-2026-000123", "token-abc"))
+        when(startCardPayment.start("SS-2026-000123", new OrderViewer(null, "token-abc")))
                 .thenReturn(new PaymentAttemptView("STRIPE", "pi_123", "pi_123_secret_abc"));
 
         var result =
@@ -258,7 +259,8 @@ class CheckoutControllerTest {
 
     @Test
     void guestOrder_readsTheAccessCookie_andShowsTheOrder() {
-        when(getGuestOrder.get("SS-2026-000123", "token-abc")).thenReturn(detail());
+        when(getOrder.get("SS-2026-000123", new OrderViewer(null, "token-abc")))
+                .thenReturn(detail());
 
         var result =
                 mvc.get()
@@ -288,11 +290,13 @@ class CheckoutControllerTest {
         json.extractingPath("$.data.discount.amount").isEqualTo(0);
         json.extractingPath("$.data.shippingFee.amount").isEqualTo(30_000);
         json.extractingPath("$.data.total.amount").isEqualTo(1_830_000);
+        json.extractingPath("$.data.statusHistory[0].status").isEqualTo("PENDING_PAYMENT");
+        json.extractingPath("$.data.statusHistory[0].at").isEqualTo("2026-12-11T10:00:00Z");
     }
 
     @Test
     void guestOrder_withoutCookie_isNotFound() {
-        when(getGuestOrder.get("SS-2026-000123", null))
+        when(getOrder.get("SS-2026-000123", new OrderViewer(null, null)))
                 .thenThrow(new OrderNotFoundException("SS-2026-000123"));
 
         var result = mvc.get().uri("/api/v1/checkout/orders/SS-2026-000123").exchange();
@@ -323,7 +327,11 @@ class CheckoutControllerTest {
                 vnd(1_800_000),
                 vnd(0),
                 vnd(30_000),
-                vnd(1_830_000));
+                vnd(1_830_000),
+                List.of(
+                        new OrderDetailView.StatusStep(
+                                OrderStatus.PENDING_PAYMENT,
+                                Instant.parse("2026-12-11T10:00:00Z"))));
     }
 
     @ParameterizedTest

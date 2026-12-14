@@ -229,12 +229,12 @@ sequenceDiagram
       A-->>B: 409 INSUFFICIENT_STOCK
     else đủ hàng
       A->>DB: INSERT order (PENDING_PAYMENT); lưu response cho k1; COMMIT
-      A-->>B: 201 {orderNumber, reservationExpiresAt} + cookie order_access
+      A-->>B: 201 {orderNumber, reservationExpiresAt} + cookie order_access (khách vãng lai)
     end
   end
   Note over A,DB: Đơn thẻ: cùng transaction đặt đơn còn INSERT payment.payment (AWAITING)
   Note over A,S: Stripe được gọi SAU khi đơn đã commit, ngoài mọi transaction (G4.06)
-  B->>A: POST /api/v1/checkout/orders/{n}/payment (cookie order_access)
+  B->>A: POST /api/v1/checkout/orders/{n}/payment (cookie order_access, hoặc access token của chủ đơn)
   A->>A: ordering kiểm quyền xem đơn → payment.startAttempt(orderId)
   A->>S: create PaymentIntent(amount, metadata, Idempotency-Key = paymentId-1)
   S-->>A: id + clientSecret

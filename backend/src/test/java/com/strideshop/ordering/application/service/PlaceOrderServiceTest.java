@@ -125,6 +125,7 @@ class PlaceOrderServiceTest {
 
     private static PlaceOrderCommand command(UUID cartId) {
         return new PlaceOrderCommand(
+                null,
                 cartId,
                 new Email("guest@example.com"),
                 new ShippingAddress(

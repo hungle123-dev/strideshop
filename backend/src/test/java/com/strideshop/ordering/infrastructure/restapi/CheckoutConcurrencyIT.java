@@ -232,6 +232,7 @@ class CheckoutConcurrencyIT {
 
     private static PlaceOrderCommand command(UUID cart, PaymentMethod paymentMethod) {
         return new PlaceOrderCommand(
+                null,
                 cart,
                 new Email("guest@example.com"),
                 new ShippingAddress(

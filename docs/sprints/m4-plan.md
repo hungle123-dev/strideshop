@@ -181,12 +181,15 @@ Bài học: domain viết sớm ở M0, trước khi biết DB sẽ làm gì, l�
 - *Kiểm test*: phá lần lượt 7 cơ chế ở backend (xóa giỏ vãng lai, transaction, thử lại, khóa dòng giỏ, chặn cookie cũ…) và 4 ở web: lần nào cũng có test đỏ. Vừa gộp vừa thêm hàng được lặp 20 lần ở mỗi lượt chạy. E2E thêm vào `account.spec.ts`.
 - *Còn lại*: đơn thẻ đang chờ của giỏ vãng lai khi tài khoản đã có giỏ (TD-21). E2E còn làm lộ một lỗi có từ M2: khách mới bấm thêm hai lần thật nhanh thì mất một món (TD-22).
 
-### ORD-08 — Đơn của member (3 SP)
+### ORD-08 — Đơn của member (3 SP) ✅
 
 - Đặt đơn khi đã đăng nhập: đơn gắn `customer_id`, miễn phí giao hàng (FR-CHK-10). Guest vẫn đặt được như cũ.
 - `GET /orders` (mới nhất trước, phân trang), `GET /orders/{orderNumber}`. Kiểm chủ đơn ở tầng application: đơn của người khác → 404, không phải 403.
 - Đơn guest cũ không tự gắn vào tài khoản (BD-15).
 - Acceptance: test đọc đơn người khác; `EXPLAIN` cho index `(customer_id, placed_at DESC)` ghi ở `docs/perf/`.
+- *Làm*: `OrderAccess` là chỗ duy nhất quyết định ai mở được đơn nào, dùng chung cho `/orders/{n}`, trang xác nhận và trả thẻ. Index một phần `ix_orders_customer_placed_at`: 27 ms → 0,4 ms ở 500 nghìn đơn ([perf/customer-orders.md](../perf/customer-orders.md)).
+- *Khác kế hoạch*: đơn của tài khoản không được cấp cookie `order_access`. Cookie sống 1 giờ kể cả sau khi đăng xuất, nên trên máy chung người sau mở được đơn có địa chỉ của người trước (cùng lý do với D-7). Chi tiết đơn có thêm `statusHistory` để WEB-13 hiện lịch sử trạng thái.
+- *Kiểm test*: phá lần lượt 7 chỗ (kiểm chủ đơn, ghi chủ đơn, lọc danh sách, miễn phí giao hàng, không cấp cookie…): lần nào cũng có test đỏ.
 
 ### WEB-13 — Trang tài khoản và lịch sử đơn (3 SP)
 

@@ -84,6 +84,8 @@ Kiểm tra sở hữu đặt ở **tầng application**, không chỉ ở contro
 
 **Giỏ của tài khoản** (CART-05): chỉ mở được bằng access token. Giỏ đã có `customer_id` thì cookie `cart_id` không mở được nữa, và gộp xong server xóa cookie này; nhờ vậy đăng xuất trên máy chung thì người sau không thấy giỏ. Luật nằm một chỗ ở `CartFinder`.
 
+**Đơn của tài khoản** (ORD-08): mã đơn tăng dần nên đoán được, mà trong đơn có tên, số điện thoại, địa chỉ. `OrderAccess` là chỗ duy nhất quyết định ai mở được đơn: đơn của tài khoản chỉ chủ đơn mở được, đơn guest cần cookie `order_access`. Không được phép thì 404 giống hệt mã không có thật.
+
 **Security headers** (Next.js + Nginx): `Content-Security-Policy` (cho phép `js.stripe.com`), `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`.
 
 ## 4. Threat model (STRIDE) — luồng Checkout

@@ -26,8 +26,8 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * Tính tiền checkout ở server (FR-CHK-09): dòng giỏ từ {@code cart}, giá hiện tại từ {@code
- * catalog}, tổng và phí giao hàng từ {@code pricing}. Client không gửi giá nào. Chưa có mã giảm giá
- * và chưa có member (M3 plan D-9, D-5).
+ * catalog}, tổng và phí giao hàng từ {@code pricing}. Client không gửi giá nào. Đã đăng nhập là
+ * thành viên, miễn phí giao hàng (FR-CHK-10). Chưa có mã giảm giá (M3 plan D-9).
  */
 @Service
 @RequiredArgsConstructor
@@ -65,7 +65,7 @@ public class QuoteCheckoutService implements QuoteCheckoutUseCase {
                                 items.stream()
                                         .map(item -> toPriced(skus.get(item.skuId()), item))
                                         .toList(),
-                                false));
+                                command.customerId() != null));
         return new CheckoutQuoteView(
                 lines,
                 command.shippingMethod(),

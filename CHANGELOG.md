@@ -8,6 +8,7 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ### Added
 
+- **Đơn hàng của thành viên** (ORD-08, FR-ORD-04, FR-CHK-10): đặt đơn khi đã đăng nhập thì đơn thuộc về tài khoản và được miễn phí giao hàng. API mới `GET /api/v1/orders` (mới nhất trước, phân trang) và `GET /api/v1/orders/{orderNumber}`; đơn của người khác trả 404 như không có. Chi tiết đơn có thêm `statusHistory`. Đơn đặt lúc chưa đăng nhập không tự vào tài khoản (BD-15). `V18__customer_orders_index.sql`.
 - **Giỏ hàng theo tài khoản** (CART-05, FR-CART-04): đăng nhập hoặc đăng ký xong thì giỏ khách vãng lai vào tài khoản, máy nào đăng nhập cũng thấy; đăng xuất thì máy đó không còn thấy. Size nào vượt 5 sau khi cộng thì cắt còn 5 và báo tên sản phẩm. API mới `POST /api/v1/cart/merge` (cần đăng nhập, gọi lại không cộng thêm). `V17__one_cart_per_customer.sql`.
 - **Đăng ký, đăng nhập trên web** (WEB-12, FR-ACC-01, FR-ACC-02): trang `/register`, `/login` và menu tài khoản ở header. Tải lại trang vẫn đăng nhập; access token chỉ nằm trong bộ nhớ. Token hết hạn thì tự làm mới một lần rồi gửi lại, kể cả khi nhiều request hay nhiều tab cùng hết hạn. Đăng xuất ở một tab thì mọi tab ra theo. `?next=` chỉ nhận đường dẫn trong shop. API đăng nhập đặt thêm cookie `signed_in=1` (không chứa dữ liệu) để web biết có phiên.
 - **Đăng nhập và phân quyền** (AUTH-02, FR-ACC-02): `POST /api/v1/auth/{login,refresh,logout}`, `GET /api/v1/me`. Access token JWT RS256 15 phút, refresh token trong cookie `HttpOnly` 7 ngày, mỗi lần đổi là đổi cả hai; token đã dùng quay lại thì hủy cả phiên, hai tab đổi cùng lúc thì 409 `REFRESH_RACED`. API công khai không đổi; URL không khai báo thì phải đăng nhập. Cấu hình mới: `JWT_PRIVATE_KEY` (**bắt buộc** ngoài profile `local`), `AUTH_ALLOWED_ORIGINS`, `BOOTSTRAP_STAFF_EMAIL`, `BOOTSTRAP_STAFF_PASSWORD`. `V16__session.sql`.
@@ -16,6 +17,7 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ### Changed
 
+- Đơn của tài khoản chỉ mở được khi đăng nhập đúng tài khoản đó, kể cả trang xác nhận và bước trả thẻ; không cấp cookie `order_access` cho đơn này (ORD-08). Đơn của khách vãng lai không đổi.
 - Dọn code thừa và chỗ dùng sai (REV-04): bỏ cách giữ hàng trong bộ nhớ từ M0 (`StockReserver`) không nơi nào dùng; thứ tự khóa SKU chống deadlock nằm một chỗ ở `Reservation`; thêm vào giỏ chỉ hỏi catalog một lần. API không đổi.
 
 ### Fixed

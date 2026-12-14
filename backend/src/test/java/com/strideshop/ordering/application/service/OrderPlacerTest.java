@@ -104,7 +104,7 @@ class OrderPlacerTest {
                         openPayment,
                         events,
                         Clock.fixed(NOW, ZoneOffset.UTC));
-        when(quoteCheckout.quote(new QuoteCheckoutCommand(CART, ShippingMethod.STANDARD)))
+        when(quoteCheckout.quote(new QuoteCheckoutCommand(null, CART, ShippingMethod.STANDARD)))
                 .thenReturn(quote());
         when(orderNumbers.next()).thenReturn(NUMBER);
         when(reserveStock.reserve(any()))
@@ -164,7 +164,7 @@ class OrderPlacerTest {
     }
 
     @Test
-    void everyOrder_getsAnAccessToken_thatOnlyItsHashOpens() {
+    void everyGuestOrder_getsAnAccessToken_thatOnlyItsHashOpens() {
         PlacedOrderView placed = service.place(command(PaymentMethod.COD), List.of());
 
         Order order = savedOrder();
@@ -174,6 +174,20 @@ class OrderPlacerTest {
                 .isNotEqualTo(placed.accessToken());
         assertThat(order.isViewableWith(SecretTokens.hash(placed.accessToken()), NOW)).isTrue();
         assertThat(placed.toString()).doesNotContain(placed.accessToken());
+    }
+
+    /** ORD-08: opened by signing in. A cookie would still open it after signing out. */
+    @Test
+    void customersOrder_belongsToTheAccount_andHasNoAccessToken() {
+        UUID lan = UUID.randomUUID();
+        when(quoteCheckout.quote(new QuoteCheckoutCommand(lan, CART, ShippingMethod.STANDARD)))
+                .thenReturn(quote());
+
+        PlacedOrderView placed = service.place(command(lan, PaymentMethod.COD), List.of());
+
+        assertThat(savedOrder().isPlacedBy(lan)).isTrue();
+        assertThat(savedOrder().getAccessTokenHash()).isNull();
+        assertThat(placed.accessToken()).isNull();
     }
 
     @Test
@@ -297,7 +311,12 @@ class OrderPlacerTest {
     }
 
     private static PlaceOrderCommand command(PaymentMethod paymentMethod) {
+        return command(null, paymentMethod);
+    }
+
+    private static PlaceOrderCommand command(UUID customerId, PaymentMethod paymentMethod) {
         return new PlaceOrderCommand(
+                customerId,
                 CART,
                 new Email("guest@example.com"),
                 new ShippingAddress(

@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
+import com.strideshop.ordering.application.dto.OrderViewer;
 import com.strideshop.ordering.domain.exception.OrderNotFoundException;
 import com.strideshop.ordering.domain.exception.OrderNotPayableException;
 import com.strideshop.ordering.domain.model.Order;
@@ -28,10 +29,10 @@ import com.strideshop.payment.application.port.driving.StartPaymentAttemptUseCas
 class StartCardPaymentServiceTest {
 
     private static final String NUMBER = "SS-2026-000041";
-    private static final String TOKEN = "the-token";
+    private static final OrderViewer VIEWER = new OrderViewer(null, "the-token");
     private static final UUID ORDER = UUID.fromString("0a000000-0000-4000-8000-000000000041");
 
-    private final GuestOrderAccess access = mock(GuestOrderAccess.class);
+    private final OrderAccess access = mock(OrderAccess.class);
     private final StartPaymentAttemptUseCase startPaymentAttempt =
             mock(StartPaymentAttemptUseCase.class);
     private final StartCardPaymentService service =
@@ -43,14 +44,14 @@ class StartCardPaymentServiceTest {
         PaymentAttemptView attempt = new PaymentAttemptView("FAKE", "pi_1", "pi_1_secret");
         when(startPaymentAttempt.start(ORDER)).thenReturn(attempt);
 
-        assertThat(service.start(NUMBER, TOKEN)).isSameAs(attempt);
+        assertThat(service.start(NUMBER, VIEWER)).isSameAs(attempt);
     }
 
     @Test
     void codOrder_isNotPayable() {
         givenOrder(PaymentMethod.COD, OrderStatus.CONFIRMED_COD);
 
-        assertThatThrownBy(() -> service.start(NUMBER, TOKEN))
+        assertThatThrownBy(() -> service.start(NUMBER, VIEWER))
                 .isInstanceOf(OrderNotPayableException.class)
                 .hasFieldOrPropertyWithValue("code", "ORDER_NOT_PAYABLE");
         verifyNoInteractions(startPaymentAttempt);
@@ -63,16 +64,16 @@ class StartCardPaymentServiceTest {
     void cardOrderNoLongerWaiting_isNotPayable(OrderStatus status) {
         givenOrder(PaymentMethod.CARD, status);
 
-        assertThatThrownBy(() -> service.start(NUMBER, TOKEN))
+        assertThatThrownBy(() -> service.start(NUMBER, VIEWER))
                 .isInstanceOf(OrderNotPayableException.class);
         verifyNoInteractions(startPaymentAttempt);
     }
 
     @Test
     void noAccess_isNotFound_beforeAnythingElse() {
-        when(access.open(NUMBER, TOKEN)).thenThrow(new OrderNotFoundException(NUMBER));
+        when(access.open(NUMBER, VIEWER)).thenThrow(new OrderNotFoundException(NUMBER));
 
-        assertThatThrownBy(() -> service.start(NUMBER, TOKEN))
+        assertThatThrownBy(() -> service.start(NUMBER, VIEWER))
                 .isInstanceOf(OrderNotFoundException.class);
         verifyNoInteractions(startPaymentAttempt);
     }
@@ -86,6 +87,6 @@ class StartCardPaymentServiceTest {
                         .placedAt(Instant.parse("2026-12-12T10:00:00Z"))
                         .status(status)
                         .build();
-        when(access.open(NUMBER, TOKEN)).thenReturn(order);
+        when(access.open(NUMBER, VIEWER)).thenReturn(order);
     }
 }

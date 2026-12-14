@@ -232,6 +232,14 @@ public class Order extends AggregateRoot<UUID> {
         registerEvent(OrderReturnedEvent.of(id, now));
     }
 
+    /**
+     * Đơn này có phải của tài khoản {@code accountId} không (FR-ORD-04). Đơn guest không của tài
+     * khoản nào, kể cả khi trùng email (BD-15).
+     */
+    public boolean isPlacedBy(UUID accountId) {
+        return customerId != null && customerId.equals(accountId);
+    }
+
     /** Cho người đặt xem lại đơn qua cookie mà không cần đăng nhập (M3 plan D-10). */
     public void grantGuestAccess(String tokenHash) {
         this.accessTokenHash = Preconditions.requireNotBlank(tokenHash, "tokenHash");
