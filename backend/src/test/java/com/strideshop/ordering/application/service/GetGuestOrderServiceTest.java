@@ -23,6 +23,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import com.strideshop.common.application.dto.MoneyView;
 import com.strideshop.common.domain.model.Email;
 import com.strideshop.common.domain.model.Money;
+import com.strideshop.common.domain.util.SecretTokens;
 import com.strideshop.ordering.application.dto.OrderDetailView;
 import com.strideshop.ordering.application.port.driven.OrderRepositoryPort;
 import com.strideshop.ordering.domain.exception.OrderNotFoundException;
@@ -151,7 +152,7 @@ class GetGuestOrderServiceTest {
                         new OrderCharges(vnd(1_800_000), vnd(0), vnd(30_000), vnd(1_830_000)),
                         PaymentMethod.COD,
                         PLACED);
-        order.grantGuestAccess(OrderAccessTokens.hash(TOKEN));
+        order.grantGuestAccess(SecretTokens.hash(TOKEN));
         return order;
     }
 

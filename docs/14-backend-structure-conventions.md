@@ -130,8 +130,8 @@ common/
 ├── domain/
 │   ├── model/         Entity, AggregateRoot (gom domain event), Money, Email
 │   ├── event/         DomainEvent
-│   ├── error/         DomainException + ValidationException (400) / ResourceNotFoundException (404) / ResourceConflictException (409) / UnprocessableException (422) / ServiceUnavailableException (503)
-│   └── util/          Preconditions, StringUtils
+│   ├── error/         DomainException + ValidationException (400) / UnauthenticatedException (401) / ForbiddenException (403) / ResourceNotFoundException (404) / ResourceConflictException (409) / UnprocessableException (422) / ServiceUnavailableException (503)
+│   └── util/          Preconditions, StringUtils, SecretTokens (token ngẫu nhiên + SHA-256)
 ├── jpa/entity/        (CAT-02) AuditEntity: createdAt, updatedAt
 └── web/               GlobalExceptionHandler (lỗi → problem+json), RequestIdFilter;
                        request/UIPageRequestInput (page đếm từ 1, kẹp pageSize), response/UIApiResponse, UIPageResponse (như A1A)
@@ -228,7 +228,7 @@ public class Product extends AggregateRoot<UUID> {
 |---|---|
 | Tham số bắt buộc ở factory / method nghiệp vụ nhận dữ liệu từ ngoài | `Preconditions.requireNonNull(x, "x")`, `Preconditions.requireNotBlank(s, "s")` → `IllegalArgumentException` |
 | Còn lại (method private, `rehydrate`, tầng application/infrastructure) | **Không** rải kiểm tra null: HTTP đã qua Bean Validation, DB đã có `NOT NULL` |
-| Vi phạm quy tắc nghiệp vụ | Exception riêng trong `<module>/domain/exception`, kế thừa `ValidationException` / `ResourceNotFoundException` / `ResourceConflictException` / `UnprocessableException` / `ServiceUnavailableException`, có `code` ổn định ([06 §3](06-api-design.md#3-định-dạng-lỗi)) |
+| Vi phạm quy tắc nghiệp vụ | Exception riêng trong `<module>/domain/exception`, kế thừa `ValidationException` / `UnauthenticatedException` / `ForbiddenException` / `ResourceNotFoundException` / `ResourceConflictException` / `UnprocessableException` / `ServiceUnavailableException`, có `code` ổn định ([06 §3](06-api-design.md#3-định-dạng-lỗi)) |
 | Giá trị có thể không có | Getter Lombok trả `null`; method tìm kiếm trả `Optional` |
 | Không bắt `Exception` chung chung, không `catch` rỗng | Trừ exception handler |
 

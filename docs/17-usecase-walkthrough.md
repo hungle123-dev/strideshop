@@ -14,6 +14,7 @@ Tài liệu này để mở cạnh code. Mỗi use case đi theo **một request
 | [12](#12-khách-xem-lại-đơn-không-cần-đăng-nhập) | Khách xem lại đơn |
 | [13](#13-đơn-thẻ-quá-15-phút-không-trả), [14](#14-đặt-lại-từ-cùng-giỏ), [15](#15-tiền-về-muộn) | Hết hạn, đặt lại từ cùng giỏ, tiền về muộn |
 | [16](#16-hai-việc-xảy-ra-cùng-lúc-thì-sao) | Tổng hợp: hai việc xảy ra cùng lúc thì ai thắng; câu hỏi tự kiểm tra |
+| [17](#17-đăng-nhập-và-giữ-phiên) | Đăng nhập, đổi token, bị trộm token, hai tab, đăng xuất, ai gọi được API nào |
 
 ---
 
@@ -735,8 +736,8 @@ Thẻ bị từ chối thì Stripe gửi `payment_intent.payment_failed`: server
 Lúc đặt đơn:
 
 ```java
-String accessToken = OrderAccessTokens.newToken();           // 32 byte ngẫu nhiên → cookie order_access
-order.grantGuestAccess(OrderAccessTokens.hash(accessToken)); // DB chỉ lưu bản băm SHA-256
+String accessToken = SecretTokens.newToken();                // 32 byte ngẫu nhiên → cookie order_access
+order.grantGuestAccess(SecretTokens.hash(accessToken));      // DB chỉ lưu bản băm SHA-256
 ```
 
 Lúc xem: 📄 [GuestOrderAccess.java:29](../backend/src/main/java/com/strideshop/ordering/application/service/GuestOrderAccess.java#L29) · [Order.java:234](../backend/src/main/java/com/strideshop/ordering/domain/model/Order.java#L234)
@@ -745,7 +746,7 @@ Lúc xem: 📄 [GuestOrderAccess.java:29](../backend/src/main/java/com/stridesho
 return parse(orderNumber)
         .filter(number -> accessToken != null && !accessToken.isBlank())
         .flatMap(orders::findByNumber)
-        .filter(order -> order.isViewableWith(OrderAccessTokens.hash(accessToken), now))
+        .filter(order -> order.isViewableWith(SecretTokens.hash(accessToken), now))
         .orElseThrow(() -> new OrderNotFoundException(orderNumber));
 ```
 
@@ -888,6 +889,7 @@ Gọi Stripe hoàn tiền bị lỗi thì sao? Webhook trả lỗi, Stripe gửi
 | Hai đơn mua {A, B} và {B, A} | Luôn khóa SKU theo thứ tự | Xếp hàng, không deadlock |
 | Hai tab sửa cùng giỏ | Cột `version` của giỏ | Tab sau 409, tải lại giỏ |
 | Nhiều máy chủ cùng tới giờ chạy job | ShedLock, bảng `common.shedlock` | Một máy chạy |
+| Hai tab cùng đổi một refresh token | Khóa dòng `identity.refresh_token` | Một tab được token mới, tab kia 409 rồi thử lại |
 | Số đơn cùng lúc nhiều hơn số kết nối DB | `@Async`: mỗi thread chỉ cầm một kết nối | Xếp hàng rồi qua hết |
 
 Nhìn cột giữa: gần như mọi dòng đều do **database** quyết định, không phải một câu `if` trong Java. Câu `if` chỉ đúng khi chạy một mình; database đúng cả khi đông người.
@@ -909,3 +911,118 @@ Nhìn cột giữa: gần như mọi dòng đều do **database** quyết địn
 5. Không còn biết "thiếu hàng" qua số dòng trúng. Bảng có ràng buộc `ck_stock_item_available` nên vẫn không bán quá, nhưng khách nhận lỗi 500 thay vì "hết hàng". Ràng buộc là lưới an toàn cuối, điều kiện trong câu `UPDATE` mới là đường xử lý chính.
 
 </details>
+
+---
+
+## 17. Đăng nhập và giữ phiên
+
+**Hai món đồ cần nhớ:**
+
+| Tên dễ nhớ | Tên thật | Dùng để | Sống | Nằm ở đâu |
+|---|---|---|---|---|
+| **Vòng tay** | access token | Gọi API | 15 phút | Bộ nhớ của trang web |
+| **Phiếu đổi** | refresh token | Đổi lấy vòng tay mới, chỉ dùng **một lần** | 7 ngày | Cookie mà JavaScript không đọc được |
+
+### Bước 1 — 8:00, An đăng nhập
+
+`POST /api/v1/auth/login` · 📄 [LoginService.java:36](../backend/src/main/java/com/strideshop/identity/application/service/LoginService.java#L36)
+
+```java
+Account account = accounts.findByEmail(command.email()).orElse(null);
+String hash = account == null ? null : account.getPasswordHash();
+if (!passwordHasher.matches(command.password(), hash))      // ①
+    throw new InvalidCredentialsException();                //   401
+String refreshToken = sessions.open(account.getId());       // ②
+return new SignedInView(accessTokens.issue(account), refreshToken, …);   // ③
+```
+
+- ① Email không có tài khoản **vẫn kiểm mật khẩu một lần** với một bản băm giả. Bỏ qua thì trả lời nhanh hơn hẳn, chỉ cần bấm giờ là biết email nào có tài khoản. Câu báo lỗi cũng giống hệt nhau.
+- ② Mở một **phiên** và phiếu đầu tiên R1. Database chỉ giữ SHA-256 của R1.
+- ③ Làm vòng tay: ghi "id của An, CUSTOMER, hết hạn 8:15" rồi **ký** bằng khóa riêng. Không lưu ở đâu cả.
+
+### Bước 2 — 8:05, An gọi API
+
+`GET /api/v1/me` kèm `Authorization: Bearer <vòng tay>`. Spring Security kiểm chữ ký và hạn trước khi vào controller, **không hỏi database**. Sửa `CUSTOMER` thành `ADMIN` trong vòng tay thì chữ ký không còn khớp → 401.
+
+### Bước 3 — 8:20, vòng tay hết hạn
+
+API trả 401, trình duyệt tự gọi `POST /api/v1/auth/refresh` kèm cookie R1. Toàn bộ luật nằm ở 📄 [Session.java:75](../backend/src/main/java/com/strideshop/identity/domain/model/Session.java#L75):
+
+```java
+if (!isActive(now))        return SESSION_ENDED;                  // ①
+if (!token.isUsed()) {                                            // ②
+    token.markUsed(now);
+    expiresAt = now.plus(LIFETIME);
+    return ACCEPTED;
+}
+if (token.usedWithin(RACE_WINDOW, now)) return RACED;             // ③
+revoke(now);                                                      // ④
+return REUSED;
+```
+
+- ① Phiên đã hết hạn hoặc đã đăng xuất: phiếu nào cũng vô giá trị.
+- ② Phiếu chưa dùng: đánh dấu đã dùng, tính lại 7 ngày, rồi An nhận **cả vòng tay mới lẫn phiếu mới** R2.
+- ③ Phiếu vừa dùng chưa tới 10 giây: An mở hai tab, cả hai cùng gửi R1. Tab chậm nhận 409 "thử lại", lúc đó cookie đã là R2. Không hủy gì, cũng **không cấp gì**, nên nếu đây là kẻ trộm thì nó cũng về tay không.
+- ④ Phiếu đã dùng từ lâu mà quay lại: có hai người cùng giữ nó. Không biết ai là An thật, nên hủy cả phiên, đăng nhập lại.
+
+| `refresh_token` | Lúc đăng nhập | Sau khi đổi lúc 8:20 | Kẻ trộm đưa R1 lúc 10:00 |
+|---|---|---|---|
+| R1 | chưa dùng | dùng lúc 8:20 | dùng lúc 8:20 |
+| R2 | | chưa dùng | chưa dùng, nhưng **phiên đã hủy** |
+
+### Bước 4 — Vì sao phải khóa dòng, và vì sao không ném lỗi
+
+📄 [SessionLifecycle.java:64](../backend/src/main/java/com/strideshop/identity/application/service/SessionLifecycle.java#L64)
+
+```java
+@Transactional
+public Exchange exchange(String rawToken) {
+    RefreshToken token = sessions.findTokenForUpdate(hash)…;        // ① khóa dòng phiếu
+    Session session = sessions.findForUpdate(token.getSessionId())…; // ② khóa dòng phiên
+    TokenUse use = session.use(token, now);
+    switch (use) {
+        case ACCEPTED -> { save(token); save(session); return … issueToken(session); }
+        case REUSED   -> save(session);                              // ③
+        …
+    }
+    return Exchange.refused(use);                                    // ④
+}
+```
+
+- ① Hai tab gửi cùng R1: không khóa thì cả hai cùng thấy "chưa dùng" và cùng được cấp phiếu. Có khóa thì tab sau chờ, rồi đọc thấy "đã dùng".
+- ② Kẻ trộm cầm R1, An cầm R2, đến cùng lúc: hai dòng phiếu khác nhau nhưng gặp nhau ở dòng phiên, nên không có chuyện vừa hủy phiên vừa cấp thêm phiếu.
+- ③④ **Trả kết quả, không ném lỗi.** Ném lỗi ở đây là rollback cả việc hủy phiên, kẻ trộm lại dùng tiếp được. `RefreshSessionService` nhận kết quả, đợi commit xong rồi mới trả 401.
+
+### Bước 5 — 22:00, đăng xuất
+
+`POST /api/v1/auth/logout` hủy phiên và xóa cookie. Vòng tay đang có không thu hồi được, nhưng tự hết hạn trong tối đa 15 phút. Đó là cái giá của việc không hỏi database mỗi request.
+
+### Người gác cổng: ai gọi được gì
+
+📄 [SecurityConfig.java:36](../backend/src/main/java/com/strideshop/identity/infrastructure/security/SecurityConfig.java#L36)
+
+| API | Khách vãng lai | CUSTOMER | STAFF | ADMIN |
+|---|---|---|---|---|
+| Xem hàng, giỏ, đặt đơn, đăng nhập | ✅ | ✅ | ✅ | ✅ |
+| `/me` | 401 | ✅ | ✅ | ✅ |
+| `/admin/orders/**` | 401 | 403 | ✅ | ✅ |
+| `/admin/**` còn lại | 401 | 403 | 403 | ✅ |
+
+**401** là "bạn là ai?", **403** là "biết bạn rồi, nhưng không được phép". URL không có trong bảng thì phải đăng nhập: quên khai báo là bị chặn, không phải bị hở.
+
+### Tự thử
+
+Mở `/swagger-ui.html`: gọi `login`, chép `accessToken`, bấm **Authorize** rồi dán vào, gọi `/me`. Sửa một chữ trong token rồi gọi lại để thấy 401.
+
+Đóng vai kẻ trộm bằng Git Bash:
+
+```bash
+A=http://localhost:8081/api/v1/auth
+curl -s -c tui.txt -H 'Content-Type: application/json' -d '{"email":"an@example.com","password":"giay chay bo 42"}' $A/login
+cp tui.txt trom.txt                       # kẻ trộm chép phiếu R1
+curl -s -b tui.txt -c tui.txt -X POST $A/refresh    # An đổi R1 lấy R2: được
+curl -s -b trom.txt -X POST $A/refresh              # dưới 10 giây: 409 REFRESH_RACED
+sleep 11
+curl -s -b trom.txt -X POST $A/refresh              # quá 10 giây: 401, phiên bị hủy
+curl -s -b tui.txt -X POST $A/refresh               # An cũng 401, phải đăng nhập lại
+```

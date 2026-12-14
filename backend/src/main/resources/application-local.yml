@@ -24,3 +24,9 @@ spring:
     url: jdbc:postgresql://localhost:${POSTGRES_PORT:55432}/strideshop
     username: app
     password: app
+
+# No JWT_PRIVATE_KEY on a developer machine: a new key per start. Signed-in browsers notice nothing,
+# their refresh token still works.
+strideshop:
+  auth:
+    generate-missing-key: true

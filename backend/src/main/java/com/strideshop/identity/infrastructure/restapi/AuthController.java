@@ -1,21 +1,34 @@
 package com.strideshop.identity.infrastructure.restapi;
 
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 
 import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.strideshop.common.web.response.UIApiResponse;
+import com.strideshop.identity.application.dto.SignedInView;
+import com.strideshop.identity.application.port.driving.LoginUseCase;
+import com.strideshop.identity.application.port.driving.LogoutUseCase;
+import com.strideshop.identity.application.port.driving.RefreshSessionUseCase;
 import com.strideshop.identity.application.port.driving.RegisterAccountUseCase;
+import com.strideshop.identity.domain.exception.SessionEndedException;
+import com.strideshop.identity.infrastructure.restapi.uidto.LoginRequest;
 import com.strideshop.identity.infrastructure.restapi.uidto.RegisterRequest;
 import com.strideshop.identity.infrastructure.restapi.uidto.response.AccountResponse;
+import com.strideshop.identity.infrastructure.restapi.uidto.response.SignedInResponse;
+import com.strideshop.identity.infrastructure.security.AllowedOrigins;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 
@@ -26,6 +39,11 @@ import lombok.RequiredArgsConstructor;
 public class AuthController {
 
     private final RegisterAccountUseCase registerAccount;
+    private final LoginUseCase login;
+    private final RefreshSessionUseCase refreshSession;
+    private final LogoutUseCase logout;
+    private final RefreshTokenCookie cookie;
+    private final AllowedOrigins origins;
 
     @Operation(
             summary =
@@ -41,5 +59,56 @@ public class AuthController {
                         UIApiResponse.of(
                                 AccountResponse.from(
                                         registerAccount.execute(request.toCommand()))));
+    }
+
+    @Operation(
+            summary =
+                    "Đăng nhập: trả access token (15 phút) và đặt cookie refresh_token (7 ngày)."
+                            + " Sai email hay sai mật khẩu đều 401 INVALID_CREDENTIALS")
+    @PostMapping("/login")
+    public ResponseEntity<UIApiResponse<SignedInResponse>> login(
+            @Valid @RequestBody LoginRequest request) {
+        return signedIn(login.login(request.toCommand()));
+    }
+
+    @Operation(
+            summary =
+                    "Đổi cookie refresh_token lấy access token mới và cookie mới. 409"
+                        + " REFRESH_RACED: tab khác vừa đổi, gọi lại là được. 401 SESSION_ENDED:"
+                        + " phải đăng nhập lại")
+    @PostMapping("/refresh")
+    public ResponseEntity<UIApiResponse<SignedInResponse>> refresh(
+            @Parameter(hidden = true) @CookieValue(name = RefreshTokenCookie.NAME, required = false)
+                    String refreshToken,
+            HttpServletRequest request,
+            HttpServletResponse response) {
+        origins.check(request);
+        try {
+            return signedIn(refreshSession.refresh(refreshToken));
+        } catch (SessionEndedException e) {
+            // REFRESH_RACED thì không được xóa: lúc đó trình duyệt đã giữ cookie mới của tab kia
+            response.addHeader(HttpHeaders.SET_COOKIE, cookie.clear().toString());
+            throw e;
+        }
+    }
+
+    @Operation(summary = "Đăng xuất: kết thúc phiên và xóa cookie. Chưa đăng nhập cũng trả 204")
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout(
+            @Parameter(hidden = true) @CookieValue(name = RefreshTokenCookie.NAME, required = false)
+                    String refreshToken,
+            HttpServletRequest request) {
+        origins.check(request);
+        logout.logout(refreshToken);
+        return ResponseEntity.noContent()
+                .header(HttpHeaders.SET_COOKIE, cookie.clear().toString())
+                .build();
+    }
+
+    private ResponseEntity<UIApiResponse<SignedInResponse>> signedIn(SignedInView view) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .header(HttpHeaders.SET_COOKIE, cookie.issue(view.refreshToken()).toString())
+                .body(UIApiResponse.of(SignedInResponse.from(view)));
     }
 }

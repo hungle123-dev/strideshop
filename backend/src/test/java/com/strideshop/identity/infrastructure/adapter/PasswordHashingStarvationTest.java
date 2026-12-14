@@ -22,6 +22,7 @@ class PasswordHashingStarvationTest {
 
     @Test
     void whileEverybodyIsHashing_otherRequestsStillRun() throws Exception {
+        AtomicBoolean burning = new AtomicBoolean();
         AtomicBoolean otherRequestRan = new AtomicBoolean();
         long giveUp = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
         // "hashing" that burns CPU until another virtual thread gets a turn (or the test gives up)
@@ -29,7 +30,9 @@ class PasswordHashingStarvationTest {
                 new PasswordEncoder() {
                     @Override
                     public String encode(CharSequence raw) {
-                        while (!otherRequestRan.get() && System.nanoTime() < giveUp) {
+                        while (burning.get()
+                                && !otherRequestRan.get()
+                                && System.nanoTime() < giveUp) {
                             Thread.onSpinWait();
                         }
                         return "{busy}hash";
@@ -41,6 +44,7 @@ class PasswordHashingStarvationTest {
                     }
                 };
         try (PasswordHasherAdapter hasher = new PasswordHasherAdapter(busy)) {
+            burning.set(true); // the adapter hashed once for itself while being built
             int signUps = 4 * Runtime.getRuntime().availableProcessors();
             CountDownLatch started = new CountDownLatch(1);
             List<Thread> people = new ArrayList<>();

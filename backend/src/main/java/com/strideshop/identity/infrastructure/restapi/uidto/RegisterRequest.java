@@ -24,6 +24,13 @@ public record RegisterRequest(
         @NotBlank @Schema(format = "password", minLength = RawPassword.MIN_LENGTH)
                 String password) {
 
+    static final String PASSWORD_RULE =
+            "password must have at least "
+                    + RawPassword.MIN_LENGTH
+                    + " characters and at most "
+                    + RawPassword.MAX_BYTES
+                    + " bytes";
+
     @JsonIgnore
     @Schema(hidden = true)
     @AssertTrue(message = "email is not a valid address") boolean isEmailValid() {
@@ -32,14 +39,7 @@ public record RegisterRequest(
 
     @JsonIgnore
     @Schema(hidden = true)
-    @AssertTrue(
-            message =
-                    "password must have at least "
-                            + RawPassword.MIN_LENGTH
-                            + " characters and at most "
-                            + RawPassword.MAX_BYTES
-                            + " bytes")
-    boolean isPasswordValid() {
+    @AssertTrue(message = PASSWORD_RULE) boolean isPasswordValid() {
         return password == null || password.isBlank() || accepts(() -> new RawPassword(password));
     }
 

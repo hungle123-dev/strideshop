@@ -61,6 +61,17 @@ management:
       enabled: true
 
 strideshop:
+  auth:
+    # RS256 key that signs access tokens, PKCS#8 PEM (AUTH-02, M4 plan D-3). Empty → the app does not
+    # start, except on profiles with generate-missing-key. docs/10 §2 shows how to make one.
+    jwt-private-key: ${JWT_PRIVATE_KEY:}
+    generate-missing-key: false
+    # where the shop's pages come from; requests using the sign-in cookie are refused from elsewhere
+    allowed-origins: ${AUTH_ALLOWED_ORIGINS:http://localhost:3000}
+    # created at start-up when no account has this email; empty → nothing is created
+    first-staff:
+      email: ${BOOTSTRAP_STAFF_EMAIL:}
+      password: ${BOOTSTRAP_STAFF_PASSWORD:}
   pricing:
     # FR-CHK-10, M3 plan D-5: amounts in the smallest unit of the currency (BD-05)
     shipping:

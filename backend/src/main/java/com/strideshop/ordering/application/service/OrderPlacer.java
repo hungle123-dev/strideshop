@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.strideshop.common.application.dto.MoneyView;
 import com.strideshop.common.domain.event.DomainEventPublisher;
 import com.strideshop.common.domain.model.Money;
+import com.strideshop.common.domain.util.SecretTokens;
 import com.strideshop.inventory.application.dto.ReservationView;
 import com.strideshop.inventory.application.dto.ReserveStockCommand;
 import com.strideshop.inventory.application.port.driving.CommitReservationUseCase;
@@ -124,8 +125,8 @@ public class OrderPlacer {
                         command.paymentMethod(),
                         now);
         // Chỉ người nhận response này mới xem lại được đơn (cookie order_access, D-10).
-        String accessToken = OrderAccessTokens.newToken();
-        order.grantGuestAccess(OrderAccessTokens.hash(accessToken));
+        String accessToken = SecretTokens.newToken();
+        order.grantGuestAccess(SecretTokens.hash(accessToken));
 
         // 5. Giữ hàng tất cả hoặc không. Thiếu hàng thì ném lỗi → rollback cả transaction.
         ReservationView hold =

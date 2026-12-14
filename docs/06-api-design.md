@@ -120,14 +120,16 @@ HTTP status suy từ loại exception, không khai báo từng mã:
 | Exception nghiệp vụ kế thừa | Status | Ví dụ mã |
 |---|---|---|
 | `ValidationException` | 400 | `VALIDATION_FAILED`, `INVALID_PRICE`, `ORDER_TOTAL_MISMATCH`, `PROMO_CODE_INVALID`, `PROMO_CODE_EXPIRED`, `PASSWORD_TOO_COMMON` |
+| `UnauthenticatedException` | 401 | `UNAUTHENTICATED`, `INVALID_CREDENTIALS`, `SESSION_ENDED` |
+| `ForbiddenException` | 403 | `FORBIDDEN`, `ORIGIN_NOT_ALLOWED` |
 | `ResourceNotFoundException` | 404 | `PRODUCT_NOT_FOUND`, `CART_ITEM_NOT_FOUND`, `ORDER_NOT_FOUND` |
 | `UnprocessableException` | 422 | `IDEMPOTENCY_KEY_REUSED` |
-| `ResourceConflictException` | 409 | `REQUEST_IN_PROGRESS`, `PRODUCT_SLUG_TAKEN`, `DUPLICATE_COLORWAY`, `DUPLICATE_SIZE`, `PRODUCT_NOT_PUBLISHABLE`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK`, `RESERVATION_NOT_ACTIVE`, `PROMO_CODE_EXHAUSTED`, `ORDER_INVALID_TRANSITION`, `ORDER_NOT_PAYABLE`, `PREVIOUS_ORDER_PAID`, `CHECKOUT_IN_PROGRESS`, `PAYMENT_CLOSED`, `RETURN_WINDOW_EXPIRED`, `CART_LINE_LIMIT_EXCEEDED`, `EMAIL_TAKEN` |
+| `ResourceConflictException` | 409 | `REQUEST_IN_PROGRESS`, `PRODUCT_SLUG_TAKEN`, `DUPLICATE_COLORWAY`, `DUPLICATE_SIZE`, `PRODUCT_NOT_PUBLISHABLE`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK`, `RESERVATION_NOT_ACTIVE`, `PROMO_CODE_EXHAUSTED`, `ORDER_INVALID_TRANSITION`, `ORDER_NOT_PAYABLE`, `PREVIOUS_ORDER_PAID`, `CHECKOUT_IN_PROGRESS`, `PAYMENT_CLOSED`, `RETURN_WINDOW_EXPIRED`, `CART_LINE_LIMIT_EXCEEDED`, `EMAIL_TAKEN`, `REFRESH_RACED` |
 | `ServiceUnavailableException` | 503 | `PAYMENT_PROVIDER_UNAVAILABLE` (cổng thanh toán lỗi/quá giờ; gọi lại sau), `PREVIOUS_ORDER_PAYMENT_PENDING` (chưa chắc đơn cũ của giỏ còn nhận tiền hay không; gọi lại sau) |
 
 Hai request cùng sửa một bản ghi (cột `version` không khớp, optimistic lock) → 409 `CONCURRENT_MODIFICATION`: client tải lại rồi thử lại (TD-08).
 
-Lỗi kỹ thuật (không có exception nghiệp vụ) lấy mã theo status: JSON hỏng, sai kiểu hay thiếu tham số, vi phạm `@Valid` → 400 `VALIDATION_FAILED`; không có route → 404 `NOT_FOUND`; sai method → 405 `METHOD_NOT_ALLOWED`; sai `Content-Type` → 415 `UNSUPPORTED_MEDIA_TYPE`; lỗi không lường trước → 500 `INTERNAL_ERROR`.
+Lỗi kỹ thuật (không có exception nghiệp vụ) lấy mã theo status: JSON hỏng, sai kiểu hay thiếu tham số, vi phạm `@Valid` → 400 `VALIDATION_FAILED`; không có route → 404 `NOT_FOUND` (chưa đăng nhập thì 401: ngoài các URL công khai, không nói cho người lạ biết cái gì có, cái gì không); sai method → 405 `METHOD_NOT_ALLOWED`; sai `Content-Type` → 415 `UNSUPPORTED_MEDIA_TYPE`; lỗi không lường trước → 500 `INTERNAL_ERROR`.
 
 Lỗi nghiệp vụ có thể mang thêm dữ liệu cùng cấp với `code` (`DomainException.details()`), ví dụ `shortages` của `INSUFFICIENT_STOCK`, `skuIds` của `CART_ITEM_UNAVAILABLE`.
 
@@ -353,6 +355,19 @@ Bản đang chạy (ORD-04, `common/web/idempotency/IdempotencyFilter`): module 
 | 400 `VALIDATION_FAILED` | Email sai dạng (`emailValid`), mật khẩu quá ngắn hoặc quá dài (`passwordValid`), để trống (`email`, `password`). Response và log không bao giờ chứa giá trị mật khẩu |
 | 400 `PASSWORD_TOO_COMMON` | Mật khẩu nằm trong `resources/identity/common-passwords.txt`, không phân biệt hoa thường |
 | 409 `EMAIL_TAKEN` | Email đã có tài khoản (M4 plan D-13), kể cả khi hai request tới cùng lúc |
+
+**Đăng nhập và phiên** (AUTH-02, [08 §1](08-security.md#1-xác-thực-authentication)):
+
+| API | Thành công | Lỗi |
+|---|---|---|
+| `POST /auth/login` `{ email, password }` | 200 `{ "data": { "accessToken", "expiresIn": 900, "account": { "id", "email", "role" } } }` + cookie `refresh_token` | 401 `INVALID_CREDENTIALS`, giống hệt nhau cho sai email và sai mật khẩu; 400 `VALIDATION_FAILED` |
+| `POST /auth/refresh` (cookie, không body) | Như login: **cả hai token đều mới** | 409 `REFRESH_RACED`: tab khác vừa đổi, gọi lại ngay là được, **đừng** coi là đăng xuất. 401 `SESSION_ENDED`: phải đăng nhập lại, cookie bị xóa. 403 `ORIGIN_NOT_ALLOWED` |
+| `POST /auth/logout` (cookie) | 204, cookie bị xóa; chưa đăng nhập cũng 204 | 403 `ORIGIN_NOT_ALLOWED` |
+| `GET /me` | 200 `{ "data": { "id", "email", "role" } }` | 401 `UNAUTHENTICATED` |
+
+- Gọi API cần đăng nhập: header `Authorization: Bearer <accessToken>`.
+- Client nhận 401 `UNAUTHENTICATED` ở bất kỳ API nào (kể cả API công khai khi có gửi token) thì gọi `/auth/refresh` **một lần** rồi gửi lại.
+- Refresh token không bao giờ nằm trong body: chỉ trong cookie `HttpOnly`, `SameSite=Strict`, `Path=/api/v1/auth`, 7 ngày.
 
 ### 4.5. Admin (`/api/v1/admin/**`, role `ADMIN` hoặc `STAFF`)
 

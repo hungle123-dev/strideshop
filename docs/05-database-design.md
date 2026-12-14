@@ -314,15 +314,19 @@ Giỏ guest định danh bằng cookie `cart_id` = `cart.id` (D-7). Không lưu 
 
 `cart_line` là `@ElementCollection` + `@OrderColumn(position)`: xóa dòng giữa thì các dòng sau dịch lên trong cùng transaction, nên UNIQUE theo SKU phải kiểm ở cuối transaction (deferred), nếu không sẽ trùng tạm thời giữa các câu UPDATE.
 
-### Schema `identity` (AUTH-01, `V15__identity.sql`)
+### Schema `identity` (AUTH-01, AUTH-02; `V15__identity.sql`, `V16__session.sql`)
 
 Tài khoản của mọi người đăng nhập, kể cả nhân viên. Module khác chỉ giữ id (`orders.customer_id`, `cart.customer_id`), không FK.
 
 | Bảng | Cột chính | Ràng buộc |
 |---|---|---|
 | `identity.account` | `id`, `email` (chữ thường), `password_hash` (`{bcrypt}$2a$12$…`), `role`, `created_at`, `updated_at`, `version` | `uk_account_email`; CHECK `email = lower(email)` (để UNIQUE không phân biệt hoa thường), `password_hash` phải có dạng `{thuật toán}…` (không lưu nhầm mật khẩu gốc), enum `role` |
+| `identity.session` | `id`, `account_id`, `expires_at` (7 ngày từ lần đổi token cuối), `revoked_at` (đăng xuất, hoặc token bị dùng lại), `created_at`, `updated_at` | FK `account_id` ON DELETE CASCADE |
+| `identity.refresh_token` | `token_hash` (SHA-256), `session_id`, `used_at` (NULL = còn đổi được), `created_at` | PK `token_hash`; FK `session_id` ON DELETE CASCADE; CHECK 64 ký tự hex |
 
 `uk_account_email` là chỗ chống trùng thật sự: truy vấn "email đã có chưa" trước khi băm chỉ để khỏi băm vô ích, hai request cùng lúc đều thấy "chưa có".
+
+Đổi refresh token khóa hai dòng theo thứ tự **token rồi session** (`SELECT … FOR UPDATE`): hai tab cùng token xếp hàng ở dòng token, chủ thật và kẻ trộm cầm hai token khác nhau gặp nhau ở dòng session. Token đã dùng phải giữ lại để nhận ra khi nó quay lại, nên bảng chỉ lớn lên; dọn phiên đã kết thúc là TD-20. Chưa có index cho `account_id`, `session_id` vì chưa truy vấn nào đi theo chúng.
 
 ## 4. Index cho truy vấn PLP
 

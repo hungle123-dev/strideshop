@@ -43,6 +43,12 @@ import com.strideshop.common.domain.error.DomainException;
 import com.strideshop.common.web.idempotency.IdempotencyKeyRequiredException;
 import com.strideshop.common.web.idempotency.IdempotencyKeyReusedException;
 import com.strideshop.common.web.idempotency.RequestInProgressException;
+import com.strideshop.identity.domain.exception.AccessForbiddenException;
+import com.strideshop.identity.domain.exception.InvalidCredentialsException;
+import com.strideshop.identity.domain.exception.LoginRequiredException;
+import com.strideshop.identity.domain.exception.OriginNotAllowedException;
+import com.strideshop.identity.domain.exception.RefreshRacedException;
+import com.strideshop.identity.domain.exception.SessionEndedException;
 import com.strideshop.inventory.domain.exception.InsufficientStockException;
 import com.strideshop.inventory.domain.exception.ReservationNotActiveException;
 import com.strideshop.inventory.domain.model.ReservationStatus;
@@ -134,6 +140,12 @@ class GlobalExceptionHandlerTest {
                         HttpStatus.SERVICE_UNAVAILABLE),
                 Arguments.of(new PaymentClosedException("SS-2026-000001"), HttpStatus.CONFLICT),
                 Arguments.of(new CheckoutInProgressException(id), HttpStatus.CONFLICT),
+                Arguments.of(new InvalidCredentialsException(), HttpStatus.UNAUTHORIZED),
+                Arguments.of(new SessionEndedException(), HttpStatus.UNAUTHORIZED),
+                Arguments.of(new LoginRequiredException(), HttpStatus.UNAUTHORIZED),
+                Arguments.of(new AccessForbiddenException(), HttpStatus.FORBIDDEN),
+                Arguments.of(new OriginNotAllowedException(), HttpStatus.FORBIDDEN),
+                Arguments.of(new RefreshRacedException(), HttpStatus.CONFLICT),
                 Arguments.of(
                         new PreviousOrderPaymentPendingException("SS-2026-000001"),
                         HttpStatus.SERVICE_UNAVAILABLE));

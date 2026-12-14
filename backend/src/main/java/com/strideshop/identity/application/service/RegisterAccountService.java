@@ -51,6 +51,6 @@ public class RegisterAccountService implements RegisterAccountUseCase {
         String hash = passwordHasher.hash(command.password());
         Account saved = accounts.save(Account.registerCustomer(command.email(), hash));
         log.info("account.registered id={}", saved.getId());
-        return new AccountView(saved.getId(), saved.getEmail().value(), saved.getRole().name());
+        return AccountView.from(saved);
     }
 }
