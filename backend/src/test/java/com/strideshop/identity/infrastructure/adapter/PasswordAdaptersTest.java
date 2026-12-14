@@ -1,0 +1,45 @@
+package com.strideshop.identity.infrastructure.adapter;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.DelegatingPasswordEncoder;
+
+import com.strideshop.identity.domain.model.RawPassword;
+
+class PasswordAdaptersTest {
+
+    private final CommonPasswordsFileAdapter common = new CommonPasswordsFileAdapter();
+
+    @ParameterizedTest
+    @ValueSource(strings = {"12345678", "password123", "PassWord123", "matkhau123", "AnhYeuEm"})
+    void commonPasswords_areRecognised_whateverTheCase(String password) {
+        assertThat(common.contains(new RawPassword(password))).isTrue();
+    }
+
+    @Test
+    void ordinaryPassword_isNotCommon_andCommentsAreNotPasswords() {
+        assertThat(common.contains(new RawPassword("giay chay bo mau den"))).isFalse();
+        assertThat(common.contains(new RawPassword("# thường. Chỉ ghi những cái"))).isFalse();
+    }
+
+    @Test
+    void longestAllowedPassword_canBeHashed_andEachHashHasItsOwnSalt() {
+        // cost 4 keeps the test fast; the real cost is checked in RegisterAccountIT
+        PasswordHasherAdapter hasher =
+                new PasswordHasherAdapter(
+                        new DelegatingPasswordEncoder(
+                                "bcrypt", Map.of("bcrypt", new BCryptPasswordEncoder(4))));
+        RawPassword password = new RawPassword("a".repeat(RawPassword.MAX_BYTES));
+
+        String first = hasher.hash(password);
+
+        assertThat(first).startsWith("{bcrypt}$2").doesNotContain(password.value());
+        assertThat(hasher.hash(password)).isNotEqualTo(first);
+    }
+}

@@ -9,6 +9,35 @@
     "url" : "http://localhost"
   } ],
   "paths" : {
+    "/api/v1/auth/register" : {
+      "post" : {
+        "operationId" : "register",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RegisterRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UIApiResponseAccountResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Đăng ký tài khoản khách hàng. Email đã có tài khoản thì 409 EMAIL_TAKEN; mật khẩu quá phổ biến thì 400 PASSWORD_TOO_COMMON. Đăng ký xong chưa đăng nhập",
+        "tags" : [ "Auth" ]
+      }
+    },
     "/api/v1/cart" : {
       "get" : {
         "operationId" : "get",
@@ -521,6 +550,21 @@
   },
   "components" : {
     "schemas" : {
+      "AccountResponse" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "role" : {
+            "type" : "string"
+          }
+        }
+      },
       "AddCartItemRequest" : {
         "type" : "object",
         "properties" : {
@@ -1058,6 +1102,22 @@
           }
         }
       },
+      "RegisterRequest" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string",
+            "format" : "email",
+            "minLength" : 1
+          },
+          "password" : {
+            "type" : "string",
+            "format" : "password",
+            "minLength" : 8
+          }
+        },
+        "required" : [ "email", "password" ]
+      },
       "ShippingAddressResponse" : {
         "type" : "object",
         "properties" : {
@@ -1096,6 +1156,14 @@
           "skuId" : {
             "type" : "string",
             "format" : "uuid"
+          }
+        }
+      },
+      "UIApiResponseAccountResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/AccountResponse"
           }
         }
       },

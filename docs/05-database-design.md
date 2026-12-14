@@ -314,6 +314,16 @@ Giỏ guest định danh bằng cookie `cart_id` = `cart.id` (D-7). Không lưu 
 
 `cart_line` là `@ElementCollection` + `@OrderColumn(position)`: xóa dòng giữa thì các dòng sau dịch lên trong cùng transaction, nên UNIQUE theo SKU phải kiểm ở cuối transaction (deferred), nếu không sẽ trùng tạm thời giữa các câu UPDATE.
 
+### Schema `identity` (AUTH-01, `V15__identity.sql`)
+
+Tài khoản của mọi người đăng nhập, kể cả nhân viên. Module khác chỉ giữ id (`orders.customer_id`, `cart.customer_id`), không FK.
+
+| Bảng | Cột chính | Ràng buộc |
+|---|---|---|
+| `identity.account` | `id`, `email` (chữ thường), `password_hash` (`{bcrypt}$2a$12$…`), `role`, `created_at`, `updated_at`, `version` | `uk_account_email`; CHECK `email = lower(email)` (để UNIQUE không phân biệt hoa thường), `password_hash` phải có dạng `{thuật toán}…` (không lưu nhầm mật khẩu gốc), enum `role` |
+
+`uk_account_email` là chỗ chống trùng thật sự: truy vấn "email đã có chưa" trước khi băm chỉ để khỏi băm vô ích, hai request cùng lúc đều thấy "chưa có".
+
 ## 4. Index cho truy vấn PLP
 
 Truy vấn PLP điển hình (FR-SRCH-01..03):

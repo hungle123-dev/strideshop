@@ -1,0 +1,48 @@
+package com.strideshop.identity.domain.model;
+
+import java.util.UUID;
+
+import com.strideshop.common.domain.model.AggregateRoot;
+import com.strideshop.common.domain.model.Email;
+import com.strideshop.common.domain.util.Preconditions;
+
+import lombok.AccessLevel;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+/**
+ * Tài khoản đăng nhập, cho cả khách lẫn nhân viên (ADR-0011). Chỉ giữ bản băm của mật khẩu: domain
+ * không bao giờ thấy lại mật khẩu gốc. Module khác tham chiếu bằng {@link #getId()}.
+ */
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class Account extends AggregateRoot<UUID> {
+
+    private UUID id;
+    private Email email;
+    private String passwordHash;
+    private Role role;
+
+    @Builder
+    private static Account rehydrate(UUID id, Email email, String passwordHash, Role role) {
+        Account account = new Account();
+        account.id = id;
+        account.email = email;
+        account.passwordHash = passwordHash;
+        account.role = role;
+        return account;
+    }
+
+    /** Khách tự đăng ký (FR-ACC-01): luôn là {@link Role#CUSTOMER}, không nhận vai trò từ ngoài. */
+    public static Account registerCustomer(Email email, String passwordHash) {
+        Preconditions.requireNonNull(email, "email");
+        Preconditions.requireNotBlank(passwordHash, "passwordHash");
+        return Account.builder()
+                .id(UUID.randomUUID())
+                .email(email)
+                .passwordHash(passwordHash)
+                .role(Role.CUSTOMER)
+                .build();
+    }
+}

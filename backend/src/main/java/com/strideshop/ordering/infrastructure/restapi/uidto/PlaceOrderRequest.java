@@ -1,5 +1,7 @@
 package com.strideshop.ordering.infrastructure.restapi.uidto;
 
+import static com.strideshop.common.web.request.RequestChecks.accepts;
+
 import java.util.UUID;
 
 import jakarta.validation.Valid;
@@ -61,15 +63,5 @@ public record PlaceOrderRequest(
                 shippingAddress.toDomain(),
                 shippingMethod,
                 paymentMethod);
-    }
-
-    /** Domain từ chối bằng {@link IllegalArgumentException}; ở tầng web đó là dữ liệu sai (400). */
-    private static boolean accepts(Runnable build) {
-        try {
-            build.run();
-            return true;
-        } catch (IllegalArgumentException e) {
-            return false;
-        }
     }
 }
