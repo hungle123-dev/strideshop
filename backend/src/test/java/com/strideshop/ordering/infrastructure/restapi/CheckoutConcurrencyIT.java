@@ -23,6 +23,7 @@ import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 import com.strideshop.cart.application.dto.AddCartItemCommand;
+import com.strideshop.cart.application.dto.CartOwner;
 import com.strideshop.cart.application.port.driving.AddCartItemUseCase;
 import com.strideshop.catalog.domain.model.Category;
 import com.strideshop.catalog.domain.model.Colorway;
@@ -108,7 +109,8 @@ class CheckoutConcurrencyIT {
     void lastFivePairs_twentyBuyers_exactlyFiveOrders() throws Exception {
         List<UUID> carts = new ArrayList<>();
         for (int i = 0; i < BUYERS; i++) {
-            carts.add(addToCart.execute(new AddCartItemCommand(null, sku, 1)).id());
+            carts.add(
+                    addToCart.execute(new AddCartItemCommand(CartOwner.guest(null), sku, 1)).id());
         }
 
         List<Outcome> outcomes = checkOutAtOnce(carts, PaymentMethod.COD);
@@ -134,7 +136,8 @@ class CheckoutConcurrencyIT {
     void cardBuyers_holdNeverExceedsStock() throws Exception {
         List<UUID> carts = new ArrayList<>();
         for (int i = 0; i < BUYERS; i++) {
-            carts.add(addToCart.execute(new AddCartItemCommand(null, sku, 1)).id());
+            carts.add(
+                    addToCart.execute(new AddCartItemCommand(CartOwner.guest(null), sku, 1)).id());
         }
 
         List<Outcome> outcomes = checkOutAtOnce(carts, PaymentMethod.CARD);
@@ -151,7 +154,7 @@ class CheckoutConcurrencyIT {
     void oneCart_placedFromEightTabsAtOnce_leavesOneWaitingOrder_andOneHold() throws Exception {
         // REV-02: the cart's pending orders are looked up outside the placing transaction, so all
         // tabs may see none; uk_orders_pending_cart makes every loser fail instead of holding twice
-        UUID cart = addToCart.execute(new AddCartItemCommand(null, sku, 1)).id();
+        UUID cart = addToCart.execute(new AddCartItemCommand(CartOwner.guest(null), sku, 1)).id();
 
         List<Outcome> outcomes = checkOutAtOnce(Collections.nCopies(8, cart), PaymentMethod.CARD);
 
@@ -174,7 +177,8 @@ class CheckoutConcurrencyIT {
         jdbc.sql("UPDATE inventory.stock_item SET on_hand = ?").param(buyers).update();
         List<UUID> carts = new ArrayList<>();
         for (int i = 0; i < buyers; i++) {
-            carts.add(addToCart.execute(new AddCartItemCommand(null, sku, 1)).id());
+            carts.add(
+                    addToCart.execute(new AddCartItemCommand(CartOwner.guest(null), sku, 1)).id());
         }
 
         List<Outcome> outcomes = checkOutAtOnce(carts, PaymentMethod.COD);

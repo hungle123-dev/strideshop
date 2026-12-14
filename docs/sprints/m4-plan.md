@@ -12,7 +12,7 @@
 
 - [ ] Trên web: đăng ký → đăng nhập → tải lại trang vẫn đăng nhập → đăng xuất. Access token không nằm trong `localStorage` hay cookie mà JavaScript đọc được; refresh token là cookie `HttpOnly` (FR-ACC-01, FR-ACC-02).
 - [ ] Refresh token dùng lại sau khi đã xoay vòng → cả phiên bị thu hồi. Hai tab làm mới cùng lúc **không** bị đăng xuất.
-- [ ] Giỏ khách vãng lai theo vào tài khoản khi đăng nhập, mỗi SKU tối đa 5. Sau khi đăng xuất, cookie cũ không mở được giỏ của tài khoản (FR-CART-04).
+- [x] Giỏ khách vãng lai theo vào tài khoản khi đăng nhập, mỗi SKU tối đa 5. Sau khi đăng xuất, cookie cũ không mở được giỏ của tài khoản (FR-CART-04).
 - [ ] Member đặt đơn được miễn phí giao hàng (FR-CHK-10), xem lịch sử và chi tiết đơn (FR-ORD-04). Người khác mở đơn đó → 404.
 - [ ] Member hủy đơn `PENDING_PAYMENT`, `PAID`, `CONFIRMED_COD` (FR-ORD-06): kho được cộng lại đúng một lần; đơn đã trả thẻ được hoàn đúng một lần, kể cả khi cổng thanh toán lỗi lúc bấm hủy.
 - [ ] Staff chuyển `PAID`/`CONFIRMED_COD → PROCESSING → SHIPPED → DELIVERED` và hủy đơn đang xử lý hoặc giao thất bại (FR-ORD-07, FR-ORD-09). Member gọi API này → 403. Lịch sử đơn ghi ai đã chuyển.
@@ -46,8 +46,8 @@ Chủ dự án chốt 2026-12-14, theo cả ba đề xuất.
 | D-3 ✅ | Khóa ký JWT lấy từ đâu? | RS256, khóa riêng qua env `JWT_PRIVATE_KEY`. Profile `local` và test để trống thì tự sinh lúc khởi động: khởi động lại thì access token cũ hỏng, refresh token vẫn dùng được. Profile khác để trống → **không khởi động** | 08, 10, AUTH-02 |
 | D-4 ✅ | Hai tab cùng làm mới token: tab chậm gửi token vừa bị thay, trông giống hệt token bị trộm | Hai lớp. Trình duyệt: `navigator.locks` để mỗi lúc một tab làm mới. Server: token vừa bị thay trong **10 giây** → 409 `REFRESH_RACED`, không thu hồi phiên, client thử lại bằng cookie mới. Quá 10 giây → thu hồi cả phiên. Token cũ không bao giờ đổi được token mới | 08, AUTH-02 |
 | D-5 ✅ | Trình duyệt biết "có phiên" bằng cách nào mà không phải thử refresh ở mọi lượt xem? | Cookie phụ `signed_in=1`, JavaScript đọc được, không chứa dữ liệu. Chỉ để giao diện quyết định có gọi refresh và có vào `/account` không; quyền thật luôn do API kiểm | 07, WEB-12 |
-| D-6 | Giỏ guest vào tài khoản thế nào? | Frontend gọi `POST /cart/merge` sau khi đăng nhập (identity không gọi ngược `cart`). Tài khoản **chưa có giỏ** → nhận luôn giỏ guest, giữ nguyên id, nên đơn thẻ đang chờ từ giỏ đó vẫn khớp BD-09. **Đã có giỏ** → gộp rồi xóa giỏ guest. Gọi lại lần hai không cộng thêm | 06, CART-05 |
-| D-7 | Cookie `cart_id` sau khi gộp? | Xóa cookie, và giỏ đã có `customer_id` thì **không mở được bằng `cart_id`**. Thiếu bước này thì đăng xuất trên máy chung, người sau vẫn thấy giỏ | 08, CART-05 |
+| D-6 ✅ | Giỏ guest vào tài khoản thế nào? | Frontend gọi `POST /cart/merge` sau khi đăng nhập (identity không gọi ngược `cart`). Tài khoản **chưa có giỏ** → nhận luôn giỏ guest, giữ nguyên id, nên đơn thẻ đang chờ từ giỏ đó vẫn khớp BD-09. **Đã có giỏ** → gộp rồi xóa giỏ guest. Gọi lại lần hai không cộng thêm | 06, CART-05 |
+| D-7 ✅ | Cookie `cart_id` sau khi gộp? | Xóa cookie, và giỏ đã có `customer_id` thì **không mở được bằng `cart_id`**. Thiếu bước này thì đăng xuất trên máy chung, người sau vẫn thấy giỏ | 08, CART-05 |
 | D-8 | Hoàn tiền khi hủy đơn `PAID`: gọi Stripe lỗi thì sao? | Hủy đơn, cộng kho và ghi "cần hoàn" (`payment.refund_requested_at`) trong **một** transaction. Gọi Stripe **sau** commit; lỗi thì job mỗi phút thử lại. Idempotency key của Stripe `refund-<pi>` (đã có) chặn hoàn hai lần. Khách thấy "đã hủy, đang hoàn tiền" | ADR-0013, ORD-09 |
 | D-9 | Cộng lại kho đúng một lần bằng cách nào? | Lượt giữ hàng có thêm trạng thái `RETURNED`: `COMMITTED → RETURNED` + `RESTOCK` trong sổ kho, khóa SKU theo thứ tự như mọi thao tác kho khác. Gọi lần hai thì trạng thái chặn | 05, ORD-09 |
 | D-10 | TD-18: hai tab đặt COD cùng giỏ thành hai đơn | Đơn lưu `cart_version`, index UNIQUE `(cart_id, cart_version)` cho đơn chưa `CANCELLED`/`EXPIRED`. Chỉ khóa dòng giỏ như TD-18 ghi là **chưa đủ**: giỏ được xóa sau commit, tab thứ hai chờ xong vẫn thấy giỏ còn hàng. Lỗi → 409 `CART_ALREADY_ORDERED` | 05, ORD-11 |
@@ -170,12 +170,16 @@ Bài học: domain viết sớm ở M0, trước khi biết DB sẽ làm gì, l�
 - *Phát hiện khi làm*: script E2E lấy jar đầu tiên trong `backend/target`, ở máy dev là bản `0.4.0` cũ. Giờ lấy đúng phiên bản trong `pom.xml`.
 - *Còn lại*: chặn khách chưa đăng nhập vào `/account` làm ở WEB-13, cùng trang đầu tiên của `/account`.
 
-### CART-05 — Giỏ của member, gộp giỏ (5 SP)
+### CART-05 — Giỏ của member, gộp giỏ (5 SP) ✅
 
 - Chốt D-6, D-7. `Cart.mergeFrom` đã có từ DOM-08; thêm `POST /cart/merge`, đọc giỏ theo tài khoản, index UNIQUE `customer_id`.
 - SKU bị cắt còn 5 thì báo cho khách biết dòng nào.
 - TD-17: sau khi đặt, chỉ trừ số lượng **đã nằm trong đơn**, không xóa cả giỏ.
 - Acceptance: gộp hai lần song song không cộng đôi; đăng xuất rồi gửi lại `cart_id` cũ → giỏ rỗng; thêm món mới ngay sau khi đặt thì món đó còn.
+- *Làm*: `CartFinder` là chỗ duy nhất quyết định ai mở được giỏ nào. Cộng và xóa giỏ vãng lai nằm trong một transaction (`CartMerger`), thua request khác thì `MergeCartService` thử lại từ đầu. Web gộp giỏ trước khi báo cho trang là đã đăng nhập. Giải thích ở [docs/17 §18](../17-usecase-walkthrough.md#18-đăng-nhập-thì-giỏ-đi-theo).
+- *Phát hiện khi làm*: gộp giỏ và thêm hàng cùng lúc bị deadlock, vì Hibernate xóa `cart_line` trước `cart`, ngược với lúc thêm. Giờ khóa dòng `cart` trước khi xóa.
+- *Kiểm test*: phá lần lượt 7 cơ chế ở backend (xóa giỏ vãng lai, transaction, thử lại, khóa dòng giỏ, chặn cookie cũ…) và 4 ở web: lần nào cũng có test đỏ. Vừa gộp vừa thêm hàng được lặp 20 lần ở mỗi lượt chạy. E2E thêm vào `account.spec.ts`.
+- *Còn lại*: đơn thẻ đang chờ của giỏ vãng lai khi tài khoản đã có giỏ (TD-21). E2E còn làm lộ một lỗi có từ M2: khách mới bấm thêm hai lần thật nhanh thì mất một món (TD-22).
 
 ### ORD-08 — Đơn của member (3 SP)
 

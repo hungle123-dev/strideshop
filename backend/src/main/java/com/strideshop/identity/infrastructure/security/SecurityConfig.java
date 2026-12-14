@@ -53,6 +53,9 @@ public class SecurityConfig {
                                         "/api/v1/products/**",
                                         "/api/v1/categories/**")
                                 .permitAll()
+                                // trước dòng cart/** ở dưới: luật khớp đầu tiên thắng
+                                .requestMatchers("/api/v1/cart/merge")
+                                .authenticated()
                                 .requestMatchers(
                                         "/api/v1/cart/**", "/api/v1/checkout/**", SIGN_IN + "**")
                                 .permitAll()

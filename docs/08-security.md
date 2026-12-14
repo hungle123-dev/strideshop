@@ -82,6 +82,8 @@ Kiểm tra sở hữu đặt ở **tầng application**, không chỉ ở contro
 
 **CSRF**: API dùng Bearer token trong header → không bị CSRF. Riêng các endpoint dựa vào **cookie** (`/auth/refresh`, giỏ hàng guest `cart_id`) cần: `SameSite`, kiểm tra header `Origin`, hoặc double-submit token. Đã làm (AUTH-02): cookie `refresh_token` là `SameSite=Strict`, và `/auth/refresh`, `/auth/logout` kiểm `Origin` theo `AUTH_ALLOWED_ORIGINS` (403 `ORIGIN_NOT_ALLOWED`). Giỏ dùng `SameSite=Lax`.
 
+**Giỏ của tài khoản** (CART-05): chỉ mở được bằng access token. Giỏ đã có `customer_id` thì cookie `cart_id` không mở được nữa, và gộp xong server xóa cookie này; nhờ vậy đăng xuất trên máy chung thì người sau không thấy giỏ. Luật nằm một chỗ ở `CartFinder`.
+
 **Security headers** (Next.js + Nginx): `Content-Security-Policy` (cho phép `js.stripe.com`), `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`.
 
 ## 4. Threat model (STRIDE) — luồng Checkout

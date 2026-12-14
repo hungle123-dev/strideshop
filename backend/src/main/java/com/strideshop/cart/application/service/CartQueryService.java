@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.strideshop.cart.application.dto.CartItemView;
+import com.strideshop.cart.application.dto.CartOwner;
 import com.strideshop.cart.application.dto.CartView;
 import com.strideshop.cart.application.port.driven.CartRepositoryPort;
 import com.strideshop.cart.application.port.driving.CartQueryUseCase;
@@ -20,24 +21,34 @@ import lombok.RequiredArgsConstructor;
 public class CartQueryService implements CartQueryUseCase {
 
     private final CartRepositoryPort carts;
+    private final CartFinder finder;
     private final CartViewAssembler assembler;
 
     @Override
     @Transactional(readOnly = true)
-    public CartView get(UUID cartId) {
-        return find(cartId).map(assembler::toView).orElseGet(CartView::empty);
+    public CartView get(CartOwner owner) {
+        return finder.find(owner).map(assembler::toView).orElseGet(CartView::empty);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public int count(UUID cartId) {
-        return find(cartId).map(Cart::totalQuantity).orElse(0);
+    public int count(CartOwner owner) {
+        return finder.find(owner).map(Cart::totalQuantity).orElse(0);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<UUID> findId(CartOwner owner) {
+        return finder.find(owner).map(Cart::getId);
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<CartItemView> items(UUID cartId) {
-        return find(cartId)
+        if (cartId == null) {
+            return List.of();
+        }
+        return carts.findById(cartId)
                 .map(
                         cart ->
                                 cart.getLines().stream()
@@ -47,9 +58,5 @@ public class CartQueryService implements CartQueryUseCase {
                                                                 line.skuId(), line.quantity()))
                                         .toList())
                 .orElse(List.of());
-    }
-
-    private Optional<Cart> find(UUID cartId) {
-        return cartId == null ? Optional.empty() : carts.findById(cartId);
     }
 }

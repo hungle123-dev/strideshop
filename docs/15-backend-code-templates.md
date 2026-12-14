@@ -598,7 +598,7 @@ orders.save(order);
 events.publishAll(order.pullDomainEvents());
 ```
 
-Chỉ **phản ứng phụ** đi qua event (xóa giỏ, email, sau này điểm thành viên). Hỏi dữ liệu và lệnh phải thành công cùng thao tác (giữ hàng, trừ kho) vẫn gọi thẳng use case trong cùng transaction (TD-10).
+Chỉ **phản ứng phụ** đi qua event (trừ hàng đã đặt khỏi giỏ, email, sau này điểm thành viên). Hỏi dữ liệu và lệnh phải thành công cùng thao tác (giữ hàng, trừ kho) vẫn gọi thẳng use case trong cùng transaction (TD-10).
 
 Listener nằm trong `infrastructure/event`. Nghe event của module khác thì chỉ được import `<module>.domain.event`, không `domain.model` (ArchUnit). Nếu module nghe đang được module phát gọi tới (`ordering` gọi `cart.application`), đặt listener ở **module phát** để không phụ thuộc vòng — như [`OrderEventsListener`](../backend/src/main/java/com/strideshop/ordering/infrastructure/event/OrderEventsListener.java):
 
@@ -609,14 +609,14 @@ package com.strideshop.ordering.infrastructure.event;
 @RequiredArgsConstructor
 public class OrderEventsListener {
 
-    private final ClearCartUseCase clearCart;
+    private final RemovePurchasedItemsUseCase purchasedItems;
     private final SendOrderConfirmationUseCase sendConfirmation;
 
     @Async // thread riêng: cùng thread thì còn giữ kết nối DB của transaction cũ (REV-03)
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     @Transactional(propagation = Propagation.REQUIRES_NEW) // Spring bắt buộc với AFTER_COMMIT
     public void onPaid(OrderPaidEvent event) {
-        clearCart.clear(event.cartId());
+        purchasedItems.remove(event.cartId(), event.quantities());
         sendConfirmation.send(event.orderId());
     }
 }

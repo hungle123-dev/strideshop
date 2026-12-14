@@ -20,6 +20,7 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.jayway.jsonpath.JsonPath;
 import com.strideshop.catalog.domain.model.Category;
@@ -33,6 +34,7 @@ import com.strideshop.catalog.infrastructure.adapter.ProductPersistenceAdapter;
 import com.strideshop.common.domain.model.Money;
 import com.strideshop.inventory.domain.model.StockItem;
 import com.strideshop.inventory.infrastructure.adapter.StockItemPersistenceAdapter;
+import com.strideshop.ordering.application.port.driving.MarkOrderPaidUseCase;
 import com.strideshop.support.AsyncTasks;
 import com.strideshop.support.IntegrationTest;
 
@@ -59,6 +61,8 @@ class PlaceOrderIT {
     @Autowired StockItemPersistenceAdapter stockItems;
     @Autowired JdbcClient jdbc;
     @Autowired AsyncTasks asyncTasks;
+    @Autowired MarkOrderPaidUseCase markOrderPaid;
+    @Autowired TransactionTemplate transactions;
 
     private UUID size42;
     private UUID size43;
@@ -124,6 +128,24 @@ class PlaceOrderIT {
         assertThat(holdStatus(number)).isEqualTo("COMMITTED");
         asyncTasks.awaitIdle(); // the cart is emptied after the response (REV-03)
         assertThat(cartCount(cart)).isZero();
+    }
+
+    /** TD-17: the customer goes on shopping in another tab while paying. */
+    @Test
+    void whatIsAddedAfterOrdering_staysInTheCart_whenThePaymentArrives() {
+        Cookie cart = addToCart(null, size42, 2);
+        String number = read(place(cart, "CARD"), "$.data.orderNumber");
+        addToCart(cart, size42, 1);
+
+        UUID orderId =
+                jdbc.sql("SELECT id FROM ordering.orders WHERE order_number = ?")
+                        .param(number)
+                        .query(UUID.class)
+                        .single();
+        transactions.executeWithoutResult(status -> markOrderPaid.markPaid(orderId, "pi_1"));
+        asyncTasks.awaitIdle();
+
+        assertThat(cartCount(cart)).isEqualTo(1);
     }
 
     @Test

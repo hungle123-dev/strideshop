@@ -30,12 +30,21 @@ public class CartCookie {
     }
 
     public ResponseCookie issue(UUID cartId) {
-        return ResponseCookie.from(NAME, cartId.toString())
+        return cookie(cartId.toString(), MAX_AGE);
+    }
+
+    /** Bảo trình duyệt xóa cookie: giỏ đã vào tài khoản (M4 plan D-7). */
+    public ResponseCookie clear() {
+        return cookie("", Duration.ZERO);
+    }
+
+    private ResponseCookie cookie(String value, Duration maxAge) {
+        return ResponseCookie.from(NAME, value)
                 .httpOnly(true)
                 .secure(secure)
                 .sameSite("Lax")
                 .path("/")
-                .maxAge(MAX_AGE)
+                .maxAge(maxAge)
                 .build();
     }
 }

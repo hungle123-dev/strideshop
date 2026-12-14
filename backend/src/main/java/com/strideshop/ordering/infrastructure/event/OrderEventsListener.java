@@ -7,7 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
-import com.strideshop.cart.application.port.driving.ClearCartUseCase;
+import com.strideshop.cart.application.port.driving.RemovePurchasedItemsUseCase;
 import com.strideshop.ordering.application.port.driving.SendOrderConfirmationUseCase;
 import com.strideshop.ordering.domain.event.OrderPaidEvent;
 import com.strideshop.ordering.domain.event.OrderPlacedEvent;
@@ -21,7 +21,7 @@ import lombok.extern.slf4j.Slf4j;
  * cart} nghe ngược event của {@code ordering} thì hai module phụ thuộc vòng.
  *
  * <ul>
- *   <li>{@code AFTER_COMMIT}: chỉ chạy khi đơn đã thật sự lưu; rollback thì không xóa giỏ, không
+ *   <li>{@code AFTER_COMMIT}: chỉ chạy khi đơn đã thật sự lưu; rollback thì không đụng giỏ, không
  *       gửi mail.
  *   <li>{@code @Async} (REV-03): chạy trên thread khác, response không chờ. Bước sau commit của
  *       thread đặt đơn <b>vẫn giữ kết nối DB của đơn</b>; mở transaction thứ hai ngay ở đó là một
@@ -40,7 +40,7 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class OrderEventsListener {
 
-    private final ClearCartUseCase clearCart;
+    private final RemovePurchasedItemsUseCase purchasedItems;
     private final SendOrderConfirmationUseCase sendConfirmation;
 
     @Async
@@ -49,7 +49,7 @@ public class OrderEventsListener {
     public void onPlaced(OrderPlacedEvent event) {
         if (event.isCashOnDelivery()) {
             log.info("order.confirmed number={} via=COD", event.orderNumber());
-            clearCart.clear(event.cartId());
+            purchasedItems.remove(event.cartId(), event.quantities());
             sendConfirmation.send(event.orderId());
         }
     }
@@ -58,7 +58,7 @@ public class OrderEventsListener {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void onPaid(OrderPaidEvent event) {
-        clearCart.clear(event.cartId());
+        purchasedItems.remove(event.cartId(), event.quantities());
         sendConfirmation.send(event.orderId());
     }
 }

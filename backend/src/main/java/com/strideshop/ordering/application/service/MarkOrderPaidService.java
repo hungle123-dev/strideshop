@@ -49,8 +49,8 @@ public class MarkOrderPaidService implements MarkOrderPaidUseCase {
         order.markPaid(paymentRef, Instant.now(clock));
         commitReservation.commit(order.getId());
         orders.save(order);
-        // Event lấy từ `order` (đối tượng đã gọi markPaid): OrderPaidEvent → sau commit xóa giỏ,
-        // gửi xác nhận.
+        // Event lấy từ `order` (đối tượng đã gọi markPaid): OrderPaidEvent → sau commit bỏ hàng đã
+        // mua khỏi giỏ, gửi xác nhận.
         events.publishAll(order.pullDomainEvents());
         log.info("order.paid number={} ref={}", order.getNumber(), paymentRef);
     }

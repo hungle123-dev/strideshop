@@ -24,14 +24,14 @@ import lombok.RequiredArgsConstructor;
 public class RemoveCartItemService implements RemoveCartItemUseCase {
 
     private final CartRepositoryPort carts;
+    private final CartFinder finder;
     private final CartViewAssembler assembler;
     private final Clock clock;
 
     @Override
     @Transactional
     public CartView execute(RemoveCartItemCommand command) {
-        Cart cart =
-                (command.cartId() == null ? null : carts.findById(command.cartId()).orElse(null));
+        Cart cart = finder.find(command.owner()).orElse(null);
         if (cart == null || !cart.removeItem(command.skuId(), Instant.now(clock))) {
             throw new CartItemNotFoundException(command.skuId());
         }

@@ -1,6 +1,8 @@
 package com.strideshop.ordering.infrastructure.restapi;
 
 import java.net.URI;
+import java.security.Principal;
+import java.util.UUID;
 
 import jakarta.validation.Valid;
 
@@ -15,7 +17,10 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.strideshop.cart.application.dto.CartOwner;
+import com.strideshop.cart.application.port.driving.CartQueryUseCase;
 import com.strideshop.common.web.CookieValues;
+import com.strideshop.common.web.SignedInAccount;
 import com.strideshop.common.web.idempotency.IdempotencyFilter;
 import com.strideshop.common.web.response.UIApiResponse;
 import com.strideshop.ordering.application.dto.PlacedOrderView;
@@ -38,8 +43,9 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 
 /**
- * Checkout cho guest (M3). Giỏ định danh bằng cookie {@code cart_id} do module {@code cart} đặt
- * (CART-01); ở đây chỉ đọc giá trị, cookie sai định dạng coi như chưa có giỏ (BD-07).
+ * Checkout từ giỏ của người đang gọi. Giỏ nào là của họ thì hỏi module {@code cart} ({@link
+ * CartQueryUseCase#findId}), không tin thẳng cookie {@code cart_id} (CART-05). Không có giỏ thì coi
+ * như giỏ rỗng (BD-07).
  */
 @Tag(name = "Checkout")
 @RestController
@@ -47,6 +53,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class CheckoutController {
 
+    private final CartQueryUseCase cartQuery;
     private final QuoteCheckoutUseCase quoteCheckout;
     private final PlaceOrderUseCase placeOrder;
     private final GetGuestOrderUseCase getGuestOrder;
@@ -56,6 +63,7 @@ public class CheckoutController {
     @Operation(summary = "Tính thử tổng tiền của giỏ hiện tại: tạm tính, phí giao hàng, tổng")
     @PostMapping("/quote")
     public ResponseEntity<UIApiResponse<CheckoutQuoteResponse>> quote(
+            Principal caller,
             @CookieValue(name = CookieValues.CART_ID, required = false) String cartId,
             @Valid @RequestBody QuoteCheckoutRequest request) {
         return ResponseEntity.ok()
@@ -64,8 +72,7 @@ public class CheckoutController {
                         UIApiResponse.of(
                                 CheckoutQuoteResponse.from(
                                         quoteCheckout.quote(
-                                                request.toCommand(
-                                                        CookieValues.parseUuid(cartId))))));
+                                                request.toCommand(cartOf(caller, cartId))))));
     }
 
     @Operation(
@@ -84,9 +91,10 @@ public class CheckoutController {
             schema = @Schema(type = "string", format = "uuid"))
     @PostMapping("/orders")
     public ResponseEntity<UIApiResponse<PlacedOrderResponse>> placeOrder(
+            Principal caller,
             @CookieValue(name = CookieValues.CART_ID, required = false) String cartId,
             @Valid @RequestBody PlaceOrderRequest request) {
-        PlacedOrderView order = placeOrder.place(request.toCommand(CookieValues.parseUuid(cartId)));
+        PlacedOrderView order = placeOrder.place(request.toCommand(cartOf(caller, cartId)));
         return ResponseEntity.created(URI.create("/api/v1/checkout/orders/" + order.orderNumber()))
                 .cacheControl(CacheControl.noStore())
                 .header(HttpHeaders.SET_COOKIE, accessCookie.issue(order.accessToken()).toString())
@@ -125,5 +133,11 @@ public class CheckoutController {
                         UIApiResponse.of(
                                 PaymentIntentResponse.from(
                                         startCardPayment.start(orderNumber, accessToken))));
+    }
+
+    private UUID cartOf(Principal caller, String cartCookie) {
+        UUID accountId = SignedInAccount.idOf(caller);
+        UUID guestCartId = CookieValues.parseUuid(cartCookie);
+        return cartQuery.findId(new CartOwner(accountId, guestCartId)).orElse(null);
     }
 }

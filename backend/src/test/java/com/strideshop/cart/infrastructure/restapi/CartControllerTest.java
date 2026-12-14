@@ -25,12 +25,14 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
 import com.strideshop.cart.application.dto.AddCartItemCommand;
 import com.strideshop.cart.application.dto.CartLineView;
+import com.strideshop.cart.application.dto.CartOwner;
 import com.strideshop.cart.application.dto.CartView;
 import com.strideshop.cart.application.dto.ChangeCartItemCommand;
 import com.strideshop.cart.application.dto.RemoveCartItemCommand;
 import com.strideshop.cart.application.port.driving.AddCartItemUseCase;
 import com.strideshop.cart.application.port.driving.CartQueryUseCase;
 import com.strideshop.cart.application.port.driving.ChangeCartItemUseCase;
+import com.strideshop.cart.application.port.driving.MergeCartUseCase;
 import com.strideshop.cart.application.port.driving.RemoveCartItemUseCase;
 import com.strideshop.common.application.dto.MoneyView;
 
@@ -46,10 +48,12 @@ class CartControllerTest {
     @MockitoBean AddCartItemUseCase addItem;
     @MockitoBean ChangeCartItemUseCase changeItem;
     @MockitoBean RemoveCartItemUseCase removeItem;
+    @MockitoBean MergeCartUseCase mergeCart;
 
     @Test
     void add_setsHttpOnlyCookieFor30Days() {
-        when(addItem.execute(new AddCartItemCommand(null, SKU, 1))).thenReturn(cart(1));
+        when(addItem.execute(new AddCartItemCommand(CartOwner.guest(null), SKU, 1)))
+                .thenReturn(cart(1));
 
         var result =
                 mvc.post()
@@ -81,7 +85,7 @@ class CartControllerTest {
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("{\"skuId\":\"" + SKU + "\",\"quantity\":2}"))
                 .hasStatusOk();
-        verify(addItem).execute(new AddCartItemCommand(CART, SKU, 2));
+        verify(addItem).execute(new AddCartItemCommand(CartOwner.guest(CART), SKU, 2));
     }
 
     @ParameterizedTest
@@ -107,7 +111,7 @@ class CartControllerTest {
 
     @Test
     void get_badCookie_readsAsNoCart() {
-        when(cartQuery.get(null)).thenReturn(CartView.empty());
+        when(cartQuery.get(CartOwner.guest(null))).thenReturn(CartView.empty());
 
         assertThat(mvc.get().uri("/api/v1/cart").cookie(new Cookie("cart_id", "not-a-uuid")))
                 .hasStatusOk()
@@ -119,7 +123,7 @@ class CartControllerTest {
 
     @Test
     void count_returnsTotalQuantity() {
-        when(cartQuery.count(CART)).thenReturn(3);
+        when(cartQuery.count(CartOwner.guest(CART))).thenReturn(3);
 
         assertThat(
                         mvc.get()
@@ -146,8 +150,8 @@ class CartControllerTest {
                 .hasStatusOk();
         assertThat(mvc.delete().uri("/api/v1/cart/items/" + SKU).cookie(cookie)).hasStatusOk();
 
-        verify(changeItem).execute(new ChangeCartItemCommand(CART, SKU, 4));
-        verify(removeItem).execute(new RemoveCartItemCommand(CART, SKU));
+        verify(changeItem).execute(new ChangeCartItemCommand(CartOwner.guest(CART), SKU, 4));
+        verify(removeItem).execute(new RemoveCartItemCommand(CartOwner.guest(CART), SKU));
     }
 
     private static CartView cart(int quantity) {

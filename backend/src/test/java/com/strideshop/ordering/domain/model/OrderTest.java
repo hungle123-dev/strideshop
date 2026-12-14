@@ -15,6 +15,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -324,6 +325,7 @@ class OrderTest {
                                     order.getId(),
                                     order.getNumber().value(),
                                     OrderFixtures.CART,
+                                    quantitiesOf(order),
                                     PaymentMethod.CARD,
                                     NOW));
         }
@@ -347,7 +349,12 @@ class OrderTest {
             assertThat(paid.pullDomainEvents())
                     .usingRecursiveFieldByFieldElementComparatorIgnoringFields("eventId")
                     .containsExactly(
-                            OrderPaidEvent.of(paid.getId(), OrderFixtures.CART, "pi_1", NOW),
+                            OrderPaidEvent.of(
+                                    paid.getId(),
+                                    OrderFixtures.CART,
+                                    quantitiesOf(paid),
+                                    "pi_1",
+                                    NOW),
                             OrderCancelledEvent.of(paid.getId(), OrderStatus.PAID, true, NOW));
 
             Order shipped = orderIn(OrderStatus.SHIPPED);
@@ -464,6 +471,7 @@ class OrderTest {
                                     order.getId(),
                                     order.getNumber().value(),
                                     OrderFixtures.CART,
+                                    quantitiesOf(order),
                                     PaymentMethod.COD,
                                     NOW));
         }
@@ -523,5 +531,12 @@ class OrderTest {
         assertThat(stored.getStatus()).isEqualTo(OrderStatus.PROCESSING);
         assertThat(Order.builder().build().getLines()).isEmpty();
         assertThat(Order.builder().build().getHistory()).isEmpty();
+    }
+
+    /** 2 of the first line, 1 of the second ({@link OrderFixtures#newOrder}). */
+    private static Map<UUID, Integer> quantitiesOf(Order order) {
+        return Map.of(
+                order.getLines().get(0).skuId(), 2,
+                order.getLines().get(1).skuId(), 1);
     }
 }

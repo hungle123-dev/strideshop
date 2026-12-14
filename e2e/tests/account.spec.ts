@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-/** WEB-12: phiên đăng nhập trên trình duyệt thật, với cookie và `navigator.locks` thật. */
+/** WEB-12, CART-05: phiên đăng nhập trên trình duyệt thật, với cookie và `navigator.locks` thật. */
 
 const PASSWORD = 'giay chay bo 42';
 /** Mỗi lượt chạy một tài khoản, để chạy lặp (`--repeat-each`) không đụng email cũ. */
@@ -94,6 +94,68 @@ test('nhiều tab cùng tải lại một lúc: không tab nào bị đăng xu�
   await Promise.all(tabs.map((tab) => expect(menu(tab)).toBeVisible()));
 
   expect(refreshes).toEqual([200, 200, 200, 200]); // xếp hàng nên không có 409
+});
+
+/** Số trên mini-cart; 0 thì nhãn không có số. */
+const cartLink = (page: Page, count: number) =>
+  page.getByRole('banner').getByRole('link', {
+    name: count === 0 ? 'Giỏ hàng' : `Giỏ hàng, ${count} sản phẩm`,
+    exact: true,
+  });
+
+async function addToCart(page: Page, size: string, times: number, startingFrom = 0) {
+  await page.goto('/products/aero-runner/AERO1');
+  await page.getByRole('radio', { name: size, exact: true }).click();
+  for (let i = 1; i <= times; i++) {
+    // Số trên mini-cart tăng trước khi server trả lời. Bấm tiếp ngay lúc khách chưa có cookie giỏ thì
+    // server tạo hai giỏ (TD-22), nên chờ lượt này lưu xong.
+    const saved = page.waitForResponse((r) => r.url().endsWith('/cart/items') && r.ok());
+    await page.getByRole('button', { name: 'Thêm vào giỏ' }).click();
+    await saved;
+    await expect(cartLink(page, startingFrom + i)).toBeVisible();
+  }
+}
+
+test('CART-05: giỏ khách vãng lai theo vào tài khoản, đăng xuất thì không ai thấy', async ({
+  page,
+  context,
+  browser,
+}) => {
+  const email = newEmail('lan');
+
+  await test.step('Khách bỏ 3 đôi vào giỏ, tới giỏ rồi đăng ký: giỏ còn nguyên', async () => {
+    await addToCart(page, '42', 3);
+    await page.goto('/cart');
+    await signInLink(page).click();
+    await page.getByRole('main').getByRole('link', { name: 'Đăng ký' }).click();
+    await fillForm(page, email, 'Đăng ký');
+    await expect(page).toHaveURL(/\/cart$/);
+    await expect(cartLink(page, 3)).toBeVisible();
+    await expect(page.getByRole('main').getByRole('link', { name: 'Aero Runner' })).toBeVisible();
+    expect((await context.cookies()).map((c) => c.name)).not.toContain('cart_id');
+  });
+
+  await test.step('Đăng xuất: máy này không còn thấy giỏ', async () => {
+    await menu(page).click();
+    await page.getByRole('menuitem', { name: 'Đăng xuất' }).click();
+    await expect(signInLink(page)).toBeVisible();
+    await expect(cartLink(page, 0)).toBeVisible();
+  });
+
+  await test.step('Máy khác có sẵn 4 đôi cùng size: cộng lại, cắt còn 5 và nói cho khách', async () => {
+    const phone = await browser.newContext();
+    const other = await phone.newPage();
+    await addToCart(other, '42', 4);
+    await signInLink(other).click();
+    await fillForm(other, email, 'Đăng nhập');
+    await expect(other.getByText('Giỏ hàng nhận tối đa 5 sản phẩm mỗi size')).toBeVisible();
+    await expect(other.getByText('Aero Runner (size 42)')).toBeVisible();
+    await expect(cartLink(other, 5)).toBeVisible();
+
+    await other.reload(); // đọc lại từ server, không phải số đang nhớ
+    await expect(cartLink(other, 5)).toBeVisible();
+    await phone.close();
+  });
 });
 
 test('link đăng nhập kèm next trỏ ra ngoài: vẫn ở lại shop', async ({ page, baseURL }) => {

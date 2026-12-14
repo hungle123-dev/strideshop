@@ -95,10 +95,20 @@ async function exchange(): Promise<string | null> {
 
 // ---------------------------------------------------------------- đăng nhập, đăng xuất
 
-export async function signIn(credentials: Schemas['LoginRequest']): Promise<void> {
-  await exclusively(async () =>
-    accept(await post<Schemas['SignedInResponse']>('/auth/login', credentials)),
-  );
+/**
+ * `beforeAnnounced` chạy khi đã có token nhưng **chưa ai biết** là đã đăng nhập: việc phải xong trước
+ * khi trang tải dữ liệu của tài khoản, ví dụ gộp giỏ. Nó tự xử lý lỗi của mình, và phải gọi API bằng
+ * `request` với token này; `apiFetch` sẽ chờ chính cái khóa đang giữ ở đây.
+ */
+export async function signIn(
+  credentials: Schemas['LoginRequest'],
+  beforeAnnounced: (accessToken: string) => Promise<void> = async () => {},
+): Promise<void> {
+  await exclusively(async () => {
+    const signedIn = await post<Schemas['SignedInResponse']>('/auth/login', credentials);
+    await beforeAnnounced(signedIn.accessToken);
+    accept(signedIn);
+  });
   tellOtherTabs('signed-in');
 }
 

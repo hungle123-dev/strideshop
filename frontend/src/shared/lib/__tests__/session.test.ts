@@ -204,6 +204,49 @@ describe('apiFetch kèm phiên', () => {
   });
 });
 
+describe('việc phải xong trước khi báo đã đăng nhập (gộp giỏ)', () => {
+  it('có token để gọi API, mà trang vẫn thấy là khách cho tới khi xong', async () => {
+    const tab = await openTab();
+    await tab.currentToken();
+    const during: string[] = [];
+
+    await tab.signIn({ email: 'an', password: 'x' }, async (token) => {
+      expect(server.valid.has(token)).toBe(true);
+      during.push(tab.sessionState().status);
+    });
+
+    expect(during).toEqual(['guest']);
+    expect(tab.accountId()).toBe('an');
+  });
+
+  it('request tải giỏ gửi đi giữa lúc đó phải chờ, nên thấy giỏ đã gộp', async () => {
+    const tab = await openTab();
+    const order: string[] = [];
+    let loadingCart!: Promise<unknown>;
+
+    await tab.signIn({ email: 'an', password: 'x' }, async () => {
+      loadingCart = tab.apiData('/cart').then(() => order.push('đọc giỏ'));
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      order.push('gộp xong');
+    });
+    await loadingCart;
+
+    expect(order).toEqual(['gộp xong', 'đọc giỏ']);
+  });
+
+  it('sai mật khẩu thì không chạy', async () => {
+    const tab = await openTab();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => problem(401, 'INVALID_CREDENTIALS')),
+    );
+    const merge = vi.fn();
+
+    await expect(tab.signIn({ email: 'an', password: 'x' }, merge)).rejects.toThrow();
+    expect(merge).not.toHaveBeenCalled();
+  });
+});
+
 describe('hai tab', () => {
   it('cùng làm mới một lúc: lần lượt từng tab, không ai gặp 409, không ai bị đăng xuất', async () => {
     server.openSession();

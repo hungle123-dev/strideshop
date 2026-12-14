@@ -12,6 +12,7 @@ import java.util.concurrent.Executors;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -114,6 +115,37 @@ class CartPersistenceAdapterIT {
 
         assertThat(carts.findById(cart.getId()).orElseThrow().getLines())
                 .containsExactly(new CartLine(a, 1), new CartLine(b, 1));
+    }
+
+    /** CART-05: the guest cart must not disappear together with a pair added a moment ago. */
+    @Test
+    void delete_ofACartAnotherTabJustChanged_fails_andKeepsIt() {
+        Cart cart = Cart.forGuest(T0);
+        cart.addItem(a, 1, T0);
+        carts.save(cart);
+
+        assertThatThrownBy(
+                        () ->
+                                transactions.executeWithoutResult(
+                                        status -> {
+                                            Cart read = carts.findById(cart.getId()).orElseThrow();
+                                            addInOtherTab(cart.getId(), b); // commits first
+                                            carts.delete(read);
+                                        }))
+                .isInstanceOf(OptimisticLockingFailureException.class);
+
+        assertThat(carts.findById(cart.getId()).orElseThrow().getLines()).hasSize(2);
+    }
+
+    @Test
+    void secondCartOfACustomer_isReportedLikeALostRace() {
+        UUID customer = UUID.randomUUID();
+        Cart first = Cart.forCustomer(customer, T0);
+        carts.save(first);
+
+        assertThatThrownBy(() -> carts.save(Cart.forCustomer(customer, T0)))
+                .isInstanceOf(OptimisticLockingFailureException.class);
+        assertThat(carts.findByCustomerId(customer).orElseThrow().getId()).isEqualTo(first.getId());
     }
 
     /** Its own thread, so its own transaction that commits before the caller's. */

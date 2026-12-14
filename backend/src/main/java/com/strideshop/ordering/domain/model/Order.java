@@ -7,7 +7,9 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import com.strideshop.common.domain.model.AggregateRoot;
 import com.strideshop.common.domain.model.Email;
@@ -161,7 +163,8 @@ public class Order extends AggregateRoot<UUID> {
                         .build();
         order.history.add(new StatusChange(null, OrderStatus.PENDING_PAYMENT, now, "placed"));
         order.registerEvent(
-                OrderPlacedEvent.of(order.id, number.value(), cartId, paymentMethod, now));
+                OrderPlacedEvent.of(
+                        order.id, number.value(), cartId, order.quantities(), paymentMethod, now));
         if (paymentMethod == PaymentMethod.COD) {
             order.transitionTo(OrderStatus.CONFIRMED_COD, now, "cash on delivery");
         }
@@ -173,7 +176,14 @@ public class Order extends AggregateRoot<UUID> {
         String ref = Preconditions.requireNotBlank(paymentRef, "paymentRef").strip();
         transitionTo(OrderStatus.PAID, now, "payment " + ref);
         this.paymentRef = ref;
-        registerEvent(OrderPaidEvent.of(id, cartId, ref, now));
+        registerEvent(OrderPaidEvent.of(id, cartId, quantities(), ref, now));
+    }
+
+    private Map<UUID, Integer> quantities() {
+        return lines.stream()
+                .collect(
+                        Collectors.toUnmodifiableMap(
+                                OrderLine::skuId, OrderLine::quantity, Integer::sum));
     }
 
     /** Giữ hàng hết hạn trước khi trả tiền (FR-CHK-04). */
