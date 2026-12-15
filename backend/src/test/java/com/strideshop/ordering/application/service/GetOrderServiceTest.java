@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -36,6 +37,8 @@ import com.strideshop.ordering.domain.model.OrderNumber;
 import com.strideshop.ordering.domain.model.OrderStatus;
 import com.strideshop.ordering.domain.model.PaymentMethod;
 import com.strideshop.ordering.domain.model.ShippingAddress;
+import com.strideshop.payment.application.dto.RefundStatus;
+import com.strideshop.payment.application.port.driving.GetRefundStatusUseCase;
 
 /** M3 plan D-10: every way of not being allowed looks the same as "no such order". */
 class GetOrderServiceTest {
@@ -48,6 +51,7 @@ class GetOrderServiceTest {
     private static final UUID SKU = UUID.randomUUID();
 
     private final OrderRepositoryPort orders = mock(OrderRepositoryPort.class);
+    private final GetRefundStatusUseCase refunds = mock(GetRefundStatusUseCase.class);
 
     @Test
     void rightTokenInTime_showsTheOrder() {
@@ -77,6 +81,23 @@ class GetOrderServiceTest {
         assertThat(view.discount()).isEqualTo(new MoneyView(0, "VND"));
         assertThat(view.shippingFee()).isEqualTo(new MoneyView(30_000, "VND"));
         assertThat(view.total()).isEqualTo(new MoneyView(1_830_000, "VND"));
+        assertThat(view.refundStatus()).isEqualTo(RefundStatus.NONE);
+        verifyNoInteractions(refunds); // nothing to refund: payment is not asked
+    }
+
+    /** ORD-09: a cancelled paid order shows whether its money is on the way back. */
+    @Test
+    void cancelledPaidOrder_showsTheRefundStatus_fromPayment() {
+        Order order = orderOf(LAN, PaymentMethod.CARD);
+        order.markPaid("pi_1", PLACED);
+        order.cancel("cancelled by customer", PLACED);
+        when(orders.findByNumber(NUMBER)).thenReturn(Optional.of(order));
+        when(refunds.refundStatus(order.getId())).thenReturn(RefundStatus.PENDING);
+
+        OrderDetailView view = service(PLACED).get(NUMBER.value(), OrderViewer.customer(LAN));
+
+        assertThat(view.refundStatus()).isEqualTo(RefundStatus.PENDING);
+        verify(refunds).refundStatus(order.getId());
     }
 
     @Test
@@ -171,7 +192,8 @@ class GetOrderServiceTest {
     }
 
     private GetOrderService service(Instant now) {
-        return new GetOrderService(new OrderAccess(orders, Clock.fixed(now, ZoneOffset.UTC)));
+        return new GetOrderService(
+                new OrderAccess(orders, Clock.fixed(now, ZoneOffset.UTC)), refunds);
     }
 
     private static OrderViewer guest(String token) {
@@ -185,6 +207,10 @@ class GetOrderServiceTest {
     }
 
     private static Order orderOf(UUID customerId) {
+        return orderOf(customerId, PaymentMethod.COD);
+    }
+
+    private static Order orderOf(UUID customerId, PaymentMethod paymentMethod) {
         return Order.place(
                 NUMBER,
                 customerId,
@@ -202,7 +228,7 @@ class GetOrderServiceTest {
                                 vnd(900_000),
                                 2)),
                 new OrderCharges(vnd(1_800_000), vnd(0), vnd(30_000), vnd(1_830_000)),
-                PaymentMethod.COD,
+                paymentMethod,
                 PLACED);
     }
 

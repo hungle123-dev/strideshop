@@ -50,6 +50,7 @@ import com.strideshop.ordering.domain.model.PaymentMethod;
 import com.strideshop.ordering.domain.model.ShippingAddress;
 import com.strideshop.ordering.domain.model.ShippingMethod;
 import com.strideshop.payment.application.dto.PaymentAttemptView;
+import com.strideshop.payment.application.dto.RefundStatus;
 import com.strideshop.payment.domain.exception.PaymentProviderUnavailableException;
 
 @WebMvcTest(CheckoutController.class)
@@ -292,6 +293,7 @@ class CheckoutControllerTest {
         json.extractingPath("$.data.total.amount").isEqualTo(1_830_000);
         json.extractingPath("$.data.statusHistory[0].status").isEqualTo("PENDING_PAYMENT");
         json.extractingPath("$.data.statusHistory[0].at").isEqualTo("2026-12-11T10:00:00Z");
+        json.extractingPath("$.data.refundStatus").isEqualTo("NONE");
     }
 
     @Test
@@ -331,7 +333,8 @@ class CheckoutControllerTest {
                 List.of(
                         new OrderDetailView.StatusStep(
                                 OrderStatus.PENDING_PAYMENT,
-                                Instant.parse("2026-12-11T10:00:00Z"))));
+                                Instant.parse("2026-12-11T10:00:00Z"))),
+                RefundStatus.NONE);
     }
 
     @ParameterizedTest

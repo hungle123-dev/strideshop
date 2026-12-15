@@ -546,6 +546,36 @@
         "tags" : [ "Orders" ]
       }
     },
+    "/api/v1/orders/{orderNumber}/cancel" : {
+      "post" : {
+        "operationId" : "cancel",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "orderNumber",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UIApiResponseOrderDetailResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Huỷ đơn của tôi khi chưa xử lý (PENDING_PAYMENT, PAID, CONFIRMED_COD): hàng về kho, đơn đã trả thì hoàn tiền (refundStatus PENDING rồi REFUNDED). Trạng thái khác 409; tiền của đơn thẻ còn chờ chưa rõ thì 503, thử lại",
+        "tags" : [ "Orders" ]
+      }
+    },
     "/api/v1/products" : {
       "get" : {
         "operationId" : "search",
@@ -1091,6 +1121,10 @@
           "placedAt" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "refundStatus" : {
+            "type" : "string",
+            "enum" : [ "NONE", "PENDING", "REFUNDED" ]
           },
           "shippingAddress" : {
             "$ref" : "#/components/schemas/ShippingAddressResponse"

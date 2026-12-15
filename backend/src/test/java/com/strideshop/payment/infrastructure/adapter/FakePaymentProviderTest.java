@@ -2,6 +2,7 @@ package com.strideshop.payment.infrastructure.adapter;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.Currency;
 import java.util.UUID;
@@ -12,6 +13,7 @@ import com.strideshop.common.domain.model.Money;
 import com.strideshop.payment.application.dto.ProviderAttemptRequest;
 import com.strideshop.payment.application.dto.ProviderAttemptView;
 import com.strideshop.payment.application.dto.ProviderPaymentStatus;
+import com.strideshop.payment.domain.exception.PaymentProviderUnavailableException;
 import com.strideshop.payment.domain.model.PaymentProvider;
 
 class FakePaymentProviderTest {
@@ -80,7 +82,28 @@ class FakePaymentProviderTest {
     }
 
     @Test
-    void refund_movesNoMoney_andNeverFails() {
+    void refund_movesNoMoney_andCountsEveryCall() {
+        assertThat(gateway.refundsOf("pi_fake_paid")).isZero();
+
         assertThatCode(() -> gateway.refund(NUMBER, "pi_fake_paid")).doesNotThrowAnyException();
+        gateway.refund(NUMBER, "pi_fake_paid");
+
+        assertThat(gateway.refundsOf("pi_fake_paid")).isEqualTo(2);
+        assertThat(gateway.refundsOf("pi_other")).isZero();
+    }
+
+    /** ORD-09: a test makes the provider fail like Stripe not answering, then recover. */
+    @Test
+    void failingRefunds_throwUnavailable_andAreNotCounted_untilTurnedOff() {
+        gateway.failRefunds(true);
+
+        assertThatThrownBy(() -> gateway.refund(NUMBER, "pi_fake_paid"))
+                .isInstanceOf(PaymentProviderUnavailableException.class)
+                .hasFieldOrPropertyWithValue("code", "PAYMENT_PROVIDER_UNAVAILABLE");
+        assertThat(gateway.refundsOf("pi_fake_paid")).isZero();
+
+        gateway.failRefunds(false);
+        gateway.refund(NUMBER, "pi_fake_paid");
+        assertThat(gateway.refundsOf("pi_fake_paid")).isOne();
     }
 }

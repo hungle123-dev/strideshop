@@ -84,6 +84,10 @@ strideshop:
       secret-key: ${STRIPE_SECRET_KEY:}
       # ORD-06: signs POST /api/v1/webhooks/stripe; empty → every webhook is rejected (400).
       webhook-secret: ${STRIPE_WEBHOOK_SECRET:}
+    # ORD-09: refunds still owed after a cancellation (provider down when cancelling)
+    refund-retry:
+      interval: PT1M
+      batch-size: 50
   # ORD-07: background jobs (common/job/SchedulingConfig). false → no timer fires (test profile).
   scheduling:
     enabled: ${SCHEDULING_ENABLED:true}

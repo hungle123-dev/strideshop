@@ -7,6 +7,7 @@ import com.strideshop.payment.application.dto.ProviderAttemptRequest;
 import com.strideshop.payment.application.dto.ProviderAttemptView;
 import com.strideshop.payment.application.dto.ProviderPaymentStatus;
 import com.strideshop.payment.application.port.driven.PaymentProviderPort;
+import com.strideshop.payment.domain.exception.PaymentProviderUnavailableException;
 import com.strideshop.payment.domain.model.PaymentProvider;
 
 /**
@@ -15,11 +16,14 @@ import com.strideshop.payment.domain.model.PaymentProvider;
  * Stripe.
  *
  * <p>Mọi lần thử đều "chờ khách trả" tới khi bị hủy; test đặt trạng thái khác bằng {@link
- * #setStatus} (khách vừa trả xong, cổng đang xử lý) để thử job hết hạn (ORD-07).
+ * #setStatus} (khách vừa trả xong, cổng đang xử lý) để thử job hết hạn (ORD-07), và làm hoàn tiền
+ * lỗi bằng {@link #failRefunds} để thử job hoàn tiền (ORD-09).
  */
 public class FakePaymentProvider implements PaymentProviderPort {
 
     private final Map<String, ProviderPaymentStatus> statuses = new ConcurrentHashMap<>();
+    private final Map<String, Integer> refunds = new ConcurrentHashMap<>();
+    private volatile boolean refundsFail;
 
     @Override
     public PaymentProvider provider() {
@@ -36,9 +40,28 @@ public class FakePaymentProvider implements PaymentProviderPort {
         return view(providerRef);
     }
 
-    /** Không có tiền thật để hoàn. */
+    /**
+     * Không có tiền thật để hoàn; chỉ đếm số lần được gọi. Stripe gặp lại {@code refund-<ref>} thì
+     * trả khoản hoàn cũ; ở đây đếm cả lần gọi lại để test thấy server gọi cổng mấy lần.
+     */
     @Override
-    public void refund(String orderNumber, String providerRef) {}
+    public void refund(String orderNumber, String providerRef) {
+        if (refundsFail) {
+            throw new PaymentProviderUnavailableException(
+                    orderNumber, new IllegalStateException("fake provider: refunds failing"));
+        }
+        refunds.merge(providerRef, 1, Integer::sum);
+    }
+
+    /** Số lần server đã nhờ hoàn tiền cho lần thử này (không tính lần lỗi). */
+    public int refundsOf(String providerRef) {
+        return refunds.getOrDefault(providerRef, 0);
+    }
+
+    /** Cho test: từ giờ mọi lần hoàn tiền lỗi như khi Stripe không trả lời ({@code true}). */
+    public void failRefunds(boolean fail) {
+        this.refundsFail = fail;
+    }
 
     @Override
     public ProviderPaymentStatus status(String orderNumber, String providerRef) {

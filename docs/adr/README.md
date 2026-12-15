@@ -16,6 +16,7 @@
 | [0010](0010-late-payment.md) | Đơn thẻ chỉ hết hạn khi tiền không thể về; tiền về muộn thì hoàn tự động | Accepted |
 | [0011](0011-bounded-contexts.md) | Bản đồ bounded context và cách đặt module | Accepted |
 | [0012](0012-payment-module.md) | Module `payment` riêng, một đơn nhiều lần thử trả tiền | Accepted |
+| [0013](0013-refund-on-cancel.md) | Hoàn tiền khi hủy đơn: ghi nợ hoàn cùng transaction hủy, gọi cổng sau commit, job thử lại | Accepted |
 
 ## Mẫu
 
