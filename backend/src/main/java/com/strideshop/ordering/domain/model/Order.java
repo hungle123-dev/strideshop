@@ -6,8 +6,10 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -40,6 +42,10 @@ import lombok.NoArgsConstructor;
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Order extends AggregateRoot<UUID> {
+
+    /** Khách tự huỷ được khi đơn chưa vào kho xử lý (FR-ORD-06). */
+    private static final Set<OrderStatus> CUSTOMER_CANCELLABLE =
+            EnumSet.of(OrderStatus.PENDING_PAYMENT, OrderStatus.PAID, OrderStatus.CONFIRMED_COD);
 
     /** Thời hạn yêu cầu trả hàng tính từ lúc giao. */
     public static final Duration RETURN_WINDOW = Duration.ofDays(30);
@@ -161,12 +167,13 @@ public class Order extends AggregateRoot<UUID> {
                         .placedAt(now)
                         .status(OrderStatus.PENDING_PAYMENT)
                         .build();
-        order.history.add(new StatusChange(null, OrderStatus.PENDING_PAYMENT, now, "placed"));
+        order.history.add(
+                new StatusChange(null, OrderStatus.PENDING_PAYMENT, now, "placed", customerId));
         order.registerEvent(
                 OrderPlacedEvent.of(
                         order.id, number.value(), cartId, order.quantities(), paymentMethod, now));
         if (paymentMethod == PaymentMethod.COD) {
-            order.transitionTo(OrderStatus.CONFIRMED_COD, now, "cash on delivery");
+            order.transitionTo(OrderStatus.CONFIRMED_COD, now, "cash on delivery", customerId);
         }
         return order;
     }
@@ -174,7 +181,7 @@ public class Order extends AggregateRoot<UUID> {
     /** Cổng thanh toán xác nhận đã trả tiền (FR-CHK-07). */
     public void markPaid(String paymentRef, Instant now) {
         String ref = Preconditions.requireNotBlank(paymentRef, "paymentRef").strip();
-        transitionTo(OrderStatus.PAID, now, "payment " + ref);
+        transitionTo(OrderStatus.PAID, now, "payment " + ref, null);
         this.paymentRef = ref;
         registerEvent(OrderPaidEvent.of(id, cartId, quantities(), ref, now));
     }
@@ -188,32 +195,48 @@ public class Order extends AggregateRoot<UUID> {
 
     /** Giữ hàng hết hạn trước khi trả tiền (FR-CHK-04). */
     public void expire(Instant now) {
-        transitionTo(OrderStatus.EXPIRED, now, "reservation expired");
+        transitionTo(OrderStatus.EXPIRED, now, "reservation expired", null);
     }
 
     /**
-     * Khách huỷ trước khi đơn được xử lý (FR-ORD-06). Đơn thẻ đã trả tiền thì phải hoàn tiền; đơn
-     * COD chưa trả tiền.
+     * Khách tự huỷ đơn của mình (FR-ORD-06): chỉ trước khi đơn vào kho xử lý. Đơn đang đóng gói hay
+     * đang giao thì chỉ staff huỷ được ({@link #cancel}), vì phải biết hàng đang ở đâu.
      */
-    public void cancel(String reason, Instant now) {
+    public void cancelByCustomer(Instant now) {
+        if (!CUSTOMER_CANCELLABLE.contains(status)) {
+            throw new InvalidOrderTransitionException(status, OrderStatus.CANCELLED);
+        }
+        cancel("cancelled by customer", customerId, now);
+    }
+
+    /**
+     * Huỷ đơn: khách huỷ trước khi đơn được xử lý ({@link #cancelByCustomer}), hoặc staff huỷ đơn
+     * đang xử lý hay giao thất bại (FR-ORD-09). Đơn đã thu tiền qua cổng ({@code paymentRef}) thì
+     * phải hoàn tiền; đơn COD chưa thu đồng nào, kể cả khi đã gửi đi.
+     *
+     * @param by tài khoản huỷ; {@code null} khi là guest hoặc hệ thống
+     */
+    public void cancel(String reason, UUID by, Instant now) {
         OrderStatus previous = status;
-        transitionTo(OrderStatus.CANCELLED, now, reason);
-        this.refundRequired = previous == OrderStatus.PAID;
+        transitionTo(OrderStatus.CANCELLED, now, reason, by);
+        this.refundRequired = paymentRef != null;
         registerEvent(OrderCancelledEvent.of(id, previous, refundRequired, now));
     }
 
-    public void startProcessing(Instant now) {
-        transitionTo(OrderStatus.PROCESSING, now, "picking");
+    /** Staff bắt đầu nhặt hàng, đóng gói (ORD-10). */
+    public void startProcessing(UUID staffId, Instant now) {
+        transitionTo(OrderStatus.PROCESSING, now, "picking", staffId);
     }
 
-    public void ship(String trackingNo, Instant now) {
+    /** Đã giao cho đơn vị vận chuyển; phải có mã vận đơn. */
+    public void ship(String trackingNo, UUID staffId, Instant now) {
         String tracking = Preconditions.requireNotBlank(trackingNo, "trackingNo").strip();
-        transitionTo(OrderStatus.SHIPPED, now, "tracking " + tracking);
+        transitionTo(OrderStatus.SHIPPED, now, "tracking " + tracking, staffId);
         this.trackingNo = tracking;
     }
 
-    public void deliver(Instant now) {
-        transitionTo(OrderStatus.DELIVERED, now, "delivered");
+    public void deliver(UUID staffId, Instant now) {
+        transitionTo(OrderStatus.DELIVERED, now, "delivered", staffId);
         this.deliveredAt = now;
         registerEvent(OrderDeliveredEvent.of(id, now));
     }
@@ -222,12 +245,12 @@ public class Order extends AggregateRoot<UUID> {
         if (status == OrderStatus.DELIVERED && !now.isBefore(deliveredAt.plus(RETURN_WINDOW))) {
             throw new ReturnWindowExpiredException(RETURN_WINDOW);
         }
-        transitionTo(OrderStatus.RETURN_REQUESTED, now, reason);
+        transitionTo(OrderStatus.RETURN_REQUESTED, now, reason, null);
     }
 
     /** Đã nhận lại hàng trả. Khách đã trả tiền (thẻ hoặc COD) nên phải hoàn tiền. */
     public void markReturned(Instant now) {
-        transitionTo(OrderStatus.RETURNED, now, "returned");
+        transitionTo(OrderStatus.RETURNED, now, "returned", null);
         this.refundRequired = true;
         registerEvent(OrderReturnedEvent.of(id, now));
     }
@@ -265,11 +288,11 @@ public class Order extends AggregateRoot<UUID> {
         return Collections.unmodifiableList(history);
     }
 
-    private void transitionTo(OrderStatus target, Instant now, String note) {
+    private void transitionTo(OrderStatus target, Instant now, String note, UUID by) {
         if (!status.canTransitionTo(target)) {
             throw new InvalidOrderTransitionException(status, target);
         }
-        history.add(new StatusChange(status, target, now, note));
+        history.add(new StatusChange(status, target, now, note, by));
         status = target;
     }
 }

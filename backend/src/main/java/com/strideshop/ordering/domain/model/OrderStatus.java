@@ -25,8 +25,10 @@ public enum OrderStatus {
                     PENDING_PAYMENT, EnumSet.of(PAID, CONFIRMED_COD, EXPIRED, CANCELLED),
                     CONFIRMED_COD, EnumSet.of(PROCESSING, CANCELLED),
                     PAID, EnumSet.of(PROCESSING, CANCELLED),
-                    PROCESSING, EnumSet.of(SHIPPED),
-                    SHIPPED, EnumSet.of(DELIVERED),
+                    // Staff huỷ đơn không giao được, hoặc giao thất bại và hàng đã về kho
+                    // (FR-ORD-09).
+                    PROCESSING, EnumSet.of(SHIPPED, CANCELLED),
+                    SHIPPED, EnumSet.of(DELIVERED, CANCELLED),
                     DELIVERED, EnumSet.of(RETURN_REQUESTED),
                     RETURN_REQUESTED, EnumSet.of(RETURNED));
 

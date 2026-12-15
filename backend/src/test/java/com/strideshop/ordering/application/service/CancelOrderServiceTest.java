@@ -83,12 +83,12 @@ class CancelOrderServiceTest {
     @Test
     void paidOrder_isCancelled_thenRefunded_afterTheTransaction() {
         givenOrder(OrderStatus.PAID);
-        when(canceller.cancel(ORDER, NOW)).thenReturn(true);
+        when(canceller.cancelForCustomer(ORDER, NOW)).thenReturn(true);
 
         assertThat(service.cancel(NUMBER.value(), LAN)).isSameAs(after);
 
         InOrder steps = inOrder(canceller, refundPayment, getOrder);
-        steps.verify(canceller).cancel(ORDER, NOW);
+        steps.verify(canceller).cancelForCustomer(ORDER, NOW);
         steps.verify(refundPayment).refund(ORDER);
         steps.verify(getOrder).get(NUMBER.value(), OrderViewer.customer(LAN));
         verifyNoInteractions(settlePayment, closer);
@@ -98,7 +98,7 @@ class CancelOrderServiceTest {
     void providerDownWhenRefunding_stillAnswersWithTheCancelledOrder() {
         // the refund stays owed; the job pays it back
         givenOrder(OrderStatus.PAID);
-        when(canceller.cancel(ORDER, NOW)).thenReturn(true);
+        when(canceller.cancelForCustomer(ORDER, NOW)).thenReturn(true);
         doThrow(new PaymentProviderUnavailableException(NUMBER.value(), null))
                 .when(refundPayment)
                 .refund(ORDER);
@@ -109,7 +109,7 @@ class CancelOrderServiceTest {
     @Test
     void codOrder_isCancelled_withNoRefund() {
         givenOrder(OrderStatus.CONFIRMED_COD);
-        when(canceller.cancel(ORDER, NOW)).thenReturn(false);
+        when(canceller.cancelForCustomer(ORDER, NOW)).thenReturn(false);
 
         assertThat(service.cancel(NUMBER.value(), LAN)).isSameAs(after);
 
@@ -134,11 +134,11 @@ class CancelOrderServiceTest {
     void pendingOrder_paidAtTheProvider_isCancelledAsPaid_andRefunded() {
         givenOrder(OrderStatus.PENDING_PAYMENT);
         when(settlePayment.settle(ORDER)).thenReturn(PaymentSettlement.PAID);
-        when(canceller.cancel(ORDER, NOW)).thenReturn(true);
+        when(canceller.cancelForCustomer(ORDER, NOW)).thenReturn(true);
 
         service.cancel(NUMBER.value(), LAN);
 
-        verify(canceller).cancel(ORDER, NOW);
+        verify(canceller).cancelForCustomer(ORDER, NOW);
         verify(refundPayment).refund(ORDER);
         verifyNoInteractions(closer);
     }
@@ -155,7 +155,7 @@ class CancelOrderServiceTest {
 
         service.cancel(NUMBER.value(), LAN);
 
-        verify(canceller).cancel(ORDER, NOW);
+        verify(canceller).cancelForCustomer(ORDER, NOW);
     }
 
     @Test

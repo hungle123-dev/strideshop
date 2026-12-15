@@ -1,6 +1,7 @@
 package com.strideshop.ordering.infrastructure.persistence.entity;
 
 import java.time.Instant;
+import java.util.UUID;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
@@ -36,4 +37,8 @@ public class StatusChangeJpaEmbeddable {
 
     @Column(name = "note", nullable = false)
     private String note;
+
+    /** Tài khoản đã đổi trạng thái; {@code null} với hệ thống và guest (ORD-10). */
+    @Column(name = "changed_by")
+    private UUID changedBy;
 }

@@ -80,6 +80,7 @@ class OrderCancellationIT {
 
     private static final String ORDERS = "/api/v1/orders/";
     private static final int STOCK = 100;
+    private static final UUID STAFF = UUID.randomUUID();
 
     @Autowired MockMvcTester mvc;
     @Autowired JwtEncoder encoder;
@@ -405,7 +406,7 @@ class OrderCancellationIT {
                                         transactions.executeWithoutResult(
                                                 tx -> {
                                                     Order order = load(number);
-                                                    order.startProcessing(Instant.now());
+                                                    order.startProcessing(STAFF, Instant.now());
                                                     orders.save(order); // flush: row locked
                                                     staffSaved.countDown();
                                                     await(memberWaiting);
@@ -441,7 +442,7 @@ class OrderCancellationIT {
                                     transactions.executeWithoutResult(
                                             tx -> {
                                                 Order order = load(number);
-                                                order.startProcessing(Instant.now());
+                                                order.startProcessing(STAFF, Instant.now());
                                                 orders.save(order);
                                             });
                                     return "processing";
@@ -563,7 +564,7 @@ class OrderCancellationIT {
         transactions.executeWithoutResult(
                 tx -> {
                     Order order = load(number);
-                    order.startProcessing(Instant.now());
+                    order.startProcessing(STAFF, Instant.now());
                     orders.save(order);
                 });
     }

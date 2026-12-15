@@ -207,7 +207,7 @@ Bài học: domain viết sớm ở M0, trước khi biết DB sẽ làm gì, l�
 
 **Sprint goal**: hủy đơn thì tiền và hàng đều về đúng chỗ; staff đưa đơn tới `DELIVERED`.
 
-### ORD-09 — Member hủy đơn (8 SP) ✅ chờ review
+### ORD-09 — Member hủy đơn (8 SP) ✅
 
 Story khó nhất mốc: đụng cả đơn, kho và tiền.
 
@@ -233,12 +233,16 @@ Story khó nhất mốc: đụng cả đơn, kho và tiền.
 - *Phá tay*: đảo cộng kho lên trước lưu đơn → `OrderCancellerTest` đỏ 2 test; bỏ ghi nợ hoàn → đỏ 1 test.
 - *Còn lại*: job hoàn tiền chưa có lùi thời gian và chưa nhận ra Stripe báo "đã hoàn" sau 24 giờ (TD-23). TD-19 dời sang M5 cùng TD-23.
 
-### ORD-10 — Staff xử lý đơn qua API (5 SP)
+### ORD-10 — Staff xử lý đơn qua API (5 SP) ✅
 
 - `GET /admin/orders` (lọc trạng thái, ngày), `POST /admin/orders/{orderNumber}/transitions`. `AdminOrderController` nằm trong `ordering`.
 - Domain thêm `PROCESSING → CANCELLED`, `SHIPPED → CANCELLED` (FR-ORD-09). Đơn `SHIPPED` chỉ cộng kho khi staff xác nhận hàng đã về (BD-17). Chuyển sang `SHIPPED` phải có mã vận đơn.
 - `order_status_history` thêm cột người thực hiện.
 - Acceptance: member và guest gọi → 403/401; hai staff chuyển cùng đơn cùng lúc → một bên 409.
+- *Chốt*: hủy đơn `SHIPPED` là **một** bước, lần bấm hủy chính là staff xác nhận hàng đã về kho, kho cộng ngay. Staff không hủy đơn còn chờ tiền (409): tiền có thể đang về, đơn đó để khách hủy hoặc job hết hạn đóng sau khi hỏi cổng. Danh sách lọc ngày theo giờ cửa hàng (`Asia/Ho_Chi_Minh`), tính cả hai đầu. Người thực hiện là cột `changed_by uuid` (NULL với hệ thống và guest), không FK sang `identity`. Chưa thêm index cho danh sách: chưa có số đo cho thấy cần.
+- *Làm*: `TransitionOrderService` không mở transaction, như `CancelOrderService`: bước giao hàng đi qua `OrderAdvancer` (một transaction, chỉ ghi đơn); hủy đi qua `OrderCanceller.cancelForStaff`, cùng thứ tự với lúc khách hủy (lưu đơn trước, nhập kho, ghi nợ hoàn), hoàn tiền sau commit. Đơn đã thu tiền qua cổng (`paymentRef`) thì hủy phải hoàn, đơn COD thì không, kể cả khi đã gửi đi.
+- *Test bắt được*: thêm `PROCESSING → CANCELLED` vào bảng chuyển trạng thái thì khách cũng hủy được đơn đang đóng gói: test đua member với staff của ORD-09 đỏ. Luật "khách chỉ hủy trước khi vào kho" chuyển vào domain (`Order.cancelByCustomer`), `OrderCanceller` tách hai lối cho khách và cho staff.
+- *Phá tay*: bỏ đoạn chặn staff hủy đơn còn chờ tiền → `TransitionOrderServiceTest` đỏ. PIT: 427 đột biến, giết 96%.
 
 ### WEB-14 — Nút hủy đơn (2 SP)
 

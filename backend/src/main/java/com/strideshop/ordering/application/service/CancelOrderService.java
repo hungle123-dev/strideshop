@@ -55,7 +55,7 @@ public class CancelOrderService implements CancelOrderUseCase {
         // Chỉ để kiểm quyền và chọn nhánh; mỗi transaction bên dưới tự đọc lại đơn.
         Order order = access.open(orderNumber, viewer);
         if (!cancelledWhilePending(order)) {
-            boolean paid = canceller.cancel(order.getId(), Instant.now(clock));
+            boolean paid = canceller.cancelForCustomer(order.getId(), Instant.now(clock));
             if (paid) {
                 refundAfterCommit(order);
             }

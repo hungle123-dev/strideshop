@@ -2,6 +2,7 @@ package com.strideshop.ordering.application.service;
 
 import java.time.Instant;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,8 +19,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Huỷ một đơn đã bán ({@code PAID}, {@code CONFIRMED_COD}) trong <b>một</b> transaction (ORD-09, M4
- * plan D-8, D-9, ADR-0013). <b>Phần cốt lõi</b>; thứ tự các bước:
+ * Huỷ một đơn đã bán trong <b>một</b> transaction (ORD-09, M4 plan D-8, D-9, ADR-0013): khách huỷ
+ * đơn {@code PAID}, {@code CONFIRMED_COD}; staff huỷ thêm được đơn {@code PROCESSING} và đơn {@code
+ * SHIPPED} đã về lại kho (ORD-10, BD-17). <b>Phần cốt lõi</b>; thứ tự các bước:
  *
  * <ol>
  *   <li>Đọc đơn <b>trong</b> transaction này: bản đọc trước đó (để kiểm quyền) có thể đã cũ, và chỉ
@@ -43,18 +45,34 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 class OrderCanceller {
 
-    static final String NOTE = "cancelled by customer";
-
     private final OrderRepositoryPort orders;
     private final RestockReservationUseCase restock;
     private final RequestRefundUseCase requestRefund;
     private final DomainEventPublisher events;
 
     /**
+     * Khách huỷ đơn của mình: chỉ khi đơn chưa vào kho xử lý ({@link Order#cancelByCustomer}).
+     *
      * @return {@code true} nếu đơn đã trả tiền: bên gọi phải nhờ payment hoàn tiền sau commit
      */
     @Transactional
-    public boolean cancel(UUID orderId, Instant now) {
+    public boolean cancelForCustomer(UUID orderId, Instant now) {
+        return cancel(orderId, order -> order.cancelByCustomer(now));
+    }
+
+    /**
+     * Staff huỷ đơn, kể cả đơn đang xử lý hay đã về lại kho sau khi giao thất bại (ORD-10).
+     *
+     * @param reason ghi vào lịch sử đơn, cùng tài khoản staff
+     * @return {@code true} nếu đơn đã trả tiền: bên gọi phải nhờ payment hoàn tiền sau commit
+     */
+    @Transactional
+    public boolean cancelForStaff(UUID orderId, String reason, UUID staffId, Instant now) {
+        return cancel(orderId, order -> order.cancel(reason, staffId, now));
+    }
+
+    /** Chạy trong transaction của method public gọi nó. */
+    private boolean cancel(UUID orderId, Consumer<Order> cancellation) {
         Order order =
                 orders.findById(orderId)
                         .orElseThrow(() -> new IllegalStateException("No order " + orderId));
@@ -62,7 +80,7 @@ class OrderCanceller {
             // Tiền chưa chốt: chỉ PendingOrderCloser được đóng đơn này, sau khi hỏi cổng.
             throw new PaymentNotSettledException(order.getNumber().value());
         }
-        order.cancel(NOTE, now);
+        cancellation.accept(order);
         orders.save(order);
         restock.restock(orderId);
         boolean refund = order.isRefundRequired();
