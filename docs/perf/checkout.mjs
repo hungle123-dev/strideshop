@@ -4,8 +4,9 @@
 //
 //   node docs/perf/checkout.mjs <baseUrl> <rps> <giây> < skus.txt
 //
-// Mỗi lượt là một khách mới: thêm 1 SKU vào giỏ (không tính giờ) rồi đặt đơn (tính giờ), xen kẽ
-// COD và thẻ. 10 giây đầu là làm nóng, không tính.
+// Mỗi lượt là một khách mới: thêm 1 SKU vào giỏ và xem tổng tiền (không tính giờ) rồi đặt đơn
+// (tính giờ), xen kẽ COD và thẻ. 10 giây đầu là làm nóng, không tính. Từ ORD-11 (REL-05) đặt đơn
+// phải gửi lại tổng tiền đã thấy (`expectedTotal`), nên có thêm bước xem tổng tiền.
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
@@ -33,6 +34,10 @@ async function buyer(i, measured) {
     await added.arrayBuffer();
     if (!added.ok || !cookie) return fail(`cart ${added.status}`);
 
+    const quoted = await post('/checkout/quote', { shippingMethod: 'STANDARD' }, { Cookie: cookie });
+    if (!quoted.ok) return fail(`quote ${quoted.status}`);
+    const expectedTotal = (await quoted.json()).data.total;
+
     const paymentMethod = i % 2 ? 'CARD' : 'COD';
     const started = performance.now();
     const placed = await post(
@@ -42,6 +47,7 @@ async function buyer(i, measured) {
         shippingAddress: { fullName: 'Load Test', phone: '0901234567', line1: '1 Test', line2: '', ward: '', district: '', province: 'Ha Noi' },
         shippingMethod: 'STANDARD',
         paymentMethod,
+        expectedTotal,
       },
       { Cookie: cookie, 'Idempotency-Key': randomUUID() },
     );

@@ -340,7 +340,7 @@ Cập nhật khi làm. Có thể tự động hóa bằng cách gắn tag `@Tag(
 | FR-CHK-02, FR-CHK-05, NFR-PERF-02 (đặt đơn khi đông người) | REV-03 Sửa sau khi đo tải ([reviews](reviews/2026-12-13-checkout-load.md)) | Đầy đủ; NFR-PERF-02 mới đo ở máy dev, p95 59 ms ([perf/checkout.md](perf/checkout.md)), k6 ở M5 | `CheckoutConcurrencyIT` (50 đơn cùng lúc), `AsyncConfigTest`, `IdempotencyFilterTest`, `cart-revision.test.ts`, `use-cart.test.tsx`, `idempotency-key.test.ts`, `use-place-order.test.tsx`, `order-confirmation.test.tsx` | `common/config/AsyncConfig.java`, `ordering/infrastructure/event/OrderEventsListener.java`, `common/web/idempotency/IdempotencyFilter.java`, `frontend/src/features/cart/lib/cart-revision.ts`, `frontend/src/features/ordering/lib/idempotency-key.ts` |
 | FR-CHK-05 | ORD-04 Idempotent đặt hàng | Đầy đủ | `IdempotencyFilterTest`, `IdempotencyIT`, `GlobalExceptionHandlerTest` | `common/web/idempotency/IdempotencyFilter.java`, `IdempotencyStore.java`, `db/migration/V7__idempotency_key.sql` |
 
-### 8.4. M4 — Tài khoản và đơn hàng của tôi (đang làm, `v0.5.0`)
+### 8.4. M4 — Tài khoản và đơn hàng của tôi (`v0.5.0`)
 
 | Yêu cầu | Story | Mức | Test | Code |
 |---|---|---|---|---|

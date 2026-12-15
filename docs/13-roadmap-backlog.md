@@ -39,7 +39,7 @@ Cột "Bài học trọng tâm" chỉ nêu tên bài; bài nào áp vào story n
 >
 > **Kế hoạch chi tiết và retro M3** (✅ xong, 3 sprint, `v0.4.0`): [sprints/m3-plan.md](sprints/m3-plan.md)
 >
-> **Kế hoạch chi tiết M4** (🚧 4 sprint, Sprint 13–16): [sprints/m4-plan.md](sprints/m4-plan.md)
+> **Kế hoạch chi tiết và retro M4** (✅ xong, 4 sprint, `v0.5.0`): [sprints/m4-plan.md](sprints/m4-plan.md)
 
 ## 3. Epic và story (backlog ban đầu)
 

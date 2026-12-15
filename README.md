@@ -5,7 +5,7 @@
 
 Website thương mại điện tử bán giày và đồ thể thao — project cá nhân luyện kỹ năng Software Engineer (Java Spring Boot + Next.js). Tính năng lấy cảm hứng từ các website bán lẻ thể thao lớn; không dùng thương hiệu, logo hay hình ảnh của bên nào. Dữ liệu sản phẩm là dữ liệu giả.
 
-> Trạng thái: **`v0.4.0` — xong M3 (Checkout & Order)**: khách vãng lai mua được hàng từ giỏ tới đơn, trả khi nhận hàng hoặc bằng thẻ (Stripe test mode); không bán quá tồn, gửi lại không ra đơn trùng, đơn thẻ quá 15 phút tự nhả hàng. Tiếp theo: M4 tài khoản và quản lý đơn. Xem [CHANGELOG](CHANGELOG.md).
+> Trạng thái: **`v0.5.0` — xong M4 (Tài khoản và đơn hàng của tôi)**: đăng ký, đăng nhập, quên mật khẩu; giỏ, đơn và sổ địa chỉ theo tài khoản; tự hủy đơn và được hoàn tiền tự động; nhân viên đưa đơn tới tay khách qua API; giỏ báo trước dòng thiếu hàng. Luồng mua chính có E2E (Playwright) chạy ở mỗi PR. Tiếp theo: M5 trang quản trị và triển khai. Xem [CHANGELOG](CHANGELOG.md).
 
 ## Cấu trúc
 

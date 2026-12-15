@@ -4,6 +4,7 @@
 |---|---|
 | **Câu hỏi** | `POST /api/v1/checkout/orders` có đạt p95 < 800 ms ở 20 RPS (NFR-PERF-02) không? |
 | **Kết luận** | Đạt ở máy dev: p95 59 ms, 0 lỗi, kể cả khi vừa khởi động. Lần đo đầu tiên thì **không**: backend treo, sửa ở REV-03 ([review](../reviews/2026-12-13-checkout-load.md)) |
+| **Đo lại (REL-05)** | Sau M4 (đăng nhập, phân quyền, `expectedTotal`): p95 54,5 ms, 0 lỗi, không tệ hơn mốc. Xem [§4](#4-đo-lại-sau-m4-rel-05) |
 | **Dữ liệu** | `DevDataSeedService` (seed 42): 35.632 SKU; 2.000 SKU được nạp tồn kho 100.000 |
 | **Script** | [checkout.mjs](checkout.mjs): nhịp gửi cố định, không chờ request trước xong; nửa COD, nửa thẻ; bỏ 10 giây đầu |
 | **Môi trường** | Windows 11, 20 luồng CPU, JDK 26, PostgreSQL 16 (Docker), cổng thanh toán giả, pool 10 kết nối, script và server cùng máy. 2026-12-13 |
@@ -46,7 +47,7 @@ Dồn cùng một lúc:
 
 Gần như toàn bộ là thời gian mạng và Stripe. Nếu còn gọi trong transaction đặt đơn như bản ORD-05 đầu tiên, mỗi đơn sẽ giữ khóa tồn kho thêm chừng đó.
 
-## 3. Đo lại
+## 3. Cách đo lại
 
 Dùng DB riêng, vì mỗi lượt tạo hàng nghìn đơn:
 
@@ -74,3 +75,21 @@ head -1 skus.txt | node docs/perf/checkout.mjs http://localhost:8091 20 60      
 ```
 
 Các dòng "dồn cùng một lúc" đo bằng script tạm. Trường hợp đó có test giữ: `CheckoutConcurrencyIT.moreBuyersThanPooledConnections_everyOrderIsPlaced_andEveryCartEmptied`.
+
+## 4. Đo lại sau M4 (REL-05)
+
+Tiêu chí M4: p95 đặt đơn không tệ hơn mốc ở §1 quá 20% (tức ≤ 71 ms). Giữa hai lần đo, mọi request đi qua thêm Spring Security (kiểm token nếu có, bảng quyền), và đặt đơn phải gửi `expectedTotal` (ORD-11), so với tổng tính lại trong cùng transaction. Script có thêm bước `/checkout/quote` trước khi đặt, không tính giờ. Vẫn là khách vãng lai, để so được với mốc.
+
+Cùng dữ liệu (seed 42, 35.632 SKU, 2.000 SKU nạp 100.000), cùng máy, cùng cách chạy ở §3, server vừa khởi động. 2026-12-15:
+
+| Phép đo | n | Lỗi | p50 | p95 | p99 | max | p95 ở mốc |
+|---|---|---|---|---|---|---|---|
+| 20 đơn/giây, rải 2.000 SKU | 1.200 | 0 | 33,0 ms | **54,5 ms** | 84,1 ms | 174,3 ms | 59,1 ms |
+| – COD | 600 | 0 | 33,9 ms | 57,9 ms | 88,0 ms | 108,5 ms | 62,4 ms |
+| – Thẻ | 600 | 0 | 32,0 ms | 51,4 ms | 67,9 ms | 174,3 ms | 54,3 ms |
+| 20 đơn/giây, tất cả mua cùng một SKU | 1.200 | 0 | 33,8 ms | 48,8 ms | 64,8 ms | 113,6 ms | 51,3 ms |
+
+- **Đạt**: p95 không tăng, nằm trong độ dao động của một lần đo. Phần thêm vào (kiểm token, so tổng tiền) không đáng kể so với các câu SQL của đặt đơn.
+- Sau hai lượt: 1.400 đơn COD, 1.400 đơn thẻ đang chờ; tổng `reserved` = 1.400 đúng bằng số đơn thẻ đang chờ, không SKU nào `on_hand − reserved < 0`.
+- Chưa đo đơn của thành viên: mỗi tài khoản phải đăng ký trước (BCrypt cost 12), đăng ký hàng nghìn tài khoản trong lúc đo sẽ làm sai số. Đo cùng k6 ở M5.
+
