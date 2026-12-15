@@ -111,6 +111,31 @@ class StockItemTest {
         assertThat(s.level(5)).isEqualTo(expected);
     }
 
+    // Cart warning (FR-CART-05): enough for the quantity in the cart, fewer, or none at all
+    @ParameterizedTest
+    @CsvSource({
+        "0, 0, 1, OUT",
+        "4, 4, 1, OUT",
+        "5, 3, 3, SHORT",
+        "2, 0, 3, SHORT",
+        "5, 2, 3, IN_STOCK",
+        "3, 0, 3, IN_STOCK",
+        "20, 0, 5, IN_STOCK"
+    })
+    void coverage(int onHand, int reserved, int quantity, StockCoverage expected) {
+        StockItem s = StockItem.builder().skuId(sku).onHand(onHand).reserved(reserved).build();
+
+        assertThat(s.coverage(quantity)).isEqualTo(expected);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, -1})
+    void coverage_ofNothing_isRejected(int quantity) {
+        StockItem s = StockItem.of(sku, 3);
+
+        assertThatThrownBy(() -> s.coverage(quantity)).isInstanceOf(IllegalArgumentException.class);
+    }
+
     /** Các biên tìm ra nhờ mutation testing (QA-01). */
     @Nested
     class Boundaries {

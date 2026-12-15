@@ -6,12 +6,14 @@ import { formatMoney } from '@/shared/lib/money';
 import type { Cart } from '../lib/types';
 
 /**
- * Khối tóm tắt: số sản phẩm, tạm tính, ghi chú phí vận chuyển, cảnh báo dòng ngừng bán, nút
- * "Thanh toán" (WEB-10). Còn dòng ngừng bán hoặc dòng thiếu hàng (`blocked`) thì chưa cho thanh toán.
+ * Khối tóm tắt: số sản phẩm, tạm tính, ghi chú phí vận chuyển, cảnh báo, nút "Thanh toán" (WEB-10).
+ * Còn dòng ngừng bán hoặc dòng kho không đủ (CART-03) thì chưa cho thanh toán: đặt cũng sẽ bị từ
+ * chối. Kho đủ lúc xem giỏ vẫn có thể thiếu lúc đặt; khi đó checkout đưa khách về đây.
  */
-export function CartSummary({ cart, blocked = false }: { cart: Cart; blocked?: boolean }) {
+export function CartSummary({ cart }: { cart: Cart }) {
   const hasUnavailable = cart.lines.some((line) => !line.available);
-  const canCheckout = !hasUnavailable && !blocked;
+  const hasShortage = cart.lines.some((line) => line.stock === 'SHORT' || line.stock === 'OUT');
+  const canCheckout = !hasUnavailable && !hasShortage;
   return (
     <aside className="h-fit space-y-4 rounded-lg bg-muted p-5" aria-label={t.cart.summary}>
       <dl className="space-y-1">
@@ -26,6 +28,7 @@ export function CartSummary({ cart, blocked = false }: { cart: Cart; blocked?: b
       </dl>
       <p className="text-sm text-muted-foreground">{t.cart.shippingNote}</p>
       {hasUnavailable && <p className="text-sm text-sale">{t.cart.hasUnavailable}</p>}
+      {hasShortage && <p className="text-sm text-sale">{t.cart.hasShortage}</p>}
       {canCheckout ? (
         <Button asChild size="lg" className="w-full">
           <Link href={routes.checkout}>{t.cart.checkout}</Link>

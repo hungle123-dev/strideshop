@@ -1679,3 +1679,74 @@ curl -s -b c.txt -H "$J" -H "Idempotency-Key: $(uuidgen)" -d "$O" $A/checkout/or
 1. Trong `OrderPlacer`, chuyển đoạn so tổng xuống **sau** bước giữ hàng. Kết quả cho An có đổi không? Còn cho người khác đang mua cùng size thì sao?
 2. Bỏ `@EntityGraph` để `findContents` đọc bằng hai câu. Viết ra một thứ tự thời gian làm đơn ghi sai số hiệu giỏ.
 3. Vì sao index loại `CANCELLED`, `EXPIRED` mà không loại `DELIVERED`?
+
+## 23. Giỏ báo trước dòng thiếu hàng
+
+An bỏ 3 đôi size 42 vào giỏ từ hôm qua. Giỏ **không giữ hàng** (BD-01), nên trong lúc đó người khác mua mất, kho chỉ còn 2. Trước CART-03, An chỉ biết khi bấm "Đặt hàng" ở bước cuối và nhận 409 `INSUFFICIENT_STOCK`. Giờ trang giỏ báo ngay.
+
+| Tên dễ nhớ | Tên thật | Nằm ở đâu |
+|---|---|---|
+| **Cờ của dòng** | `stock`: `IN_STOCK`, `SHORT`, `OUT` | Mỗi dòng trong response giỏ |
+| **Câu hỏi cho kho** | `CheckStockUseCase.coverageOf({ sku → số lượng })` | Port của `inventory`, `cart` gọi |
+
+### Bước 1 — Kho trả lời "đủ / thiếu / hết", không trả con số
+
+📄 [StockItem.java](../backend/src/main/java/com/strideshop/inventory/domain/model/StockItem.java), hàm `coverage`:
+
+```java
+public StockCoverage coverage(int quantity) {
+    requirePositive(quantity);                                    // ①
+    int a = available();                                          // ②
+    if (a == 0) {
+        return StockCoverage.OUT;
+    }
+    return a < quantity ? StockCoverage.SHORT : StockCoverage.IN_STOCK;   // ③
+}
+```
+
+- ① Hỏi "có đủ 0 đôi không" là câu hỏi vô nghĩa; giỏ không bao giờ có dòng 0.
+- ② `available = onHand - reserved`: đôi đang được giữ cho đơn chờ trả tiền không tính là còn.
+- ③ `<` chứ không phải `<=`: còn đúng 3 mà An muốn 3 là **đủ**. Biên này có test riêng (`"3, 0, 3, IN_STOCK"`).
+
+Vì sao không trả "còn 2"? Đối thủ hay bot thêm 1 SKU vào giỏ rồi đọc là biết chính xác kho ([08 §4](08-security.md#4-threat-model-stride--luồng-checkout)). Với cờ, họ chỉ biết "ít hơn số mình đang chọn". An giảm số lượng thì nhận cờ mới ngay (bước 2), tối đa 4 lần vì mỗi SKU ≤ 5.
+
+### Bước 2 — Giỏ hỏi kho một lần cho cả giỏ
+
+📄 [CartViewAssembler.java](../backend/src/main/java/com/strideshop/cart/application/service/CartViewAssembler.java)
+
+```java
+Map<UUID, String> coverage = stock.coverageOf(stillSold(lines, skus));     // ①
+...
+CartLineView view = CartLineView.of(sku, line.quantity(), coverage.get(line.skuId()));   // ②
+```
+
+- ① Một câu SQL cho mọi dòng (`findBySkuIds`), không phải mỗi dòng một câu. Dòng đã ngừng bán (không có trong `skus`) không hỏi: không có gì để mua, cờ là `null`.
+- ② Assembler dùng chung cho `GET /cart`, thêm, sửa, xóa, gộp. An đổi 3 → 2, response của `PATCH` đã có cờ `IN_STOCK`, web không cần gọi thêm.
+
+`cart` chỉ thấy chuỗi `"SHORT"`, không thấy enum `StockCoverage`: module khác chỉ được dùng `application` của `inventory`, không dùng `domain` (ArchUnit).
+
+### Bước 3 — Web khóa nút
+
+📄 [cart-summary.tsx](../frontend/src/features/cart/components/cart-summary.tsx)
+
+```tsx
+const hasShortage = cart.lines.some((line) => line.stock === 'SHORT' || line.stock === 'OUT');
+const canCheckout = !hasUnavailable && !hasShortage;
+```
+
+Cờ là ảnh chụp lúc đọc. An thấy `IN_STOCK`, bấm thanh toán, mà người khác mua mất ngay lúc đó thì vẫn 409 `INSUFFICIENT_STOCK` ở bước đặt (phần 9). Web đưa An về giỏ, giỏ tải lại và lần này có cờ `SHORT`. Chốt chặn thật vẫn là câu `UPDATE` có điều kiện lúc giữ hàng; cờ chỉ để An biết sớm.
+
+### Tự thử
+
+```bash
+A=http://localhost:8081/api/v1
+J='Content-Type: application/json'
+curl -s -c c.txt -b c.txt -H "$J" -d '{"skuId":"<sku>","quantity":3}' $A/cart/items > /dev/null
+# giảm kho của SKU đó xuống 2 (psql: UPDATE inventory.stock_item SET on_hand = 2 WHERE sku_id = '<sku>')
+curl -s -b c.txt $A/cart                                    # "stock":"SHORT"
+curl -s -b c.txt -X PATCH -H "$J" -d '{"quantity":2}' $A/cart/items/<sku>   # "stock":"IN_STOCK"
+```
+
+1. Đổi ③ thành `<=`. Test nào đỏ? An còn đặt được 3 đôi khi kho có đúng 3 không?
+2. Vì sao assembler không hỏi kho từng dòng một, dù code ngắn hơn?
+3. Giả sử trả thêm "còn N" chỉ khi `SHORT`. Người ngoài dò được gì, và cần bao nhiêu request?

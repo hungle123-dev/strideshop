@@ -185,7 +185,7 @@ Danh mục mã lỗi nghiệp vụ (ổn định, frontend dựa vào đây đ�
 
 | Method | Path | Mô tả |
 |---|---|---|
-| GET | `/cart` | Giỏ hiện tại, giá tính lại (cờ cảnh báo từng dòng: M4, FR-CART-05 — dời ở DISC-02) |
+| GET | `/cart` | Giỏ hiện tại, giá tính lại, mức tồn kho từng dòng (`stock`, FR-CART-05, CART-03) |
 | POST | `/cart/items` | `{ "skuId": "<uuid>", "quantity": 1 }` — cộng dồn nếu đã có (BD-06) |
 | PATCH | `/cart/items/{skuId}` | `{ "quantity": 2 }` — đặt lại số lượng 1–5 |
 | DELETE | `/cart/items/{skuId}` | Xóa dòng; không có → 404 `CART_ITEM_NOT_FOUND` |
@@ -200,6 +200,12 @@ Danh mục mã lỗi nghiệp vụ (ổn định, frontend dựa vào đây đ�
 - `GET /cart`, `POST /cart/items`, `PATCH`, `DELETE` trả `{ "data": { "lines": [...], "totalQuantity": 3, "subtotal": { "amount": 8400000, "currency": "VND" }, "maxQuantityPerLine": 5 } }`; `maxQuantityPerLine` là giới hạn BD-06 để frontend không chép hằng số; mỗi dòng: `skuId`, `quantity`, `available`, `productSlug`, `productName`, `colorwayCode`, `colorName`, `sizeLabel`, `imageUrl`, `unitPrice` (giá hiệu lực hiện tại), `listPrice`, `lineTotal`. Sản phẩm bị gỡ: `available: false`, các trường thông tin `null`, không tính vào `subtotal`. Không trả id giỏ trong body.
 - `GET /cart/count` → `{ "data": { "count": 3 } }` (tổng đơn vị).
 - Lỗi: 400 `VALIDATION_FAILED` (thiếu `skuId`, `quantity` ngoài 1–5), 404 `SKU_NOT_FOUND` (SKU không có/chưa publish), 404 `CART_ITEM_NOT_FOUND`, 409 `CART_LINE_LIMIT_EXCEEDED` (cộng dồn vượt 5, BD-06), 409 `OUT_OF_STOCK` (`POST /cart/items` với SKU đang hết hàng, FR-CAT-05; giỏ không giữ hàng nên còn hàng lúc thêm vẫn có thể thiếu lúc đặt → `INSUFFICIENT_STOCK`).
+
+Đã làm ở CART-03 (M4, FR-CART-05):
+
+- Mỗi dòng còn bán có thêm `stock`: kho có đủ cho **số lượng đang ở giỏ** không. `IN_STOCK` đủ; `SHORT` còn hàng nhưng ít hơn số lượng đó (giảm thì có thể mua); `OUT` hết. Dòng ngừng bán (`available: false`) có `stock: null`. Có ở mọi response trả giỏ (`GET /cart`, thêm, sửa, xóa, gộp), nên sửa số lượng xong là thấy cờ mới.
+- Chỉ là **mức**, không có con số tồn ([08 §4](08-security.md#4-threat-model-stride--luồng-checkout)). Cả giỏ hỏi kho một lần (`CheckStockUseCase` của `inventory`).
+- Chỉ là ảnh chụp lúc đọc, giỏ vẫn không giữ hàng (BD-01): đủ lúc xem vẫn có thể thiếu lúc đặt → 409 `INSUFFICIENT_STOCK` như cũ. Web khóa nút "Thanh toán" khi còn dòng `SHORT`/`OUT`.
 
 Đã làm ở CART-05 (member, M4):
 

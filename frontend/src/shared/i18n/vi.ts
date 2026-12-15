@@ -197,6 +197,7 @@ export const vi = {
     subtotal: 'Tạm tính',
     shippingNote: 'Phí vận chuyển tính ở bước thanh toán.',
     hasUnavailable: 'Có sản phẩm không còn bán, hãy xóa khỏi giỏ.',
+    hasShortage: 'Có sản phẩm không đủ hàng, hãy sửa trước khi thanh toán.',
     unavailableName: 'Sản phẩm không còn bán',
     unavailableLine: 'Sản phẩm này đã ngừng bán.',
     colorAndSize: (color: string | null, size: string | null) => `${color} · Size ${size}`,
@@ -216,10 +217,10 @@ export const vi = {
       generic: 'Không cập nhật được giỏ hàng, vui lòng thử lại.',
     },
     checkout: 'Thanh toán',
-    shortLine: (available: number) =>
-      available > 0
-        ? `Chỉ còn ${available} sản phẩm, hãy giảm số lượng.`
-        : 'Sản phẩm này vừa hết hàng, hãy xóa khỏi giỏ.',
+    stock: {
+      SHORT: 'Không đủ hàng cho số lượng này, hãy giảm số lượng.',
+      OUT: 'Sản phẩm này đã hết hàng, hãy xóa khỏi giỏ.',
+    },
   },
   checkout: {
     title: 'Thanh toán',

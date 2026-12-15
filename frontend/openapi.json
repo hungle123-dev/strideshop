@@ -1033,6 +1033,10 @@
             "type" : "string",
             "format" : "uuid"
           },
+          "stock" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "IN_STOCK", "SHORT", "OUT" ]
+          },
           "unitPrice" : {
             "type" : "null",
             "$ref" : "#/components/schemas/MoneyView"

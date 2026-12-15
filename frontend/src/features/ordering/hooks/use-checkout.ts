@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { cartKeys, cartRevision, rememberShortLines } from '@/features/cart';
+import { cartKeys, cartRevision } from '@/features/cart';
 import { routes } from '@/shared/lib/routes';
 import { orderingApi, orderingKeys } from '../api/ordering.client';
 import { attemptKey, forgetAttempt } from '../lib/idempotency-key';
@@ -13,7 +13,6 @@ import {
   isFinalFailure,
   orderingErrorMessage,
   priceChangeOf,
-  shortagesOf,
 } from '../lib/ordering-errors';
 import type { PlaceOrderRequest, ShippingMethod } from '../lib/types';
 
@@ -125,9 +124,7 @@ export function usePlaceOrder() {
       }
       toast.error(orderingErrorMessage(error));
       if (isCartProblem(error)) {
-        rememberShortLines(
-          shortagesOf(error).map(({ skuId, available }) => ({ skuId, available })),
-        );
+        // Giỏ tải lại tự đánh dấu dòng thiếu theo tồn kho hiện tại (CART-03).
         void queryClient.invalidateQueries({ queryKey: cartKeys.cart });
         router.push(routes.cart);
       }

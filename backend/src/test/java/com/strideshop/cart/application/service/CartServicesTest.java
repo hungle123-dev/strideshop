@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -46,9 +47,10 @@ import com.strideshop.cart.domain.model.CartLine;
 import com.strideshop.catalog.application.dto.SkuSummaryView;
 import com.strideshop.catalog.application.port.driving.SkuSummaryQueryUseCase;
 import com.strideshop.common.application.dto.MoneyView;
+import com.strideshop.inventory.application.port.driving.CheckStockUseCase;
 import com.strideshop.inventory.application.port.driving.GetAvailabilityUseCase;
 
-/** CART-01 use cases with mocked ports: guest cart lifecycle, BD-06..08. */
+/** CART-01 use cases with mocked ports: guest cart lifecycle, BD-06..08, stock flags (CART-03). */
 class CartServicesTest {
 
     private static final Instant NOW = Instant.parse("2026-12-11T00:00:00Z");
@@ -60,6 +62,7 @@ class CartServicesTest {
     private CartRepositoryPort carts;
     private SkuSummaryQueryUseCase skus;
     private GetAvailabilityUseCase availability;
+    private CheckStockUseCase stock;
     private AddCartItemService add;
     private ChangeCartItemService change;
     private RemoveCartItemService remove;
@@ -78,6 +81,14 @@ class CartServicesTest {
                             return ids.stream()
                                     .collect(Collectors.toMap(id -> id, id -> "IN_STOCK"));
                         });
+        stock = mock(CheckStockUseCase.class);
+        when(stock.coverageOf(anyMap()))
+                .thenAnswer(
+                        invocation -> {
+                            Map<UUID, Integer> asked = invocation.getArgument(0);
+                            return asked.keySet().stream()
+                                    .collect(Collectors.toMap(id -> id, id -> "IN_STOCK"));
+                        });
         when(carts.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(skus.findPublished(anyCollection()))
                 .thenAnswer(
@@ -91,7 +102,7 @@ class CartServicesTest {
                                     .filter(all::containsKey)
                                     .collect(Collectors.toMap(id -> id, all::get));
                         });
-        CartViewAssembler assembler = new CartViewAssembler(skus);
+        CartViewAssembler assembler = new CartViewAssembler(skus, stock);
         CartFinder finder = new CartFinder(carts);
         add = new AddCartItemService(carts, finder, skus, availability, assembler, CLOCK);
         change = new ChangeCartItemService(carts, finder, assembler, CLOCK);
@@ -360,6 +371,38 @@ class CartServicesTest {
         assertThat(view.totalQuantity()).isEqualTo(3);
         assertThat(view.subtotal()).isEqualTo(new MoneyView(2_000_000, "VND"));
         assertThat(query.count(CartOwner.guest(cart.getId()))).isEqualTo(3);
+    }
+
+    @Test
+    void query_flagsEachLine_withWhetherStockCoversItsQuantity() {
+        UUID withdrawn = UUID.randomUUID();
+        Cart cart = cartWith(SALE_SKU, 3);
+        cart.addItem(PLAIN_SKU, 1, NOW);
+        cart.addItem(withdrawn, 1, NOW);
+        when(stock.coverageOf(Map.of(SALE_SKU, 3, PLAIN_SKU, 1)))
+                .thenReturn(Map.of(SALE_SKU, "SHORT", PLAIN_SKU, "OUT"));
+
+        CartView view = query.get(CartOwner.guest(cart.getId()));
+
+        assertThat(view.lines())
+                .extracting(CartLineView::skuId, CartLineView::stock)
+                .containsExactly(
+                        tuple(SALE_SKU, "SHORT"), tuple(PLAIN_SKU, "OUT"), tuple(withdrawn, null));
+        // One question for the whole cart; a withdrawn line has nothing to buy, so it is not asked
+        verify(stock).coverageOf(Map.of(SALE_SKU, 3, PLAIN_SKU, 1));
+    }
+
+    @Test
+    void change_flagsTheLine_forItsNewQuantity() {
+        Cart cart = cartWith(SALE_SKU, 4);
+        when(stock.coverageOf(Map.of(SALE_SKU, 2))).thenReturn(Map.of(SALE_SKU, "SHORT"));
+
+        CartView view =
+                change.execute(
+                        new ChangeCartItemCommand(CartOwner.guest(cart.getId()), SALE_SKU, 2));
+
+        assertThat(view.lines().getFirst().stock()).isEqualTo("SHORT");
+        verify(stock).coverageOf(Map.of(SALE_SKU, 2));
     }
 
     @Test

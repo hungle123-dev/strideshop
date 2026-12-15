@@ -1,7 +1,7 @@
 import { ApiError } from '@/shared/lib/api-client';
 
 /**
- * Không import React ở đây (như `short-lines.ts`): `index.ts` của cart được cả Server Component
+ * Không import React ở đây (như `cart-errors.ts`): `index.ts` của cart được cả Server Component
  * dùng.
  *
  * "Phiên bản giỏ" phía client (REV-03): một mã ngẫu nhiên, đổi mỗi khi **khách** sửa giỏ. Checkout
