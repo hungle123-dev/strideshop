@@ -6,6 +6,10 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-15
+
+Xong M4: khách có tài khoản; giỏ, đơn và sổ địa chỉ theo tài khoản; tự hủy đơn và được hoàn tiền; nhân viên xử lý đơn qua API; luồng mua chính có E2E chạy trong CI.
+
 ### Added
 
 - **Sổ địa chỉ** (CUS-01, FR-ACC-05, ADR-0011): module `customer` mới. Thành viên lưu tối đa 10 địa chỉ, đúng một địa chỉ mặc định, ở trang `/account/addresses` (mục "Sổ địa chỉ" trong menu tài khoản). Ở bước 1 thanh toán chọn được địa chỉ đã lưu, địa chỉ mặc định tự điền sẵn; đơn vẫn chép địa chỉ lúc đặt. API mới `GET/POST/PUT/DELETE /api/v1/me/addresses[/{id}]`; lỗi 409 `ADDRESS_BOOK_FULL`, 404 `ADDRESS_NOT_FOUND`. `V23__customer_address_book.sql`.
@@ -25,6 +29,7 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ### Changed
 
+- Đo lại đặt đơn ở 20 đơn/giây sau M4: p95 54,5 ms, 0 lỗi (mốc M3: 59,1 ms) — [perf/checkout.md §4](docs/perf/checkout.md#4-đo-lại-sau-m4-rel-05). Script đo có thêm bước xem tổng tiền vì `expectedTotal` (REL-05).
 - **Đặt đơn phải gửi kèm tổng tiền đã thấy** (ORD-11, BD-12): body `POST /api/v1/checkout/orders` có thêm trường **bắt buộc** `expectedTotal` `{ amount, currency }`, chính là `total` của `/checkout/quote`. Server vẫn tự tính; khác con số đó (giá, khuyến mãi hay phí giao hàng vừa đổi) → 409 `PRICE_CHANGED` kèm tổng cũ và tổng mới, không đặt đơn, không giữ hàng. Trên web: ở lại bước thanh toán, tóm tắt đơn tải lại với tổng mới và câu báo nằm ngay dưới nút "Đặt hàng". Client cũ không gửi trường này nhận 400.
 - Đơn của tài khoản chỉ mở được khi đăng nhập đúng tài khoản đó, kể cả trang xác nhận và bước trả thẻ; không cấp cookie `order_access` cho đơn này (ORD-08). Đơn của khách vãng lai không đổi.
 - Dọn code thừa và chỗ dùng sai (REV-04): bỏ cách giữ hàng trong bộ nhớ từ M0 (`StockReserver`) không nơi nào dùng; thứ tự khóa SKU chống deadlock nằm một chỗ ở `Reservation`; thêm vào giỏ chỉ hỏi catalog một lần. API không đổi.
@@ -185,7 +190,8 @@ Mốc **M0 — Nền móng domain**: toàn bộ quy tắc nghiệp vụ cốt l�
 - Maven 3.10.2 (wrapper), JUnit 6.1.3, maven-compiler-plugin 3.16.0, maven-surefire-plugin 3.6.1.
 - `actions/checkout` v7, `actions/setup-java` v6, `actions/upload-artifact` v7.
 
-[Unreleased]: https://github.com/hungle123-dev/strideshop/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/hungle123-dev/strideshop/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/hungle123-dev/strideshop/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/hungle123-dev/strideshop/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/hungle123-dev/strideshop/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/hungle123-dev/strideshop/compare/v0.1.1...v0.2.0

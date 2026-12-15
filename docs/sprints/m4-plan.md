@@ -6,22 +6,22 @@
 | **Lịch** | 4 sprint × 2 tuần (Sprint 13–16, ~25 giờ/sprint). Roadmap ghi 2 sprint, nhưng ước lượng lại là 61 SP lõi + 5 SP co giãn, **sau khi** đã dời 3 việc sang M6 (Q-1) |
 | **Velocity dùng để lập kế hoạch** | 15 SP/sprint. M3 làm 61 SP trong 3 sprint, nhưng 18 SP là việc phát sinh, nên không lấy 20 SP/sprint làm chuẩn |
 | **Phiên bản** | backend `0.5.0-SNAPSHOT`, frontend `0.5.0` → tag `v0.5.0` khi xong M4 |
-| **Trạng thái** | 🚧 Sprint 16: AUTH-03, ORD-11, CART-03, CUS-01, QA-03 xong; còn REL-05 — phạm vi (§2.1) chốt 2026-12-14; quyết định kỹ thuật (§2.2) chốt ở đầu story dùng tới nó |
+| **Trạng thái** | ✅ Xong — `v0.5.0` (2026-12-15) |
 
 ## 1. Tiêu chí hoàn thành M4 (Exit criteria)
 
-- [ ] Trên web: đăng ký → đăng nhập → tải lại trang vẫn đăng nhập → đăng xuất. Access token không nằm trong `localStorage` hay cookie mà JavaScript đọc được; refresh token là cookie `HttpOnly` (FR-ACC-01, FR-ACC-02).
-- [ ] Refresh token dùng lại sau khi đã xoay vòng → cả phiên bị thu hồi. Hai tab làm mới cùng lúc **không** bị đăng xuất.
+- [x] Trên web: đăng ký → đăng nhập → tải lại trang vẫn đăng nhập → đăng xuất. Access token không nằm trong `localStorage` hay cookie mà JavaScript đọc được; refresh token là cookie `HttpOnly` (FR-ACC-01, FR-ACC-02).
+- [x] Refresh token dùng lại sau khi đã xoay vòng → cả phiên bị thu hồi. Hai tab làm mới cùng lúc **không** bị đăng xuất.
 - [x] Giỏ khách vãng lai theo vào tài khoản khi đăng nhập, mỗi SKU tối đa 5. Sau khi đăng xuất, cookie cũ không mở được giỏ của tài khoản (FR-CART-04).
-- [ ] Member đặt đơn được miễn phí giao hàng (FR-CHK-10), xem lịch sử và chi tiết đơn (FR-ORD-04). Người khác mở đơn đó → 404.
-- [ ] Member hủy đơn `PENDING_PAYMENT`, `PAID`, `CONFIRMED_COD` (FR-ORD-06): kho được cộng lại đúng một lần; đơn đã trả thẻ được hoàn đúng một lần, kể cả khi cổng thanh toán lỗi lúc bấm hủy.
-- [ ] Staff chuyển `PAID`/`CONFIRMED_COD → PROCESSING → SHIPPED → DELIVERED` và hủy đơn đang xử lý hoặc giao thất bại (FR-ORD-07, FR-ORD-09). Member gọi API này → 403. Lịch sử đơn ghi ai đã chuyển.
+- [x] Member đặt đơn được miễn phí giao hàng (FR-CHK-10), xem lịch sử và chi tiết đơn (FR-ORD-04). Người khác mở đơn đó → 404.
+- [x] Member hủy đơn `PENDING_PAYMENT`, `PAID`, `CONFIRMED_COD` (FR-ORD-06): kho được cộng lại đúng một lần; đơn đã trả thẻ được hoàn đúng một lần, kể cả khi cổng thanh toán lỗi lúc bấm hủy.
+- [x] Staff chuyển `PAID`/`CONFIRMED_COD → PROCESSING → SHIPPED → DELIVERED` và hủy đơn đang xử lý hoặc giao thất bại (FR-ORD-07, FR-ORD-09). Member gọi API này → 403. Lịch sử đơn ghi ai đã chuyển.
 - [x] Quên mật khẩu: email có link dùng một lần, 30 phút; đổi xong thì mọi phiên cũ bị thu hồi (FR-ACC-04).
 - [x] Giỏ báo dòng hết hàng hoặc thiếu hàng trước khi thanh toán (FR-CART-05, CART-03); ~~tổng tiền đổi → 409 `PRICE_CHANGED` (BD-12)~~ xong ở ORD-11.
-- [ ] E2E-01..05 xanh. CI chạy trên mỗi PR mà không cần tài khoản Stripe; phần dùng thẻ Stripe thật chạy tay (D-11).
-- [ ] Mỗi luồng ghi mới có test với số lượt **thành công** cùng lúc lớn hơn cỡ connection pool (retro M3).
-- [ ] Đo lại đặt đơn sau khi có đăng nhập: p95 không tệ hơn mốc ở [perf/checkout.md](../perf/checkout.md) quá 20%.
-- [ ] Ma trận truy vết [02 §8](../02-srs.md#8-ma-trận-truy-vết-mẫu), CI xanh, JaCoCo ≥ 80%, PIT domain ≥ 80%; tag `v0.5.0`, CHANGELOG, retro M4.
+- [x] E2E-01..05 xanh. CI chạy trên mỗi PR mà không cần tài khoản Stripe; phần dùng thẻ Stripe thật chạy tay (D-11).
+- [x] Mỗi luồng ghi mới có test với số lượt **thành công** cùng lúc lớn hơn cỡ connection pool (retro M3).
+- [x] Đo lại đặt đơn sau khi có đăng nhập: p95 không tệ hơn mốc ở [perf/checkout.md](../perf/checkout.md) quá 20%.
+- [x] Ma trận truy vết [02 §8](../02-srs.md#8-ma-trận-truy-vết-mẫu), CI xanh, JaCoCo ≥ 80%, PIT domain ≥ 80%; tag `v0.5.0`, CHANGELOG, retro M4.
 
 ## 2. Cần chốt đầu M4
 
@@ -294,9 +294,10 @@ Story khó nhất mốc: đụng cả đơn, kho và tiền.
 - *Làm*: `member-journeys.spec.ts` (E2E-03: lưu địa chỉ ở sổ → mua lúc chưa đăng nhập → đăng nhập, giỏ theo vào, địa chỉ mặc định điền sẵn, số điện thoại đã chuẩn hóa; E2E-05: đơn thẻ đã trả → hủy trên web → `CANCELLED`, "Đã hoàn tiền", tồn kho về đúng như trước), `card-payment.spec.ts` (E2E-04: webhook `payment_failed` → đơn vẫn `PENDING_PAYMENT`, hàng vẫn giữ; mở lại ra đúng PaymentIntent cũ, webhook `succeeded` → trang đang mở tự chuyển sang đã trả). `support/payments.ts` thay Stripe theo D-11; backend E2E có `STRIPE_WEBHOOK_SECRET`, bản build web có publishable key giả để chọn được "Thẻ" (cổng giả nên không dựng form Stripe). Helper giao diện dùng chung chuyển sang `support/shop.ts`. Cả bộ chạy 3 lần liền (`--repeat-each=3`): 36/36 xanh.
 - *Còn lại*: bản nhập thẻ thật của E2E-01, E2E-04 chạy tay với Stripe test mode lúc phát hành (D-11).
 
-### REL-05 — Phát hành `v0.5.0` (1 SP)
+### REL-05 — Phát hành `v0.5.0` (1 SP) ✅
 
 - Như REL-04: ma trận, CHANGELOG, đo lại đặt đơn, retro, tag + GitHub Release. Cập nhật [docs/17](../17-usecase-walkthrough.md) cho các use case mới.
+- *Làm*: đo lại đặt đơn 20 đơn/giây, cùng dữ liệu và cách chạy với mốc M3: p95 54,5 ms (mốc 59,1 ms), cùng một SKU 48,8 ms, 0 lỗi ([perf/checkout.md §4](../perf/checkout.md#4-đo-lại-sau-m4-rel-05)); script đo thêm bước `/checkout/quote` vì `expectedTotal`. Chạy tay với Stripe test mode (D-11) qua backend local + `stripe listen`, thẻ xác nhận bằng API Stripe (`pm_card_visa`, `pm_card_chargeDeclined`) thay vì gõ vào ô nhập thẻ (giao diện nhập thẻ không đổi từ M3): E2E-01 bản thẻ → `PAID`; E2E-04 lần đầu bị từ chối (`generic_decline`, webhook `payment_failed` tới), đơn vẫn `PENDING_PAYMENT`, mở lại ra cùng PaymentIntent, trả lại → `PAID`; E2E-05 thành viên hủy đơn đã trả → `CANCELLED`, Stripe tạo đúng một refund 1.930.000 VND `succeeded`. docs/17 đã có phần 17–24 cho các use case M4. Ma trận 02 §8.4, CHANGELOG `[0.5.0]`, README, 13, phiên bản backend `0.5.0`, frontend `0.5.0`.
 
 ### CUS-01 — Sổ địa chỉ (5 SP, co giãn) ✅
 
@@ -326,4 +327,34 @@ Không làm ở M4: đăng nhập Google, xác thực email, khóa tài khoản,
 
 ## 9. Retro M4
 
-*(Điền khi xong M4.)*
+> **Bản nháp**: Claude viết từ số liệu. Phần cảm nhận cần chủ dự án tự viết lại.
+
+### 9.1. Số liệu
+
+| | Kế hoạch | Thực tế |
+|---|---|---|
+| Story | 61 SP lõi + 5 SP co giãn, 4 sprint | 69 SP: xong hết phần lõi, cả CUS-01 (co giãn), thêm REV-04 (3) |
+| Test backend | giữ ngưỡng | 975 unit + 358 IT (M3: 734 + 200), JaCoCo ≥ 80%, PIT domain đạt ngưỡng ở mọi PR |
+| Test frontend | — | 242 test Vitest (M3: 122) |
+| E2E | E2E-01..05 trong CI | 12 test Playwright ở mỗi PR (E2E-01..05 và các luồng tài khoản), chạy lặp 3 lần không chập chờn; phần thẻ Stripe thật chạy tay lúc phát hành |
+| Đặt đơn ở 20 RPS | p95 không tệ hơn 20% | p95 54,5 ms (mốc 59,1 ms) ([perf/checkout.md §4](../perf/checkout.md#4-đo-lại-sau-m4-rel-05)) |
+
+### 9.2. Làm tốt
+
+- Làm theo retro M3: E2E có từ Sprint 13, và luồng ghi nào cũng có test với số lượt thành công cùng lúc lớn hơn cỡ pool (đăng ký, đăng nhập, gộp giỏ, hủy đơn, staff, quên mật khẩu, sổ địa chỉ). Không có lỗi treo pool nào như REV-03.
+- Bảng quyền kiểm theo endpoint thật (`AccessControlIT`) bắt được endpoint mới quên khai báo ngay ở CUS-01.
+- Ràng buộc quan trọng nằm trong DB: đơn trùng theo `(cart_id, cart_version)`, địa chỉ mặc định là một cột + khóa ngoại hai cột, cộng kho một lần nhờ trạng thái `RETURNED`.
+- Hoàn tiền tách khỏi transaction hủy đơn (D-8) và chạy được với Stripe thật lúc phát hành.
+
+### 9.3. Cần cải thiện
+
+- Roadmap ghi M4 là 2 sprint, thực tế 4. Ước lượng ban đầu bỏ sót staff xử lý đơn, hoàn tiền và việc M3 chuyển sang.
+- CI không bao giờ dựng form Stripe: E2E thẻ dùng cổng giả và webhook tự ký, nên ô nhập thẻ chỉ được kiểm khi chạy tay.
+- Máy dev thiếu bộ nhớ làm Docker treo giữa CUS-01, mất thời gian chờ thay vì làm.
+- *(Chủ dự án bổ sung: phần cốt lõi nào đã tự viết hoặc tự giải thích lại được sau khi đọc [docs/17](../17-usecase-walkthrough.md) phần 17–24.)*
+
+### 9.4. Mang sang M5
+
+- Màn hình đơn cho staff cùng trang admin (Q-2); staging đặt sau basic auth tới khi có khóa đăng nhập sai ở M7 (Q-3).
+- Đo bằng k6 trên môi trường giống thật, có cả đơn của thành viên.
+- Nợ kỹ thuật mới của M4: TD-19..TD-23 ([13](../13-roadmap-backlog.md)). Checkout chưa có ô "lưu địa chỉ này vào sổ" (CUS-01).
