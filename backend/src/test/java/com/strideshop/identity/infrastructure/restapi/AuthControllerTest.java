@@ -173,11 +173,17 @@ class AuthControllerTest {
         assertThat(cookies).hasSize(2);
         assertThat(cookies.get(0))
                 .startsWith("refresh_token=r1;")
-                .contains("HttpOnly", "SameSite=Strict", "Path=/api/v1/auth", "Max-Age=604800");
+                // no profile here: Secure is the default (review M4 R-2)
+                .contains(
+                        "HttpOnly",
+                        "SameSite=Strict",
+                        "Path=/api/v1/auth",
+                        "Max-Age=604800",
+                        "Secure");
         // the web page reads this one (D-5): it says "there is a session" and nothing else
         assertThat(cookies.get(1))
                 .startsWith("signed_in=1;")
-                .contains("SameSite=Strict", "Path=/;", "Max-Age=604800")
+                .contains("SameSite=Strict", "Path=/;", "Max-Age=604800", "Secure")
                 .doesNotContain("HttpOnly");
         var json = assertThat(result).bodyJson();
         json.extractingPath("$.data.accessToken").isEqualTo("jwt");

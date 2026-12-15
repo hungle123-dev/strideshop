@@ -39,9 +39,16 @@ public class Account extends AggregateRoot<UUID> {
         return create(email, passwordHash, Role.CUSTOMER);
     }
 
-    /** Nhân viên; chỉ tạo được từ cấu hình lúc khởi động (M4 plan D-14). */
-    public static Account staff(Email email, String passwordHash) {
-        return create(email, passwordHash, Role.STAFF);
+    /**
+     * Nhân viên hoặc quản trị; chỉ tạo được từ cấu hình lúc khởi động (M4 plan D-14, M5 plan D-8).
+     * Không nhận {@link Role#CUSTOMER}: khách chỉ có qua {@link #registerCustomer}.
+     */
+    public static Account staff(Email email, String passwordHash, Role role) {
+        Preconditions.requireNonNull(role, "role");
+        if (role == Role.CUSTOMER) {
+            throw new IllegalArgumentException("role must be STAFF or ADMIN");
+        }
+        return create(email, passwordHash, role);
     }
 
     /** Quên mật khẩu (FR-ACC-04): bên gọi lo thu hồi các phiên đang mở bằng mật khẩu cũ. */

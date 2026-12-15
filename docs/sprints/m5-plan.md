@@ -6,7 +6,7 @@
 | **Lịch** | **4 sprint** × 2 tuần (Sprint 17–20, ~25 giờ/sprint). Roadmap ghi 2 sprint; xem Q-1 |
 | **Velocity dùng để lập kế hoạch** | 15–16 SP/sprint. M4 làm 69 SP trong 4 sprint (17 SP/sprint), nhưng M5 nhiều việc hạ tầng lần đầu làm, khó ước lượng hơn |
 | **Phiên bản** | backend `0.6.0-SNAPSHOT`, frontend `0.6.0` → tag `v0.6.0` khi xong M5 |
-| **Trạng thái** | 📋 **Đã chốt kế hoạch** (2026-12-15), §2.1 chủ dự án đã chọn. Chưa bắt đầu Sprint 17. Đầu vào: [review M4](../reviews/2026-12-15-m4.md), [retro M4](m4-plan.md#9-retro-m4), nợ kỹ thuật hẹn M5 ở [13 §5](../13-roadmap-backlog.md#5-nợ-kỹ-thuật-tech-debt-register), [10 DevOps](../10-devops.md) |
+| **Trạng thái** | 🚧 **Đang làm Sprint 17** (kế hoạch chốt 2026-12-15, §2.1 chủ dự án đã chọn). Đầu vào: [review M4](../reviews/2026-12-15-m4.md), [retro M4](m4-plan.md#9-retro-m4), nợ kỹ thuật hẹn M5 ở [13 §5](../13-roadmap-backlog.md#5-nợ-kỹ-thuật-tech-debt-register), [10 DevOps](../10-devops.md) |
 
 ## 1. Tiêu chí hoàn thành M5 (Exit criteria)
 
@@ -17,7 +17,7 @@
 - [ ] Admin tạo, sửa, ẩn được danh mục, sản phẩm, phối màu, SKU, ảnh (FR-ADM-01). Sản phẩm vừa publish hiện ở danh sách sản phẩm mà không cần deploy (E2E-06).
 - [ ] Admin nhập, điều chỉnh tồn kho; mỗi thay đổi ghi vào sổ kho kèm ai, khi nào, bao nhiêu, lý do (FR-ADM-02). Điều chỉnh cùng lúc với đặt đơn **không bao giờ** làm `on_hand − reserved < 0`, có test vượt cỡ pool.
 - [ ] Staff xem, lọc, chuyển trạng thái và hủy đơn trên web (Q-2 của M4).
-- [ ] Tài khoản `ADMIN` đầu tiên tạo được mà không phải sửa DB tay (R-1).
+- [x] Tài khoản `ADMIN` đầu tiên tạo được mà không phải sửa DB tay (R-1).
 - [ ] Giỏ vãng lai quá 30 ngày và phiên đăng nhập đã kết thúc được dọn bằng job (DISC-01, TD-20).
 - [ ] k6 trên staging: NFR-PERF-01 (danh sách, chi tiết sản phẩm) và NFR-PERF-02 (đặt đơn, có cả đơn của thành viên), ghi ở `docs/perf/`.
 - [ ] Có metrics và một kiểm tra còn sống từ bên ngoài cho staging (retro M3, NFR-AVAIL-01 bắt đầu đếm).
@@ -50,7 +50,7 @@ Chủ dự án đã chốt cả năm câu ngày 2026-12-15 (✅ = phương án �
 | D-5 | Migration lúc deploy | Flyway chạy lúc app khởi động (như bây giờ), chỉ một instance nên không tranh nhau. Migration chỉ tiến, theo expand → contract ([10 §6](../10-devops.md#6-chiến-lược-deploy--rollback)), để rollback code không cần rollback DB | 10, INF-10 |
 | D-6 | Secret ở đâu? | GitHub Environment `staging` giữ secret, deploy ghi ra file env trên máy chủ (quyền 600). Không có secret trong image, repo hay log của Actions | 08, 10, INF-10 |
 | D-7 | Basic auth đặt ở đâu? | Ở nginx, **chỉ cho các trang web**, không cho `/api/v1/**`. Lý do: trình duyệt gửi `Authorization: Bearer` khi gọi API (`api-client.ts`), một header không thể vừa Basic vừa Bearer, nên basic auth trên `/api` sẽ chặn mọi request đã đăng nhập. API vẫn được bảo vệ bằng JWT và quyền như hiện tại; webhook Stripe tự kiểm chữ ký. Request từ server Next.js tới backend đi đường nội bộ, không qua basic auth | 08, INF-10 |
-| D-8 | Tạo `ADMIN` đầu tiên thế nào? (R-1) | Thêm `BOOTSTRAP_STAFF_ROLE` (`STAFF` hoặc `ADMIN`, mặc định `STAFF`). Như bây giờ: email đã có tài khoản thì không đụng tới, không nâng quyền | 08, 10, REV-05 |
+| D-8 ✅ | Tạo `ADMIN` đầu tiên thế nào? (R-1) | Thêm `BOOTSTRAP_STAFF_ROLE` (`STAFF` hoặc `ADMIN`, mặc định `STAFF`). Như bây giờ: email đã có tài khoản thì không đụng tới, không nâng quyền | 08, 10, REV-05 |
 | D-9 | Admin sửa catalog thì PLP đổi thế nào? | Read model `search` đọc thẳng bảng catalog (ADR-0008) nên API đổi ngay. Web xóa cache bằng `revalidateTag` sau khi lưu thành công (Q-4) | 07, ADM-01, WEB-15 |
 | D-10 | Điều chỉnh tồn kho cùng lúc với đặt đơn | Không bao giờ ghi đè cả dòng `stock_item` ([perf/reserve-spike.md](../perf/reserve-spike.md)). Nhập hàng là `on_hand = on_hand + :n`; giảm là `UPDATE … WHERE on_hand - reserved >= :n`, không đủ thì 409. Mỗi lần ghi một dòng `inventory_movement` trong cùng transaction | 03, 05, ADM-03 |
 | D-11 | Metrics | `micrometer-registry-prometheus`, `/actuator/prometheus` **không** đi qua cổng công khai (nginx chặn, hoặc cổng quản trị riêng). Dashboard Grafana để M8; M5 chỉ cần số đo có sẵn khi cần điều tra (retro M3) | 10, INF-11 |
@@ -92,11 +92,12 @@ Khác với roadmap và SRS:
 
 **Sprint goal**: một lệnh dựng được image backend, frontend chạy được ở bất kỳ đâu; gộp vào `main` thì image tự build, quét và đẩy lên registry. Trong lúc đó trả các nợ backend phải xong trước khi lên internet.
 
-### REV-05 — Sửa sau review M4 (2 SP)
+### REV-05 — Sửa sau review M4 (2 SP) ✅
 
 - R-1 (D-8): `BOOTSTRAP_STAFF_ROLE`. Test: tạo được `ADMIN`; email đã có tài khoản thì không đổi vai trò.
 - R-2: `strideshop.web.cookie-secure` mặc định `true`, profile `local` và test đặt `false`. Bật `server.forward-headers-strategy` chỉ tin proxy nội bộ. Test: không đặt gì thì `Set-Cookie` có `Secure`.
 - R-3: danh sách module trong `CLAUDE.md` (thêm `identity`, `payment`), kiểm docs/14.
+- Đã làm: `Account.staff` nhận `STAFF`/`ADMIN`, từ chối `CUSTOMER`; email đã có tài khoản với vai trò khác thì giữ nguyên, ghi cảnh báo. Cookie `Secure` mặc định; `application-local.yml`, `application-test.yml` và E2E (`STRIDESHOP_WEB_COOKIESECURE=false`) tắt. `forward-headers-strategy: native`: Tomcat chỉ tin header từ địa chỉ nội bộ; chưa có test tự động vì test dùng MockMvc, không qua Tomcat, phần này kiểm ở smoke test staging (INF-10). docs/10 thêm `BOOTSTRAP_STAFF_ROLE`, `STRIDESHOP_WEB_COOKIESECURE`; docs/14 cập nhật cây module.
 
 ### INF-08 — Image backend, frontend (3 SP)
 

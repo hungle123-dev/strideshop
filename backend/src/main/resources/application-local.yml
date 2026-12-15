@@ -30,3 +30,6 @@ spring:
 strideshop:
   auth:
     generate-missing-key: true
+  # http://localhost has no HTTPS; every other environment keeps the default (Secure cookies)
+  web:
+    cookie-secure: false

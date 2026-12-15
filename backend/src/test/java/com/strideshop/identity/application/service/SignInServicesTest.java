@@ -22,8 +22,8 @@ import org.mockito.ArgumentMatchers;
 import com.strideshop.common.domain.model.Email;
 import com.strideshop.identity.application.dto.AccessTokenView;
 import com.strideshop.identity.application.dto.AccountView;
+import com.strideshop.identity.application.dto.CreateFirstStaffCommand;
 import com.strideshop.identity.application.dto.LoginCommand;
-import com.strideshop.identity.application.dto.RegisterAccountCommand;
 import com.strideshop.identity.application.dto.SignedInView;
 import com.strideshop.identity.application.port.driven.AccessTokenPort;
 import com.strideshop.identity.application.port.driven.AccountRepositoryPort;
@@ -145,7 +145,7 @@ class SignInServicesTest {
     void firstStaff_isCreatedOnce_andNeverPromotesAnybody() {
         CreateFirstStaffService service =
                 new CreateFirstStaffService(accounts, commonPasswords, hasher);
-        RegisterAccountCommand command = new RegisterAccountCommand(EMAIL, PASSWORD);
+        CreateFirstStaffCommand command = new CreateFirstStaffCommand(EMAIL, PASSWORD, Role.STAFF);
 
         when(accounts.findByEmail(EMAIL)).thenReturn(Optional.of(an)); // a customer
         service.createIfMissing(command);
@@ -167,6 +167,28 @@ class SignInServicesTest {
         when(commonPasswords.contains(PASSWORD)).thenReturn(true);
         assertThatThrownBy(() -> service.createIfMissing(command))
                 .isInstanceOf(PasswordTooCommonException.class);
+    }
+
+    @Test
+    void firstAdmin_getsTheConfiguredRole_butAnExistingStaffIsNotPromoted() {
+        CreateFirstStaffService service =
+                new CreateFirstStaffService(accounts, commonPasswords, hasher);
+        CreateFirstStaffCommand command = new CreateFirstStaffCommand(EMAIL, PASSWORD, Role.ADMIN);
+
+        when(accounts.findByEmail(EMAIL)).thenReturn(Optional.empty());
+        when(hasher.hash(PASSWORD)).thenReturn("{bcrypt}hash");
+        when(accounts.save(any())).thenAnswer(call -> call.getArgument(0));
+        service.createIfMissing(command);
+        verify(accounts)
+                .save(
+                        ArgumentMatchers.<Account>argThat(
+                                account -> account.getRole() == Role.ADMIN));
+
+        Account staff = Account.staff(EMAIL, "{bcrypt}hash", Role.STAFF);
+        when(accounts.findByEmail(EMAIL)).thenReturn(Optional.of(staff));
+        service.createIfMissing(command);
+        verify(accounts).save(any()); // still only the first one
+        assertThat(staff.getRole()).isEqualTo(Role.STAFF);
     }
 
     @Test

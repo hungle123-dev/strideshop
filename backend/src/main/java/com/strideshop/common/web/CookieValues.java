@@ -7,8 +7,9 @@ import java.util.UUID;
  * infrastructure của module khác (ArchUnit), nên tên cookie giỏ và cách đọc nó nằm ở đây cho cả
  * {@code cart} (đặt cookie) lẫn {@code ordering} (checkout đọc giỏ).
  *
- * <p>Thuộc tính {@code strideshop.web.cookie-secure} (mặc định {@code false}, bật khi chạy sau
- * HTTPS từ M5) áp cho mọi cookie của app.
+ * <p>Thuộc tính {@code strideshop.web.cookie-secure} áp cho mọi cookie của app. Mặc định {@code
+ * true} (review M4 R-2): môi trường nào quên đặt thì cookie vẫn chỉ đi qua HTTPS. Chỉ máy dev, test
+ * và E2E chạy {@code http://localhost} mới tắt.
  */
 public final class CookieValues {
 
@@ -16,7 +17,7 @@ public final class CookieValues {
     public static final String CART_ID = "cart_id";
 
     /** Thuộc tính bật cờ {@code Secure} cho mọi cookie (NFR-SEC-03). */
-    public static final String SECURE_PROPERTY = "${strideshop.web.cookie-secure:false}";
+    public static final String SECURE_PROPERTY = "${strideshop.web.cookie-secure:true}";
 
     private CookieValues() {}
 
