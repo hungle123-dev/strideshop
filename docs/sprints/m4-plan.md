@@ -6,7 +6,7 @@
 | **Lịch** | 4 sprint × 2 tuần (Sprint 13–16, ~25 giờ/sprint). Roadmap ghi 2 sprint, nhưng ước lượng lại là 61 SP lõi + 5 SP co giãn, **sau khi** đã dời 3 việc sang M6 (Q-1) |
 | **Velocity dùng để lập kế hoạch** | 15 SP/sprint. M3 làm 61 SP trong 3 sprint, nhưng 18 SP là việc phát sinh, nên không lấy 20 SP/sprint làm chuẩn |
 | **Phiên bản** | backend `0.5.0-SNAPSHOT`, frontend `0.5.0` → tag `v0.5.0` khi xong M4 |
-| **Trạng thái** | 🚧 Đang làm Sprint 15 — phạm vi (§2.1) chốt 2026-12-14; quyết định kỹ thuật (§2.2) chốt ở đầu story dùng tới nó |
+| **Trạng thái** | 🚧 Sprint 15 xong (ORD-09, ORD-10, WEB-14); tiếp theo Sprint 16 — phạm vi (§2.1) chốt 2026-12-14; quyết định kỹ thuật (§2.2) chốt ở đầu story dùng tới nó |
 
 ## 1. Tiêu chí hoàn thành M4 (Exit criteria)
 
@@ -244,9 +244,11 @@ Story khó nhất mốc: đụng cả đơn, kho và tiền.
 - *Test bắt được*: thêm `PROCESSING → CANCELLED` vào bảng chuyển trạng thái thì khách cũng hủy được đơn đang đóng gói: test đua member với staff của ORD-09 đỏ. Luật "khách chỉ hủy trước khi vào kho" chuyển vào domain (`Order.cancelByCustomer`), `OrderCanceller` tách hai lối cho khách và cho staff.
 - *Phá tay*: bỏ đoạn chặn staff hủy đơn còn chờ tiền → `TransitionOrderServiceTest` đỏ. PIT: 427 đột biến, giết 96%.
 
-### WEB-14 — Nút hủy đơn (2 SP)
+### WEB-14 — Nút hủy đơn (2 SP) ✅
 
 - Hỏi lại trước khi hủy; hiện "đang hoàn tiền" và "đã hoàn tiền". Đơn vừa đổi trạng thái → tải lại, nói rõ vì sao không hủy được nữa.
+- *Làm*: nút ở trang chi tiết đơn (`/account/orders/[n]`), chỉ hiện khi đơn `PENDING_PAYMENT`, `PAID`, `CONFIRMED_COD`. Hỏi lại bằng `AlertDialog` mới ở `shared/ui` (radix, như `Sheet`), câu hỏi nói trước đơn đã trả sẽ được hoàn tiền. 409 thì tải lại đơn và nói theo trạng thái mới: tab khác đã hủy thì báo đã hủy chứ không báo lỗi. Dòng "Hoàn tiền" nằm trong khung thông tin đơn, nên trang xác nhận của guest cũng có.
+- *Phá tay*: bỏ tải lại đơn khi 409 → 2 test đỏ; bỏ khóa nút lúc đang hủy → 1 test đỏ.
 
 **Demo cuối sprint**: trả thẻ test → hủy → thấy tiền hoàn ở Stripe Dashboard, kho cộng lại; một đơn khác đi hết tới `DELIVERED`.
 

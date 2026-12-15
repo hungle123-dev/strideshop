@@ -327,6 +327,33 @@ export const vi = {
     emptyPage: 'Trang này không có đơn hàng nào.',
     backToFirstPage: 'Về trang đầu',
     startShopping: 'Bắt đầu mua sắm',
+    refund: 'Hoàn tiền',
+    refundStatuses: {
+      PENDING: 'Đang hoàn tiền',
+      REFUNDED: 'Đã hoàn tiền',
+    } as Record<string, string>,
+    refundPendingNote:
+      'Cửa hàng đang hoàn tiền về thẻ của bạn. Khi hoàn xong, ngân hàng có thể cần vài ngày để khoản tiền hiện trên sao kê.',
+    cancel: {
+      button: 'Hủy đơn hàng',
+      cancelling: 'Đang hủy…',
+      title: 'Hủy đơn hàng này?',
+      descriptions: {
+        PENDING_PAYMENT: 'Đơn chưa thanh toán sẽ bị hủy và hàng được nhả cho người khác.',
+        PAID: 'Số tiền bạn đã trả sẽ được hoàn về thẻ.',
+        CONFIRMED_COD: 'Bạn chưa phải trả đồng nào cho đơn này.',
+      } as Record<string, string>,
+      irreversible: 'Đơn đã hủy thì không khôi phục được.',
+      keep: 'Giữ đơn',
+      confirm: 'Hủy đơn',
+      done: 'Đã hủy đơn hàng.',
+      tooLate: (status: string) =>
+        `Đơn vừa chuyển sang "${status}" nên không hủy được nữa. Nếu cần, hãy liên hệ cửa hàng.`,
+      changed: 'Đơn vừa thay đổi trong lúc bạn hủy. Hãy xem lại trạng thái rồi thử lại.',
+      notSettled:
+        'Cổng thanh toán chưa xác nhận khoản thanh toán của đơn này. Hãy thử lại sau ít phút.',
+      failed: 'Chưa hủy được đơn. Hãy thử lại.',
+    },
   },
   confirmation: {
     title: 'Cảm ơn bạn đã đặt hàng',

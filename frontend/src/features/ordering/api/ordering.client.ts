@@ -45,6 +45,15 @@ export const orderingApi = {
     apiFetch<PageResponse<OrderSummary>>(`/orders?page=${page}`, { cache: 'no-store' }),
   accountOrder: (orderNumber: string) =>
     apiData<OrderDetail>(`/orders/${encodeURIComponent(orderNumber)}`, { cache: 'no-store' }),
+  /**
+   * Hủy đơn của mình (ORD-09). Trả đơn sau khi hủy, kèm `refundStatus`. 409: đơn đã đổi trạng thái
+   * (đang xử lý, đã hủy) hoặc vừa bị đổi cùng lúc; 503 `PAYMENT_NOT_SETTLED`: tiền chưa rõ, thử lại.
+   */
+  cancelOrder: (orderNumber: string) =>
+    apiData<OrderDetail>(`/orders/${encodeURIComponent(orderNumber)}/cancel`, {
+      method: 'POST',
+      cache: 'no-store',
+    }),
 };
 
 export const orderingKeys = {
@@ -52,5 +61,7 @@ export const orderingKeys = {
   order: (orderNumber: string) => ['checkout', 'order', orderNumber] as const,
   payment: (orderNumber: string) => ['checkout', 'payment', orderNumber] as const,
   accountOrders: (page: number) => ['orders', 'list', page] as const,
+  /** Mọi trang của danh sách đơn. */
+  allAccountOrders: ['orders', 'list'] as const,
   accountOrder: (orderNumber: string) => ['orders', 'detail', orderNumber] as const,
 };
