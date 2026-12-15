@@ -1,0 +1,75 @@
+'use client';
+
+import Link from 'next/link';
+import { ApiError } from '@/shared/lib/api-client';
+import { t } from '@/shared/i18n';
+import { formatDateTime } from '@/shared/lib/date';
+import { routes } from '@/shared/lib/routes';
+import { Button } from '@/shared/ui/button';
+import { useAccountOrder } from '../hooks/use-orders';
+import type { OrderDetail } from '../lib/types';
+import { OrderDetails, OrderFacts } from './order-details';
+
+const o = t.orders;
+
+/** Chi tiết một đơn trong khu vực tài khoản (WEB-13): phần hiển thị đơn dùng chung với trang xác nhận. */
+export function AccountOrder({ orderNumber }: { orderNumber: string }) {
+  const order = useAccountOrder(orderNumber);
+  const notFound = order.error instanceof ApiError && order.error.status === 404;
+
+  return (
+    <div className="space-y-6">
+      <Link href={routes.orders} className="text-sm underline underline-offset-4">
+        {o.backToList}
+      </Link>
+      <h1 className="font-heading text-3xl font-bold uppercase">{o.detailTitle}</h1>
+      {order.isPending && <p className="text-muted-foreground">{o.loading}</p>}
+      {notFound && <p>{o.notFound}</p>}
+      {order.isError && !notFound && (
+        <div className="space-y-3">
+          <p>{o.loadOneError}</p>
+          <Button variant="outline" onClick={() => void order.refetch()}>
+            {o.retry}
+          </Button>
+        </div>
+      )}
+      {order.isSuccess && (
+        <>
+          <OrderFacts orderNumber={orderNumber} order={order.data} />
+          {order.data.status === 'PENDING_PAYMENT' && (
+            <div className="space-y-3">
+              <p>{o.awaitingPayment}</p>
+              <Button asChild>
+                <Link href={routes.orderPayment(orderNumber)}>{t.confirmation.payNow}</Link>
+              </Button>
+            </div>
+          )}
+          <StatusHistory steps={order.data.statusHistory} />
+          <OrderDetails order={order.data} />
+        </>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Đơn nào cũng bắt đầu ở `PENDING_PAYMENT`, kể cả COD (được xác nhận ngay sau đó), nên bước đầu ghi là
+ * "Đã đặt hàng": khách COD không phải đọc "Chờ thanh toán".
+ */
+function StatusHistory({ steps }: { steps: OrderDetail['statusHistory'] }) {
+  return (
+    <section className="rounded-lg border p-4 text-sm" aria-label={o.history}>
+      <h2 className="mb-2 font-medium">{o.history}</h2>
+      <ol className="space-y-1">
+        {steps.map((step, i) => (
+          <li key={i} className="flex flex-wrap justify-between gap-x-4">
+            <span>{step.status === 'PENDING_PAYMENT' ? o.placed : o.statuses[step.status]}</span>
+            <time dateTime={step.at} className="text-muted-foreground">
+              {formatDateTime(step.at)}
+            </time>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}

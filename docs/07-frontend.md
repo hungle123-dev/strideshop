@@ -19,7 +19,7 @@ Nguyên tắc: **trang càng công khai, càng cần SEO và càng ít thay đ�
 | `/cart` | Giỏ | **CSR** | Riêng tư, không SEO |
 | `/checkout/*` | Thanh toán | CSR, `noindex` | Riêng tư, Stripe Elements |
 | `/login`, `/register` | Đăng nhập, đăng ký | CSR, `noindex` | Riêng tư |
-| `/account/*` | Tài khoản | CSR, bảo vệ bằng middleware | Riêng tư |
+| `/account/*` | Tài khoản | CSR, chặn bằng `src/proxy.ts` (middleware của Next 16) và `AccountGate` | Riêng tư |
 | `/order-tracking` | Tra đơn | CSR | — |
 | `/help/*`, `/size-guide` | Nội dung | **SSG** | Gần như không đổi |
 | `/admin/*` | Admin | CSR (có thể tách app riêng) | Nội bộ |
@@ -38,9 +38,11 @@ frontend/
 │   │   │   ├── page.tsx                         Home
 │   │   │   ├── categories/[slug]/page.tsx       PLP
 │   │   │   ├── products/[slug]/[code]/page.tsx  PDP
-│   │   │   └── cart/page.tsx
+│   │   │   ├── cart/page.tsx
+│   │   │   └── account/                         layout (AccountGate), orders/, orders/[orderNumber]/
 │   │   ├── seed-img/…/route.ts                  ảnh giữ chỗ cho dữ liệu seed (devseed)
 │   │   └── sitemap.ts, robots.ts
+│   ├── proxy.ts                                 chặn `/account/*` khi không có cookie `signed_in` (WEB-13)
 │   ├── features/
 │   │   ├── catalog/   danh mục (menu, banner, lối vào), PDP (gallery, màu, size, JSON-LD Product)
 │   │   ├── search/    PLP: bộ lọc ↔ URL, sắp xếp, phân trang, thẻ sản phẩm, "Hàng mới"
@@ -79,6 +81,8 @@ Thêm vào giỏ dùng **optimistic update**: tăng số ở mini-cart ngay, rol
 **Checkout** (WEB-10, M3 plan D-11): `features/ordering`. Một form React Hook Form + Zod cho cả 3 bước, bước ở `?step=` (mở thẳng bước chưa tới thì về bước đầu chưa xong). Luật Zod chép đúng luật backend (số điện thoại Việt Nam 10–11 số sau khi bỏ dấu cách/`+84`, 100 ký tự) để báo lỗi tiếng Việt ngay. Tiền chỉ lấy từ `/checkout/quote`. `Idempotency-Key` **gắn với body** (`lib/idempotency-key.ts`, `sessionStorage`): cùng body → cùng key (bấm lại sau lỗi mạng, 5xx, `REQUEST_IN_PROGRESS` không đặt trùng), body khác → key mới (không gặp 422), có kết quả cuối (2xx hoặc 4xx server đã lưu) → bỏ key. Lỗi về giỏ (`INSUFFICIENT_STOCK`, `CART_EMPTY`, `CART_ITEM_UNAVAILABLE`) đưa về `/cart`; dòng thiếu được `cart` đánh dấu (`rememberShortLines`, `sessionStorage`) và khóa nút "Thanh toán" tới khi khách sửa dòng đó.
 
 **Nhập thẻ và xác nhận** (WEB-11): đơn thẻ đặt xong (`PENDING_PAYMENT`) sang `/checkout/payment/[orderNumber]` — trang riêng theo mã đơn chứ không phải bước thứ 4 trong state của form, vì đơn đã nằm trên server: tải lại trang hay quay lại từ trang xác nhận vẫn trả tiếp được (đơn của tài khoản: đang đăng nhập; đơn guest: cookie `order_access`, 1 giờ). Trang gọi `POST /checkout/orders/{n}/payment` (query, gọi lại an toàn, không tự gọi lại khi đổi tab) lấy `clientSecret` cho Payment Element (`@stripe/react-stripe-js`, locale `vi`); 503 → nút "Thử lại"; `ORDER_NOT_PAYABLE`/`PAYMENT_CLOSED` hoặc đơn đã hết chờ → sang trang xác nhận. `stripe.confirmPayment` với `redirect: 'if_required'`: thẻ không cần 3-D Secure xong ngay tại trang, thẻ cần thì Stripe về `return_url` = trang xác nhận. Thẻ bị từ chối → ở lại, hiện câu của Stripe, thử tiếp trên cùng PaymentIntent (BD-14). Trang xác nhận **không** tin client: đơn còn `PENDING_PAYMENT` thì hỏi lại mỗi 2 giây trong 30 giây chờ webhook; `PAID` → làm mới giỏ (server đã trừ hàng khỏi giỏ); hết giờ → mời tải lại hoặc quay lại nhập thẻ; `EXPIRED`/`CANCELLED` → hàng đã nhả, tiền lỡ trừ được hoàn tự động (BD-11). Publishable key `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` (`frontend/.env.example`; Next.js đưa vào bundle lúc build); thiếu key hoặc backend dùng cổng giả `FAKE` → thẻ báo "chưa cấu hình", COD vẫn chạy.
+
+**Tài khoản** (WEB-13): `/account/orders` (lịch sử, `?page=`) và `/account/orders/[orderNumber]` gọi `GET /orders`, `GET /orders/{n}`, luôn tải lại khi mở trang (`staleTime: 0`): đơn đổi trạng thái ở nơi khác. Chặn hai lớp: `proxy.ts` xem cookie `signed_in` trước khi tải trang; `AccountGate` thấy phiên là `guest` (cookie còn mà phiên đã hết, hoặc hết phiên lúc đang xem) thì ẩn trang và về `/login?next=`. Lúc chưa biết là ai vẫn vẽ trang, vì request tự chờ phiên. Checkout điền sẵn email tài khoản, trừ khi khách đã tự gõ email khác.
 
 **Trang cũ vẫn còn trong DOM**: với Cache Components, Next.js chỉ ẩn vài trang vừa rời đi, mọi ô nhập còn nguyên chữ. Form có dữ liệu nhạy cảm phải tự xóa khi bị ẩn (`AuthForm` xóa mật khẩu trong cleanup của `useEffect`); id của ô phải có tiền tố theo form (`TextField` có prop `form`).
 

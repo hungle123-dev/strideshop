@@ -1,6 +1,6 @@
 'use client';
 
-import { LogOut, User } from 'lucide-react';
+import { LogOut, Package, User } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { t } from '@/shared/i18n';
@@ -52,6 +52,12 @@ function SignedInMenu({ email }: { email: string }) {
       <DropdownMenuContent align="end">
         <DropdownMenuLabel className="max-w-64 truncate">{email}</DropdownMenuLabel>
         <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <Link href={routes.orders}>
+            <Package />
+            {t.orders.title}
+          </Link>
+        </DropdownMenuItem>
         <DropdownMenuItem disabled={signOut.isPending} onSelect={() => signOut.mutate()}>
           <LogOut />
           {t.account.signOut}

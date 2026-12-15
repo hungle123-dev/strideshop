@@ -10,6 +10,8 @@ export const routes = {
   orderConfirmation: (orderNumber: string) => `/checkout/confirmation/${orderNumber}`,
   login: '/login',
   register: '/register',
+  orders: '/account/orders',
+  order: (orderNumber: string) => `/account/orders/${orderNumber}`,
   category: (slug: string) => `/categories/${slug}`,
   product: (slug: string, code: string) => `/products/${slug}/${code}`,
 } as const;

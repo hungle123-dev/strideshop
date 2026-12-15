@@ -9,7 +9,7 @@ import { routes } from '@/shared/lib/routes';
 import { Button } from '@/shared/ui/button';
 import { useOrderDetail } from '../hooks/use-checkout';
 import type { OrderDetail } from '../lib/types';
-import { OrderSummary } from './order-summary';
+import { OrderDetails, OrderFacts } from './order-details';
 
 const c = t.confirmation;
 
@@ -37,53 +37,20 @@ export function OrderConfirmation({ orderNumber }: { orderNumber: string }) {
       <h1 className="font-heading text-3xl font-bold uppercase">
         {(status && c.titles[status]) ?? c.title}
       </h1>
-      <dl className="space-y-2 rounded-lg bg-muted p-5">
-        <div className="flex justify-between gap-4">
-          <dt>{c.orderNumber}</dt>
-          <dd className="font-mono font-semibold">{orderNumber}</dd>
-        </div>
-        {order.data && (
-          <>
-            <div className="flex justify-between gap-4">
-              <dt>{c.status}</dt>
-              <dd>{c.statuses[order.data.status] ?? order.data.status}</dd>
-            </div>
-            <div className="flex justify-between gap-4">
-              <dt>{c.paymentMethod}</dt>
-              <dd>{c.paymentMethods[order.data.paymentMethod]}</dd>
-            </div>
-          </>
-        )}
-      </dl>
+      <OrderFacts orderNumber={orderNumber} order={order.data} />
       {order.isPending && <p className="text-muted-foreground">{c.loading}</p>}
       {order.isError && <p className="text-muted-foreground">{c.unavailable}</p>}
-      {order.data && <Details order={order.data} pollingStopped={order.pollingStopped} />}
+      {order.data && (
+        <>
+          <PaymentState order={order.data} pollingStopped={order.pollingStopped} />
+          <p>{c.email(order.data.email)}</p>
+          <OrderDetails order={order.data} />
+        </>
+      )}
       <Button asChild size="lg" variant={status === 'PENDING_PAYMENT' ? 'outline' : 'default'}>
         <Link href={routes.home}>{c.continueShopping}</Link>
       </Button>
     </div>
-  );
-}
-
-function Details({ order, pollingStopped }: { order: OrderDetail; pollingStopped: boolean }) {
-  const address = order.shippingAddress;
-  const place = [address.line1, address.line2, address.ward, address.district, address.province]
-    .filter(Boolean)
-    .join(', ');
-
-  return (
-    <>
-      <PaymentState order={order} pollingStopped={pollingStopped} />
-      <p>{c.email(order.email)}</p>
-      <section className="rounded-lg border p-4 text-sm" aria-label={c.deliverTo}>
-        <h2 className="mb-1 font-medium">{c.deliverTo}</h2>
-        <p>
-          {address.fullName} · {address.phone}
-        </p>
-        <p className="text-muted-foreground">{place}</p>
-      </section>
-      <OrderSummary quote={order} isError={false} />
-    </>
   );
 }
 

@@ -161,14 +161,15 @@ test('CART-05: giỏ khách vãng lai theo vào tài khoản, đăng xuất thì
 test('ORD-08: thành viên đặt đơn được miễn phí giao hàng, đăng xuất thì đơn không mở được nữa', async ({
   page,
 }) => {
+  const email = newEmail('dung');
   await page.goto('/register');
-  await fillForm(page, newEmail('dung'), 'Đăng ký');
+  await fillForm(page, email, 'Đăng ký');
   await expect(menu(page)).toBeVisible();
   await addToCart(page, '42', 1);
 
   await test.step('Đặt đơn COD: 900.000 tiền hàng, không có phí giao', async () => {
     await page.goto('/checkout');
-    await page.getByLabel('Email').fill('dung@example.com');
+    await expect(page.getByLabel('Email')).toHaveValue(email); // WEB-13: điền sẵn
     await page.getByLabel('Họ và tên').fill('Tran Van Dung');
     await page.getByLabel('Số điện thoại').fill('0901234567');
     await page.getByLabel('Địa chỉ', { exact: true }).fill('1 Duong ABC');
@@ -211,6 +212,82 @@ test('ORD-08: thành viên đặt đơn được miễn phí giao hàng, đăng 
     await page.goto(confirmation);
     expect((await refused).status()).toBe(404);
     await expect(page.getByText('Tran Van Dung')).toHaveCount(0);
+  });
+});
+
+test('WEB-13: xem lại đơn trong tài khoản; chưa đăng nhập thì phải đăng nhập trước', async ({
+  page,
+  browser,
+}) => {
+  const email = newEmail('hoa');
+
+  await test.step('Khách mở lịch sử đơn: server đưa sang đăng ký, xong quay lại đúng trang', async () => {
+    const response = await page.request.get('/account/orders?page=1', { maxRedirects: 0 });
+    expect(response.status()).toBe(307);
+    await page.goto('/account');
+    await expect(page).toHaveURL(/\/login\?next=%2Faccount$/);
+    await page.getByRole('main').getByRole('link', { name: 'Đăng ký' }).click();
+    await fillForm(page, email, 'Đăng ký');
+    await expect(page).toHaveURL(/\/account\/orders$/);
+    await expect(page.getByText('Bạn chưa có đơn hàng nào.')).toBeVisible();
+  });
+
+  await test.step('Đặt một đơn COD', async () => {
+    await addToCart(page, '42', 1);
+    await page.goto('/checkout');
+    await expect(page.getByLabel('Email')).toHaveValue(email);
+    await page.getByLabel('Họ và tên').fill('Le Thi Hoa');
+    await page.getByLabel('Số điện thoại').fill('0901234567');
+    await page.getByLabel('Địa chỉ', { exact: true }).fill('1 Duong ABC');
+    await page.getByLabel('Tỉnh/Thành phố').fill('Ha Noi');
+    await page.getByRole('button', { name: 'Tiếp tục' }).click();
+    await page.getByRole('button', { name: 'Tiếp tục' }).click();
+    await page.getByRole('radio', { name: /Thanh toán khi nhận hàng/ }).click();
+    await page.getByRole('button', { name: 'Đặt hàng', exact: true }).click();
+    await expect(page).toHaveURL(/\/checkout\/confirmation\/SS-/);
+  });
+  const orderNumber = page.url().split('/').at(-1)!;
+
+  await test.step('Menu tài khoản → danh sách → chi tiết', async () => {
+    await menu(page).click();
+    await page.getByRole('menuitem', { name: 'Đơn hàng của tôi' }).click();
+    await page.getByRole('main').getByRole('link', { name: orderNumber }).click();
+    await expect(page).toHaveURL(new RegExp(`/account/orders/${orderNumber}$`));
+    await expect(page.getByText('Le Thi Hoa')).toBeVisible();
+    const history = page.getByRole('region', { name: 'Lịch sử đơn hàng' });
+    await expect(history.getByRole('listitem')).toHaveText([/^Đã đặt hàng/, /^Đã xác nhận/]);
+  });
+  const orderPage = page.url();
+
+  await test.step('Bấm link từ trang web khác (như trong email): vẫn tới đúng đơn', async () => {
+    await page.route('https://mail.example/**', (route) =>
+      route.fulfill({
+        contentType: 'text/html; charset=utf-8',
+        body: `<a href="${orderPage}">Xem đơn</a>`,
+      }),
+    );
+    await page.goto('https://mail.example/inbox');
+    await page.getByRole('link', { name: 'Xem đơn' }).click();
+    await expect(page.getByText('Le Thi Hoa')).toBeVisible();
+    await expect(page).toHaveURL(orderPage);
+  });
+
+  await test.step('Tài khoản khác mở link đó: không thấy gì', async () => {
+    const context = await browser.newContext();
+    const other = await context.newPage();
+    await other.goto(orderPage);
+    await other.getByRole('main').getByRole('link', { name: 'Đăng ký' }).click();
+    await fillForm(other, newEmail('ke-la'), 'Đăng ký');
+    await expect(other).toHaveURL(orderPage);
+    await expect(other.getByText(/Không tìm thấy đơn hàng này/)).toBeVisible();
+    await context.close();
+  });
+
+  await test.step('Phiên bị hủy trong lúc đang xem: về trang đăng nhập, không còn thấy đơn', async () => {
+    await page.context().clearCookies({ name: 'refresh_token' });
+    await page.reload();
+    await expect(page).toHaveURL(new RegExp(`/login\\?next=%2Faccount%2Forders%2F${orderNumber}$`));
+    await expect(page.getByText('Le Thi Hoa')).toHaveCount(0);
   });
 });
 
