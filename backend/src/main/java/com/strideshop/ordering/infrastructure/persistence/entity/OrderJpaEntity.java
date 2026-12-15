@@ -52,6 +52,9 @@ public class OrderJpaEntity {
     @Column(name = "cart_id", updatable = false)
     private UUID cartId;
 
+    @Column(name = "cart_version", updatable = false)
+    private Long cartVersion;
+
     @Column(name = "email", nullable = false, updatable = false)
     private String email;
 

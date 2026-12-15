@@ -1202,6 +1202,22 @@
           }
         }
       },
+      "ExpectedTotal" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 0
+          },
+          "currency" : {
+            "type" : "string",
+            "maxLength" : 3,
+            "minLength" : 3
+          }
+        },
+        "required" : [ "amount", "currency" ]
+      },
       "ForgotPasswordRequest" : {
         "type" : "object",
         "properties" : {
@@ -1394,6 +1410,9 @@
             "maxLength" : 254,
             "minLength" : 0
           },
+          "expectedTotal" : {
+            "$ref" : "#/components/schemas/ExpectedTotal"
+          },
           "paymentMethod" : {
             "type" : "string",
             "enum" : [ "CARD", "COD" ]
@@ -1406,7 +1425,7 @@
             "enum" : [ "STANDARD" ]
           }
         },
-        "required" : [ "email", "paymentMethod", "shippingAddress", "shippingMethod" ]
+        "required" : [ "email", "expectedTotal", "paymentMethod", "shippingAddress", "shippingMethod" ]
       },
       "PlacedOrderResponse" : {
         "type" : "object",

@@ -201,6 +201,7 @@ class TransitionOrderServiceTest {
                         NUMBER,
                         UUID.randomUUID(),
                         null,
+                        null,
                         new Email("buyer@example.com"),
                         new ShippingAddress(
                                 "Nguyen Van A",

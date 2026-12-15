@@ -13,6 +13,7 @@ import com.strideshop.common.domain.model.Email;
 import com.strideshop.common.domain.model.Money;
 import com.strideshop.common.jpa.ConstraintViolations;
 import com.strideshop.ordering.application.port.driven.OrderRepositoryPort;
+import com.strideshop.ordering.domain.exception.CartAlreadyOrderedException;
 import com.strideshop.ordering.domain.exception.CheckoutInProgressException;
 import com.strideshop.ordering.domain.model.Order;
 import com.strideshop.ordering.domain.model.OrderCharges;
@@ -36,6 +37,7 @@ import lombok.RequiredArgsConstructor;
 public class OrderPersistenceAdapter implements OrderRepositoryPort {
 
     private static final String PENDING_CART_CONSTRAINT = "uk_orders_pending_cart";
+    private static final String CART_VERSION_CONSTRAINT = "uk_orders_cart_version";
 
     private final OrderJpaRepository orders;
 
@@ -71,6 +73,9 @@ public class OrderPersistenceAdapter implements OrderRepositoryPort {
             if (ConstraintViolations.isViolationOf(e, PENDING_CART_CONSTRAINT)) {
                 throw new CheckoutInProgressException(order.getCartId());
             }
+            if (ConstraintViolations.isViolationOf(e, CART_VERSION_CONSTRAINT)) {
+                throw new CartAlreadyOrderedException(order.getCartId());
+            }
             throw e;
         }
     }
@@ -99,6 +104,7 @@ public class OrderPersistenceAdapter implements OrderRepositoryPort {
         entity.setOrderNumber(order.getNumber().value());
         entity.setCustomerId(order.getCustomerId());
         entity.setCartId(order.getCartId());
+        entity.setCartVersion(order.getCartVersion());
         entity.setEmail(order.getEmail().value());
         ShippingAddress address = order.getShippingAddress();
         entity.setShipFullName(address.fullName());
@@ -139,6 +145,7 @@ public class OrderPersistenceAdapter implements OrderRepositoryPort {
                 .number(new OrderNumber(entity.getOrderNumber()))
                 .customerId(entity.getCustomerId())
                 .cartId(entity.getCartId())
+                .cartVersion(entity.getCartVersion())
                 .email(new Email(entity.getEmail()))
                 .shippingAddress(
                         new ShippingAddress(

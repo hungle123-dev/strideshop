@@ -27,6 +27,7 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.dao.OptimisticLockingFailureException;
 
 import com.strideshop.cart.application.dto.AddCartItemCommand;
+import com.strideshop.cart.application.dto.CartContentsView;
 import com.strideshop.cart.application.dto.CartItemView;
 import com.strideshop.cart.application.dto.CartLineView;
 import com.strideshop.cart.application.dto.CartOwner;
@@ -332,18 +333,17 @@ class CartServicesTest {
         assertThat(query.get(CartOwner.guest(lost))).isEqualTo(CartView.empty());
         assertThat(query.count(CartOwner.guest(null))).isZero();
         assertThat(query.count(CartOwner.guest(lost))).isZero();
-        assertThat(query.items(null)).isEmpty();
-        assertThat(query.items(lost)).isEmpty();
+        assertThat(query.contents(null)).isEqualTo(CartContentsView.empty());
+        assertThat(query.contents(lost)).isEqualTo(CartContentsView.empty());
     }
 
     @Test
-    void query_items_areSkuAndQuantityInAddOrderEvenWhenWithdrawn() {
-        UUID withdrawn = UUID.randomUUID();
-        Cart cart = cartWith(PLAIN_SKU, 2);
-        cart.addItem(withdrawn, 1, NOW);
+    void query_contents_comeFromOneReadOfTheCart() {
+        UUID cartId = UUID.randomUUID();
+        CartContentsView stored = new CartContentsView(7L, List.of(new CartItemView(PLAIN_SKU, 2)));
+        when(carts.findContents(cartId)).thenReturn(Optional.of(stored));
 
-        assertThat(query.items(cart.getId()))
-                .containsExactly(new CartItemView(PLAIN_SKU, 2), new CartItemView(withdrawn, 1));
+        assertThat(query.contents(cartId)).isEqualTo(stored);
     }
 
     @Test

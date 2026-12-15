@@ -37,6 +37,7 @@ import com.strideshop.inventory.infrastructure.adapter.StockItemPersistenceAdapt
 import com.strideshop.ordering.application.port.driving.MarkOrderPaidUseCase;
 import com.strideshop.support.AsyncTasks;
 import com.strideshop.support.IntegrationTest;
+import com.strideshop.support.QuotedTotal;
 
 /**
  * ORD-03, ORD-05 end to end on PostgreSQL, through HTTP: cart → {@code POST /checkout/orders}. Not
@@ -52,7 +53,8 @@ class PlaceOrderIT {
             {"email": "guest@example.com",
              "shippingAddress": {"fullName": "Nguyen Van A", "phone": "0900000000",
                                  "line1": "1 Duong ABC", "province": "Ha Noi"},
-             "shippingMethod": "STANDARD", "paymentMethod": "%s"}
+             "shippingMethod": "STANDARD", "paymentMethod": "%s",
+             "expectedTotal": %s}
             """;
 
     @Autowired MockMvcTester mvc;
@@ -304,6 +306,54 @@ class PlaceOrderIT {
         assertThat(cartCount(cart)).isEqualTo(3);
     }
 
+    /**
+     * BD-12: the customer reads 1,830,000 ₫ on the summary, then the price rises before they press
+     * "Place order". Nothing is placed or held, and they learn the new total; agreeing to it (a new
+     * request with that total) places the order.
+     */
+    @Test
+    void priceRisesAfterTheSummary_placesNothing_untilTheNewTotalIsAgreedTo() {
+        Cookie cart = addToCart(null, size42, 2);
+        String seen = QuotedTotal.of(quote(cart));
+        jdbc.sql("UPDATE catalog.colorway SET list_price = 950000").update();
+
+        MvcTestResult refused = place(cart, "COD", seen);
+
+        assertThat(refused).hasStatus(HttpStatus.CONFLICT);
+        var json = assertThat(refused).bodyJson();
+        json.extractingPath("$.code").isEqualTo("PRICE_CHANGED");
+        json.extractingPath("$.expectedTotal.amount").isEqualTo(1_830_000);
+        json.extractingPath("$.total.amount").isEqualTo(1_930_000);
+        json.extractingPath("$.total.currency").isEqualTo("VND");
+        assertThat(count("ordering.orders")).isZero();
+        assertThat(count("inventory.reservation")).isZero();
+        assertThat(stock(size42)).isEqualTo("5|0");
+        assertThat(cartCount(cart)).isEqualTo(2);
+
+        MvcTestResult agreed = place(cart, "COD", QuotedTotal.money(1_930_000, "VND"));
+
+        assertThat(agreed).hasStatus(HttpStatus.CREATED);
+        assertThat(agreed).bodyJson().extractingPath("$.data.total.amount").isEqualTo(1_930_000);
+    }
+
+    @Test
+    void withoutTheTotalSeen_isBadRequest() {
+        Cookie cart = addToCart(null, size42, 1);
+
+        MvcTestResult result =
+                mvc.post()
+                        .uri("/api/v1/checkout/orders")
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .cookie(cart)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(ORDER.formatted("COD", "null"))
+                        .exchange();
+
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("VALIDATION_FAILED");
+        assertThat(count("ordering.orders")).isZero();
+    }
+
     @Test
     void noCart_isConflictCartEmpty() {
         MvcTestResult result = place(null, "COD");
@@ -327,13 +377,30 @@ class PlaceOrderIT {
         return issued != null ? issued : cart;
     }
 
+    /** Places the order for the total the summary shows right now, as the web does (BD-12). */
     private MvcTestResult place(Cookie cart, String paymentMethod) {
+        return place(cart, paymentMethod, QuotedTotal.of(quote(cart)));
+    }
+
+    private MvcTestResult place(Cookie cart, String paymentMethod, String expectedTotal) {
         var request =
                 mvc.post()
                         .uri("/api/v1/checkout/orders")
                         .header("Idempotency-Key", UUID.randomUUID().toString())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(ORDER.formatted(paymentMethod));
+                        .content(ORDER.formatted(paymentMethod, expectedTotal));
+        if (cart != null) {
+            request = request.cookie(cart);
+        }
+        return request.exchange();
+    }
+
+    private MvcTestResult quote(Cookie cart) {
+        var request =
+                mvc.post()
+                        .uri("/api/v1/checkout/quote")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"shippingMethod\":\"STANDARD\"}");
         if (cart != null) {
             request = request.cookie(cart);
         }

@@ -9,6 +9,8 @@ import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.strideshop.cart.application.dto.CartContentsView;
+import com.strideshop.cart.application.dto.CartItemView;
 import com.strideshop.cart.application.port.driven.CartRepositoryPort;
 import com.strideshop.cart.domain.model.Cart;
 import com.strideshop.cart.domain.model.CartLine;
@@ -72,6 +74,23 @@ public class CartPersistenceAdapter implements CartRepositoryPort {
     @Transactional(readOnly = true)
     public Optional<Cart> findByCustomerId(UUID customerId) {
         return carts.findByCustomerId(customerId).map(this::toDomain);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<CartContentsView> findContents(UUID id) {
+        return carts.findWithLinesById(id)
+                .map(
+                        entity ->
+                                new CartContentsView(
+                                        entity.getVersion(),
+                                        entity.getLines().stream()
+                                                .map(
+                                                        row ->
+                                                                new CartItemView(
+                                                                        row.getSkuId(),
+                                                                        row.getQuantity()))
+                                                .toList()));
     }
 
     /**

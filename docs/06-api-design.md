@@ -124,17 +124,17 @@ HTTP status suy từ loại exception, không khai báo từng mã:
 | `ForbiddenException` | 403 | `FORBIDDEN`, `ORIGIN_NOT_ALLOWED` |
 | `ResourceNotFoundException` | 404 | `PRODUCT_NOT_FOUND`, `CART_ITEM_NOT_FOUND`, `ORDER_NOT_FOUND` |
 | `UnprocessableException` | 422 | `IDEMPOTENCY_KEY_REUSED` |
-| `ResourceConflictException` | 409 | `REQUEST_IN_PROGRESS`, `PRODUCT_SLUG_TAKEN`, `DUPLICATE_COLORWAY`, `DUPLICATE_SIZE`, `PRODUCT_NOT_PUBLISHABLE`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK`, `RESERVATION_NOT_ACTIVE`, `PROMO_CODE_EXHAUSTED`, `ORDER_INVALID_TRANSITION`, `ORDER_NOT_PAYABLE`, `PREVIOUS_ORDER_PAID`, `CHECKOUT_IN_PROGRESS`, `PAYMENT_CLOSED`, `RETURN_WINDOW_EXPIRED`, `CART_LINE_LIMIT_EXCEEDED`, `EMAIL_TAKEN`, `REFRESH_RACED` |
+| `ResourceConflictException` | 409 | `REQUEST_IN_PROGRESS`, `PRODUCT_SLUG_TAKEN`, `DUPLICATE_COLORWAY`, `DUPLICATE_SIZE`, `PRODUCT_NOT_PUBLISHABLE`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK`, `RESERVATION_NOT_ACTIVE`, `PROMO_CODE_EXHAUSTED`, `ORDER_INVALID_TRANSITION`, `ORDER_NOT_PAYABLE`, `PREVIOUS_ORDER_PAID`, `CHECKOUT_IN_PROGRESS`, `CART_ALREADY_ORDERED`, `PRICE_CHANGED`, `PAYMENT_CLOSED`, `RETURN_WINDOW_EXPIRED`, `CART_LINE_LIMIT_EXCEEDED`, `EMAIL_TAKEN`, `REFRESH_RACED` |
 | `ServiceUnavailableException` | 503 | `PAYMENT_PROVIDER_UNAVAILABLE` (cổng thanh toán lỗi/quá giờ; gọi lại sau), `PREVIOUS_ORDER_PAYMENT_PENDING` (chưa chắc đơn cũ của giỏ còn nhận tiền hay không; gọi lại sau) |
 
 Hai request cùng sửa một bản ghi (cột `version` không khớp, optimistic lock) → 409 `CONCURRENT_MODIFICATION`: client tải lại rồi thử lại (TD-08).
 
 Lỗi kỹ thuật (không có exception nghiệp vụ) lấy mã theo status: JSON hỏng, sai kiểu hay thiếu tham số, vi phạm `@Valid` → 400 `VALIDATION_FAILED`; không có route → 404 `NOT_FOUND` (chưa đăng nhập thì 401: ngoài các URL công khai, không nói cho người lạ biết cái gì có, cái gì không); sai method → 405 `METHOD_NOT_ALLOWED`; sai `Content-Type` → 415 `UNSUPPORTED_MEDIA_TYPE`; lỗi không lường trước → 500 `INTERNAL_ERROR`.
 
-Lỗi nghiệp vụ có thể mang thêm dữ liệu cùng cấp với `code` (`DomainException.details()`), ví dụ `shortages` của `INSUFFICIENT_STOCK`, `skuIds` của `CART_ITEM_UNAVAILABLE`.
+Lỗi nghiệp vụ có thể mang thêm dữ liệu cùng cấp với `code` (`DomainException.details()`), ví dụ `shortages` của `INSUFFICIENT_STOCK`, `skuIds` của `CART_ITEM_UNAVAILABLE`, `expectedTotal` và `total` của `PRICE_CHANGED`.
 
 Danh mục mã lỗi nghiệp vụ (ổn định, frontend dựa vào đây để hiển thị):
-`VALIDATION_FAILED`, `PRODUCT_NOT_FOUND`, `PRODUCT_SLUG_TAKEN`, `INVALID_PRICE`, `DUPLICATE_COLORWAY`, `DUPLICATE_SIZE`, `PRODUCT_NOT_PUBLISHABLE`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK`, `CART_LINE_LIMIT_EXCEEDED`, `CART_ITEM_NOT_FOUND`, `CART_EMPTY`, `CART_ITEM_UNAVAILABLE`, `CONCURRENT_MODIFICATION`, `RESERVATION_NOT_ACTIVE`, `PROMO_CODE_INVALID`, `PROMO_CODE_EXPIRED`, `PROMO_CODE_EXHAUSTED`, `ORDER_INVALID_TRANSITION`, `ORDER_TOTAL_MISMATCH`, `ORDER_NOT_PAYABLE`, `PREVIOUS_ORDER_PAID`, `CHECKOUT_IN_PROGRESS`, `PREVIOUS_ORDER_PAYMENT_PENDING`, `PAYMENT_CLOSED`, `PAYMENT_PROVIDER_UNAVAILABLE`, `RETURN_WINDOW_EXPIRED`, `IDEMPOTENCY_KEY_REQUIRED`, `IDEMPOTENCY_KEY_REUSED`, `REQUEST_IN_PROGRESS`, `EMAIL_ALREADY_REGISTERED`, `INVALID_CREDENTIALS`, `ACCOUNT_LOCKED`, `RATE_LIMITED`, `DROP_NOT_STARTED`, `DROP_LIMIT_REACHED`.
+`VALIDATION_FAILED`, `PRODUCT_NOT_FOUND`, `PRODUCT_SLUG_TAKEN`, `INVALID_PRICE`, `DUPLICATE_COLORWAY`, `DUPLICATE_SIZE`, `PRODUCT_NOT_PUBLISHABLE`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK`, `CART_LINE_LIMIT_EXCEEDED`, `CART_ITEM_NOT_FOUND`, `CART_EMPTY`, `CART_ITEM_UNAVAILABLE`, `CONCURRENT_MODIFICATION`, `RESERVATION_NOT_ACTIVE`, `PROMO_CODE_INVALID`, `PROMO_CODE_EXPIRED`, `PROMO_CODE_EXHAUSTED`, `ORDER_INVALID_TRANSITION`, `ORDER_TOTAL_MISMATCH`, `ORDER_NOT_PAYABLE`, `PREVIOUS_ORDER_PAID`, `CHECKOUT_IN_PROGRESS`, `CART_ALREADY_ORDERED`, `PRICE_CHANGED`, `PREVIOUS_ORDER_PAYMENT_PENDING`, `PAYMENT_CLOSED`, `PAYMENT_PROVIDER_UNAVAILABLE`, `RETURN_WINDOW_EXPIRED`, `IDEMPOTENCY_KEY_REQUIRED`, `IDEMPOTENCY_KEY_REUSED`, `REQUEST_IN_PROGRESS`, `EMAIL_ALREADY_REGISTERED`, `INVALID_CREDENTIALS`, `ACCOUNT_LOCKED`, `RATE_LIMITED`, `DROP_NOT_STARTED`, `DROP_LIMIT_REACHED`.
 
 ## 4. Danh mục endpoint
 
@@ -280,11 +280,12 @@ Content-Type: application/json
   "shippingAddress": { "fullName": "Nguyen Van A", "phone": "0900000000",
                        "line1": "1 Đường ABC", "ward": "…", "district": "…", "province": "…" },
   "shippingMethod": "STANDARD",
-  "paymentMethod": "CARD"
+  "paymentMethod": "CARD",
+  "expectedTotal": { "amount": 2830000, "currency": "VND" }
 }
 ```
 
-Lưu ý: **không gửi danh sách sản phẩm hay giá** — server lấy từ giỏ và tự tính (FR-CHK-09).
+Lưu ý: **không gửi danh sách sản phẩm hay giá từng dòng** — server lấy từ giỏ và tự tính (FR-CHK-09). `expectedTotal` (bắt buộc, ORD-11) là `total` của `/checkout/quote` mà khách đang thấy lúc bấm đặt: server chỉ đem so với tổng tự tính, không dùng để tính (BD-12).
 
 ```json
 201 Created
@@ -317,7 +318,7 @@ Response đặt đơn:
 
 Lỗi của `POST /checkout/orders`:
 
-- 400 `VALIDATION_FAILED`: thiếu trường, email sai, số điện thoại không phải số Việt Nam 10–11 chữ số, trường dài quá 100 ký tự, `paymentMethod` không phải `CARD`/`COD`.
+- 400 `VALIDATION_FAILED`: thiếu trường, email sai, số điện thoại không phải số Việt Nam 10–11 chữ số, trường dài quá 100 ký tự, `paymentMethod` không phải `CARD`/`COD`, thiếu `expectedTotal` hoặc `amount` âm, `currency` không phải mã ISO 4217.
 - 409 `CART_EMPTY`, `CART_ITEM_UNAVAILABLE` (kèm `skuIds`) như `/checkout/quote`.
 - 409 `INSUFFICIENT_STOCK`: không SKU nào được giữ, không đơn nào được tạo (FR-CHK-03); body liệt kê mọi dòng thiếu:
 
@@ -328,6 +329,8 @@ Lỗi của `POST /checkout/orders`:
 
 - Một giỏ chỉ có một đơn chờ trả tiền (BD-09, ORD-07): đặt lại từ cùng giỏ thì đơn `PENDING_PAYMENT` cũ bị hủy (lần thử của nó hủy ở Stripe, thanh toán `CLOSED`, hàng được nhả) rồi mới giữ hàng cho đơn mới.
 - 409 `CHECKOUT_IN_PROGRESS` (REV-02): một lần đặt khác từ cùng giỏ (tab khác) vừa thành đơn chờ trả tiền trước; không tạo đơn, không giữ hàng. Client tải lại (xem đơn ở tab kia, hoặc đặt lại để thay nó).
+- 409 `PRICE_CHANGED` (BD-12, ORD-11): tổng server vừa tính khác `expectedTotal` (giá, khuyến mãi hay phí giao hàng đã đổi). Không đặt đơn, không giữ hàng, đơn chờ cũ của giỏ vẫn như trước. Body có cả hai con số: `{ …, "code": "PRICE_CHANGED", "expectedTotal": { "amount": 1830000, "currency": "VND" }, "total": { "amount": 1930000, "currency": "VND" } }`. Client tải lại `/checkout/quote` cho khách xem, khách đặt lại với tổng mới (body khác nên `Idempotency-Key` cũng mới).
+- 409 `CART_ALREADY_ORDERED` (ORD-11, TD-18): giỏ ở **đúng phiên bản này** đã thành một đơn còn hiệu lực, thường do tab khác vừa đặt (`uk_orders_cart_version`, docs/05). Không tạo đơn, không giữ hàng. Hàng đã mua tự rời giỏ sau khi đặt; giỏ đổi (thêm, sửa, xóa dòng) là phiên bản mới, đặt được. Đơn đã hủy hoặc hết hạn không tính. Hai lần đặt **thẻ** cùng lúc vẫn trả `CHECKOUT_IN_PROGRESS` như trên.
 - 409 `PREVIOUS_ORDER_PAID`: đơn cũ của giỏ vừa được trả tiền (Stripe báo `succeeded` mà webhook chưa tới); đơn cũ thành `PAID`, không tạo đơn mới.
 - 503 `PREVIOUS_ORDER_PAYMENT_PENDING` (trước ARCH-01 là `PAYMENT_PROVIDER_UNAVAILABLE`): chưa chắc đơn cũ không còn nhận tiền (Stripe đang `processing`, Stripe lỗi, hoặc khách vừa mở bước trả tiền của đơn cũ); không đổi gì, gửi lại với `Idempotency-Key` mới (lỗi 5xx nhả key nên key cũ cũng được).
 

@@ -39,6 +39,7 @@ import com.strideshop.inventory.domain.model.StockItem;
 import com.strideshop.inventory.infrastructure.adapter.StockItemPersistenceAdapter;
 import com.strideshop.support.AsyncTasks;
 import com.strideshop.support.IntegrationTest;
+import com.strideshop.support.QuotedTotal;
 
 /**
  * ORD-08 through HTTP on PostgreSQL, with real access tokens: whose order is it, who may see it.
@@ -290,9 +291,12 @@ class CustomerOrdersIT {
                                                              "phone": "0900000000",
                                                              "line1": "1 Duong ABC",
                                                              "province": "Ha Noi"},
-                                         "shippingMethod": "STANDARD", "paymentMethod": "%s"}
+                                         "shippingMethod": "STANDARD", "paymentMethod": "%s",
+                                         "expectedTotal": %s}
                                         """
-                                                .formatted(paymentMethod)),
+                                                .formatted(
+                                                        paymentMethod,
+                                                        QuotedTotal.of(quote(account, cookie)))),
                         account,
                         cookie);
         assertThat(placed).hasStatus(HttpStatus.CREATED);

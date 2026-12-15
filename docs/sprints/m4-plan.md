@@ -6,7 +6,7 @@
 | **Lịch** | 4 sprint × 2 tuần (Sprint 13–16, ~25 giờ/sprint). Roadmap ghi 2 sprint, nhưng ước lượng lại là 61 SP lõi + 5 SP co giãn, **sau khi** đã dời 3 việc sang M6 (Q-1) |
 | **Velocity dùng để lập kế hoạch** | 15 SP/sprint. M3 làm 61 SP trong 3 sprint, nhưng 18 SP là việc phát sinh, nên không lấy 20 SP/sprint làm chuẩn |
 | **Phiên bản** | backend `0.5.0-SNAPSHOT`, frontend `0.5.0` → tag `v0.5.0` khi xong M4 |
-| **Trạng thái** | 🚧 Sprint 16: AUTH-03 xong; còn CART-03, ORD-11, QA-03, REL-05 (+ CUS-01) — phạm vi (§2.1) chốt 2026-12-14; quyết định kỹ thuật (§2.2) chốt ở đầu story dùng tới nó |
+| **Trạng thái** | 🚧 Sprint 16: AUTH-03, ORD-11 xong; còn CART-03, QA-03, REL-05 (+ CUS-01) — phạm vi (§2.1) chốt 2026-12-14; quyết định kỹ thuật (§2.2) chốt ở đầu story dùng tới nó |
 
 ## 1. Tiêu chí hoàn thành M4 (Exit criteria)
 
@@ -17,7 +17,7 @@
 - [ ] Member hủy đơn `PENDING_PAYMENT`, `PAID`, `CONFIRMED_COD` (FR-ORD-06): kho được cộng lại đúng một lần; đơn đã trả thẻ được hoàn đúng một lần, kể cả khi cổng thanh toán lỗi lúc bấm hủy.
 - [ ] Staff chuyển `PAID`/`CONFIRMED_COD → PROCESSING → SHIPPED → DELIVERED` và hủy đơn đang xử lý hoặc giao thất bại (FR-ORD-07, FR-ORD-09). Member gọi API này → 403. Lịch sử đơn ghi ai đã chuyển.
 - [x] Quên mật khẩu: email có link dùng một lần, 30 phút; đổi xong thì mọi phiên cũ bị thu hồi (FR-ACC-04).
-- [ ] Giỏ báo dòng hết hàng hoặc thiếu hàng trước khi thanh toán (FR-CART-05); tổng tiền đổi → 409 `PRICE_CHANGED` (BD-12).
+- [ ] Giỏ báo dòng hết hàng hoặc thiếu hàng trước khi thanh toán (FR-CART-05, CART-03); ~~tổng tiền đổi → 409 `PRICE_CHANGED` (BD-12)~~ xong ở ORD-11.
 - [ ] E2E-01..05 xanh. CI chạy trên mỗi PR mà không cần tài khoản Stripe; phần dùng thẻ Stripe thật chạy tay (D-11).
 - [ ] Mỗi luồng ghi mới có test với số lượt **thành công** cùng lúc lớn hơn cỡ connection pool (retro M3).
 - [ ] Đo lại đặt đơn sau khi có đăng nhập: p95 không tệ hơn mốc ở [perf/checkout.md](../perf/checkout.md) quá 20%.
@@ -50,7 +50,7 @@ Chủ dự án chốt 2026-12-14, theo cả ba đề xuất.
 | D-7 ✅ | Cookie `cart_id` sau khi gộp? | Xóa cookie, và giỏ đã có `customer_id` thì **không mở được bằng `cart_id`**. Thiếu bước này thì đăng xuất trên máy chung, người sau vẫn thấy giỏ | 08, CART-05 |
 | D-8 ✅ | Hoàn tiền khi hủy đơn `PAID`: gọi Stripe lỗi thì sao? | Hủy đơn, cộng kho và ghi "cần hoàn" (`payment.refund_requested_at`) trong **một** transaction. Gọi Stripe **sau** commit; lỗi thì job mỗi phút thử lại. Idempotency key của Stripe `refund-<pi>` (đã có) chặn hoàn hai lần. Khách thấy "đã hủy, đang hoàn tiền" | ADR-0013, ORD-09 |
 | D-9 ✅ | Cộng lại kho đúng một lần bằng cách nào? | Lượt giữ hàng có thêm trạng thái `RETURNED`: `COMMITTED → RETURNED` + `RESTOCK` trong sổ kho, khóa SKU theo thứ tự như mọi thao tác kho khác. Gọi lần hai thì trạng thái chặn | 05, ORD-09 |
-| D-10 | TD-18: hai tab đặt COD cùng giỏ thành hai đơn | Đơn lưu `cart_version`, index UNIQUE `(cart_id, cart_version)` cho đơn chưa `CANCELLED`/`EXPIRED`. Chỉ khóa dòng giỏ như TD-18 ghi là **chưa đủ**: giỏ được xóa sau commit, tab thứ hai chờ xong vẫn thấy giỏ còn hàng. Lỗi → 409 `CART_ALREADY_ORDERED` | 05, ORD-11 |
+| D-10 ✅ | TD-18: hai tab đặt COD cùng giỏ thành hai đơn | Đơn lưu `cart_version`, index UNIQUE `(cart_id, cart_version)` cho đơn chưa `CANCELLED`/`EXPIRED`. Chỉ khóa dòng giỏ như TD-18 ghi là **chưa đủ**: giỏ được xóa sau commit, tab thứ hai chờ xong vẫn thấy giỏ còn hàng. Lỗi → 409 `CART_ALREADY_ORDERED` | 05, ORD-11 |
 | D-11 ✅ | E2E cần đơn đã trả thẻ, mà CI không có tài khoản Stripe | CI dùng cổng giả; helper của test tự ký webhook bằng secret test, như `StripeWebhookIT`. Riêng E2E-01 và E2E-04 nhập thẻ thật vào Stripe test mode: chạy tay trước khi phát hành, ghi kết quả vào PR | 09, QA-02 |
 | D-12 ✅ | Gửi email quên mật khẩu thế nào khi email bất đồng bộ ở M6? | SMTP qua `spring-boot-starter-mail`, local dùng **Mailpit** trong docker compose. Gửi sau commit bằng `@Async`. Không ghi link đặt lại mật khẩu ra log. Email đơn hàng vẫn để M6 | 10, AUTH-03 |
 | D-13 ✅ | Đăng ký email đã tồn tại thì trả gì? | 409 `EMAIL_TAKEN`. Câu này cho biết email có tài khoản, nhưng giấu đi thì cần luồng xác thực email. Đăng nhập sai và quên mật khẩu thì luôn trả lời giống nhau. Xem lại ở M7 | 08, AUTH-01 |
@@ -273,11 +273,16 @@ Story khó nhất mốc: đụng cả đơn, kho và tiền.
 
 - FR-CART-05: `GET /cart` kèm mức tồn kho từng dòng; dòng thiếu hàng được đánh dấu, nút "Thanh toán" khóa tới khi sửa. API chỉ trả mức, không trả số tồn chính xác ([08 §4](../08-security.md#4-threat-model-stride--luồng-checkout)).
 
-### ORD-11 — Tổng tiền đã thấy, đơn trùng (3 SP)
+### ORD-11 — Tổng tiền đã thấy, đơn trùng (3 SP) ✅
 
 - BD-12: `expectedTotal` bắt buộc khi đặt; khác tổng server → 409 `PRICE_CHANGED` kèm báo giá mới. Không đặt đơn, không giữ hàng.
 - TD-18 theo D-10: `V…__order_cart_version.sql`.
 - Acceptance: 8 tab cùng đặt COD một giỏ → đúng một đơn.
+- *Chốt* (2026-12-15, chủ dự án để Claude chọn theo hướng dễ dùng): D-10 như đề xuất. `PRICE_CHANGED` trả **tổng cũ và tổng mới** chứ không cả báo giá: exception ở domain chỉ cần `Money`, web vốn đã tự tải lại `/checkout/quote` để vẽ tóm tắt. Web nhận `PRICE_CHANGED` thì **ở lại bước 3**, giữ form, tải lại báo giá, câu báo nằm ngay dưới nút "Đặt hàng"; nhận `CART_ALREADY_ORDERED` thì về giỏ như các lỗi giỏ khác.
+- *Làm*: `V22__order_cart_version.sql`: cột `orders.cart_version`, `uk_orders_cart_version (cart_id, cart_version) WHERE status NOT IN ('CANCELLED', 'EXPIRED')`. Giỏ trả phiên bản cùng các dòng trong **một** câu SELECT (`CartQueryUseCase.contents`, `@EntityGraph` → `LEFT JOIN cart_line`), để phiên bản đúng là của chính các dòng đó. `OrderPlacer` so tổng ngay sau khi tính, trước khi nhả đơn cũ hay giữ hàng; `Order.place` nhận `cartVersion` (đi cùng `cartId`). Vi phạm index → 409 `CART_ALREADY_ORDERED`; hai đơn thẻ cùng phiên bản vẫn ra `CHECKOUT_IN_PROGRESS` vì PostgreSQL kiểm `uk_orders_pending_cart` trước. Web gửi `total` của báo giá đang hiện, khóa nút lúc báo giá đang tải lại. IT gửi tổng lấy từ `/checkout/quote` như web (`support/QuotedTotal`).
+- *Đo*: index không phục vụ câu đọc nào; mỗi đơn mới tốn thêm 3 buffer, 17 MB cho 500.000 đơn ([perf/order-cart-version.md](../perf/order-cart-version.md)).
+- *Còn lại*: khách sửa giỏ ở tab này đúng lúc tab kia đang đặt thì là hai trạng thái giỏ khác nhau, ra hai đơn, phần hàng chung bị đặt hai lần; cần sửa giỏ trong khoảng một lần đặt đơn (vài chục ms), staff gọi xác nhận đơn COD. Khi giá đổi mà giỏ có đơn thẻ chờ, lần thử thanh toán của đơn đó đã bị hủy ở cổng trước khi so tổng (như mọi lỗi khác của bước đặt); đơn cũ vẫn chờ tới hết hạn, khách đặt lại với tổng mới thì đơn mới thay nó.
+- *Phá tay*: bỏ dòng `throw new PriceChangedException` trong `OrderPlacer` → 2 test `OrderPlacerTest` và 1 test `PlaceOrderIT` đỏ; bỏ `uk_orders_cart_version` khỏi V22 → `OrderPersistenceAdapterIT` đỏ và test 8 tab của `CheckoutConcurrencyIT` đỏ cả 3 lần lặp. Thêm phần 22 vào [docs/17](../17-usecase-walkthrough.md#22-giá-đổi-và-hai-tab-cùng-đặt).
 
 ### QA-03 — E2E cho tài khoản và hủy đơn (3 SP)
 

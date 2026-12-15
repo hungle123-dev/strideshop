@@ -3,6 +3,7 @@ package com.strideshop.cart.application.port.driven;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.strideshop.cart.application.dto.CartContentsView;
 import com.strideshop.cart.domain.model.Cart;
 
 /**
@@ -19,4 +20,7 @@ public interface CartRepositoryPort {
     Optional<Cart> findById(UUID id);
 
     Optional<Cart> findByCustomerId(UUID customerId);
+
+    /** Dòng giỏ và phiên bản giỏ đọc cùng một lúc (một câu SQL), cho checkout (ORD-11). */
+    Optional<CartContentsView> findContents(UUID id);
 }

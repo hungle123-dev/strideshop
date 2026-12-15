@@ -27,6 +27,7 @@ import com.strideshop.ordering.application.dto.QuoteCheckoutCommand;
 import com.strideshop.ordering.application.port.driven.OrderNumberPort;
 import com.strideshop.ordering.application.port.driven.OrderRepositoryPort;
 import com.strideshop.ordering.application.port.driving.QuoteCheckoutUseCase;
+import com.strideshop.ordering.domain.exception.PriceChangedException;
 import com.strideshop.ordering.domain.model.Order;
 import com.strideshop.ordering.domain.model.OrderCharges;
 import com.strideshop.ordering.domain.model.OrderLine;
@@ -47,14 +48,17 @@ import lombok.extern.slf4j.Slf4j;
  * cũ vẫn chờ như trước. Nhờ vậy không cần viết code "hoàn tác" cho từng bước.
  *
  * <ol>
- *   <li>Tính lại tiền ở server từ giỏ hiện tại (FR-CHK-09) — client không gửi giá.
+ *   <li>Tính lại tiền ở server từ giỏ hiện tại (FR-CHK-09) — client không gửi giá. Tổng khác tổng
+ *       khách đã thấy → {@link PriceChangedException} (BD-12), trước khi đụng tới đơn cũ hay kho.
  *   <li>Đóng các đơn cũ của giỏ (BD-09): {@code CANCELLED}, nhả hàng. Làm trước khi giữ hàng để số
  *       hàng đơn cũ đang giữ được tính lại cho đơn mới.
  *   <li>Chụp lại dòng hàng và tiền thành {@link OrderLine}, {@link OrderCharges} (FR-ORD-02).
  *   <li>{@link Order#place}: COD tự sang {@code CONFIRMED_COD}, thẻ ở {@code PENDING_PAYMENT}.
  *   <li>Giữ hàng tất cả hoặc không cho id của đơn (FR-CHK-02/03). Thiếu hàng → {@code
  *       StockShortageException}, để nó bay ra cho transaction rollback.
- *   <li>Lưu đơn. Giữ hàng trước lưu đơn để lúc hết hàng khỏi tốn một lần ghi vô ích.
+ *   <li>Lưu đơn. Giữ hàng trước lưu đơn để lúc hết hàng khỏi tốn một lần ghi vô ích. Đơn mang phiên
+ *       bản giỏ đã đọc ở bước 1: tab khác vừa đặt cùng giỏ đó thì lần lưu này vấp {@code
+ *       uk_orders_cart_version} → {@code CartAlreadyOrderedException} (ORD-11, D-10).
  *   <li>COD: trừ kho ngay (M3 plan D-12). Thẻ: mở thanh toán ở module payment (ADR-0012), giữ hàng
  *       15 phút tới khi thanh toán thành công (ORD-06) hoặc hết hạn (ORD-07).
  *   <li>Phát domain event của đơn. Bỏ hàng đã mua khỏi giỏ (D-6) và gửi xác nhận (BD-13) là phản
@@ -93,6 +97,13 @@ public class OrderPlacer {
                 quoteCheckout.quote(
                         new QuoteCheckoutCommand(
                                 command.customerId(), command.cartId(), command.shippingMethod()));
+        Currency currency = Currency.getInstance(quote.total().currency());
+        Money total = money(quote.total(), currency);
+        // BD-12: chỉ tính đúng số tiền khách đã thấy và bấm đồng ý. Khác thì dừng ở đây, chưa nhả
+        // đơn cũ, chưa giữ hàng; khách xem lại báo giá rồi đặt lại với tổng mới.
+        if (!total.equals(command.expectedTotal())) {
+            throw new PriceChangedException(command.expectedTotal(), total);
+        }
 
         // 2. Đơn cũ nhả hàng trước, để đơn mới giữ được cả phần đó (BD-09). Nhả rồi giữ là hai lượt
         // khóa, mỗi lượt theo thứ tự SKU, nhưng nối lại thì không: khóa trước cả hai tập SKU theo
@@ -103,7 +114,6 @@ public class OrderPlacer {
         }
 
         // 3. Ảnh chụp lúc mua: giá catalog đổi sau này không ảnh hưởng đơn.
-        Currency currency = Currency.getInstance(quote.total().currency());
         List<OrderLine> lines =
                 quote.lines().stream().map(line -> toOrderLine(line, currency)).toList();
         OrderCharges charges =
@@ -111,7 +121,7 @@ public class OrderPlacer {
                         money(quote.subtotal(), currency),
                         money(quote.discount(), currency),
                         money(quote.shippingFee(), currency),
-                        money(quote.total(), currency));
+                        total);
 
         // 4. Đơn mới; domain tự kiểm tổng tiền khớp các dòng và đặt trạng thái theo cách trả.
         Order order =
@@ -119,6 +129,7 @@ public class OrderPlacer {
                         orderNumbers.next(),
                         command.customerId(),
                         command.cartId(),
+                        quote.cartVersion(),
                         command.email(),
                         command.shippingAddress(),
                         lines,

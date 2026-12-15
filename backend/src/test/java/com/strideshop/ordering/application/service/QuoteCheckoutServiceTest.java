@@ -18,6 +18,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+import com.strideshop.cart.application.dto.CartContentsView;
 import com.strideshop.cart.application.dto.CartItemView;
 import com.strideshop.cart.application.port.driving.CartQueryUseCase;
 import com.strideshop.catalog.application.dto.SkuSummaryView;
@@ -36,6 +37,7 @@ import com.strideshop.pricing.application.port.driving.QuotePriceUseCase;
 class QuoteCheckoutServiceTest {
 
     private static final UUID CART = UUID.randomUUID();
+    private static final long CART_VERSION = 4;
     private static final UUID SALE_SKU = UUID.randomUUID();
     private static final UUID PLAIN_SKU = UUID.randomUUID();
     private static final UUID CATEGORY = UUID.randomUUID();
@@ -57,7 +59,7 @@ class QuoteCheckoutServiceTest {
 
     @Test
     void emptyOrMissingCart_isCartEmpty() {
-        when(cartQuery.items(any())).thenReturn(List.of());
+        when(cartQuery.contents(any())).thenReturn(CartContentsView.empty());
 
         assertThatThrownBy(() -> service.quote(command(null)))
                 .isInstanceOf(CartEmptyException.class)
@@ -69,12 +71,13 @@ class QuoteCheckoutServiceTest {
     void withdrawnProducts_areListedAndNothingIsPriced() {
         UUID gone1 = UUID.randomUUID();
         UUID gone2 = UUID.randomUUID();
-        when(cartQuery.items(CART))
+        when(cartQuery.contents(CART))
                 .thenReturn(
-                        List.of(
-                                new CartItemView(gone1, 1),
-                                new CartItemView(PLAIN_SKU, 1),
-                                new CartItemView(gone2, 2)));
+                        contents(
+                                List.of(
+                                        new CartItemView(gone1, 1),
+                                        new CartItemView(PLAIN_SKU, 1),
+                                        new CartItemView(gone2, 2))));
         when(skus.findPublished(anyCollection()))
                 .thenReturn(Map.of(PLAIN_SKU, sku(PLAIN_SKU, 1_000_000, null, false)));
 
@@ -87,8 +90,12 @@ class QuoteCheckoutServiceTest {
 
     @Test
     void quote_usesCurrentSalePrice_keepsCartOrder_andReturnsServerTotals() {
-        when(cartQuery.items(CART))
-                .thenReturn(List.of(new CartItemView(SALE_SKU, 2), new CartItemView(PLAIN_SKU, 1)));
+        when(cartQuery.contents(CART))
+                .thenReturn(
+                        contents(
+                                List.of(
+                                        new CartItemView(SALE_SKU, 2),
+                                        new CartItemView(PLAIN_SKU, 1))));
         when(skus.findPublished(List.of(SALE_SKU, PLAIN_SKU)))
                 .thenReturn(
                         Map.of(
@@ -109,6 +116,8 @@ class QuoteCheckoutServiceTest {
         assertThat(quote.lines().getFirst().productName()).isEqualTo("Evo Runner");
         assertThat(quote.shippingMethod()).isEqualTo(ShippingMethod.STANDARD);
         assertThat(quote.total()).isEqualTo(vnd(5_000_000));
+        // ORD-11: the order will carry the version these lines were read at.
+        assertThat(quote.cartVersion()).isEqualTo(CART_VERSION);
 
         ArgumentCaptor<QuotePriceCommand> sent = ArgumentCaptor.forClass(QuotePriceCommand.class);
         verify(pricing).quote(sent.capture());
@@ -119,10 +128,15 @@ class QuoteCheckoutServiceTest {
                         new QuotePriceCommand.Line(PLAIN_SKU, CATEGORY, vnd(1_000_000), 1, false));
     }
 
+    private static CartContentsView contents(List<CartItemView> items) {
+        return new CartContentsView(CART_VERSION, items);
+    }
+
     /** FR-CHK-10: the free delivery itself is pricing's rule (ShippingRule). */
     @Test
     void signedInCustomer_isPricedAsAMember() {
-        when(cartQuery.items(CART)).thenReturn(List.of(new CartItemView(PLAIN_SKU, 1)));
+        when(cartQuery.contents(CART))
+                .thenReturn(contents(List.of(new CartItemView(PLAIN_SKU, 1))));
         when(skus.findPublished(List.of(PLAIN_SKU)))
                 .thenReturn(Map.of(PLAIN_SKU, sku(PLAIN_SKU, 1_000_000, null, false)));
 

@@ -57,7 +57,8 @@ class IdempotencyIT {
             {"email": "guest@example.com",
              "shippingAddress": {"fullName": "Nguyen Van A", "phone": "0900000000",
                                  "line1": "1 Duong ABC", "province": "%s"},
-             "shippingMethod": "STANDARD", "paymentMethod": "CARD"}
+             "shippingMethod": "STANDARD", "paymentMethod": "CARD",
+             "expectedTotal": {"amount": 930000, "currency": "VND"}}
             """;
     private static final String ENDPOINT = "POST /api/v1/checkout/orders";
 

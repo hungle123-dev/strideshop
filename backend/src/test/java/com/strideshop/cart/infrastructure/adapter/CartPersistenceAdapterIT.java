@@ -17,6 +17,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.strideshop.cart.application.dto.CartContentsView;
+import com.strideshop.cart.application.dto.CartItemView;
 import com.strideshop.cart.domain.model.Cart;
 import com.strideshop.cart.domain.model.CartLine;
 import com.strideshop.support.IntegrationTest;
@@ -89,6 +91,34 @@ class CartPersistenceAdapterIT {
     @Test
     void findById_unknown_isEmpty() {
         assertThat(carts.findById(UUID.randomUUID())).isEmpty();
+    }
+
+    /**
+     * ORD-11: checkout reads the lines and the version together, and every change to the cart gives
+     * it a new version, so an order can name exactly the contents it bought.
+     */
+    @Test
+    void findContents_linesInOrderWithTheVersion_aNewVersionAfterEveryChange() {
+        Cart cart = Cart.forGuest(T0);
+        cart.addItem(b, 2, T0);
+        cart.addItem(a, 1, T0);
+        carts.save(cart);
+
+        CartContentsView first = carts.findContents(cart.getId()).orElseThrow();
+        assertThat(first.items()).containsExactly(new CartItemView(b, 2), new CartItemView(a, 1));
+
+        Cart loaded = carts.findById(cart.getId()).orElseThrow();
+        loaded.changeQuantity(a, 3, T0.plusSeconds(60));
+        carts.save(loaded);
+
+        CartContentsView second = carts.findContents(cart.getId()).orElseThrow();
+        assertThat(second.items()).containsExactly(new CartItemView(b, 2), new CartItemView(a, 3));
+        assertThat(second.version()).isGreaterThan(first.version());
+    }
+
+    @Test
+    void findContents_unknown_isEmpty() {
+        assertThat(carts.findContents(UUID.randomUUID())).isEmpty();
     }
 
     /**

@@ -7,6 +7,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.strideshop.cart.application.dto.CartContentsView;
 import com.strideshop.cart.application.dto.CartItemView;
 import com.strideshop.cart.application.port.driving.CartQueryUseCase;
 import com.strideshop.catalog.application.dto.SkuSummaryView;
@@ -40,7 +41,8 @@ public class QuoteCheckoutService implements QuoteCheckoutUseCase {
     @Override
     @Transactional(readOnly = true)
     public CheckoutQuoteView quote(QuoteCheckoutCommand command) {
-        List<CartItemView> items = cartQuery.items(command.cartId());
+        CartContentsView cart = cartQuery.contents(command.cartId());
+        List<CartItemView> items = cart.items();
         if (items.isEmpty()) {
             throw new CartEmptyException();
         }
@@ -72,7 +74,8 @@ public class QuoteCheckoutService implements QuoteCheckoutUseCase {
                 price.subtotal(),
                 price.discount(),
                 price.shippingFee(),
-                price.total());
+                price.total(),
+                cart.version());
     }
 
     private static CheckoutLineView toLine(SkuSummaryView sku, int quantity) {

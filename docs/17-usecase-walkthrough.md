@@ -19,6 +19,7 @@ Tài liệu này để mở cạnh code. Mỗi use case đi theo **một request
 | [19](#19-hủy-đơn-hoàn-tiền) | Khách hủy đơn: hàng về kho đúng một lần, tiền hoàn đúng một lần, kể cả khi Stripe lỗi |
 | [20](#20-nhân-viên-xử-lý-đơn) | Nhân viên đưa đơn tới tay khách, hoặc hủy đơn đang xử lý, giao thất bại |
 | [21](#21-quên-mật-khẩu) | Quên mật khẩu: xin link, dùng link một lần, đăng xuất mọi nơi |
+| [22](#22-giá-đổi-và-hai-tab-cùng-đặt) | Giá đổi lúc đang thanh toán; hai tab cùng bấm "Đặt hàng" một giỏ COD |
 
 ---
 
@@ -1547,3 +1548,134 @@ curl -s -H 'Content-Type: application/json' -d "{\"token\":\"$T\",\"password\":\
 1. Trong `PasswordResetLifecycle.complete`, bỏ dòng `resets.save(reset)`: test nào đỏ? (Gợi ý: `usedLink_cannotBeUsedAgain`, và cả test 8 tab.)
 2. `findByTokenHashForUpdate` có `propagation = MANDATORY`. Đổi thành mặc định thì khóa ① được giữ tới khi nào?
 3. Vì sao bước ① ở bước 2 đọc không khóa mà hệ thống vẫn đúng?
+
+---
+
+## 22. Giá đổi và hai tab cùng đặt
+
+Hai chuyện nhỏ của bước đặt hàng, đều làm khách mất tiền mà không biết:
+
+1. An xem tóm tắt đơn thấy **1.830.000 ₫** (2 đôi). Trong lúc An gõ địa chỉ, giá tăng lên 950.000 ₫/đôi. An bấm "Đặt hàng". Server luôn tự tính tiền (FR-CHK-09), nên trước ORD-11 đơn ra **1.930.000 ₫**: con số An chưa từng thấy.
+2. An mở thanh toán ở hai tab, chọn COD, bấm "Đặt hàng" ở cả hai gần như cùng lúc. Trước ORD-11 ra **hai đơn**, 4 đôi bị trừ kho (TD-18). Đơn thẻ không bị vì đã có `uk_orders_pending_cart` (phần 14, REV-02); đơn COD thì chưa.
+
+| Tên dễ nhớ | Tên thật | Nằm ở đâu |
+|---|---|---|
+| **Con số An đã đồng ý** | `expectedTotal` trong body đặt đơn | Web lấy từ `total` của `/checkout/quote` đang hiện |
+| **Số hiệu của giỏ** | `cart.cart.version` | Tăng mỗi lần giỏ đổi (thêm, sửa, xóa dòng). Đơn chép lại vào `orders.cart_version` |
+
+### Bước 1 — Đọc giỏ: các dòng và số hiệu trong một câu SQL
+
+📄 [CartJpaRepository.java:22](../backend/src/main/java/com/strideshop/cart/infrastructure/persistence/repository/CartJpaRepository.java#L22)
+
+```java
+@EntityGraph(attributePaths = "lines")                   // ①
+Optional<CartJpaEntity> findWithLinesById(UUID id);
+```
+
+```sql
+select c.…, c.version, l.sku_id, l.quantity
+from cart.cart c left join cart.cart_line l on c.id = l.cart_id   -- ②
+where c.id = ?
+```
+
+- ① Bảo Hibernate lấy luôn các dòng giỏ trong cùng câu. `findById` thường đọc bằng **hai** câu: `cart` trước, `cart_line` sau.
+- ② PostgreSQL mặc định (READ COMMITTED) cho **mỗi câu** SQL một ảnh chụp database: một câu SELECT thấy mọi thứ ở cùng một thời điểm. Với hai câu, dù cùng một transaction, giữa câu 1 và câu 2 tab khác có thể sửa giỏ và commit: số hiệu đọc ở câu 1 là v5, các dòng đọc ở câu 2 lại là của v6. Đơn sẽ ghi "đã mua giỏ v5" trong khi thực ra mua v6, và luật ở bước 3 không còn đúng.
+
+`QuoteCheckoutService` đưa số hiệu này vào báo giá (`CheckoutQuoteView.cartVersion`). Response của `/checkout/quote` **không** có nó: chỉ bước đặt đơn cần.
+
+### Bước 2 — So con số An đã đồng ý
+
+📄 [OrderPlacer.java:100](../backend/src/main/java/com/strideshop/ordering/application/service/OrderPlacer.java#L100), trong transaction đặt đơn, ngay sau khi tính tiền:
+
+```java
+Money total = money(quote.total(), currency);                  // ①
+if (!total.equals(command.expectedTotal())) {                  // ②
+    throw new PriceChangedException(command.expectedTotal(), total);
+}
+// … chỉ sau đây mới nhả đơn chờ cũ (BD-09), giữ hàng, lưu đơn          ③
+```
+
+- ① Tổng server **vừa** tính từ giá hiện tại. Không dùng số của client để tính, chỉ để so.
+- ② `Money.equals` so cả số tiền lẫn loại tiền: 1.830.000 VND khác 1.830.000 USD.
+- ③ So **trước** mọi việc ghi. Lỗi ở đây thì transaction rollback, nhưng thật ra chưa có gì để rollback: không đơn, không lượt giữ hàng, đơn chờ cũ của giỏ vẫn nguyên.
+
+An nhận:
+
+```json
+409 { "code": "PRICE_CHANGED",
+      "expectedTotal": { "amount": 1830000, "currency": "VND" },
+      "total":         { "amount": 1930000, "currency": "VND" } }
+```
+
+Vì sao không âm thầm đặt luôn với giá mới, hay âm thầm giữ giá cũ? Đặt với giá mới là tính tiền An chưa đồng ý. Giữ giá cũ thì ai cũng gửi được `expectedTotal` tùy ý để mua rẻ. Chỉ có một cách đúng: dừng lại và hỏi An.
+
+### Bước 3 — Hai tab, một giỏ: để database chặn
+
+Cả hai tab đều đi hết bước 1 và 2 với **cùng** số hiệu v5: giỏ chưa đổi, vì hàng đã mua chỉ rời giỏ **sau** commit (phần 8, TD-10). Mọi câu `if` trong Java đều thấy "được đặt". Thứ duy nhất cả hai cùng phải đi qua là bảng `orders`:
+
+```sql
+-- V22__order_cart_version.sql
+CREATE UNIQUE INDEX uk_orders_cart_version ON ordering.orders (cart_id, cart_version)
+  WHERE status NOT IN ('CANCELLED', 'EXPIRED');
+```
+
+| Thời điểm | Tab 1 | Tab 2 |
+|---|---|---|
+| t1 | đọc giỏ v5, tổng khớp, giữ 2 đôi | đọc giỏ v5, tổng khớp |
+| t2 | `INSERT` đơn (giỏ, v5) | chờ khóa dòng tồn kho của tab 1 (phần 0.4) |
+| t3 | trừ kho, **commit** | lấy được khóa, giữ 2 đôi |
+| t4 | (sau commit) bỏ 2 đôi khỏi giỏ → v6 | `INSERT` đơn (giỏ, v5) → **vấp index** → rollback cả lượt giữ hàng |
+| | 201, đơn `CONFIRMED_COD` | 409 `CART_ALREADY_ORDERED` |
+
+📄 [OrderPersistenceAdapter.java:76](../backend/src/main/java/com/strideshop/ordering/infrastructure/adapter/OrderPersistenceAdapter.java#L76) đổi lỗi vi phạm index thành `CartAlreadyOrderedException` (409).
+
+- **Vì sao không khóa dòng giỏ** (`SELECT … FOR UPDATE`) như TD-18 định làm lúc đầu? Tab 2 sẽ chờ tab 1 commit, rồi đọc giỏ: lúc đó giỏ **vẫn còn** 2 đôi, vì việc bỏ hàng khỏi giỏ chạy sau commit trên thread khác. Tab 2 lại đặt tiếp. Khóa chỉ làm hai lần đặt nối đuôi nhau, không chặn được lần thứ hai.
+- **Index một phần**: đơn đã hủy hoặc hết hạn thì không còn "giữ" số hiệu giỏ. An hủy đơn COD khi hàng vẫn trong giỏ (v5) thì đặt lại v5 được ngay.
+- **Đơn thẻ**: hai tab đặt thẻ cùng v5 thì vi phạm cả `uk_orders_pending_cart` lẫn index mới. PostgreSQL kiểm index theo thứ tự đã tạo, nên lỗi vẫn là `CHECKOUT_IN_PROGRESS` như phần 14, web không phải đổi gì.
+- **Đặt lại đơn thẻ** (phần 14): đơn chờ cũ (v5) bị chuyển `CANCELLED` và ghi xuống **trước** khi `INSERT` đơn mới (v5), nên không vấp index.
+
+| `ordering.orders` | Tab 1 | Tab 2 (không lưu được) |
+|---|---|---|
+| `cart_id` | C | C |
+| `cart_version` | 5 | 5 → trùng |
+| `status` | `CONFIRMED_COD` | |
+
+### Bước 4 — Trên trình duyệt
+
+📄 [checkout-flow.tsx:90](../frontend/src/features/ordering/components/checkout-flow.tsx#L90)
+
+```tsx
+const submit = form.handleSubmit((values) => {
+  if (!quote.data) return;
+  placeOrder.mutate(toPlaceOrderRequest(checkoutSchema.parse(values), quote.data.total)); // ①
+});
+<Button disabled={placeOrder.isPending || !quote.data || quote.isFetching}>               // ②
+```
+
+- ① Gửi đúng con số **đang hiện** ở tóm tắt bên phải: đó là con số An đồng ý khi bấm.
+- ② Báo giá đang tải lại (ví dụ An vừa quay lại tab) thì khóa nút: con số trên màn hình sắp đổi, chưa nên cho đồng ý.
+
+| Chuyện xảy ra | An thấy gì |
+|---|---|
+| `PRICE_CHANGED` | Ở lại bước 3, form còn nguyên. Tóm tắt tải lại thành 1.930.000 ₫, dưới nút có câu "Tổng tiền đã đổi từ 1.830.000 ₫ thành 1.930.000 ₫…". Bấm lại là đồng ý giá mới |
+| `CART_ALREADY_ORDERED` | Toast "Giỏ này vừa được đặt thành đơn ở một tab khác…", về `/cart` |
+
+Bấm lại sau `PRICE_CHANGED` không bị 422 `IDEMPOTENCY_KEY_REUSED`: body đã có tổng mới, mà `Idempotency-Key` gắn với body (phần 7), nên tự thành key mới.
+
+**Chưa chặn**: An sửa giỏ ở tab này **đúng lúc** tab kia đang đặt (khoảng vài chục ms). Đó là hai số hiệu khác nhau (v5 và v6), hai giỏ khác nhau theo luật này, nên ra hai đơn. Hiếm, và staff gọi xác nhận đơn COD trước khi giao.
+
+### Tự thử
+
+```bash
+A=http://localhost:8081/api/v1
+J='Content-Type: application/json'
+# thêm 1 đôi vào giỏ (cookie cart_id lưu vào c.txt), xem tổng
+curl -s -c c.txt -b c.txt -H "$J" -d '{"skuId":"<sku>","quantity":1}' $A/cart/items > /dev/null
+curl -s -b c.txt -H "$J" -d '{"shippingMethod":"STANDARD"}' $A/checkout/quote          # "total":{"amount":…}
+O='{"email":"an@example.com","shippingAddress":{"fullName":"An","phone":"0900000000","line1":"1 Le Loi","province":"Ha Noi"},"shippingMethod":"STANDARD","paymentMethod":"COD","expectedTotal":{"amount":1,"currency":"VND"}}'
+curl -s -b c.txt -H "$J" -H "Idempotency-Key: $(uuidgen)" -d "$O" $A/checkout/orders   # 409 PRICE_CHANGED
+```
+
+1. Trong `OrderPlacer`, chuyển đoạn so tổng xuống **sau** bước giữ hàng. Kết quả cho An có đổi không? Còn cho người khác đang mua cùng size thì sao?
+2. Bỏ `@EntityGraph` để `findContents` đọc bằng hai câu. Viết ra một thứ tự thời gian làm đơn ghi sai số hiệu giỏ.
+3. Vì sao index loại `CANCELLED`, `EXPIRED` mà không loại `DELIVERED`?

@@ -8,6 +8,7 @@ import { FormProvider, useForm, useWatch } from 'react-hook-form';
 import { useSession } from '@/features/identity';
 import { ApiError } from '@/shared/lib/api-client';
 import { t } from '@/shared/i18n';
+import { formatMoney } from '@/shared/lib/money';
 import { routes, withQuery } from '@/shared/lib/routes';
 import { Button } from '@/shared/ui/button';
 import { useCheckoutQuote, usePlaceOrder } from '../hooks/use-checkout';
@@ -24,6 +25,7 @@ import {
   parseStep,
   type CheckoutStep,
 } from '../lib/checkout-steps';
+import { priceChangeOf } from '../lib/ordering-errors';
 import { ContactStep } from './contact-step';
 import { OrderSummary } from './order-summary';
 import { PaymentStep } from './payment-step';
@@ -83,9 +85,13 @@ export function CheckoutFlow() {
     goTo(target);
   };
 
-  const submit = form.handleSubmit((values) =>
-    placeOrder.mutate(toPlaceOrderRequest(checkoutSchema.parse(values))),
-  );
+  // Gửi đúng tổng đang hiện ở tóm tắt (BD-12). Đang tải lại báo giá thì chưa cho bấm: con số khách
+  // sắp đồng ý có thể đang đổi.
+  const submit = form.handleSubmit((values) => {
+    if (!quote.data) return;
+    placeOrder.mutate(toPlaceOrderRequest(checkoutSchema.parse(values), quote.data.total));
+  });
+  const priceChange = priceChangeOf(placeOrder.error);
 
   if (quote.error instanceof ApiError && quote.error.code === 'CART_EMPTY') {
     return (
@@ -154,11 +160,23 @@ export function CheckoutFlow() {
                 {t.checkout.next}
               </Button>
             ) : (
-              <Button type="submit" size="lg" disabled={placeOrder.isPending || !quote.data}>
+              <Button
+                type="submit"
+                size="lg"
+                disabled={placeOrder.isPending || !quote.data || quote.isFetching}
+              >
                 {placeOrder.isPending ? t.checkout.placing : t.checkout.placeOrder}
               </Button>
             )}
           </div>
+          {step === LAST_STEP && priceChange && (
+            <p role="alert" className="text-sm font-medium text-sale">
+              {t.checkout.priceChanged(
+                formatMoney(priceChange.expectedTotal),
+                formatMoney(priceChange.total),
+              )}
+            </p>
+          )}
         </form>
       </FormProvider>
       <OrderSummary quote={quote.data} isError={quote.isError} />

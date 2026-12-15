@@ -267,6 +267,8 @@ export const vi = {
     },
     placeOrder: 'Đặt hàng',
     placing: 'Đang đặt hàng…',
+    priceChanged: (before: string, now: string) =>
+      `Tổng tiền đã đổi từ ${before} thành ${now}. Hãy xem lại đơn hàng rồi bấm Đặt hàng lần nữa.`,
     summary: {
       title: 'Đơn hàng',
       loading: 'Đang tính tiền…',
@@ -287,6 +289,8 @@ export const vi = {
       REQUEST_IN_PROGRESS: 'Đơn đang được xử lý, vui lòng chờ vài giây rồi thử lại.',
       VALIDATION_FAILED: 'Thông tin chưa hợp lệ, vui lòng kiểm tra lại.',
       CHECKOUT_IN_PROGRESS: 'Giỏ này đang được đặt ở một tab khác. Hãy hoàn tất ở tab đó.',
+      CART_ALREADY_ORDERED: 'Giỏ này vừa được đặt thành đơn ở một tab khác, nên không đặt thêm.',
+      PRICE_CHANGED: 'Tổng tiền vừa thay đổi. Hãy xem lại rồi bấm Đặt hàng lần nữa.',
       PREVIOUS_ORDER_PAID:
         'Đơn trước từ giỏ này vừa được thanh toán xong, nên không đặt thêm đơn mới.',
       PREVIOUS_ORDER_PAYMENT_PENDING:

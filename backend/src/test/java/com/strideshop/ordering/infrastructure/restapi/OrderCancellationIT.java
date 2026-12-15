@@ -522,7 +522,7 @@ class OrderCancellationIT {
                 addToCart
                         .execute(new AddCartItemCommand(CartOwner.customer(account), sku, quantity))
                         .id();
-        return placeOrder.place(command(account, cart, PaymentMethod.COD)).orderNumber();
+        return placeOrder.place(command(account, cart, PaymentMethod.COD, quantity)).orderNumber();
     }
 
     /** Card order waiting for money, with an open attempt at the fake provider. */
@@ -530,7 +530,8 @@ class OrderCancellationIT {
         asyncTasks.awaitIdle();
         UUID cart =
                 addToCart.execute(new AddCartItemCommand(CartOwner.customer(account), sku, 1)).id();
-        String number = placeOrder.place(command(account, cart, PaymentMethod.CARD)).orderNumber();
+        String number =
+                placeOrder.place(command(account, cart, PaymentMethod.CARD, 1)).orderNumber();
         String ref = startCardPayment.start(number, OrderViewer.customer(account)).providerRef();
         return new CardOrder(number, ref);
     }
@@ -549,7 +550,9 @@ class OrderCancellationIT {
         return order;
     }
 
-    private static PlaceOrderCommand command(UUID account, UUID cart, PaymentMethod method) {
+    /** Members get free delivery (FR-CHK-10): the total they saw is just the pairs (BD-12). */
+    private static PlaceOrderCommand command(
+            UUID account, UUID cart, PaymentMethod method, int pairs) {
         return new PlaceOrderCommand(
                 account,
                 cart,
@@ -557,7 +560,8 @@ class OrderCancellationIT {
                 new ShippingAddress(
                         "Tran Thi Lan", "0900000000", "1 Duong ABC", null, null, null, "Ha Noi"),
                 ShippingMethod.STANDARD,
-                method);
+                method,
+                Money.ofMinor(900_000L * pairs, java.util.Currency.getInstance("VND")));
     }
 
     private void staffStartsProcessing(String number) {

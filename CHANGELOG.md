@@ -22,11 +22,13 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ### Changed
 
+- **Đặt đơn phải gửi kèm tổng tiền đã thấy** (ORD-11, BD-12): body `POST /api/v1/checkout/orders` có thêm trường **bắt buộc** `expectedTotal` `{ amount, currency }`, chính là `total` của `/checkout/quote`. Server vẫn tự tính; khác con số đó (giá, khuyến mãi hay phí giao hàng vừa đổi) → 409 `PRICE_CHANGED` kèm tổng cũ và tổng mới, không đặt đơn, không giữ hàng. Trên web: ở lại bước thanh toán, tóm tắt đơn tải lại với tổng mới và câu báo nằm ngay dưới nút "Đặt hàng". Client cũ không gửi trường này nhận 400.
 - Đơn của tài khoản chỉ mở được khi đăng nhập đúng tài khoản đó, kể cả trang xác nhận và bước trả thẻ; không cấp cookie `order_access` cho đơn này (ORD-08). Đơn của khách vãng lai không đổi.
 - Dọn code thừa và chỗ dùng sai (REV-04): bỏ cách giữ hàng trong bộ nhớ từ M0 (`StockReserver`) không nơi nào dùng; thứ tự khóa SKU chống deadlock nằm một chỗ ở `Reservation`; thêm vào giỏ chỉ hỏi catalog một lần. API không đổi.
 
 ### Fixed
 
+- **Hai tab cùng đặt COD một giỏ không còn ra hai đơn** (ORD-11, TD-18): đơn lưu phiên bản giỏ lúc đặt, database cho mỗi trạng thái của một giỏ chỉ một đơn còn hiệu lực; tab tới sau nhận 409 `CART_ALREADY_ORDERED`, web đưa về giỏ. Đơn đã hủy hoặc hết hạn không tính. `V22__order_cart_version.sql`.
 - Món thêm vào giỏ ngay sau khi đặt đơn không còn bị xóa cùng giỏ: đơn chắc chắn rồi thì chỉ trừ đúng số lượng đã đặt (CART-05, TD-17).
 - E2E chạy ở máy dev lấy nhầm jar backend của phiên bản cũ còn trong `target/` (WEB-12).
 - Lỗi trùng khóa của PostgreSQL không còn ghi dữ liệu của dòng bị trùng (ví dụ email) vào log (AUTH-01).

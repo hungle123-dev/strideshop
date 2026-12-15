@@ -48,6 +48,7 @@ import com.strideshop.payment.application.port.driven.PaymentProviderPort;
 import com.strideshop.payment.infrastructure.adapter.FakePaymentProvider;
 import com.strideshop.support.AsyncTasks;
 import com.strideshop.support.IntegrationTest;
+import com.strideshop.support.QuotedTotal;
 
 /**
  * ORD-07 acceptance on PostgreSQL: real card orders (fake provider, no secret key in tests), the
@@ -64,7 +65,8 @@ class ReservationExpiryIT {
             {"email": "guest@example.com",
              "shippingAddress": {"fullName": "Nguyen Van A", "phone": "0900000000",
                                  "line1": "1 Duong ABC", "province": "Ha Noi"},
-             "shippingMethod": "STANDARD", "paymentMethod": "%s"}
+             "shippingMethod": "STANDARD", "paymentMethod": "%s",
+             "expectedTotal": %s}
             """;
 
     @Autowired MockMvcTester mvc;
@@ -389,13 +391,21 @@ class ReservationExpiryIT {
         return added.getResponse().getCookie("cart_id");
     }
 
+    /** Places the order for the total the summary shows right now, as the web does (BD-12). */
     private MvcTestResult place(Cookie cart, String paymentMethod) {
+        MvcTestResult quote =
+                mvc.post()
+                        .uri("/api/v1/checkout/quote")
+                        .cookie(cart)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"shippingMethod\":\"STANDARD\"}")
+                        .exchange();
         return mvc.post()
                 .uri("/api/v1/checkout/orders")
                 .header("Idempotency-Key", UUID.randomUUID().toString())
                 .cookie(cart)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(CARD_ORDER.formatted(paymentMethod))
+                .content(CARD_ORDER.formatted(paymentMethod, QuotedTotal.of(quote)))
                 .exchange();
     }
 
