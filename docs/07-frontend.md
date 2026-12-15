@@ -49,13 +49,14 @@ frontend/
 │   │   ├── search/    PLP: bộ lọc ↔ URL, sắp xếp, phân trang, thẻ sản phẩm, "Hàng mới"
 │   │   ├── cart/      giỏ: hook optimistic, mini-cart, trang giỏ, cảnh báo dòng thiếu/hết hàng theo `stock` (CART-03)
 │   │   ├── identity/  đăng ký, đăng nhập, menu tài khoản, xóa dữ liệu đã tải khi đổi người dùng
+│   │   ├── customer/  sổ địa chỉ `/account/addresses`, ô "Địa chỉ đã lưu" ở checkout (CUS-01)
 │   │   ├── ordering/  checkout `/checkout` (3 bước, React Hook Form + Zod), đặt đơn idempotent, nhập thẻ (Stripe Elements), xác nhận
 │   │   └── devseed/   SVG giữ chỗ
 │   │       (mỗi feature: api/<module>.server.ts · api/<module>.client.ts · components/ · hooks/ · lib/ · __tests__/ · index.ts · server.ts)
 │   └── shared/
 │       ├── ui/          shadcn
 │       ├── components/  breadcrumb (+ JSON-LD BreadcrumbList), json-ld, price-tag
-│       ├── lib/         api-client, http, session, api-types (+ api-schema.d.ts sinh từ OpenAPI), money, routes, site, structured-data, utils
+│       ├── lib/         api-client, http, session, address-fields (ô địa chỉ dùng chung checkout + sổ địa chỉ), email-field, api-types (+ api-schema.d.ts sinh từ OpenAPI), money, routes, site, structured-data, utils
 │       └── i18n/        vi.ts
 └── tests/               setup Vitest, renderWithQueryClient (E2E nằm ở e2e/ gốc repo, docs/09 §5)
 ```

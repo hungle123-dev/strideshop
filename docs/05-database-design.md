@@ -348,6 +348,18 @@ Tài khoản của mọi người đăng nhập, kể cả nhân viên. Module k
 
 Đặt lại mật khẩu (AUTH-03) khóa theo thứ tự **link → account → session** trong một transaction: `SELECT … FOR UPDATE` dòng `password_reset` (hai request cùng link xếp hàng ở đây, request sau thấy `used_at`), cập nhật `account`, rồi `UPDATE identity.session SET revoked_at … WHERE account_id = ?` (khóa từng phiên nó sửa; đổi token đang chạy thì xong trước, lần sau thấy phiên đã hủy). Câu này đi theo `account_id` mà **không có index**: đo bằng `EXPLAIN (ANALYZE, BUFFERS)` trên 200.000 phiên (100.000 tài khoản), quét cả bảng mất ~17 ms, và chỉ chạy khi có người đặt lại mật khẩu. Thêm index khi TD-20 chưa xong mà bảng lớn hơn nhiều, kèm số đo trước/sau.
 
+### Schema `customer` (CUS-01, `V23__customer_address_book.sql`)
+
+Sổ địa chỉ của người mua (FR-ACC-05, [ADR-0011](adr/0011-bounded-contexts.md)). Tài khoản chỉ được tham chiếu bằng id, không FK sang `identity`.
+
+| Bảng | Cột chính | Ràng buộc |
+|---|---|---|
+| `customer.address_book` | `account_id`, `default_address_id`, `created_at`, `updated_at`, `version` | PK `account_id` (mỗi tài khoản một sổ); `fk_address_book_default (account_id, default_address_id) → address (account_id, id)` **DEFERRABLE INITIALLY DEFERRED** |
+| `customer.address` | `id`, `account_id`, `full_name`, `phone`, `line1`, `line2`, `ward`, `district`, `province` (tối đa 100 ký tự; trường tuỳ chọn là `''`), `created_at` | FK `account_id` ON DELETE CASCADE; `uk_address_account_id (account_id, id)` (đích của FK mặc định, index của nó phục vụ luôn "các địa chỉ của tài khoản"); CHECK `phone ~ '^0[0-9]{9,10}$'` |
+
+- **Một mặc định** là một cột trên sổ chứ không phải cờ trên từng địa chỉ: hai địa chỉ mặc định không biểu diễn được. Kế hoạch M4 ghi index UNIQUE một phần (`WHERE is_default`); cách đó cần hai câu UPDATE mỗi lần đổi mặc định, mà index UNIQUE không hoãn kiểm tra được, nên tuỳ thứ tự Hibernate ghi mà có lúc báo trùng giữa chừng. FK mặc định phải trỏ vào địa chỉ **cùng sổ** (khoá ghép), và hoãn tới commit vì xoá địa chỉ mặc định rồi chọn địa chỉ khác nằm trong một transaction.
+- **Tối đa 10**: mọi lần ghi khoá dòng sổ trước (`SELECT … FOR UPDATE`), chưa có sổ thì `INSERT … ON CONFLICT DO NOTHING` rồi khoá. Các lần ghi vào một sổ chạy lần lượt, nên domain đếm đúng; DB không có ràng buộc đếm.
+
 ## 4. Index cho truy vấn PLP
 
 Truy vấn PLP điển hình (FR-SRCH-01..03):

@@ -1,41 +1,16 @@
 import { z } from 'zod';
-import { t } from '@/shared/i18n';
+import { addressFields, emptyAddress, normalizePhone } from '@/shared/lib/address-fields';
 import { emailField } from '@/shared/lib/email-field';
 import type { PlaceOrderRequest } from './types';
 
 /**
  * Luật form checkout, cùng luật với backend (`PlaceOrderRequest`, `ShippingAddress`, `Email`) để
- * khách thấy lỗi ngay, không phải chờ 400. Backend vẫn kiểm lại: client chỉ là lớp tiện lợi.
+ * khách thấy lỗi ngay, không phải chờ 400. Các ô địa chỉ dùng chung với sổ địa chỉ
+ * (`shared/lib/address-fields`). Backend vẫn kiểm lại: client chỉ là lớp tiện lợi.
  */
-const MAX = 100;
-const v = t.validation;
-
-const names = t.checkout.validation.required;
-
-const required = (name: string, max = MAX) =>
-  z.string().trim().min(1, v.required(name)).max(max, v.tooLong(max));
-const optional = () => z.string().trim().max(MAX, v.tooLong(MAX));
-
-/** Như `ShippingAddress.normalizePhone`: bỏ dấu cách . - ( ), đổi +84/84 thành 0. */
-export function normalizePhone(raw: string): string {
-  let digits = raw.replace(/[\s.\-()]/g, '');
-  if (digits.startsWith('+84')) digits = '0' + digits.slice(3);
-  else if (digits.startsWith('84') && digits.length >= 11) digits = '0' + digits.slice(2);
-  return digits;
-}
-
 export const checkoutSchema = z.object({
   email: emailField,
-  fullName: required(names.fullName),
-  phone: required(names.phone, 30).refine(
-    (raw) => /^0\d{9,10}$/.test(normalizePhone(raw)),
-    t.checkout.validation.phone,
-  ),
-  line1: required(names.line1),
-  line2: optional(),
-  ward: optional(),
-  district: optional(),
-  province: required(names.province),
+  ...addressFields,
   shippingMethod: z.enum(['STANDARD']),
   paymentMethod: z.enum(['COD', 'CARD']),
 });
@@ -44,13 +19,7 @@ export type CheckoutValues = z.input<typeof checkoutSchema>;
 
 export const emptyCheckout: CheckoutValues = {
   email: '',
-  fullName: '',
-  phone: '',
-  line1: '',
-  line2: '',
-  ward: '',
-  district: '',
-  province: '',
+  ...emptyAddress,
   shippingMethod: 'STANDARD',
   paymentMethod: 'COD',
 };

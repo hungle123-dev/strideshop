@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   checkoutSchema,
   emptyCheckout,
-  normalizePhone,
   toPlaceOrderRequest,
   type CheckoutValues,
 } from '../lib/checkout-schema';
+import { normalizePhone } from '@/shared/lib/address-fields';
 import { parseStep } from '../lib/checkout-steps';
 
 const valid: CheckoutValues = {

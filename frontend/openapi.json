@@ -624,6 +624,128 @@
         "tags" : [ "Account" ]
       }
     },
+    "/api/v1/me/addresses" : {
+      "get" : {
+        "operationId" : "getAddressBook",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UIApiResponseAddressBookResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Sổ địa chỉ của tôi, địa chỉ mặc định đứng đầu",
+        "tags" : [ "Address book" ]
+      },
+      "post" : {
+        "operationId" : "addAddress",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AddressRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UIApiResponseAddressBookResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Thêm địa chỉ (tối đa 10, đầy thì 409 ADDRESS_BOOK_FULL); địa chỉ đầu tiên luôn thành mặc định",
+        "tags" : [ "Address book" ]
+      }
+    },
+    "/api/v1/me/addresses/{addressId}" : {
+      "delete" : {
+        "operationId" : "removeAddress",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "addressId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UIApiResponseAddressBookResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Xoá một địa chỉ; xoá địa chỉ mặc định thì địa chỉ cũ nhất còn lại thành mặc định",
+        "tags" : [ "Address book" ]
+      },
+      "put" : {
+        "operationId" : "editAddress",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "addressId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AddressRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UIApiResponseAddressBookResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Sửa một địa chỉ, makeDefault: true để đặt làm mặc định",
+        "tags" : [ "Address book" ]
+      }
+    },
     "/api/v1/orders" : {
       "get" : {
         "operationId" : "list",
@@ -983,6 +1105,98 @@
           }
         },
         "required" : [ "fullName", "line1", "phone", "province" ]
+      },
+      "AddressBookResponse" : {
+        "type" : "object",
+        "properties" : {
+          "addresses" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AddressResponse"
+            }
+          },
+          "maxAddresses" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "AddressRequest" : {
+        "type" : "object",
+        "properties" : {
+          "district" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "fullName" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "line1" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "line2" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "makeDefault" : {
+            "type" : "boolean"
+          },
+          "phone" : {
+            "type" : "string",
+            "maxLength" : 30,
+            "minLength" : 0
+          },
+          "province" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "ward" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "fullName", "line1", "phone", "province" ]
+      },
+      "AddressResponse" : {
+        "type" : "object",
+        "properties" : {
+          "district" : {
+            "type" : "string"
+          },
+          "fullName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "isDefault" : {
+            "type" : "boolean"
+          },
+          "line1" : {
+            "type" : "string"
+          },
+          "line2" : {
+            "type" : "string"
+          },
+          "phone" : {
+            "type" : "string"
+          },
+          "province" : {
+            "type" : "string"
+          },
+          "ward" : {
+            "type" : "string"
+          }
+        }
       },
       "CartCountResponse" : {
         "type" : "object",
@@ -1730,6 +1944,14 @@
         "properties" : {
           "data" : {
             "$ref" : "#/components/schemas/AccountResponse"
+          }
+        }
+      },
+      "UIApiResponseAddressBookResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/AddressBookResponse"
           }
         }
       },
