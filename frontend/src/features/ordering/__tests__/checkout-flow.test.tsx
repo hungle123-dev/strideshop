@@ -1,6 +1,7 @@
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as session from '@/shared/lib/session';
 import { renderWithQueryClient } from '@tests/render';
 import { CheckoutFlow } from '../components/checkout-flow';
 
@@ -93,6 +94,50 @@ describe('CheckoutFlow', () => {
 
     expect(screen.getByRole('heading', { name: /Thông tin giao hàng/ })).toBeInTheDocument();
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/checkout', { scroll: false }));
+  });
+
+  describe('email tài khoản (WEB-13)', () => {
+    let state: session.SessionState;
+    let listener = () => {};
+    const become = (next: session.SessionState) =>
+      act(() => {
+        state = next;
+        listener();
+      });
+    const signedIn = (name: string): session.SessionState => ({
+      status: 'signed-in',
+      account: { id: name, email: `${name}@example.com`, role: 'CUSTOMER' },
+    });
+
+    beforeEach(() => {
+      state = { status: 'unknown' };
+      vi.spyOn(session, 'sessionState').mockImplementation(() => state);
+      vi.spyOn(session, 'subscribeSession').mockImplementation((l) => {
+        listener = l;
+        return () => {};
+      });
+      vi.spyOn(session, 'currentToken').mockResolvedValue(null);
+      stubQuote();
+    });
+    afterEach(() => vi.restoreAllMocks());
+
+    it('biết là ai rồi thì điền sẵn; đổi tài khoản thì đổi theo', () => {
+      renderWithQueryClient(<CheckoutFlow />);
+      expect(screen.getByLabelText('Email')).toHaveValue('');
+
+      become(signedIn('an'));
+      expect(screen.getByLabelText('Email')).toHaveValue('an@example.com');
+      become(signedIn('binh'));
+      expect(screen.getByLabelText('Email')).toHaveValue('binh@example.com');
+    });
+
+    it('khách đã tự gõ email khác thì giữ nguyên', async () => {
+      renderWithQueryClient(<CheckoutFlow />);
+      await userEvent.type(screen.getByLabelText('Email'), 'me@example.com');
+
+      become(signedIn('an'));
+      expect(screen.getByLabelText('Email')).toHaveValue('me@example.com');
+    });
   });
 
   it('giỏ trống: không cho thanh toán, mời về giỏ', async () => {

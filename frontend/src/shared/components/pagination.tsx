@@ -2,7 +2,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { t } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
-import { pageWindow } from '../lib/pagination';
+import { pageWindow } from '@/shared/lib/pagination';
 
 /** Phân trang bằng link `?page=` (đếm từ 1 như API): chia sẻ link và back/forward đều đúng. */
 export function Pagination({
@@ -17,12 +17,12 @@ export function Pagination({
   if (total <= 1) return null;
   const item = 'inline-flex size-10 items-center justify-center rounded-md';
   return (
-    <nav aria-label={t.listing.pagination} className="mt-10 flex items-center justify-center gap-1">
+    <nav aria-label={t.pagination.label} className="mt-10 flex items-center justify-center gap-1">
       {current > 1 ? (
         <Link
           href={hrefFor(current - 1)}
           className={cn(item, 'hover:bg-muted')}
-          aria-label={t.listing.previousPage}
+          aria-label={t.pagination.previousPage}
         >
           <ChevronLeft className="size-4" />
         </Link>
@@ -40,7 +40,7 @@ export function Pagination({
           <Link
             key={p}
             href={hrefFor(p)}
-            aria-label={t.listing.page(p)}
+            aria-label={t.pagination.page(p)}
             aria-current={p === current ? 'page' : undefined}
             className={cn(item, p === current ? 'bg-foreground text-background' : 'hover:bg-muted')}
           >
@@ -52,7 +52,7 @@ export function Pagination({
         <Link
           href={hrefFor(current + 1)}
           className={cn(item, 'hover:bg-muted')}
-          aria-label={t.listing.nextPage}
+          aria-label={t.pagination.nextPage}
         >
           <ChevronRight className="size-4" />
         </Link>

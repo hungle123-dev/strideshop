@@ -3,8 +3,9 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FormProvider, useForm, useWatch } from 'react-hook-form';
+import { useSession } from '@/features/identity';
 import { ApiError } from '@/shared/lib/api-client';
 import { t } from '@/shared/i18n';
 import { routes, withQuery } from '@/shared/lib/routes';
@@ -47,6 +48,17 @@ export function CheckoutFlow() {
     defaultValues: emptyCheckout,
     mode: 'onTouched',
   });
+  // Đang đăng nhập thì điền sẵn email tài khoản (WEB-13). Trang vừa mở chưa biết là ai nên điền sau;
+  // khách đã tự gõ email khác thì giữ nguyên.
+  const session = useSession();
+  const accountEmail = session.status === 'signed-in' ? session.account.email : '';
+  const prefilled = useRef('');
+  useEffect(() => {
+    if (form.getValues('email') !== prefilled.current) return;
+    prefilled.current = accountEmail;
+    form.resetField('email', { defaultValue: accountEmail });
+  }, [accountEmail, form]);
+
   const shippingMethod = useWatch({ control: form.control, name: 'shippingMethod' });
   const quote = useCheckoutQuote(shippingMethod);
   const placeOrder = usePlaceOrder();

@@ -70,6 +70,10 @@ describe('AccountMenu', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Tài khoản' }));
     expect(screen.getByText('an@example.com')).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Đơn hàng của tôi' })).toHaveAttribute(
+      'href',
+      '/account/orders',
+    );
     await userEvent.click(screen.getByRole('menuitem', { name: 'Đăng xuất' }));
 
     await waitFor(() => expect(reloadAt).toHaveBeenCalledWith('/'));

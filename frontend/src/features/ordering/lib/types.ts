@@ -4,6 +4,7 @@ export type CheckoutQuote = Schemas['CheckoutQuoteResponse'];
 export type PlaceOrderRequest = Schemas['PlaceOrderRequest'];
 export type PlacedOrder = Schemas['PlacedOrderResponse'];
 export type OrderDetail = Schemas['OrderDetailResponse'];
+export type OrderSummary = Schemas['OrderSummaryResponse'];
 export type OrderStatus = OrderDetail['status'];
 export type CardPayment = Schemas['PaymentIntentResponse'];
 export type ShippingMethod = PlaceOrderRequest['shippingMethod'];

@@ -13,7 +13,7 @@ import { AppliedFilters } from './applied-filters';
 import { FilterPanel } from './filter-panel';
 import { FilterSheet } from './filter-sheet';
 import { ProductGrid, ProductGridSkeleton } from './product-grid';
-import { Pagination } from './pagination';
+import { Pagination } from '@/shared/components/pagination';
 import { SortSelect } from './sort-select';
 
 /**

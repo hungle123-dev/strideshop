@@ -191,10 +191,13 @@ Bài học: domain viết sớm ở M0, trước khi biết DB sẽ làm gì, l�
 - *Khác kế hoạch*: đơn của tài khoản không được cấp cookie `order_access`. Cookie sống 1 giờ kể cả sau khi đăng xuất, nên trên máy chung người sau mở được đơn có địa chỉ của người trước (cùng lý do với D-7). Chi tiết đơn có thêm `statusHistory` để WEB-13 hiện lịch sử trạng thái.
 - *Kiểm test*: phá lần lượt 7 chỗ (kiểm chủ đơn, ghi chủ đơn, lọc danh sách, miễn phí giao hàng, không cấp cookie…): lần nào cũng có test đỏ.
 
-### WEB-13 — Trang tài khoản và lịch sử đơn (3 SP)
+### WEB-13 — Trang tài khoản và lịch sử đơn (3 SP) ✅
 
 - `/account/orders` và chi tiết đơn: trạng thái, dòng hàng, tiền, địa chỉ, lịch sử trạng thái. Checkout điền sẵn email.
 - Dùng lại phần hiển thị đơn của trang xác nhận (WEB-11).
+- *Làm*: hai lớp chặn `/account/*`. `src/proxy.ts` (Next 16 đổi tên middleware thành proxy) đưa người không có cookie `signed_in` sang `/login?next=` trước khi tải trang. `AccountGate` lo trường hợp cookie còn mà phiên đã hết, hoặc hết phiên lúc đang xem. Quyền xem đơn vẫn do API kiểm. Cookie `signed_in` là `SameSite=Strict` nên bấm link từ trang khác (email) thì proxy không thấy; khách ghé trang đăng nhập rồi tự quay lại, E2E có bước này. Phần hiển thị đơn tách ra `order-details.tsx`, trang xác nhận dùng chung. Menu tài khoản có "Đơn hàng của tôi". Email ở checkout điền sẵn khi biết là ai; khách tự gõ email khác thì giữ nguyên.
+- *Khác kế hoạch*: bước đầu của lịch sử ghi "Đã đặt hàng" thay vì "Chờ thanh toán": đơn COD cũng bắt đầu ở `PENDING_PAYMENT`. Giờ hiện theo giờ Việt Nam (`shared/lib/date.ts`), máy khách đặt múi giờ nào cũng thấy như nhau. `Pagination` chuyển từ `search` sang `shared` để hai feature dùng chung.
+- *Kiểm test*: phá lần lượt 10 chỗ (proxy, `AccountGate` hai chỗ, điền email hai chỗ, nhãn lịch sử, 404, `?page=`, gọi đúng trang, múi giờ): lần nào cũng có test đỏ. E2E `account.spec.ts` thêm test WEB-13; cả bộ chạy 2 lượt, 18/18 xanh.
 
 **Demo cuối sprint**: thêm giỏ khi chưa đăng nhập → đăng nhập → giỏ còn nguyên → đặt đơn → xem lại trong lịch sử.
 

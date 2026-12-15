@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pageWindow } from '../lib/pagination';
+import { pageWindow } from '../pagination';
 
 describe('pageWindow', () => {
   it('ít trang thì hiện hết', () => {

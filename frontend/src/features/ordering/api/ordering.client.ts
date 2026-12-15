@@ -1,8 +1,9 @@
-import { apiData } from '@/shared/lib/api-client';
+import { apiData, apiFetch, type PageResponse } from '@/shared/lib/api-client';
 import type {
   CardPayment,
   CheckoutQuote,
   OrderDetail,
+  OrderSummary,
   PlacedOrder,
   ShippingMethod,
 } from '../lib/types';
@@ -39,10 +40,17 @@ export const orderingApi = {
       method: 'POST',
       cache: 'no-store',
     }),
+  /** Đơn của tài khoản (ORD-08): cần đăng nhập, đơn của người khác là 404. */
+  accountOrders: (page: number) =>
+    apiFetch<PageResponse<OrderSummary>>(`/orders?page=${page}`, { cache: 'no-store' }),
+  accountOrder: (orderNumber: string) =>
+    apiData<OrderDetail>(`/orders/${encodeURIComponent(orderNumber)}`, { cache: 'no-store' }),
 };
 
 export const orderingKeys = {
   quote: (shippingMethod: ShippingMethod) => ['checkout', 'quote', shippingMethod] as const,
   order: (orderNumber: string) => ['checkout', 'order', orderNumber] as const,
   payment: (orderNumber: string) => ['checkout', 'payment', orderNumber] as const,
+  accountOrders: (page: number) => ['orders', 'list', page] as const,
+  accountOrder: (orderNumber: string) => ['orders', 'detail', orderNumber] as const,
 };

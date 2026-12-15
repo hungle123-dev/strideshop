@@ -1,4 +1,6 @@
-/** Feature ordering: checkout guest — form 3 bước, đặt đơn idempotent (WEB-10), nhập thẻ Stripe và xác nhận (WEB-11). */
+/** Feature ordering: checkout 3 bước, đặt đơn idempotent (WEB-10), nhập thẻ Stripe và xác nhận (WEB-11), đơn của tài khoản (WEB-13). */
+export { AccountOrder } from './components/account-order';
 export { CardPayment } from './components/card-payment';
 export { CheckoutFlow } from './components/checkout-flow';
 export { OrderConfirmation } from './components/order-confirmation';
+export { OrderHistory } from './components/order-history';
