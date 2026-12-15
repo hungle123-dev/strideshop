@@ -29,9 +29,11 @@ backend/
     │   │   ├── cart/                        Module: giỏ hàng
     │   │   ├── ordering/                    Module: checkout, đơn hàng, giữ hàng hết hạn
     │   │   ├── payment/                     Module: thanh toán, lần thử, cổng, hoàn tiền (ARCH-01, ADR-0012)
+    │   │   ├── identity/                    Module: tài khoản, đăng nhập, phiên, quên mật khẩu (ADR-0011)
+    │   │   ├── customer/                    Module: sổ địa chỉ (ADR-0011)
     │   │   ├── search/                      Module: PLP, read model đọc catalog + inventory (ADR-0008)
     │   │   ├── devseed/                     Sinh dữ liệu giả (khuôn `dataseed` của A1A: use case + port + adapter JDBC, runner chỉ chạy ở profile `seed`); công cụ dev, không phải module nghiệp vụ
-    │   │   ├── identity/  customer/  fulfillment/  review/  …  (dần dần, theo bản đồ ở ADR-0011)
+    │   │   ├── fulfillment/  review/  …         (dần dần, theo bản đồ ở ADR-0011)
     │   │   ├── notification/                (M6) năng lực kỹ thuật gửi email, không phải bounded context
     │   └── resources/
     │       ├── application.yml, application-local.yml
@@ -46,7 +48,7 @@ backend/
         └── resources/application-test.yml
 ```
 
-> Hiện tại (M1, sau CAT-02): tầng `domain` của `catalog`, `inventory`, `pricing`, `ordering`, `cart` và package `common`; `catalog` có thêm port ra (`application/port/driven`) và persistence (`infrastructure/{persistence,adapter}`). Service, controller xuất hiện từ CAT-03/CAT-04.
+> Hiện tại (sau M4): chín module trên đều đủ ba tầng, cùng danh sách `MODULES` trong `ArchitectureTest`.
 
 ---
 

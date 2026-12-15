@@ -32,6 +32,8 @@ Biến cho đăng nhập (AUTH-02):
 | `JWT_PRIVATE_KEY` | Khóa RSA ký access token, PKCS#8 PEM, ít nhất 2048 bit. **Mọi instance phải cùng một khóa** | App không khởi động. Profile `local` và test tự sinh khóa mỗi lần chạy |
 | `AUTH_ALLOWED_ORIGINS` | Địa chỉ của web, cách nhau bằng dấu phẩy | `http://localhost:3000` |
 | `BOOTSTRAP_STAFF_EMAIL`, `BOOTSTRAP_STAFF_PASSWORD` | Tạo tài khoản nhân viên đầu tiên lúc khởi động nếu email chưa có | Không tạo |
+| `BOOTSTRAP_STAFF_ROLE` | Vai trò của tài khoản đó: `STAFF` hoặc `ADMIN` (M5 plan D-8). Email đã có tài khoản thì giữ nguyên vai trò cũ, chỉ ghi cảnh báo `account.first-staff.not-created`; giá trị khác thì app không khởi động | `STAFF` |
+| `STRIDESHOP_WEB_COOKIESECURE` | Cờ `Secure` của mọi cookie (review M4 R-2). Chỉ đặt `false` khi chạy `http://localhost`: profile `local`, test và E2E đã tự đặt | `true` |
 
 Biến cho email quên mật khẩu (AUTH-03, M4 plan D-12). Mặc định trỏ vào Mailpit của compose, nên máy dev không cần đặt gì:
 

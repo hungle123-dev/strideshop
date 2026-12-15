@@ -60,6 +60,10 @@ logging:
 server:
   port: ${PORT:8080}
   shutdown: graceful
+  # Behind nginx from M5 (review M4 R-2): read X-Forwarded-Proto/For so the app knows the browser used
+  # HTTPS. Tomcat trusts them only from private addresses (10/8, 172.16/12, 192.168/16, loopback),
+  # so a client on the internet cannot pretend.
+  forward-headers-strategy: native
 
 management:
   endpoints:
@@ -90,6 +94,8 @@ strideshop:
     first-staff:
       email: ${BOOTSTRAP_STAFF_EMAIL:}
       password: ${BOOTSTRAP_STAFF_PASSWORD:}
+      # STAFF or ADMIN (M5 plan D-8); an existing account keeps its role
+      role: ${BOOTSTRAP_STAFF_ROLE:STAFF}
     # AUTH-03: the link in the email is link-base + /reset-password; never taken from the Host header
     password-reset:
       link-base: ${WEB_BASE_URL:http://localhost:3000}

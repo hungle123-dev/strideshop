@@ -4,6 +4,8 @@ import java.util.List;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
+import com.strideshop.identity.domain.model.Role;
+
 import lombok.Getter;
 import lombok.Setter;
 
@@ -35,6 +37,9 @@ public class AuthProperties {
     public static class FirstStaff {
         private String email = "";
         private String password = "";
+
+        /** {@code STAFF} hoặc {@code ADMIN} (M5 plan D-8); giá trị khác thì app không khởi động. */
+        private Role role = Role.STAFF;
     }
 
     /** Email quên mật khẩu (AUTH-03, M4 plan D-12). */

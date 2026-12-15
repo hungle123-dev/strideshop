@@ -51,7 +51,7 @@ class CartControllerTest {
     @MockitoBean MergeCartUseCase mergeCart;
 
     @Test
-    void add_setsHttpOnlyCookieFor30Days() {
+    void add_setsHttpOnlyCookieFor30Days_secureUnlessConfiguredOff() {
         when(addItem.execute(new AddCartItemCommand(CartOwner.guest(null), SKU, 1)))
                 .thenReturn(cart(1));
 
@@ -70,8 +70,8 @@ class CartControllerTest {
         String setCookie = result.getResponse().getHeader(HttpHeaders.SET_COOKIE);
         assertThat(setCookie)
                 .startsWith("cart_id=" + CART)
-                .contains("Max-Age=2592000", "HttpOnly", "SameSite=Lax", "Path=/")
-                .doesNotContain("Secure");
+                // no profile here: the default must be Secure (review M4 R-2)
+                .contains("Max-Age=2592000", "HttpOnly", "SameSite=Lax", "Path=/", "Secure");
         assertThat(result.getResponse().getHeader(HttpHeaders.CACHE_CONTROL)).isEqualTo("no-store");
     }
 

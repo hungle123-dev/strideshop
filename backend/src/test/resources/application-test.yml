@@ -5,6 +5,8 @@ server:
 strideshop:
   auth:
     generate-missing-key: true
+  web:
+    cookie-secure: false
   payment:
     stripe:
       # ORD-06: the IT signs its own webhook payloads with this secret (StripeTestEvents.SECRET)

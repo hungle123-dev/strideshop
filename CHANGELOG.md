@@ -6,6 +6,15 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ## [Unreleased]
 
+### Added
+
+- Tài khoản khởi tạo lúc khởi động chọn được vai trò bằng `BOOTSTRAP_STAFF_ROLE` (`STAFF` mặc định, hoặc `ADMIN`), nên có `ADMIN` đầu tiên mà không phải sửa DB (REV-05, review M4 R-1). Email đã có tài khoản thì vẫn giữ vai trò cũ, chỉ ghi cảnh báo.
+
+### Changed
+
+- Cookie mặc định có cờ `Secure` (`strideshop.web.cookie-secure` mặc định `true`); chỉ profile `local`, test và E2E tắt vì chạy `http://localhost` (REV-05, review M4 R-2).
+- Backend đọc `X-Forwarded-Proto`/`X-Forwarded-For` từ proxy nội bộ (`server.forward-headers-strategy: native`), chuẩn bị chạy sau nginx ở staging (REV-05).
+
 ## [0.5.0] - 2026-12-15
 
 Xong M4: khách có tài khoản; giỏ, đơn và sổ địa chỉ theo tài khoản; tự hủy đơn và được hoàn tiền; nhân viên xử lý đơn qua API; luồng mua chính có E2E chạy trong CI.

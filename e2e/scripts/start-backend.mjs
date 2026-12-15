@@ -33,6 +33,8 @@ await run('java', ['-jar', `target/strideshop-backend-${version}.jar`], {
     SPRING_PROFILES_ACTIVE: '',
     // khóa ký access token chỉ cho lượt chạy này (AUTH-02)
     STRIDESHOP_AUTH_GENERATEMISSINGKEY: 'true',
+    // E2E chạy http://localhost; mọi môi trường khác giữ mặc định Secure (review M4 R-2)
+    STRIDESHOP_WEB_COOKIESECURE: 'false',
     AUTH_ALLOWED_ORIGINS: FRONTEND_URL,
     // rỗng → cổng thanh toán giả: E2E không bao giờ gọi Stripe (M4 plan D-11)
     STRIPE_SECRET_KEY: '',

@@ -22,6 +22,22 @@ class AccountTest {
     }
 
     @Test
+    void staff_takesStaffOrAdmin_neverCustomer() {
+        assertThat(Account.staff(EMAIL, "{bcrypt}hash", Role.STAFF).getRole())
+                .isEqualTo(Role.STAFF);
+        Account admin = Account.staff(EMAIL, "{bcrypt}hash", Role.ADMIN);
+        assertThat(admin.getRole()).isEqualTo(Role.ADMIN);
+        assertThat(admin.getId()).isNotNull();
+        assertThat(admin.getPasswordHash()).isEqualTo("{bcrypt}hash");
+
+        assertThatThrownBy(() -> Account.staff(EMAIL, "{bcrypt}hash", Role.CUSTOMER))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("STAFF or ADMIN");
+        assertThatThrownBy(() -> Account.staff(EMAIL, "{bcrypt}hash", null))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void everyPartIsRequired() {
         assertThatThrownBy(() -> Account.registerCustomer(null, "{bcrypt}hash"))
                 .isInstanceOf(IllegalArgumentException.class);
