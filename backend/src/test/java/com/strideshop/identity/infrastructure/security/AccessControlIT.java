@@ -41,6 +41,7 @@ class AccessControlIT {
 
     private static final Set<String> EVERYBODY = Set.of("ANONYMOUS", "CUSTOMER", "STAFF", "ADMIN");
     private static final Set<String> SIGNED_IN = Set.of("CUSTOMER", "STAFF", "ADMIN");
+    private static final Set<String> STAFF = Set.of("STAFF", "ADMIN");
 
     /**
      * The access table. A new endpoint fails {@link #tableCoversEveryEndpoint} until it is here.
@@ -66,6 +67,8 @@ class AccessControlIT {
                             Map.entry("GET /api/v1/orders", SIGNED_IN),
                             Map.entry("GET /api/v1/orders/{orderNumber}", SIGNED_IN),
                             Map.entry("POST /api/v1/orders/{orderNumber}/cancel", SIGNED_IN),
+                            Map.entry("GET /api/v1/admin/orders", STAFF),
+                            Map.entry("POST /api/v1/admin/orders/{orderNumber}/transitions", STAFF),
                             Map.entry("POST /api/v1/webhooks/stripe", EVERYBODY),
                             Map.entry("POST /api/v1/auth/register", EVERYBODY),
                             Map.entry("POST /api/v1/auth/login", EVERYBODY),
@@ -127,12 +130,11 @@ class AccessControlIT {
                 });
     }
 
-    /** The admin endpoints arrive with ORD-10 and M5; their gate is already closed. */
+    /** Admin URLs without an endpoint yet (M5) are closed too, staff kept out of the admin's. */
     @ParameterizedTest
     @CsvSource({
-        "/api/v1/admin/orders, ANONYMOUS, 401",
-        "/api/v1/admin/orders, CUSTOMER, 403",
-        "/api/v1/admin/orders, STAFF, 404",
+        "/api/v1/admin/orders/SS-2026-000001, ANONYMOUS, 401",
+        "/api/v1/admin/orders/SS-2026-000001, CUSTOMER, 403",
         "/api/v1/admin/orders/SS-2026-000001, ADMIN, 404",
         "/api/v1/admin/products, ANONYMOUS, 401",
         "/api/v1/admin/products, CUSTOMER, 403",

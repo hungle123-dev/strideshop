@@ -64,7 +64,7 @@ public class PendingOrderCloser {
      */
     @Transactional
     public Closing cancel(UUID orderId, Instant now) {
-        return close(orderId, order -> order.cancel(OrderCanceller.NOTE, now));
+        return close(orderId, order -> order.cancelByCustomer(now));
     }
 
     /**
@@ -77,7 +77,8 @@ public class PendingOrderCloser {
     @Transactional
     public void supersede(UUID orderId, Instant now) {
         Order order = load(orderId);
-        switch (close(order, o -> o.cancel("superseded by a new order", now))) {
+        // Bị thay vì chính người đặt vừa đặt đơn mới.
+        switch (close(order, o -> o.cancel("superseded by a new order", o.getCustomerId(), now))) {
             case PAID -> throw new PreviousOrderPaidException(order.getNumber().value());
             case PAYMENT_OPEN ->
                     throw new PreviousOrderPaymentPendingException(order.getNumber().value());

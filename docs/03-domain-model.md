@@ -245,10 +245,11 @@ classDiagram
     +place(number, customerId, email, address, lines, charges, method, now)$ Order
     +markPaid(paymentRef, now)
     +expire(now)
-    +cancel(reason, now)
-    +startProcessing(now)
-    +ship(trackingNo, now)
-    +deliver(now)
+    +cancelByCustomer(now)
+    +cancel(reason, by, now)
+    +startProcessing(staffId, now)
+    +ship(trackingNo, staffId, now)
+    +deliver(staffId, now)
     +requestReturn(reason, now)
     +markReturned(now)
     +pullDomainEvents() List~DomainEvent~
@@ -373,7 +374,7 @@ stateDiagram-v2
   RETURNED --> [*]
 ```
 
-Cài đặt: mỗi trạng thái là một enum có phương thức `canTransitionTo(next)`, hoặc State pattern nếu hành vi mỗi trạng thái khác nhau nhiều. Mọi chuyển trạng thái ghi vào bảng `order_status_history`.
+Cài đặt: mỗi trạng thái là một enum có phương thức `canTransitionTo(next)`, hoặc State pattern nếu hành vi mỗi trạng thái khác nhau nhiều. Mọi chuyển trạng thái ghi vào bảng `order_status_history`, kèm tài khoản đã đổi (`StatusChange.by`: khách đặt hay hủy đơn, staff xử lý đơn; `null` khi là hệ thống hoặc guest, ORD-10). Khách chỉ tự hủy được đơn `PENDING_PAYMENT`, `PAID`, `CONFIRMED_COD` (`cancelByCustomer`); đơn `PROCESSING`, `SHIPPED` chỉ staff hủy (`cancel`), vì phải biết hàng đang ở đâu. Hủy thì `refundRequired` khi đơn đã thu tiền qua cổng (`paymentRef`); đơn COD chưa thu đồng nào, kể cả đã gửi đi.
 
 > DISC-02 thêm `PROCESSING → CANCELLED`, `SHIPPED → CANCELLED` (FR-ORD-09) và `RETURN_REQUESTED → DELIVERED` (từ chối trả hàng). Code (`OrderStatus`, M0) thêm các chuyển này ở M4 cùng FR-ORD-09; M3 không cần.
 

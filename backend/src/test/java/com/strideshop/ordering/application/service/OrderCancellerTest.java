@@ -43,6 +43,7 @@ class OrderCancellerTest {
     private static final Instant NOW = Instant.parse("2026-12-15T09:00:00Z");
     private static final OrderNumber NUMBER = OrderNumber.of(2026, 21);
     private static final UUID ORDER = UUID.fromString("0a000000-0000-4000-8000-000000000021");
+    private static final UUID BY = UUID.fromString("0b000000-0000-4000-8000-000000000021");
 
     private OrderRepositoryPort orders;
     private RestockReservationUseCase restock;
@@ -63,12 +64,13 @@ class OrderCancellerTest {
     void paidOrder_isCancelled_thenRestocked_thenOwesARefund() {
         Order order = givenOrder(OrderStatus.PAID, PaymentMethod.CARD);
 
-        assertThat(canceller.cancel(ORDER, NOW)).isTrue();
+        assertThat(canceller.cancelForCustomer(ORDER, NOW)).isTrue();
 
         assertThat(order.getStatus()).isEqualTo(OrderStatus.CANCELLED);
         assertThat(order.isRefundRequired()).isTrue();
         assertThat(order.getHistory().getLast().note()).isEqualTo("cancelled by customer");
         assertThat(order.getHistory().getLast().at()).isEqualTo(NOW);
+        assertThat(order.getHistory().getLast().by()).isEqualTo(BY);
         // the order row first: a concurrent writer loses before stock or money is touched
         InOrder steps = inOrder(orders, restock, requestRefund, events);
         steps.verify(orders).save(order);
@@ -90,7 +92,7 @@ class OrderCancellerTest {
     void codOrder_isCancelled_andRestocked_withNoMoneyToRefund() {
         Order order = givenOrder(OrderStatus.CONFIRMED_COD, PaymentMethod.COD);
 
-        assertThat(canceller.cancel(ORDER, NOW)).isFalse();
+        assertThat(canceller.cancelForCustomer(ORDER, NOW)).isFalse();
 
         assertThat(order.getStatus()).isEqualTo(OrderStatus.CANCELLED);
         assertThat(order.isRefundRequired()).isFalse();
@@ -103,7 +105,7 @@ class OrderCancellerTest {
     void pendingOrder_isNotClosedHere_itsMoneyIsNotSettled() {
         Order order = givenOrder(OrderStatus.PENDING_PAYMENT, PaymentMethod.CARD);
 
-        assertThatThrownBy(() -> canceller.cancel(ORDER, NOW))
+        assertThatThrownBy(() -> canceller.cancelForCustomer(ORDER, NOW))
                 .isInstanceOf(PaymentNotSettledException.class)
                 .hasFieldOrPropertyWithValue("code", "PAYMENT_NOT_SETTLED")
                 .hasMessageContaining(NUMBER.value());
@@ -114,13 +116,51 @@ class OrderCancellerTest {
     @ParameterizedTest
     @EnumSource(
             value = OrderStatus.class,
-            names = {"PROCESSING", "SHIPPED", "DELIVERED", "CANCELLED", "EXPIRED"})
+            names = {
+                "PROCESSING",
+                "SHIPPED",
+                "DELIVERED",
+                "RETURN_REQUESTED",
+                "RETURNED",
+                "CANCELLED",
+                "EXPIRED"
+            })
     void orderPastThePointOfCancelling_isRefused_beforeAnythingIsWritten(OrderStatus status) {
         givenOrder(status, PaymentMethod.CARD);
 
-        assertThatThrownBy(() -> canceller.cancel(ORDER, NOW))
+        assertThatThrownBy(() -> canceller.cancelForCustomer(ORDER, NOW))
                 .isInstanceOf(InvalidOrderTransitionException.class)
                 .hasFieldOrPropertyWithValue("code", "ORDER_INVALID_TRANSITION");
+        assertNothingWritten();
+    }
+
+    /** ORD-10: staff may cancel what the customer may not, the same way: order, stock, money. */
+    @ParameterizedTest
+    @EnumSource(
+            value = OrderStatus.class,
+            names = {"PROCESSING", "SHIPPED"})
+    void staffCancelsAnOrderInTheWarehouseOrBack_restocks_andOwesTheRefund(OrderStatus status) {
+        Order order = givenOrder(status, PaymentMethod.CARD);
+        UUID staff = UUID.randomUUID();
+
+        assertThat(canceller.cancelForStaff(ORDER, "parcel back", staff, NOW)).isTrue();
+
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.CANCELLED);
+        assertThat(order.getHistory().getLast().note()).isEqualTo("parcel back");
+        assertThat(order.getHistory().getLast().by()).isEqualTo(staff);
+        InOrder steps = inOrder(orders, restock, requestRefund, events);
+        steps.verify(orders).save(order);
+        steps.verify(restock).restock(ORDER);
+        steps.verify(requestRefund).requestRefund(ORDER);
+        steps.verify(events).publishAll(any());
+    }
+
+    @Test
+    void staffCannotCancelADeliveredOrder() {
+        givenOrder(OrderStatus.DELIVERED, PaymentMethod.CARD);
+
+        assertThatThrownBy(() -> canceller.cancelForStaff(ORDER, "x", UUID.randomUUID(), NOW))
+                .isInstanceOf(InvalidOrderTransitionException.class);
         assertNothingWritten();
     }
 
@@ -129,7 +169,7 @@ class OrderCancellerTest {
         givenOrder(OrderStatus.PAID, PaymentMethod.CARD);
         when(orders.save(any())).thenThrow(new OptimisticLockingFailureException("version"));
 
-        assertThatThrownBy(() -> canceller.cancel(ORDER, NOW))
+        assertThatThrownBy(() -> canceller.cancelForCustomer(ORDER, NOW))
                 .isInstanceOf(OptimisticLockingFailureException.class);
         verifyNoInteractions(restock, requestRefund, events);
     }
@@ -139,7 +179,7 @@ class OrderCancellerTest {
         givenOrder(OrderStatus.PAID, PaymentMethod.CARD);
         doThrow(new IllegalStateException("No reservation")).when(restock).restock(ORDER);
 
-        assertThatThrownBy(() -> canceller.cancel(ORDER, NOW))
+        assertThatThrownBy(() -> canceller.cancelForCustomer(ORDER, NOW))
                 .isInstanceOf(IllegalStateException.class);
         verifyNoInteractions(requestRefund, events);
     }
@@ -148,7 +188,7 @@ class OrderCancellerTest {
     void unknownOrder_isAProgrammingError() {
         when(orders.findById(ORDER)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> canceller.cancel(ORDER, NOW))
+        assertThatThrownBy(() -> canceller.cancelForCustomer(ORDER, NOW))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining(ORDER.toString());
     }
@@ -168,8 +208,13 @@ class OrderCancellerTest {
                 Order.builder()
                         .id(ORDER)
                         .number(NUMBER)
-                        .customerId(UUID.randomUUID())
+                        .customerId(BY)
                         .paymentMethod(method)
+                        .paymentRef(
+                                method == PaymentMethod.CARD
+                                                && status != OrderStatus.PENDING_PAYMENT
+                                        ? "pi_21"
+                                        : null)
                         .placedAt(NOW.minusSeconds(3600))
                         .status(status)
                         .build();

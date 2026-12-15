@@ -14,6 +14,10 @@ final class OrderFixtures {
 
     static final Currency USD = Currency.getInstance("USD");
     static final Instant NOW = Instant.parse("2026-12-10T10:00:00Z");
+
+    /** Tài khoản staff đưa đơn qua các bước xử lý. */
+    static final UUID STAFF = UUID.fromString("5a000000-0000-4000-8000-000000000001");
+
     static final UUID CART = UUID.fromString("c0000000-0000-4000-8000-000000000001");
 
     private OrderFixtures() {}
@@ -98,17 +102,17 @@ final class OrderFixtures {
             }
             case PROCESSING -> {
                 Order o = orderIn(OrderStatus.PAID);
-                o.startProcessing(t);
+                o.startProcessing(STAFF, t);
                 yield o;
             }
             case SHIPPED -> {
                 Order o = orderIn(OrderStatus.PROCESSING);
-                o.ship("VN123456789", t);
+                o.ship("VN123456789", STAFF, t);
                 yield o;
             }
             case DELIVERED -> {
                 Order o = orderIn(OrderStatus.SHIPPED);
-                o.deliver(t);
+                o.deliver(STAFF, t);
                 yield o;
             }
             case RETURN_REQUESTED -> {
@@ -123,7 +127,7 @@ final class OrderFixtures {
             }
             case CANCELLED -> {
                 Order o = placed(PaymentMethod.CARD);
-                o.cancel("changed mind", t);
+                o.cancel("changed mind", null, t);
                 yield o;
             }
             case EXPIRED -> {

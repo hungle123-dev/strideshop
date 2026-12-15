@@ -57,7 +57,11 @@ public class OrderPersistenceAdapter implements OrderRepositoryPort {
             entity.getHistory()
                     .add(
                             new StatusChangeJpaEmbeddable(
-                                    change.from(), change.to(), change.at(), change.note()));
+                                    change.from(),
+                                    change.to(),
+                                    change.at(),
+                                    change.note(),
+                                    change.by()));
         }
         try {
             // Flush ngay: thay đơn (BD-09) UPDATE đơn cũ rồi INSERT đơn mới trong một transaction,
@@ -180,7 +184,8 @@ public class OrderPersistenceAdapter implements OrderRepositoryPort {
                                                         row.getFromStatus(),
                                                         row.getToStatus(),
                                                         row.getChangedAt(),
-                                                        row.getNote()))
+                                                        row.getNote(),
+                                                        row.getChangedBy()))
                                 .toList())
                 .build();
     }

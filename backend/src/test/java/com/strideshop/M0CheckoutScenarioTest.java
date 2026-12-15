@@ -40,6 +40,7 @@ class M0CheckoutScenarioTest {
 
     private static final Currency VND = Currency.getInstance("VND");
     private static final Instant NOW = Instant.parse("2026-12-10T10:00:00Z");
+    private static final UUID STAFF = UUID.randomUUID();
 
     private static Money vnd(long amount) {
         return Money.ofMinor(amount, VND);
@@ -119,9 +120,9 @@ class M0CheckoutScenarioTest {
 
         // 3. Vòng đời đơn
         order.markPaid("pi_demo", NOW.plus(Duration.ofMinutes(2)));
-        order.startProcessing(NOW.plus(Duration.ofHours(2)));
-        order.ship("VN000111222", NOW.plus(Duration.ofDays(1)));
-        order.deliver(NOW.plus(Duration.ofDays(3)));
+        order.startProcessing(STAFF, NOW.plus(Duration.ofHours(2)));
+        order.ship("VN000111222", STAFF, NOW.plus(Duration.ofDays(1)));
+        order.deliver(STAFF, NOW.plus(Duration.ofDays(3)));
 
         assertThat(order.getStatus()).isEqualTo(OrderStatus.DELIVERED);
         assertThat(order.getCharges().total()).isEqualTo(vnd(7_520_000));

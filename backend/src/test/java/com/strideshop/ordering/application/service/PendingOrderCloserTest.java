@@ -211,6 +211,7 @@ class PendingOrderCloserTest {
 
             assertThat(order.getStatus()).isEqualTo(OrderStatus.CANCELLED);
             assertThat(order.getHistory().getLast().note()).isEqualTo("cancelled by customer");
+            assertThat(order.getHistory().getLast().by()).isEqualTo(order.getCustomerId());
             assertThat(order.isRefundRequired()).isFalse();
             verify(closePayment).close(ORDER);
             verify(releaseReservation).release(ORDER);

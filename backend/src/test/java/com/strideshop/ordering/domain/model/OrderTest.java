@@ -1,6 +1,7 @@
 package com.strideshop.ordering.domain.model;
 
 import static com.strideshop.ordering.domain.model.OrderFixtures.NOW;
+import static com.strideshop.ordering.domain.model.OrderFixtures.STAFF;
 import static com.strideshop.ordering.domain.model.OrderFixtures.address;
 import static com.strideshop.ordering.domain.model.OrderFixtures.line;
 import static com.strideshop.ordering.domain.model.OrderFixtures.newOrder;
@@ -24,6 +25,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import com.strideshop.common.domain.error.DomainException;
@@ -57,7 +59,12 @@ class OrderTest {
             assertThat(order.getPlacedAt()).isEqualTo(NOW);
             assertThat(order.getHistory())
                     .containsExactly(
-                            new StatusChange(null, OrderStatus.PENDING_PAYMENT, NOW, "placed"));
+                            new StatusChange(
+                                    null,
+                                    OrderStatus.PENDING_PAYMENT,
+                                    NOW,
+                                    "placed",
+                                    spec.customerId()));
         }
 
         @Test
@@ -149,7 +156,9 @@ class OrderTest {
                     Set.of(
                             OrderStatus.PENDING_PAYMENT,
                             OrderStatus.CONFIRMED_COD,
-                            OrderStatus.PAID)),
+                            OrderStatus.PAID,
+                            OrderStatus.PROCESSING,
+                            OrderStatus.SHIPPED)),
             START_PROCESSING(
                     OrderStatus.PROCESSING, Set.of(OrderStatus.PAID, OrderStatus.CONFIRMED_COD)),
             SHIP(OrderStatus.SHIPPED, Set.of(OrderStatus.PROCESSING)),
@@ -169,10 +178,10 @@ class OrderTest {
                 switch (this) {
                     case MARK_PAID -> o.markPaid("pi_999", at);
                     case EXPIRE -> o.expire(at);
-                    case CANCEL -> o.cancel("test", at);
-                    case START_PROCESSING -> o.startProcessing(at);
-                    case SHIP -> o.ship("VN000", at);
-                    case DELIVER -> o.deliver(at);
+                    case CANCEL -> o.cancel("test", null, at);
+                    case START_PROCESSING -> o.startProcessing(STAFF, at);
+                    case SHIP -> o.ship("VN000", STAFF, at);
+                    case DELIVER -> o.deliver(STAFF, at);
                     case REQUEST_RETURN -> o.requestReturn("test", at);
                     case MARK_RETURNED -> o.markReturned(at);
                 }
@@ -250,9 +259,9 @@ class OrderTest {
         void ship_storesTrackingNumber_andRequiresIt() {
             Order order = orderIn(OrderStatus.PROCESSING);
 
-            assertThatThrownBy(() -> order.ship("", NOW))
+            assertThatThrownBy(() -> order.ship("", STAFF, NOW))
                     .isInstanceOf(IllegalArgumentException.class);
-            order.ship("VN123", NOW);
+            order.ship("VN123", STAFF, NOW);
 
             assertThat(order.getTrackingNo()).isEqualTo("VN123");
         }
@@ -261,10 +270,42 @@ class OrderTest {
         void cancellingPaidOrder_requiresRefund() {
             Order order = orderIn(OrderStatus.PAID);
 
-            order.cancel("customer request", NOW);
+            order.cancel("customer request", null, NOW);
 
             assertThat(order.isRefundRequired()).isTrue();
             assertThat(order.getHistory().getLast().note()).isEqualTo("customer request");
+        }
+
+        /** FR-ORD-06: once the warehouse has the order, only staff know where the units are. */
+        @ParameterizedTest
+        @EnumSource(OrderStatus.class)
+        void customerCancels_onlyBeforeTheWarehouseHasTheOrder(OrderStatus from) {
+            Order order = orderIn(from);
+            Set<OrderStatus> allowed =
+                    Set.of(
+                            OrderStatus.PENDING_PAYMENT,
+                            OrderStatus.PAID,
+                            OrderStatus.CONFIRMED_COD);
+
+            if (allowed.contains(from)) {
+                order.cancelByCustomer(NOW);
+
+                assertThat(order.getStatus()).isEqualTo(OrderStatus.CANCELLED);
+                assertThat(order.getHistory().getLast())
+                        .isEqualTo(
+                                new StatusChange(
+                                        from,
+                                        OrderStatus.CANCELLED,
+                                        NOW,
+                                        "cancelled by customer",
+                                        order.getCustomerId()));
+            } else {
+                assertThatThrownBy(() -> order.cancelByCustomer(NOW))
+                        .isInstanceOfSatisfying(
+                                InvalidOrderTransitionException.class,
+                                e -> assertThat(e.getFrom()).isEqualTo(from));
+                assertThat(order.getStatus()).isEqualTo(from);
+            }
         }
 
         @Test
@@ -272,11 +313,66 @@ class OrderTest {
             Order card = orderIn(OrderStatus.PENDING_PAYMENT);
             Order cod = orderIn(OrderStatus.CONFIRMED_COD);
 
-            card.cancel("x", NOW);
-            cod.cancel("x", NOW);
+            card.cancel("x", null, NOW);
+            cod.cancel("x", null, NOW);
 
             assertThat(card.isRefundRequired()).isFalse();
             assertThat(cod.isRefundRequired()).isFalse();
+        }
+
+        /** ORD-10, FR-ORD-09: staff cancels an order being packed, or one that came back. */
+        @Test
+        void staffCancellingACardOrderInTheWarehouse_orBackFromDelivery_requiresRefund() {
+            Order processing = orderIn(OrderStatus.PROCESSING);
+            Order shipped = orderIn(OrderStatus.SHIPPED);
+
+            processing.cancel("damaged in stock", STAFF, NOW);
+            shipped.cancel("courier could not deliver", STAFF, NOW);
+
+            assertThat(processing.isRefundRequired()).isTrue();
+            assertThat(shipped.isRefundRequired()).isTrue();
+            assertThat(shipped.getHistory().getLast())
+                    .isEqualTo(
+                            new StatusChange(
+                                    OrderStatus.SHIPPED,
+                                    OrderStatus.CANCELLED,
+                                    NOW,
+                                    "courier could not deliver",
+                                    STAFF));
+            assertThat(shipped.pullDomainEvents())
+                    .last()
+                    .isInstanceOfSatisfying(
+                            OrderCancelledEvent.class,
+                            e -> {
+                                assertThat(e.previousStatus()).isEqualTo("SHIPPED");
+                                assertThat(e.refundRequired()).isTrue();
+                            });
+        }
+
+        @Test
+        void cancellingAShippedCodOrder_needsNoRefund_nothingWasCollected() {
+            Order cod = orderIn(OrderStatus.CONFIRMED_COD);
+            cod.startProcessing(STAFF, NOW);
+            cod.ship("VN1", STAFF, NOW);
+
+            cod.cancel("courier could not deliver", STAFF, NOW);
+
+            assertThat(cod.isRefundRequired()).isFalse();
+        }
+
+        @Test
+        void everyChange_recordsWhoMadeIt() {
+            OrderFixtures.OrderSpec spec = OrderFixtures.newOrder(PaymentMethod.CARD);
+            UUID member = spec.customerId();
+            Order order = place(spec, NOW);
+            order.markPaid("pi_1", NOW);
+            order.startProcessing(STAFF, NOW);
+            order.ship("VN1", STAFF, NOW);
+            order.deliver(STAFF, NOW);
+
+            assertThat(order.getHistory())
+                    .extracting(StatusChange::by)
+                    .containsExactly(member, null, STAFF, STAFF, STAFF);
         }
 
         @Test
@@ -284,7 +380,7 @@ class OrderTest {
             Order order = orderIn(OrderStatus.SHIPPED);
             Instant at = NOW.plus(Duration.ofDays(3));
 
-            order.deliver(at);
+            order.deliver(STAFF, at);
 
             assertThat(order.getDeliveredAt()).isEqualTo(at);
         }
@@ -292,7 +388,7 @@ class OrderTest {
         @Test
         void returnWithin30Days_isAllowed() {
             Order order = orderIn(OrderStatus.SHIPPED);
-            order.deliver(NOW);
+            order.deliver(STAFF, NOW);
 
             order.requestReturn("too small", NOW.plus(Duration.ofDays(29)));
 
@@ -302,7 +398,7 @@ class OrderTest {
         @Test
         void returnAfter30Days_isRejected() {
             Order order = orderIn(OrderStatus.SHIPPED);
-            order.deliver(NOW);
+            order.deliver(STAFF, NOW);
 
             assertThatThrownBy(() -> order.requestReturn("late", NOW.plus(Duration.ofDays(30))))
                     .isInstanceOf(DomainException.class)
@@ -344,7 +440,7 @@ class OrderTest {
             Order paid = placed(PaymentMethod.CARD);
             paid.pullDomainEvents();
             paid.markPaid("pi_1", NOW);
-            paid.cancel("x", NOW);
+            paid.cancel("x", null, NOW);
 
             assertThat(paid.pullDomainEvents())
                     .usingRecursiveFieldByFieldElementComparatorIgnoringFields("eventId")
@@ -359,7 +455,7 @@ class OrderTest {
 
             Order shipped = orderIn(OrderStatus.SHIPPED);
             shipped.pullDomainEvents();
-            shipped.deliver(NOW);
+            shipped.deliver(STAFF, NOW);
 
             assertThat(shipped.pullDomainEvents())
                     .usingRecursiveFieldByFieldElementComparatorIgnoringFields("eventId")
@@ -454,6 +550,7 @@ class OrderTest {
         void statusChange_noteIsStripped_nullBecomesEmpty() {
             assertThat(new StatusChange(null, OrderStatus.PAID, NOW, null).note()).isEmpty();
             assertThat(new StatusChange(null, OrderStatus.PAID, NOW, " x ").note()).isEqualTo("x");
+            assertThat(new StatusChange(null, OrderStatus.PAID, NOW, "x").by()).isNull();
         }
     }
 
@@ -481,7 +578,7 @@ class OrderTest {
             Order cod = orderIn(OrderStatus.CONFIRMED_COD);
             cod.pullDomainEvents();
 
-            cod.cancel("changed mind", NOW);
+            cod.cancel("changed mind", null, NOW);
 
             assertThat(cod.pullDomainEvents())
                     .usingRecursiveFieldByFieldElementComparatorIgnoringFields("eventId")
@@ -527,7 +624,7 @@ class OrderTest {
 
         assertThat(stored).isEqualTo(placed);
         assertThat(stored.getHistory()).hasSize(1);
-        stored.startProcessing(NOW);
+        stored.startProcessing(STAFF, NOW);
         assertThat(stored.getStatus()).isEqualTo(OrderStatus.PROCESSING);
         assertThat(Order.builder().build().getLines()).isEmpty();
         assertThat(Order.builder().build().getHistory()).isEmpty();

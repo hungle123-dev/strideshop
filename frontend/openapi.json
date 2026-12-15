@@ -9,6 +9,111 @@
     "url" : "http://localhost"
   } ],
   "paths" : {
+    "/api/v1/admin/orders" : {
+      "get" : {
+        "operationId" : "list_1",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "PENDING_PAYMENT", "CONFIRMED_COD", "PAID", "PROCESSING", "SHIPPED", "DELIVERED", "RETURN_REQUESTED", "RETURNED", "CANCELLED", "EXPIRED" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 1
+          }
+        }, {
+          "in" : "query",
+          "name" : "pageSize",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UIPageResponseStaffOrderSummaryResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Mọi đơn, mới nhất trước; lọc theo trạng thái và ngày đặt (from, to tính cả hai đầu, theo giờ cửa hàng)",
+        "tags" : [ "Admin orders" ]
+      }
+    },
+    "/api/v1/admin/orders/{orderNumber}/transitions" : {
+      "post" : {
+        "operationId" : "transition",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "orderNumber",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TransitionOrderRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UIApiResponseOrderDetailResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Chuyển đơn sang PROCESSING, SHIPPED (cần trackingNo), DELIVERED, hoặc CANCELLED (cần reason; đơn SHIPPED chỉ huỷ khi hàng đã về kho). Huỷ thì hàng về kho, đơn đã trả thì hoàn tiền. Không đi được từ trạng thái hiện tại hoặc người khác vừa đổi đơn: 409",
+        "tags" : [ "Admin orders" ]
+      }
+    },
     "/api/v1/auth/login" : {
       "post" : {
         "operationId" : "login",
@@ -1461,6 +1566,39 @@
           }
         }
       },
+      "StaffOrderSummaryResponse" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string"
+          },
+          "orderNumber" : {
+            "type" : "string"
+          },
+          "paymentMethod" : {
+            "type" : "string",
+            "enum" : [ "CARD", "COD" ]
+          },
+          "placedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "recipientName" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PENDING_PAYMENT", "CONFIRMED_COD", "PAID", "PROCESSING", "SHIPPED", "DELIVERED", "RETURN_REQUESTED", "RETURNED", "CANCELLED", "EXPIRED" ]
+          },
+          "total" : {
+            "$ref" : "#/components/schemas/MoneyView"
+          },
+          "totalQuantity" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
       "StatusStepResponse" : {
         "type" : "object",
         "properties" : {
@@ -1473,6 +1611,26 @@
             "enum" : [ "PENDING_PAYMENT", "CONFIRMED_COD", "PAID", "PROCESSING", "SHIPPED", "DELIVERED", "RETURN_REQUESTED", "RETURNED", "CANCELLED", "EXPIRED" ]
           }
         }
+      },
+      "TransitionOrderRequest" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "to" : {
+            "type" : "string",
+            "enum" : [ "PROCESSING", "SHIPPED", "DELIVERED", "CANCELLED" ]
+          },
+          "trackingNo" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "to" ]
       },
       "UIApiResponseAccountResponse" : {
         "type" : "object",
@@ -1603,6 +1761,37 @@
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/ProductCardResponse"
+            }
+          },
+          "number" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "numberOfElements" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "UIPageResponseStaffOrderSummaryResponse" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StaffOrderSummaryResponse"
             }
           },
           "number" : {

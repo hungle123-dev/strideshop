@@ -233,7 +233,7 @@ CREATE INDEX ix_outbox_unpublished ON outbox_event (created_at) WHERE published_
 |---|---|---|
 | `ordering.orders` | `id`, `order_number`, `customer_id` (NULL = guest), `email`, `ship_full_name`, `ship_phone`, `ship_line1`, `ship_line2`/`ship_ward`/`ship_district` (`''` khi trống), `ship_province`, `currency`, `subtotal`, `discount`, `shipping_fee`, `total`, `payment_method`, `status`, `payment_ref`, `tracking_no`, `refund_required`, `placed_at`, `delivered_at`, `version` | `UNIQUE order_number` + CHECK định dạng `SS-YYYY-NNNNNN`; tiền ≥ 0, `discount ≤ subtotal`, `total = subtotal − discount + shipping_fee` (FR-CHK-09); CHECK enum `payment_method`, `status` |
 | `ordering.order_line` | `order_id`, `position`, `sku_id`, `product_name`, `color_name`, `size_label`, `image_url`, `unit_price`, `quantity` | PK (`order_id`, `position`); `UNIQUE (order_id, sku_id)`; `quantity` 1–5 |
-| `ordering.order_status_history` | `order_id`, `position`, `from_status` (NULL ở dòng đầu), `to_status`, `changed_at`, `note` | PK (`order_id`, `position`) — FR-ORD-03 |
+| `ordering.order_status_history` | `order_id`, `position`, `from_status` (NULL ở dòng đầu), `to_status`, `changed_at`, `note`, `changed_by` (tài khoản đã đổi; NULL với hệ thống, guest và dòng trước V20) | PK (`order_id`, `position`) — FR-ORD-03; `changed_by` từ ORD-10, không FK sang `identity` |
 
 ORD-05 (`V8__card_payment.sql`; `ordering.payment` bị bỏ ở V14, xem [Schema `payment`](#schema-payment-arch-01-v14__payment_modulesql)):
 

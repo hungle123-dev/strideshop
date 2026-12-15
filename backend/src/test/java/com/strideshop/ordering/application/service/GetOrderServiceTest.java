@@ -90,7 +90,7 @@ class GetOrderServiceTest {
     void cancelledPaidOrder_showsTheRefundStatus_fromPayment() {
         Order order = orderOf(LAN, PaymentMethod.CARD);
         order.markPaid("pi_1", PLACED);
-        order.cancel("cancelled by customer", PLACED);
+        order.cancel("cancelled by customer", null, PLACED);
         when(orders.findByNumber(NUMBER)).thenReturn(Optional.of(order));
         when(refunds.refundStatus(order.getId())).thenReturn(RefundStatus.PENDING);
 

@@ -231,6 +231,14 @@ Danh mục mã lỗi nghiệp vụ (ổn định, frontend dựa vào đây đ�
   - 409 `CONCURRENT_MODIFICATION`: request khác (lần bấm hủy khác, nhân viên xử lý đơn) đổi đơn đúng lúc đó. Tải lại đơn để biết kết quả.
   - 503 `PAYMENT_NOT_SETTLED`: đơn thẻ đang chờ mà chưa rõ tiền có về không (cổng đang xử lý, cổng lỗi, khách vừa mở bước trả). Đơn không đổi, thử lại sau ít phút.
 - Chủ đơn lấy từ access token. Đơn của người khác, đơn guest, mã không có đều là 404 `ORDER_NOT_FOUND`, không phân biệt được. Chưa đăng nhập: 401.
+
+**Staff xử lý đơn** (ORD-10, FR-ORD-07, FR-ORD-09). Chỉ `STAFF`, `ADMIN`; member 403, chưa đăng nhập 401.
+
+- `GET /admin/orders?status=PAID&from=2026-12-16&to=2026-12-16&page=1&pageSize=20` → `UIPageResponse`, mới nhất trước: `content: [ { "orderNumber", "status", "paymentMethod", "placedAt", "total", "email", "recipientName", "totalQuantity" } ]`. Mọi tham số lọc đều tùy chọn. `from`, `to` là ngày `yyyy-MM-dd` **theo giờ cửa hàng** (`Asia/Ho_Chi_Minh`), tính cả hai đầu. Trạng thái hay ngày sai định dạng: 400.
+- `POST /admin/orders/{orderNumber}/transitions` body `{ "to": "PROCESSING" | "SHIPPED" | "DELIVERED" | "CANCELLED", "trackingNo": "…", "reason": "…" }` → `200` cùng body chi tiết đơn như `GET /orders/{n}`. `SHIPPED` cần `trackingNo`, `CANCELLED` cần `reason` (thiếu: 400 `VALIDATION_FAILED`). Hủy thì hàng về kho, đơn đã trả thẻ thì hoàn tiền như ORD-09 (`refundStatus`). Hủy đơn `SHIPPED` nghĩa là staff xác nhận hàng **đã về tới kho** (BD-17). Không gửi `Idempotency-Key`: gọi lại thì trạng thái đơn chặn. Lỗi:
+  - 404 `ORDER_NOT_FOUND`.
+  - 409 `ORDER_INVALID_TRANSITION`: không đi được từ trạng thái hiện tại (bỏ bước, đơn đã kết thúc), hoặc hủy đơn còn chờ tiền: đơn đó tự hết hạn hoặc khách hủy, sau khi hỏi cổng thanh toán.
+  - 409 `CONCURRENT_MODIFICATION`: staff khác hoặc khách đổi đơn đúng lúc đó.
 - Đặt đơn khi đã đăng nhập: đơn thuộc tài khoản, `shippingFee` bằng 0 (FR-CHK-10), **không** có cookie `order_access`. Đăng xuất trên máy chung thì người sau không mở được đơn.
 
 **Tính thử tổng tiền** (ORD-02)
@@ -398,8 +406,8 @@ Bản đang chạy (ORD-04, `common/web/idempotency/IdempotencyFilter`): module 
 | POST | `/admin/products/{id}/colorways`, `/admin/colorways/{id}/skus` | ADMIN |
 | POST | `/admin/media/presigned-upload` | ADMIN — trả URL upload thẳng lên S3 |
 | POST | `/admin/inventory/{sku}/adjustments` | ADMIN |
-| GET | `/admin/orders?status=&from=&to=` | STAFF |
-| POST | `/admin/orders/{orderNumber}/transitions` | STAFF — `{ "to": "SHIPPED", "trackingNo": "…" }` |
+| GET | `/admin/orders?status=&from=&to=&page=&pageSize=` | STAFF, ADMIN (ORD-10) |
+| POST | `/admin/orders/{orderNumber}/transitions` | STAFF, ADMIN — `{ "to": "SHIPPED", "trackingNo": "…" }` (ORD-10) |
 | CRUD | `/admin/promotions` | ADMIN |
 | GET | `/admin/reports/sales?from=&to=` | ADMIN |
 
