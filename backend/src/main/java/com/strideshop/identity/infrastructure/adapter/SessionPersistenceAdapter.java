@@ -1,5 +1,6 @@
 package com.strideshop.identity.infrastructure.adapter;
 
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -73,5 +74,10 @@ public class SessionPersistenceAdapter implements SessionRepositoryPort {
                                         .expiresAt(row.getExpiresAt())
                                         .revokedAt(row.getRevokedAt())
                                         .build());
+    }
+
+    @Override
+    public int revokeAll(UUID accountId, Instant now) {
+        return sessions.revokeAllOf(accountId, now);
     }
 }

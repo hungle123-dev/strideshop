@@ -74,6 +74,8 @@ class AccessControlIT {
                             Map.entry("POST /api/v1/auth/login", EVERYBODY),
                             Map.entry("POST /api/v1/auth/refresh", EVERYBODY),
                             Map.entry("POST /api/v1/auth/logout", EVERYBODY),
+                            Map.entry("POST /api/v1/auth/password/forgot", EVERYBODY),
+                            Map.entry("POST /api/v1/auth/password/reset", EVERYBODY),
                             Map.entry("GET /api/v1/me", SIGNED_IN)));
 
     @Autowired MockMvcTester mvc;

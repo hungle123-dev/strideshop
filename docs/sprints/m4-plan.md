@@ -6,7 +6,7 @@
 | **Lịch** | 4 sprint × 2 tuần (Sprint 13–16, ~25 giờ/sprint). Roadmap ghi 2 sprint, nhưng ước lượng lại là 61 SP lõi + 5 SP co giãn, **sau khi** đã dời 3 việc sang M6 (Q-1) |
 | **Velocity dùng để lập kế hoạch** | 15 SP/sprint. M3 làm 61 SP trong 3 sprint, nhưng 18 SP là việc phát sinh, nên không lấy 20 SP/sprint làm chuẩn |
 | **Phiên bản** | backend `0.5.0-SNAPSHOT`, frontend `0.5.0` → tag `v0.5.0` khi xong M4 |
-| **Trạng thái** | 🚧 Sprint 15 xong (ORD-09, ORD-10, WEB-14); tiếp theo Sprint 16 — phạm vi (§2.1) chốt 2026-12-14; quyết định kỹ thuật (§2.2) chốt ở đầu story dùng tới nó |
+| **Trạng thái** | 🚧 Sprint 16: AUTH-03 xong; còn CART-03, ORD-11, QA-03, REL-05 (+ CUS-01) — phạm vi (§2.1) chốt 2026-12-14; quyết định kỹ thuật (§2.2) chốt ở đầu story dùng tới nó |
 
 ## 1. Tiêu chí hoàn thành M4 (Exit criteria)
 
@@ -16,7 +16,7 @@
 - [ ] Member đặt đơn được miễn phí giao hàng (FR-CHK-10), xem lịch sử và chi tiết đơn (FR-ORD-04). Người khác mở đơn đó → 404.
 - [ ] Member hủy đơn `PENDING_PAYMENT`, `PAID`, `CONFIRMED_COD` (FR-ORD-06): kho được cộng lại đúng một lần; đơn đã trả thẻ được hoàn đúng một lần, kể cả khi cổng thanh toán lỗi lúc bấm hủy.
 - [ ] Staff chuyển `PAID`/`CONFIRMED_COD → PROCESSING → SHIPPED → DELIVERED` và hủy đơn đang xử lý hoặc giao thất bại (FR-ORD-07, FR-ORD-09). Member gọi API này → 403. Lịch sử đơn ghi ai đã chuyển.
-- [ ] Quên mật khẩu: email có link dùng một lần, 30 phút; đổi xong thì mọi phiên cũ bị thu hồi (FR-ACC-04).
+- [x] Quên mật khẩu: email có link dùng một lần, 30 phút; đổi xong thì mọi phiên cũ bị thu hồi (FR-ACC-04).
 - [ ] Giỏ báo dòng hết hàng hoặc thiếu hàng trước khi thanh toán (FR-CART-05); tổng tiền đổi → 409 `PRICE_CHANGED` (BD-12).
 - [ ] E2E-01..05 xanh. CI chạy trên mỗi PR mà không cần tài khoản Stripe; phần dùng thẻ Stripe thật chạy tay (D-11).
 - [ ] Mỗi luồng ghi mới có test với số lượt **thành công** cùng lúc lớn hơn cỡ connection pool (retro M3).
@@ -52,7 +52,7 @@ Chủ dự án chốt 2026-12-14, theo cả ba đề xuất.
 | D-9 ✅ | Cộng lại kho đúng một lần bằng cách nào? | Lượt giữ hàng có thêm trạng thái `RETURNED`: `COMMITTED → RETURNED` + `RESTOCK` trong sổ kho, khóa SKU theo thứ tự như mọi thao tác kho khác. Gọi lần hai thì trạng thái chặn | 05, ORD-09 |
 | D-10 | TD-18: hai tab đặt COD cùng giỏ thành hai đơn | Đơn lưu `cart_version`, index UNIQUE `(cart_id, cart_version)` cho đơn chưa `CANCELLED`/`EXPIRED`. Chỉ khóa dòng giỏ như TD-18 ghi là **chưa đủ**: giỏ được xóa sau commit, tab thứ hai chờ xong vẫn thấy giỏ còn hàng. Lỗi → 409 `CART_ALREADY_ORDERED` | 05, ORD-11 |
 | D-11 ✅ | E2E cần đơn đã trả thẻ, mà CI không có tài khoản Stripe | CI dùng cổng giả; helper của test tự ký webhook bằng secret test, như `StripeWebhookIT`. Riêng E2E-01 và E2E-04 nhập thẻ thật vào Stripe test mode: chạy tay trước khi phát hành, ghi kết quả vào PR | 09, QA-02 |
-| D-12 | Gửi email quên mật khẩu thế nào khi email bất đồng bộ ở M6? | SMTP qua `spring-boot-starter-mail`, local dùng **Mailpit** trong docker compose. Gửi sau commit bằng `@Async`. Không ghi link đặt lại mật khẩu ra log. Email đơn hàng vẫn để M6 | 10, AUTH-03 |
+| D-12 ✅ | Gửi email quên mật khẩu thế nào khi email bất đồng bộ ở M6? | SMTP qua `spring-boot-starter-mail`, local dùng **Mailpit** trong docker compose. Gửi sau commit bằng `@Async`. Không ghi link đặt lại mật khẩu ra log. Email đơn hàng vẫn để M6 | 10, AUTH-03 |
 | D-13 ✅ | Đăng ký email đã tồn tại thì trả gì? | 409 `EMAIL_TAKEN`. Câu này cho biết email có tài khoản, nhưng giấu đi thì cần luồng xác thực email. Đăng nhập sai và quên mật khẩu thì luôn trả lời giống nhau. Xem lại ở M7 | 08, AUTH-01 |
 | D-14 ✅ | Tài khoản staff từ đâu ra? | API đăng ký luôn tạo `CUSTOMER`. Tài khoản staff/admin đầu tiên tạo lúc khởi động từ env `BOOTSTRAP_STAFF_EMAIL`, `BOOTSTRAP_STAFF_PASSWORD`; để trống thì không tạo. Không có mật khẩu mặc định trong repo | 08, AUTH-02 |
 
@@ -258,11 +258,16 @@ Story khó nhất mốc: đụng cả đơn, kho và tiền.
 
 **Sprint goal**: hết nợ từ M3, E2E-01..05 xanh, phát hành `v0.5.0`.
 
-### AUTH-03 — Quên mật khẩu (4 SP)
+### AUTH-03 — Quên mật khẩu (4 SP) ✅
 
 - Chốt D-12. `POST /auth/password/forgot` luôn 202; `/auth/password/reset`; hai trang web tương ứng; Mailpit trong compose.
 - Token ngẫu nhiên, DB giữ bản băm, 30 phút, dùng một lần. Đổi xong thu hồi mọi phiên.
 - Acceptance: hai lần dùng cùng link song song → một thành công; địa chỉ trong link lấy từ cấu hình, **không** lấy từ header `Host`.
+- *Chốt với chủ dự án* (2026-12-15): D-12 như đề xuất. **Mỗi tài khoản một link**: bảng `identity.password_reset` khóa chính `account_id`, xin lại thì `INSERT … ON CONFLICT` ghi đè, link cũ chết; bảng không phình, không cần index hay job dọn. Đổi xong **về trang đăng nhập**, không đăng nhập luôn: ai cầm link email cũng không có phiên ngay.
+- *Làm*: `ResetPasswordService` không mở transaction: xem trước link (đọc không khóa, chỉ để khỏi băm vô ích), chặn mật khẩu phổ biến, băm, rồi `PasswordResetLifecycle.complete` trong một transaction khóa link → tài khoản → phiên: đánh dấu link đã dùng, đổi `password_hash`, `UPDATE` hủy mọi phiên. `ForgotPasswordService` cũng không mở transaction: ghi link (tự commit) rồi mới gọi `SmtpPasswordResetMailAdapter` (`@Async`). Token đặt sau `#` trong link nên không vào log truy cập hay `Referer`; trang web xóa nó khỏi thanh địa chỉ khi đọc. Reset xong xóa luôn cookie phiên của trình duyệt đó. Mã lỗi mới 400 `RESET_TOKEN_INVALID`, một mã cho mọi lý do. IT dùng `SentMails` thay máy chủ SMTP (mã hóa MIME thật, chỉ bỏ bước gửi). Tắt health check mail: máy chủ mail ngừng thì shop vẫn bán được.
+- *Không thêm index* `session.account_id` cho câu hủy mọi phiên: `EXPLAIN (ANALYZE, BUFFERS)` trên 200.000 phiên quét cả bảng ~17 ms, chỉ chạy khi đặt lại mật khẩu (docs/05).
+- *Còn lại*: chưa giới hạn số email gửi tới một địa chỉ, ai cũng làm đầy hộp thư người khác được: rate limit ở M7 (Q-3). Chấp nhận: lần đăng nhập đã kiểm đúng mật khẩu cũ ngay trước khi đổi vẫn mở được phiên sau đó (khe vài trăm ms), access token cũ sống tới 15 phút. E2E cho luồng này không thuộc QA-03.
+- *Phá tay*: bỏ `resets.save(reset)` trong `PasswordResetLifecycle` → `PasswordResetServicesTest` đỏ, và 3 IT đỏ (dùng lại link, 8 tab cùng một link, log). PIT: 433 đột biến, giết 97%; `PasswordReset`, `Account` 100%. Thêm phần 21 vào [docs/17](../17-usecase-walkthrough.md#21-quên-mật-khẩu).
 
 ### CART-03 — Cảnh báo ở giỏ (3 SP)
 

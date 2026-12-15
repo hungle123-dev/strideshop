@@ -47,4 +47,10 @@ describe('apiFetch', () => {
     const headers = fetchMock.mock.calls[0][1].headers as Headers;
     expect(headers.get('Content-Type')).toBe('application/json');
   });
+
+  it('2xx không có thân (202) cũng trả undefined', async () => {
+    mockFetch(new Response(null, { status: 202 }));
+
+    await expect(apiFetch('/auth/password/forgot', { method: 'POST' })).resolves.toBeUndefined();
+  });
 });

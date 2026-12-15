@@ -113,6 +113,25 @@ describe('LoginForm', () => {
   );
 });
 
+describe('LoginForm — quên mật khẩu (AUTH-03)', () => {
+  it('có link quên mật khẩu, không có thông báo khi chưa đổi', () => {
+    renderWithQueryClient(<LoginForm />);
+
+    expect(screen.getByRole('link', { name: 'Quên mật khẩu?' })).toHaveAttribute(
+      'href',
+      '/forgot-password',
+    );
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('vừa đặt lại mật khẩu thì nói đã đổi, mời đăng nhập lại', () => {
+    search = 'reset=1';
+    renderWithQueryClient(<LoginForm />);
+
+    expect(screen.getByRole('status')).toHaveTextContent(/Đã đổi mật khẩu.*đăng xuất/);
+  });
+});
+
 describe('RegisterForm', () => {
   it('đăng ký xong thì đăng nhập luôn', async () => {
     renderWithQueryClient(<RegisterForm />);

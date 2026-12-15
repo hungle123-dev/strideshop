@@ -119,7 +119,7 @@ HTTP status suy từ loại exception, không khai báo từng mã:
 
 | Exception nghiệp vụ kế thừa | Status | Ví dụ mã |
 |---|---|---|
-| `ValidationException` | 400 | `VALIDATION_FAILED`, `INVALID_PRICE`, `ORDER_TOTAL_MISMATCH`, `PROMO_CODE_INVALID`, `PROMO_CODE_EXPIRED`, `PASSWORD_TOO_COMMON` |
+| `ValidationException` | 400 | `VALIDATION_FAILED`, `INVALID_PRICE`, `ORDER_TOTAL_MISMATCH`, `PROMO_CODE_INVALID`, `PROMO_CODE_EXPIRED`, `PASSWORD_TOO_COMMON`, `RESET_TOKEN_INVALID` |
 | `UnauthenticatedException` | 401 | `UNAUTHENTICATED`, `INVALID_CREDENTIALS`, `SESSION_ENDED` |
 | `ForbiddenException` | 403 | `FORBIDDEN`, `ORIGIN_NOT_ALLOWED` |
 | `ResourceNotFoundException` | 404 | `PRODUCT_NOT_FOUND`, `CART_ITEM_NOT_FOUND`, `ORDER_NOT_FOUND` |
@@ -396,6 +396,18 @@ Bản đang chạy (ORD-04, `common/web/idempotency/IdempotencyFilter`): module 
 - Client nhận 401 `UNAUTHENTICATED` ở bất kỳ API nào (kể cả API công khai khi có gửi token) thì gọi `/auth/refresh` **một lần** rồi gửi lại.
 - Refresh token không bao giờ nằm trong body: chỉ trong cookie `HttpOnly`, `SameSite=Strict`, `Path=/api/v1/auth`, 7 ngày.
 - Cookie `signed_in=1` (WEB-12) đi cùng: đặt, gia hạn và xóa cùng lúc với `refresh_token`, nhưng `Path=/` và JavaScript đọc được. Web dùng nó để biết có nên gọi `/auth/refresh` không. Không API nào đọc nó.
+
+**Quên mật khẩu** (AUTH-03, FR-ACC-04, [08 §1](08-security.md#1-xác-thực-authentication)):
+
+| API | Thành công | Lỗi |
+|---|---|---|
+| `POST /auth/password/forgot` `{ email }` | 202, không có body, `Cache-Control: no-store`. **Luôn** 202, email có tài khoản hay không; có thì email chứa link `<WEB_BASE_URL>/reset-password#token=<token>` được gửi sau, trên thread khác | 400 `VALIDATION_FAILED` (email sai dạng) |
+| `POST /auth/password/reset` `{ token, password }` | 204, xóa cookie `refresh_token` và `signed_in` của trình duyệt này. Mật khẩu đã đổi, **mọi phiên** của tài khoản đã kết thúc, **không** đăng nhập luôn | 400 `RESET_TOKEN_INVALID`: link không có, đã dùng, hết hạn hoặc đã có link mới hơn (một mã cho mọi lý do). 400 `PASSWORD_TOO_COMMON`, `VALIDATION_FAILED` (luật mật khẩu như đăng ký); hai lỗi này **không** làm hỏng link |
+
+- Link dùng **một lần**, trong **30 phút**. Mỗi tài khoản chỉ có một link: xin lại thì link trong email trước hết tác dụng.
+- Token nằm sau `#` nên trình duyệt không gửi nó lên server nào, nó không vào log truy cập hay header `Referer`. Trang web đọc nó rồi gửi trong body của `/password/reset`.
+- Địa chỉ trong link lấy từ cấu hình `strideshop.auth.password-reset.link-base` (`WEB_BASE_URL`), **không** từ header `Host`/`X-Forwarded-Host` của request.
+- Access token đã cấp trước khi đổi vẫn dùng được tới khi hết hạn, tối đa 15 phút (như đăng xuất, ADR-0003).
 
 ### 4.5. Admin (`/api/v1/admin/**`, role `ADMIN` hoặc `STAFF`)
 
