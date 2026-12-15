@@ -8,6 +8,7 @@ import { routes } from '@/shared/lib/routes';
 import { Button } from '@/shared/ui/button';
 import { useAccountOrder } from '../hooks/use-orders';
 import type { OrderDetail } from '../lib/types';
+import { CancelOrder } from './cancel-order';
 import { OrderDetails, OrderFacts } from './order-details';
 
 const o = t.orders;
@@ -36,6 +37,7 @@ export function AccountOrder({ orderNumber }: { orderNumber: string }) {
       {order.isSuccess && (
         <>
           <OrderFacts orderNumber={orderNumber} order={order.data} />
+          {order.data.refundStatus === 'PENDING' && <p>{o.refundPendingNote}</p>}
           {order.data.status === 'PENDING_PAYMENT' && (
             <div className="space-y-3">
               <p>{o.awaitingPayment}</p>
@@ -44,6 +46,7 @@ export function AccountOrder({ orderNumber }: { orderNumber: string }) {
               </Button>
             </div>
           )}
+          <CancelOrder orderNumber={orderNumber} order={order.data} />
           <StatusHistory steps={order.data.statusHistory} />
           <OrderDetails order={order.data} />
         </>

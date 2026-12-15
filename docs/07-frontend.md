@@ -84,6 +84,8 @@ Thêm vào giỏ dùng **optimistic update**: tăng số ở mini-cart ngay, rol
 
 **Tài khoản** (WEB-13): `/account/orders` (lịch sử, `?page=`) và `/account/orders/[orderNumber]` gọi `GET /orders`, `GET /orders/{n}`, luôn tải lại khi mở trang (`staleTime: 0`): đơn đổi trạng thái ở nơi khác. Chặn hai lớp: `proxy.ts` xem cookie `signed_in` trước khi tải trang; `AccountGate` thấy phiên là `guest` (cookie còn mà phiên đã hết, hoặc hết phiên lúc đang xem) thì ẩn trang và về `/login?next=`. Lúc chưa biết là ai vẫn vẽ trang, vì request tự chờ phiên. Checkout điền sẵn email tài khoản, trừ khi khách đã tự gõ email khác.
 
+**Hủy đơn** (WEB-14): trang chi tiết đơn có nút "Hủy đơn hàng" khi đơn còn `PENDING_PAYMENT`, `PAID`, `CONFIRMED_COD`; bấm thì hỏi lại bằng `AlertDialog` (`shared/ui/alert-dialog.tsx`, bấm ra ngoài không đóng). Gọi `POST /orders/{n}/cancel`, xong thì ghi đơn trả về vào cache. 409 thì tải lại đơn rồi nói theo trạng thái mới: tab khác đã hủy → báo đã hủy; nhân viên đã xử lý → "đơn vừa chuyển sang …"; còn hủy được → mời thử lại. 503 `PAYMENT_NOT_SETTLED` → mời thử lại sau. Khung thông tin đơn có dòng "Hoàn tiền" (`Đang hoàn tiền`, `Đã hoàn tiền`) khi `refundStatus` khác `NONE`. Nút chỉ là gợi ý: server vẫn quyết định đơn có hủy được không.
+
 **Trang cũ vẫn còn trong DOM**: với Cache Components, Next.js chỉ ẩn vài trang vừa rời đi, mọi ô nhập còn nguyên chữ. Form có dữ liệu nhạy cảm phải tự xóa khi bị ẩn (`AuthForm` xóa mật khẩu trong cleanup của `useEffect`); id của ô phải có tiền tố theo form (`TextField` có prop `form`).
 
 ## 4. Component quan trọng (từ quan sát OBS)

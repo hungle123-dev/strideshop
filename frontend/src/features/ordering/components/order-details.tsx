@@ -5,13 +5,19 @@ import { OrderSummary } from './order-summary';
 
 const o = t.orders;
 
-/** Khung mã đơn, trạng thái, cách thanh toán. Chưa đọc được đơn thì vẫn hiện mã đơn. */
+/**
+ * Khung mã đơn, trạng thái, cách thanh toán, và tình trạng hoàn tiền nếu đơn đã hủy sau khi trả
+ * (WEB-14). Chưa đọc được đơn thì vẫn hiện mã đơn.
+ */
 export function OrderFacts({ orderNumber, order }: { orderNumber: string; order?: OrderDetail }) {
   const facts: [string, string][] = order
     ? [
         [o.status, o.statuses[order.status]],
         [o.paymentMethod, o.paymentMethods[order.paymentMethod]],
         [o.placedAt, formatDateTime(order.placedAt)],
+        ...(order.refundStatus === 'NONE'
+          ? []
+          : [[o.refund, o.refundStatuses[order.refundStatus]] as [string, string]]),
       ]
     : [];
   return (
