@@ -32,6 +32,9 @@ public record CartResponse(
 
     /**
      * {@code available = false}: sản phẩm không còn bán, chỉ còn {@code skuId}, {@code quantity}.
+     *
+     * @param stock kho có đủ cho {@code quantity} không (FR-CART-05): {@code SHORT} là còn nhưng ít
+     *     hơn, {@code OUT} là hết; chỉ là mức, không có con số tồn (docs/08 §4)
      */
     public record CartLineResponse(
             UUID skuId,
@@ -45,7 +48,11 @@ public record CartResponse(
             @Schema(nullable = true) String imageUrl,
             @Schema(nullable = true) MoneyView unitPrice,
             @Schema(nullable = true) MoneyView listPrice,
-            @Schema(nullable = true) MoneyView lineTotal) {
+            @Schema(nullable = true) MoneyView lineTotal,
+            @Schema(
+                            nullable = true,
+                            allowableValues = {"IN_STOCK", "SHORT", "OUT"})
+                    String stock) {
 
         static CartLineResponse from(CartLineView view) {
             return new CartLineResponse(
@@ -60,7 +67,8 @@ public record CartResponse(
                     view.imageUrl(),
                     view.unitPrice(),
                     view.listPrice(),
-                    view.lineTotal());
+                    view.lineTotal(),
+                    view.stock());
         }
     }
 }

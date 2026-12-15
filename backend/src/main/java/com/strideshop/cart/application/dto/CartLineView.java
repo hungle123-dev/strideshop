@@ -13,6 +13,8 @@ import lombok.Builder;
  *
  * @param unitPrice giá hiệu lực hiện tại (giá sale nếu có)
  * @param listPrice giá gốc, để hiện giá gạch khi đang sale
+ * @param stock kho có đủ cho {@code quantity} không: {@code IN_STOCK}, {@code SHORT} (còn nhưng ít
+ *     hơn), {@code OUT} (FR-CART-05); {@code null} khi dòng không còn bán
  */
 @Builder
 public record CartLineView(
@@ -27,13 +29,14 @@ public record CartLineView(
         String imageUrl,
         MoneyView unitPrice,
         MoneyView listPrice,
-        MoneyView lineTotal) {
+        MoneyView lineTotal,
+        String stock) {
 
     public static CartLineView unavailable(UUID skuId, int quantity) {
         return CartLineView.builder().skuId(skuId).quantity(quantity).available(false).build();
     }
 
-    public static CartLineView of(SkuSummaryView sku, int quantity) {
+    public static CartLineView of(SkuSummaryView sku, int quantity, String stock) {
         MoneyView unit = sku.effectivePrice();
         return CartLineView.builder()
                 .skuId(sku.skuId())
@@ -49,6 +52,7 @@ public record CartLineView(
                 .listPrice(sku.listPrice())
                 .lineTotal(
                         new MoneyView(Math.multiplyExact(unit.amount(), quantity), unit.currency()))
+                .stock(stock)
                 .build();
     }
 }

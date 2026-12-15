@@ -66,6 +66,7 @@ class CartControllerTest {
         assertThat(result).bodyJson().extractingPath("$.data.totalQuantity").isEqualTo(1);
         assertThat(result).bodyJson().doesNotHavePath("$.data.id");
         assertThat(result).bodyJson().extractingPath("$.data.maxQuantityPerLine").isEqualTo(5);
+        assertThat(result).bodyJson().extractingPath("$.data.lines[0].stock").isEqualTo("SHORT");
         String setCookie = result.getResponse().getHeader(HttpHeaders.SET_COOKIE);
         assertThat(setCookie)
                 .startsWith("cart_id=" + CART)
@@ -166,6 +167,7 @@ class CartControllerTest {
                                 .unitPrice(price)
                                 .listPrice(price)
                                 .lineTotal(new MoneyView(1_000_000L * quantity, "VND"))
+                                .stock("SHORT")
                                 .build()),
                 quantity,
                 new MoneyView(1_000_000L * quantity, "VND"));

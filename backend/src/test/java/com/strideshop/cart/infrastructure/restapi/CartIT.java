@@ -228,6 +228,40 @@ class CartIT {
         }
     }
 
+    @Test
+    void stockRunsLowAfterAdding_cartFlagsTheLine_untilTheQuantityFits() {
+        Cookie cookie = add(null, size42, 3).getResponse().getCookie("cart_id");
+        add(cookie, size43, 1);
+        // Others bought in the meantime: 2 of size 42 left, size 43 gone
+        takeStock(size42, -8);
+        takeStock(size43, -10);
+
+        assertThat(mvc.get().uri("/api/v1/cart").cookie(cookie))
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.data.lines[*].stock")
+                .asArray()
+                .containsExactly("SHORT", "OUT");
+
+        assertThat(
+                        mvc.patch()
+                                .uri("/api/v1/cart/items/" + size42)
+                                .cookie(cookie)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"quantity\":2}"))
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.data.lines[0].stock")
+                .isEqualTo("IN_STOCK");
+    }
+
+    private void takeStock(UUID skuId, int delta) {
+        StockItem item = stockItems.findBySkuId(skuId).orElseThrow();
+        item.adjust(delta);
+        stockItems.save(item);
+        entityManager.flush();
+    }
+
     private MvcTestResult add(Cookie cookie, UUID skuId, int quantity) {
         var request =
                 mvc.post()

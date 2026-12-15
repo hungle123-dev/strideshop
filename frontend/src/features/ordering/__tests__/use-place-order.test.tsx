@@ -194,7 +194,7 @@ describe('usePlaceOrder (Idempotency-Key, WEB-10)', () => {
     expect(keys[2]).not.toBe(keys[0]);
   });
 
-  it('thiếu hàng: bỏ lượt, đánh dấu dòng thiếu và về giỏ', async () => {
+  it('thiếu hàng: bỏ lượt, tải lại giỏ và về giỏ', async () => {
     const keys = stubOrders(
       () =>
         problem(409, 'INSUFFICIENT_STOCK', {
@@ -209,9 +209,6 @@ describe('usePlaceOrder (Idempotency-Key, WEB-10)', () => {
     expect(toast.error).toHaveBeenCalledWith(
       'Một số sản phẩm không đủ hàng. Hãy kiểm tra lại giỏ.',
     );
-    expect(JSON.parse(sessionStorage.getItem('strideshop.cart.shortLines') ?? '[]')).toEqual([
-      { skuId: 'sku-1', available: 1 },
-    ]);
 
     await clickPlace();
     await waitFor(() => expect(keys).toHaveLength(2));

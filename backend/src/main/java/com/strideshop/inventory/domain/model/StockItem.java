@@ -80,6 +80,19 @@ public class StockItem extends AggregateRoot<UUID> {
         return a <= lowThreshold ? StockLevel.LOW : StockLevel.IN_STOCK;
     }
 
+    /**
+     * Kho có đủ cho {@code quantity} đơn vị không (FR-CART-05). Chỉ là ảnh chụp lúc đọc, không giữ
+     * hàng: đủ lúc xem giỏ vẫn có thể thiếu lúc đặt.
+     */
+    public StockCoverage coverage(int quantity) {
+        requirePositive(quantity);
+        int a = available();
+        if (a == 0) {
+            return StockCoverage.OUT;
+        }
+        return a < quantity ? StockCoverage.SHORT : StockCoverage.IN_STOCK;
+    }
+
     private static void requirePositive(int quantity) {
         if (quantity <= 0) {
             throw new IllegalArgumentException("Quantity must be positive: " + quantity);

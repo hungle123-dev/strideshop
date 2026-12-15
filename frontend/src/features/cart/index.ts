@@ -5,4 +5,3 @@ export { MiniCart } from './components/mini-cart';
 export { useAddToCart } from './hooks/use-cart';
 export { cartRevision } from './lib/cart-revision';
 export { mergeGuestCart } from './lib/merge-cart';
-export { rememberShortLines } from './lib/short-lines';

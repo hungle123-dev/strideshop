@@ -6,7 +6,7 @@
 | **Lịch** | 4 sprint × 2 tuần (Sprint 13–16, ~25 giờ/sprint). Roadmap ghi 2 sprint, nhưng ước lượng lại là 61 SP lõi + 5 SP co giãn, **sau khi** đã dời 3 việc sang M6 (Q-1) |
 | **Velocity dùng để lập kế hoạch** | 15 SP/sprint. M3 làm 61 SP trong 3 sprint, nhưng 18 SP là việc phát sinh, nên không lấy 20 SP/sprint làm chuẩn |
 | **Phiên bản** | backend `0.5.0-SNAPSHOT`, frontend `0.5.0` → tag `v0.5.0` khi xong M4 |
-| **Trạng thái** | 🚧 Sprint 16: AUTH-03, ORD-11 xong; còn CART-03, QA-03, REL-05 (+ CUS-01) — phạm vi (§2.1) chốt 2026-12-14; quyết định kỹ thuật (§2.2) chốt ở đầu story dùng tới nó |
+| **Trạng thái** | 🚧 Sprint 16: AUTH-03, ORD-11, CART-03 xong; còn QA-03, REL-05 (+ CUS-01) — phạm vi (§2.1) chốt 2026-12-14; quyết định kỹ thuật (§2.2) chốt ở đầu story dùng tới nó |
 
 ## 1. Tiêu chí hoàn thành M4 (Exit criteria)
 
@@ -17,7 +17,7 @@
 - [ ] Member hủy đơn `PENDING_PAYMENT`, `PAID`, `CONFIRMED_COD` (FR-ORD-06): kho được cộng lại đúng một lần; đơn đã trả thẻ được hoàn đúng một lần, kể cả khi cổng thanh toán lỗi lúc bấm hủy.
 - [ ] Staff chuyển `PAID`/`CONFIRMED_COD → PROCESSING → SHIPPED → DELIVERED` và hủy đơn đang xử lý hoặc giao thất bại (FR-ORD-07, FR-ORD-09). Member gọi API này → 403. Lịch sử đơn ghi ai đã chuyển.
 - [x] Quên mật khẩu: email có link dùng một lần, 30 phút; đổi xong thì mọi phiên cũ bị thu hồi (FR-ACC-04).
-- [ ] Giỏ báo dòng hết hàng hoặc thiếu hàng trước khi thanh toán (FR-CART-05, CART-03); ~~tổng tiền đổi → 409 `PRICE_CHANGED` (BD-12)~~ xong ở ORD-11.
+- [x] Giỏ báo dòng hết hàng hoặc thiếu hàng trước khi thanh toán (FR-CART-05, CART-03); ~~tổng tiền đổi → 409 `PRICE_CHANGED` (BD-12)~~ xong ở ORD-11.
 - [ ] E2E-01..05 xanh. CI chạy trên mỗi PR mà không cần tài khoản Stripe; phần dùng thẻ Stripe thật chạy tay (D-11).
 - [ ] Mỗi luồng ghi mới có test với số lượt **thành công** cùng lúc lớn hơn cỡ connection pool (retro M3).
 - [ ] Đo lại đặt đơn sau khi có đăng nhập: p95 không tệ hơn mốc ở [perf/checkout.md](../perf/checkout.md) quá 20%.
@@ -269,9 +269,13 @@ Story khó nhất mốc: đụng cả đơn, kho và tiền.
 - *Còn lại*: chưa giới hạn số email gửi tới một địa chỉ, ai cũng làm đầy hộp thư người khác được: rate limit ở M7 (Q-3). Chấp nhận: lần đăng nhập đã kiểm đúng mật khẩu cũ ngay trước khi đổi vẫn mở được phiên sau đó (khe vài trăm ms), access token cũ sống tới 15 phút. E2E cho luồng này không thuộc QA-03.
 - *Phá tay*: bỏ `resets.save(reset)` trong `PasswordResetLifecycle` → `PasswordResetServicesTest` đỏ, và 3 IT đỏ (dùng lại link, 8 tab cùng một link, log). PIT: 433 đột biến, giết 97%; `PasswordReset`, `Account` 100%. Thêm phần 21 vào [docs/17](../17-usecase-walkthrough.md#21-quên-mật-khẩu).
 
-### CART-03 — Cảnh báo ở giỏ (3 SP)
+### CART-03 — Cảnh báo ở giỏ (3 SP) ✅
 
 - FR-CART-05: `GET /cart` kèm mức tồn kho từng dòng; dòng thiếu hàng được đánh dấu, nút "Thanh toán" khóa tới khi sửa. API chỉ trả mức, không trả số tồn chính xác ([08 §4](../08-security.md#4-threat-model-stride--luồng-checkout)).
+- *Chốt* (2026-12-15, Claude chọn theo hướng dễ dùng): mỗi dòng có `stock` = `IN_STOCK` / `SHORT` / `OUT` so với **số lượng đang ở giỏ**, `null` cho dòng ngừng bán. Không trả "còn mấy đôi", kể cả khi `SHORT`: khách giảm dần (tối đa 4 lần vì mỗi SKU ≤ 5), mỗi lần sửa đều nhận cờ mới ngay. Cờ có ở **mọi** response trả giỏ, không chỉ `GET`. Web bỏ cách ghi dòng thiếu vào `sessionStorage` của WEB-10 (`short-lines`): giữ hai nguồn thì có lúc trái nhau (kho đã đủ lại mà nút vẫn khóa), nên server là nguồn duy nhất; mất câu "Chỉ còn N sản phẩm" lấy từ lỗi `INSUFFICIENT_STOCK`.
+- *Làm*: `inventory` thêm `StockCoverage` và `StockItem.coverage(quantity)` (so ở domain, như `level`), port `CheckStockUseCase` / `CheckStockService` đọc tồn cả giỏ bằng một câu. `CartViewAssembler` hỏi một lần cho các dòng còn bán rồi gắn vào `CartLineView.stock`. Không đổi schema. Web: `cart-line-item` báo dưới dòng (`role="alert"`), `cart-summary` khóa nút và có câu tóm tắt.
+- *Còn lại*: cờ là ảnh chụp lúc đọc; giỏ không giữ hàng (BD-01) nên vẫn có thể thiếu lúc đặt, khi đó vẫn là 409 `INSUFFICIENT_STOCK` và về giỏ như trước. Mini-cart không hiện cờ.
+- *Phá tay*: đổi `a < quantity` thành `a <= quantity` trong `StockItem.coverage` → 2 ca `StockItemTest` và `CheckStockServiceTest` đỏ; cho `CartViewAssembler` luôn gửi `null` → 2 test `CartServicesTest` và `CartIT` đỏ.
 
 ### ORD-11 — Tổng tiền đã thấy, đơn trùng (3 SP) ✅
 
