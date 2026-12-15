@@ -1,0 +1,10 @@
+# Chỉ những gì Dockerfile cần: mvnw, .mvn, pom.xml, src. Quan trọng nhất là .env: nó chứa secret
+# thật của máy dev (STRIPE_SECRET_KEY…) và không bao giờ được vào image (INF-08).
+.env
+.env.*
+!.env.example
+target
+.idea
+.vscode
+*.iml
+mvnw.cmd

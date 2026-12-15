@@ -1,0 +1,10 @@
+# Thư viện cài lại trong image; .env.local chứa key của máy dev, không bao giờ vào image (INF-08).
+node_modules
+.next
+cache
+coverage
+tests/e2e-results
+.env
+.env.*
+!.env.example
+*.tsbuildinfo

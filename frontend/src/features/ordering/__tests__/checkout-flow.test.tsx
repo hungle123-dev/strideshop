@@ -53,7 +53,7 @@ describe('CheckoutFlow', () => {
 
   it('hiện tóm tắt đơn do server tính', async () => {
     stubQuote();
-    renderWithQueryClient(<CheckoutFlow />);
+    renderWithQueryClient(<CheckoutFlow stripeKey={null} />);
 
     expect(await screen.findByText('Evo Runner')).toBeInTheDocument();
     expect(
@@ -63,7 +63,7 @@ describe('CheckoutFlow', () => {
 
   it('bước 1 trống: không đi tiếp, báo lỗi tiếng Việt cạnh từng ô', async () => {
     stubQuote();
-    renderWithQueryClient(<CheckoutFlow />);
+    renderWithQueryClient(<CheckoutFlow stripeKey={null} />);
 
     await userEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
 
@@ -76,7 +76,7 @@ describe('CheckoutFlow', () => {
 
   it('bước 1 hợp lệ: sang bước 2 qua ?step=2', async () => {
     stubQuote();
-    renderWithQueryClient(<CheckoutFlow />);
+    renderWithQueryClient(<CheckoutFlow stripeKey={null} />);
 
     await userEvent.type(screen.getByLabelText('Email'), 'guest@example.com');
     await userEvent.type(screen.getByLabelText('Họ và tên'), 'Nguyen Van A');
@@ -91,7 +91,7 @@ describe('CheckoutFlow', () => {
   it('mở thẳng ?step=3 khi chưa qua bước 1: quay về bước 1', async () => {
     search = new URLSearchParams('step=3');
     stubQuote();
-    renderWithQueryClient(<CheckoutFlow />);
+    renderWithQueryClient(<CheckoutFlow stripeKey={null} />);
 
     expect(screen.getByRole('heading', { name: /Thông tin giao hàng/ })).toBeInTheDocument();
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/checkout', { scroll: false }));
@@ -123,7 +123,7 @@ describe('CheckoutFlow', () => {
     afterEach(() => vi.restoreAllMocks());
 
     it('biết là ai rồi thì điền sẵn; đổi tài khoản thì đổi theo', () => {
-      renderWithQueryClient(<CheckoutFlow />);
+      renderWithQueryClient(<CheckoutFlow stripeKey={null} />);
       expect(screen.getByLabelText('Email')).toHaveValue('');
 
       become(signedIn('an'));
@@ -133,7 +133,7 @@ describe('CheckoutFlow', () => {
     });
 
     it('khách đã tự gõ email khác thì giữ nguyên', async () => {
-      renderWithQueryClient(<CheckoutFlow />);
+      renderWithQueryClient(<CheckoutFlow stripeKey={null} />);
       await userEvent.type(screen.getByLabelText('Email'), 'me@example.com');
 
       become(signedIn('an'));
@@ -158,12 +158,12 @@ describe('CheckoutFlow', () => {
         );
       }),
     );
-    const { client, rerender } = renderWithQueryClient(<CheckoutFlow />);
+    const { client, rerender } = renderWithQueryClient(<CheckoutFlow stripeKey={null} />);
     const goTo = (step: number) => {
       search = new URLSearchParams(`step=${step}`);
       rerender(
         <QueryClientProvider client={client}>
-          <CheckoutFlow />
+          <CheckoutFlow stripeKey={null} />
         </QueryClientProvider>,
       );
     };
@@ -199,7 +199,7 @@ describe('CheckoutFlow', () => {
         { status: 409, headers: { 'content-type': 'application/problem+json' } },
       ),
     );
-    renderWithQueryClient(<CheckoutFlow />);
+    renderWithQueryClient(<CheckoutFlow stripeKey={null} />);
 
     expect(
       await screen.findByText('Giỏ hàng đang trống, chưa thể thanh toán.'),

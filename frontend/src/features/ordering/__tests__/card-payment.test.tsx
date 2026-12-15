@@ -50,16 +50,14 @@ const payButton = () => screen.findByRole('button', { name: /Thanh toán/ });
 describe('CardPayment (bước nhập thẻ, WEB-11)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.stubEnv('NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY', 'pk_test_123');
   });
   afterEach(() => {
     vi.unstubAllGlobals();
-    vi.unstubAllEnvs();
   });
 
   it('mở Payment Element bằng clientSecret của đơn, nút ghi đúng số tiền', async () => {
     const calls = stubApi([stripeAttempt]);
-    renderWithQueryClient(<CardPayment orderNumber={ORDER_NUMBER} />);
+    renderWithQueryClient(<CardPayment orderNumber={ORDER_NUMBER} stripeKey="pk_test_123" />);
 
     expect(await screen.findByText('Ô nhập thẻ')).toBeInTheDocument();
     expect(screen.getByText('Ô nhập thẻ').closest('[data-client-secret]')).toHaveAttribute(
@@ -75,7 +73,7 @@ describe('CardPayment (bước nhập thẻ, WEB-11)', () => {
   it('trả xong: sang trang xác nhận, return_url là địa chỉ tuyệt đối của trang đó', async () => {
     stubApi([stripeAttempt]);
     confirmPayment.mockResolvedValue({ paymentIntent: { status: 'succeeded' } });
-    renderWithQueryClient(<CardPayment orderNumber={ORDER_NUMBER} />);
+    renderWithQueryClient(<CardPayment orderNumber={ORDER_NUMBER} stripeKey="pk_test_123" />);
 
     await userEvent.click(await payButton());
 
@@ -95,7 +93,7 @@ describe('CardPayment (bước nhập thẻ, WEB-11)', () => {
     confirmPayment.mockResolvedValueOnce({
       error: { type: 'card_error', code: 'card_declined', message: 'Thẻ của bạn bị từ chối.' },
     });
-    renderWithQueryClient(<CardPayment orderNumber={ORDER_NUMBER} />);
+    renderWithQueryClient(<CardPayment orderNumber={ORDER_NUMBER} stripeKey="pk_test_123" />);
 
     await userEvent.click(await payButton());
 
@@ -109,7 +107,7 @@ describe('CardPayment (bước nhập thẻ, WEB-11)', () => {
     confirmPayment.mockResolvedValueOnce({
       error: { type: 'api_connection_error', message: 'Failed to fetch' },
     });
-    renderWithQueryClient(<CardPayment orderNumber={ORDER_NUMBER} />);
+    renderWithQueryClient(<CardPayment orderNumber={ORDER_NUMBER} stripeKey="pk_test_123" />);
 
     await userEvent.click(await payButton());
 
@@ -123,7 +121,7 @@ describe('CardPayment (bước nhập thẻ, WEB-11)', () => {
     confirmPayment.mockResolvedValueOnce({
       error: { type: 'invalid_request_error', code: 'payment_intent_unexpected_state' },
     });
-    renderWithQueryClient(<CardPayment orderNumber={ORDER_NUMBER} />);
+    renderWithQueryClient(<CardPayment orderNumber={ORDER_NUMBER} stripeKey="pk_test_123" />);
 
     await userEvent.click(await payButton());
 
@@ -132,7 +130,7 @@ describe('CardPayment (bước nhập thẻ, WEB-11)', () => {
 
   it('cổng lỗi (503): báo và cho thử lại, lần sau mở được form', async () => {
     const calls = stubApi([() => problem(503, 'PAYMENT_PROVIDER_UNAVAILABLE'), stripeAttempt]);
-    renderWithQueryClient(<CardPayment orderNumber={ORDER_NUMBER} />);
+    renderWithQueryClient(<CardPayment orderNumber={ORDER_NUMBER} stripeKey="pk_test_123" />);
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Cổng thanh toán chưa trả lời');
     await userEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
@@ -145,7 +143,7 @@ describe('CardPayment (bước nhập thẻ, WEB-11)', () => {
     'đơn không còn nhận thẻ (%s): chuyển sang trang xác nhận',
     async (code) => {
       stubApi([() => problem(409, code)]);
-      renderWithQueryClient(<CardPayment orderNumber={ORDER_NUMBER} />);
+      renderWithQueryClient(<CardPayment orderNumber={ORDER_NUMBER} stripeKey="pk_test_123" />);
 
       await waitFor(() =>
         expect(replace).toHaveBeenCalledWith('/checkout/confirmation/SS-2026-000123'),
@@ -155,7 +153,7 @@ describe('CardPayment (bước nhập thẻ, WEB-11)', () => {
 
   it('đơn đã trả (mở lại trang sau khi trả): chuyển sang trang xác nhận', async () => {
     stubApi([stripeAttempt], () => json(order('PAID')));
-    renderWithQueryClient(<CardPayment orderNumber={ORDER_NUMBER} />);
+    renderWithQueryClient(<CardPayment orderNumber={ORDER_NUMBER} stripeKey="pk_test_123" />);
 
     await waitFor(() =>
       expect(replace).toHaveBeenCalledWith('/checkout/confirmation/SS-2026-000123'),
@@ -164,7 +162,7 @@ describe('CardPayment (bước nhập thẻ, WEB-11)', () => {
 
   it('không có quyền xem đơn (cookie hết hạn, trình duyệt khác): mời đặt lại từ giỏ', async () => {
     stubApi([() => problem(404, 'ORDER_NOT_FOUND')], () => problem(404, 'ORDER_NOT_FOUND'));
-    renderWithQueryClient(<CardPayment orderNumber={ORDER_NUMBER} />);
+    renderWithQueryClient(<CardPayment orderNumber={ORDER_NUMBER} stripeKey="pk_test_123" />);
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Không mở được đơn này để thanh toán',
@@ -173,9 +171,8 @@ describe('CardPayment (bước nhập thẻ, WEB-11)', () => {
   });
 
   it('thiếu publishable key: báo chưa cấu hình, không gọi tạo PaymentIntent', async () => {
-    vi.stubEnv('NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY', '');
     const calls = stubApi([]);
-    renderWithQueryClient(<CardPayment orderNumber={ORDER_NUMBER} />);
+    renderWithQueryClient(<CardPayment orderNumber={ORDER_NUMBER} stripeKey={null} />);
 
     expect(await screen.findByRole('alert')).toHaveTextContent('chưa được cấu hình');
     expect(calls).toHaveLength(0);
@@ -183,7 +180,7 @@ describe('CardPayment (bước nhập thẻ, WEB-11)', () => {
 
   it('backend dùng cổng giả (FAKE): báo chưa cấu hình thay vì mở Stripe với secret giả', async () => {
     stubApi([() => json({ provider: 'FAKE', clientSecret: 'pi_fake_x_secret_fake' })]);
-    renderWithQueryClient(<CardPayment orderNumber={ORDER_NUMBER} />);
+    renderWithQueryClient(<CardPayment orderNumber={ORDER_NUMBER} stripeKey="pk_test_123" />);
 
     expect(await screen.findByRole('alert')).toHaveTextContent('chưa được cấu hình');
     expect(screen.queryByText('Ô nhập thẻ')).not.toBeInTheDocument();

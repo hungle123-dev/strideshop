@@ -52,7 +52,7 @@ flowchart LR
   subgraph Data
     pg[(PostgreSQL 16)]
     redis[(Redis 7<br/>cache, rate limit, session phụ)]
-    s3[(Object storage<br/>MinIO / S3)]
+    s3[(Object storage<br/>S3 API: SeaweedFS ở dev/test, R2 ở staging)]
     search[(OpenSearch<br/>mốc M6)]
     mq[[RabbitMQ / Kafka<br/>mốc M6]]
   end
@@ -75,11 +75,11 @@ flowchart LR
 | **API** | Spring Boot 4 ([ADR-0006](adr/0006-spring-boot-4.md)), Java 21 (virtual threads) | Mục tiêu học; hệ sinh thái mạnh (JPA, Security, Actuator) |
 | **PostgreSQL** | 16 | ACID, row lock, JSONB cho thuộc tính động, full-text cơ bản |
 | **Redis** | 7 | Cache catalog, rate limit (token bucket), hàng đợi ảo Drop |
-| **Object storage** | MinIO / S3 | Ảnh sản phẩm, upload qua presigned URL |
+| **Object storage** | S3 API: SeaweedFS (dev, test), Cloudflare R2 (staging, prod) | Ảnh sản phẩm, upload qua presigned URL (từ M5, ADM-02) |
 | **OpenSearch** (M6) | — | Faceted search, fuzzy, autocomplete |
 | **Message broker** (M6) | RabbitMQ (đơn giản) hoặc Kafka (học sâu) | Event bất đồng bộ, outbox relay |
 
-**Tiến hóa theo mốc**: M1–M5 chỉ cần `web + api + postgres + redis + minio`. Không thêm OpenSearch/MQ trước khi có nhu cầu đo được (YAGNI).
+**Tiến hóa theo mốc**: M1–M4 chạy với `web + api + postgres` (+ Mailpit cho email); M5 thêm nginx và object storage; Redis tới M7 (rate limit) và M8 (Drop), cache hiện là cache của Next.js. Không thêm OpenSearch/MQ trước khi có nhu cầu đo được (YAGNI).
 
 ## 4. C4 — Level 3: Component (bên trong API)
 
@@ -278,7 +278,7 @@ Job ở `ordering` chạy mỗi phút (`@Scheduled(fixedDelay)` + ShedLock để
 | Mốc | Kiến trúc |
 |---|---|
 | M0 | Domain thuần Java + unit test (không Spring, không DB) cho Catalog, Inventory, Pricing, Order state machine |
-| M1–M5 | Modular monolith + PostgreSQL + Redis + Next.js; Docker Compose; CI |
+| M1–M5 | Modular monolith + PostgreSQL + Next.js; Docker Compose; CI; M5: image, nginx, object storage |
 | M6 | Thêm outbox + broker; OpenSearch cho search; worker tách process |
 | M7 | Hardening bảo mật |
 | M8 | Drop: hàng đợi ảo trên Redis, rate limit, scale ngang 2–3 instance, load test |

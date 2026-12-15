@@ -36,7 +36,7 @@ import { ShippingStep } from './shipping-step';
  * hiện tại ở `?step=`. Dữ liệu form chỉ sống trong trang: tải lại trang hoặc mở thẳng `?step=3`
  * khi chưa qua bước trước thì quay về bước đầu tiên chưa hoàn thành.
  */
-export function CheckoutFlow() {
+export function CheckoutFlow({ stripeKey }: { stripeKey: string | null }) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -138,7 +138,7 @@ export function CheckoutFlow() {
 
           {step === 1 && <ContactStep />}
           {step === 2 && <ShippingStep quote={quote.data} />}
-          {step === 3 && <PaymentStep onEditAddress={() => goTo(1)} />}
+          {step === 3 && <PaymentStep stripeKey={stripeKey} onEditAddress={() => goTo(1)} />}
 
           <div className="flex justify-between gap-4">
             {step > 1 ? (

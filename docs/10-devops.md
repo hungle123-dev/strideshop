@@ -23,7 +23,7 @@
 | `staging` | Demo, E2E, load test nhẹ. Đặt sau basic auth tới khi M7 có khóa đăng nhập và rate limit (M4 plan Q-3); trừ `/api/v1/webhooks/**` để cổng thanh toán gọi được | Frontend: Vercel; Backend: Render / Fly.io / Railway / VPS nhỏ; DB: Neon / Supabase Postgres; Redis: Upstash | Seed giả |
 | `prod` (tùy chọn) | Portfolio công khai | Như staging hoặc 1 VPS + Docker Compose + Caddy | Seed giả |
 
-Cấu hình theo **12-factor**: mọi khác biệt giữa môi trường nằm trong biến môi trường (`SPRING_DATASOURCE_URL`, `STRIPE_SECRET_KEY`, `JWT_PRIVATE_KEY`, `NEXT_PUBLIC_STRIPE_PK`…), cùng một image chạy mọi nơi.
+Cấu hình theo **12-factor**: mọi khác biệt giữa môi trường nằm trong biến môi trường (`SPRING_DATASOURCE_URL`, `STRIPE_SECRET_KEY`, `JWT_PRIVATE_KEY`, `STRIPE_PUBLISHABLE_KEY`…), cùng một image chạy mọi nơi.
 
 Biến cho đăng nhập (AUTH-02):
 
@@ -48,69 +48,38 @@ Gửi mail lỗi chỉ ghi log `password.reset-mail.failed` (khách bấm gửi 
 
 Tạo khóa: `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048`. Đổi khóa thì mọi access token đang có hỏng ngay, trình duyệt tự đổi bằng refresh token nên khách không phải đăng nhập lại.
 
-## 3. Docker Compose (local)
+## 3. Docker Compose
 
-Đã có: [`infra/docker/docker-compose.yml`](../infra/docker/docker-compose.yml) với `postgres` (CAT-01) và `mailpit` (AUTH-03: SMTP ở `localhost:1025`, hộp thư xem ở http://localhost:8025; đổi cổng bằng `MAILPIT_SMTP_PORT`, `MAILPIT_UI_PORT`). Các service còn lại dưới đây thêm dần theo mốc (Redis, MinIO, `api`, `web`).
+Hai file ở `infra/docker/`, chạy từ gốc repo:
 
-```yaml
-# infra/docker/docker-compose.yml
-services:
-  postgres:
-    image: postgres:16-alpine
-    environment: { POSTGRES_DB: strideshop, POSTGRES_USER: app, POSTGRES_PASSWORD: app }
-    ports: ["${POSTGRES_PORT:-55432}:5432"]   # 55432: tránh trùng PostgreSQL cài sẵn trên máy
-    volumes: [pgdata:/var/lib/postgresql/data]
-    healthcheck: { test: ["CMD-SHELL", "pg_isready -U app"], interval: 5s, retries: 10 }
-  redis:
-    image: redis:7-alpine
-    ports: ["6379:6379"]
-  minio:
-    image: minio/minio
-    command: server /data --console-address ":9001"
-    environment: { MINIO_ROOT_USER: minio, MINIO_ROOT_PASSWORD: minio12345 }
-    ports: ["9000:9000", "9001:9001"]
-  mailpit:
-    image: axllent/mailpit:v1.27
-    ports: ["${MAILPIT_SMTP_PORT:-1025}:1025", "${MAILPIT_UI_PORT:-8025}:8025"]
-  api:
-    build: ../../backend
-    env_file: ../../.env
-    depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_started } }
-    ports: ["8080:8080"]
-  web:
-    build: ../../frontend
-    environment: { API_INTERNAL_URL: http://api:8080 }
-    ports: ["3000:3000"]
-  # M6+: prometheus, grafana, opensearch, rabbitmq
-volumes: { pgdata: {} }
+| File | Chạy gì | Dùng khi |
+|---|---|---|
+| [`docker-compose.yml`](../infra/docker/docker-compose.yml) | `postgres` (cổng máy `55432`), `mailpit` (SMTP `1025`, hộp thư http://localhost:8025) | Dev thường ngày: backend chạy từ IDE hoặc `./mvnw spring-boot:run` (debug được), web chạy `pnpm dev` |
+| [`docker-compose.stack.yml`](../infra/docker/docker-compose.stack.yml) (INF-08) | `postgres`, `backend`, `frontend` từ image, `nginx` (http://localhost:8088), `mailpit` | Thử trên máy đúng cách staging chạy: image vừa build, trình duyệt chỉ thấy nginx |
+
+```bash
+docker compose -f infra/docker/docker-compose.stack.yml up -d --build   # lần đầu seed 1.500 sản phẩm
+docker compose -f infra/docker/docker-compose.stack.yml down            # thêm -v để xóa DB
 ```
 
-Dev thường ngày: chạy `postgres redis minio mailpit` bằng Compose, còn `api` chạy từ IDE (debug được), `web` chạy `pnpm dev`.
+Trong compose stack, nginx ([`nginx/stack.conf`](../infra/docker/nginx/stack.conf)) chuyển `/api/v1/*` tới backend, còn lại tới web (M5 plan D-3); `/actuator`, Swagger không ra ngoài. DB không mở cổng ra máy. Cookie giữ mặc định `Secure` như staging (trình duyệt nhận cookie `Secure` từ `http://localhost`). Muốn thử thẻ Stripe thật thì đặt `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PUBLISHABLE_KEY` trong shell trước khi `up`. Chưa có (INF-10, ADM-02): HTTPS + certbot, basic auth, lưu ảnh (SeaweedFS).
 
-## 4. Dockerfile backend (multi-stage)
+Thêm dần theo mốc: SeaweedFS khi có upload ảnh (ADM-02); Redis khi có rate limit (M7); broker, OpenSearch (M6); Prometheus, Grafana (M8).
 
-```dockerfile
-FROM eclipse-temurin:21-jdk AS build
-WORKDIR /app
-COPY mvnw pom.xml ./
-COPY .mvn .mvn
-RUN ./mvnw -q dependency:go-offline
-COPY src src
-RUN ./mvnw -q package -DskipTests && java -Djarmode=tools -jar target/*.jar extract --layers --launcher --destination extracted
+## 4. Image (INF-08)
 
-FROM eclipse-temurin:21-jre-alpine
-RUN addgroup -S app && adduser -S app -G app
-USER app
-WORKDIR /app
-COPY --from=build /app/extracted/dependencies/ ./
-COPY --from=build /app/extracted/spring-boot-loader/ ./
-COPY --from=build /app/extracted/snapshot-dependencies/ ./
-COPY --from=build /app/extracted/application/ ./
-EXPOSE 8080
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "org.springframework.boot.loader.launch.JarLauncher"]
-```
+**Backend** — [`backend/Dockerfile`](../backend/Dockerfile) (M5 plan D-1):
 
-Frontend: `output: "standalone"` trong `next.config.ts` để image nhỏ.
+- Hai stage: `eclipse-temurin:21-jdk-alpine` build jar (thư viện Maven nằm trong cache mount của BuildKit, không vào layer), rồi `java -Djarmode=tools … extract --layers --launcher` tách jar thành 4 layer xếp từ ít đổi tới hay đổi (`dependencies`, `spring-boot-loader`, `snapshot-dependencies`, `application`): bản chỉ sửa code chỉ phải đẩy lại layer cuối.
+- Runtime `eclipse-temurin:21-jre-alpine`, user `app` (không phải root), `-XX:MaxRAMPercentage=75`, `HEALTHCHECK` gọi `/actuator/health/liveness` bằng `wget` của busybox. Không dùng distroless vì không có shell thì không có `HEALTHCHECK`, mà staging chạy Docker Compose chứ không có probe của Kubernetes.
+- Test, format, coverage không chạy trong lúc build image: CI đã chạy ở job `verify`.
+
+**Frontend** — [`frontend/Dockerfile`](../frontend/Dockerfile) (M5 plan D-2):
+
+- Ba stage `node:22-alpine`: cài thư viện (`pnpm install --frozen-lockfile`, kiểu API sinh từ `openapi.json` đã commit), `pnpm build` với `output: 'standalone'`, runtime chỉ chép `.next/standalone`, `.next/static`, `public`; chạy bằng user `node`.
+- **Build một lần, chạy mọi môi trường**: không biến nào của môi trường bị ghi vào lúc build. `API_INTERNAL_URL`, `SITE_URL`, `STRIPE_PUBLISHABLE_KEY` đọc lúc chạy (key Stripe: trang thanh toán đọc ở server sau `connection()` rồi truyền xuống, không dùng `NEXT_PUBLIC_*`). Rewrite `/api/v1/*` trong `next.config.ts` vẫn bị ghi lúc build nên image không dựa vào nó: nginx chuyển `/api/v1/*` thẳng tới backend; rewrite chỉ phục vụ `pnpm dev` và E2E.
+
+`.dockerignore` của cả hai loại `.env`, `.env.*` (giữ `.env.example`): secret của máy dev không bao giờ vào image.
 
 ## 5. CI/CD pipeline (GitHub Actions)
 
