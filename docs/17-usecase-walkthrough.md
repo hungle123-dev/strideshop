@@ -14,7 +14,10 @@ Tài liệu này để mở cạnh code. Mỗi use case đi theo **một request
 | [12](#12-khách-xem-lại-đơn-không-cần-đăng-nhập) | Khách xem lại đơn |
 | [13](#13-đơn-thẻ-quá-15-phút-không-trả), [14](#14-đặt-lại-từ-cùng-giỏ), [15](#15-tiền-về-muộn) | Hết hạn, đặt lại từ cùng giỏ, tiền về muộn |
 | [16](#16-hai-việc-xảy-ra-cùng-lúc-thì-sao) | Tổng hợp: hai việc xảy ra cùng lúc thì ai thắng; câu hỏi tự kiểm tra |
-| [17](#17-đăng-nhập-và-giữ-phiên) | Đăng nhập, đổi token, bị trộm token, hai tab, đăng xuất, ai gọi được API nào |
+| [17](#17-đăng-nhập-và-giữ-phiên) | Đăng ký, đăng nhập, đổi token, bị trộm token, hai tab, đăng xuất, ai gọi được API nào |
+| [18](#18-đăng-nhập-thì-giỏ-đi-theo) | Đăng nhập thì giỏ khách vãng lai đi theo vào tài khoản |
+| [19](#19-hủy-đơn-hoàn-tiền) | Khách hủy đơn: hàng về kho đúng một lần, tiền hoàn đúng một lần, kể cả khi Stripe lỗi |
+| [20](#20-nhân-viên-xử-lý-đơn) | Nhân viên đưa đơn tới tay khách, hoặc hủy đơn đang xử lý, giao thất bại |
 
 ---
 
@@ -69,13 +72,14 @@ Khi một transaction `UPDATE` một dòng, PostgreSQL **khóa dòng đó** tớ
 | `reserved` | Số đôi đã hứa cho ai đó | 2 |
 | `on_hand - reserved` | Còn bán được | 8 |
 
-Có đúng ba thao tác, sẽ gặp lại nhiều lần. Từ đây về sau viết kho là `on_hand | reserved`:
+Có bốn thao tác, sẽ gặp lại nhiều lần. Từ đây về sau viết kho là `on_hand | reserved`:
 
 | Thao tác | Khi nào | `on_hand` | `reserved` |
 |---|---|---|---|
 | **reserve** (giữ) | Đặt đơn | không đổi | +2 |
 | **commit** (bán thật) | COD: ngay lúc đặt. Thẻ: khi tiền về | −2 | −2 |
 | **release** (nhả) | Hết hạn, bị đơn khác thay | không đổi | −2 |
+| **restock** (nhập lại) | Hủy đơn đã bán: hàng về kho (mục 19) | +2 | không đổi |
 
 ---
 
@@ -758,6 +762,8 @@ return parse(orderNumber)
 
 **Đặt lúc đã đăng nhập thì sao?** (ORD-08) Đơn ghi `customer_id` và **không có cookie**: `isPlacedBy` so tài khoản trong access token với chủ đơn. Không cấp cookie vì cookie sống 1 giờ kể cả sau khi đăng xuất, người sau trên máy chung sẽ mở được đơn có địa chỉ nhà. `GET /orders/{mã}` dùng lại đúng chỗ kiểm này. Đơn Lan đặt **trước** khi có tài khoản không tự về tài khoản: email trên đơn là gõ tay, chưa ai xác nhận đó là email của Lan (BD-15).
 
+**Trên trình duyệt** (WEB-13): `/account/orders` liệt kê đơn của tài khoản, mới nhất trước, bấm vào là `/account/orders/{mã}` với trạng thái, lịch sử, địa chỉ, tiền. Hai lớp chặn người chưa đăng nhập: 📄 [proxy.ts](../frontend/src/proxy.ts) xem cookie `signed_in` **trước khi tải trang** và chuyển sang `/login?next=…`; `AccountGate` bắt trường hợp cookie còn mà phiên đã hết (hoặc hết phiên lúc đang xem) thì ẩn trang và cũng về đăng nhập. Cả hai chỉ là giao diện: quyền thật vẫn do `isPlacedBy` ở server quyết, mở đơn người khác là 404. Hai trang luôn tải lại khi mở (`staleTime: 0`), vì đơn đổi trạng thái ở nơi khác: nhân viên vừa đóng gói, job vừa hoàn tiền.
+
 ---
 
 ## 13. Đơn thẻ quá 15 phút không trả
@@ -894,6 +900,8 @@ Gọi Stripe hoàn tiền bị lỗi thì sao? Webhook trả lỗi, Stripe gửi
 | Nhiều máy chủ cùng tới giờ chạy job | ShedLock, bảng `common.shedlock` | Một máy chạy |
 | Hai tab cùng đổi một refresh token | Khóa dòng `identity.refresh_token` | Một tab được token mới, tab kia 409 rồi thử lại |
 | Số đơn cùng lúc nhiều hơn số kết nối DB | `@Async`: mỗi thread chỉ cầm một kết nối | Xếp hàng rồi qua hết |
+| An bấm hủy hai lần, hoặc hủy đúng lúc nhân viên bấm "đóng gói" | Lưu đơn là bước ghi đầu tiên + cột `version` của đơn (mục 19) | Một bên thắng; bên kia 409, chưa đụng kho hay tiền |
+| Lần hoàn ngay sau khi hủy và job hoàn tiền chạy chồng nhau | Idempotency key `refund-<PaymentIntent>` của Stripe | Tiền về thẻ một lần |
 
 Nhìn cột giữa: gần như mọi dòng đều do **database** quyết định, không phải một câu `if` trong Java. Câu `if` chỉ đúng khi chạy một mình; database đúng cả khi đông người.
 
@@ -925,6 +933,23 @@ Nhìn cột giữa: gần như mọi dòng đều do **database** quyết địn
 |---|---|---|---|---|
 | **Vòng tay** | access token | Gọi API | 15 phút | Bộ nhớ của trang web |
 | **Phiếu đổi** | refresh token | Đổi lấy vòng tay mới, chỉ dùng **một lần** | 7 ngày | Cookie mà JavaScript không đọc được |
+
+### Bước 0 — Trước đó, An tạo tài khoản
+
+`POST /api/v1/auth/register` · 📄 [RegisterAccountService.java:44](../backend/src/main/java/com/strideshop/identity/application/service/RegisterAccountService.java#L44)
+
+```java
+if (commonPasswords.contains(command.password())) throw new PasswordTooCommonException(); // ①
+if (accounts.existsByEmail(command.email()))      throw new EmailTakenException();        // ②
+String hash = passwordHasher.hash(command.password());                                     // ③
+Account saved = accounts.save(Account.registerCustomer(command.email(), hash));           // ④
+```
+
+- Trước cả ①, `RawPassword` đã kiểm: ít nhất 8 ký tự, nhiều nhất 72 byte (BCrypt bỏ qua phần sau, hai mật khẩu khác đuôi sẽ thành một), và chuẩn hóa Unicode NFKC: "ế" gõ ở máy này có thể là một ký tự, ở máy khác là hai, không chuẩn hóa thì đổi máy là đăng nhập sai.
+- ① Rẻ nhất nên làm trước: mật khẩu nằm trong danh sách phổ biến thì 400 `PASSWORD_TOO_COMMON`. Không bắt chữ hoa, ký tự đặc biệt: luật đó chỉ đẩy người ta tới "Matkhau1!".
+- ② Chỉ để **khỏi băm vô ích**, không phải chỗ chống trùng: hai người đăng ký cùng email cùng lúc đều thấy "chưa có".
+- ③ BCrypt cost 12, khoảng 250 ms CPU. Service **không có `@Transactional`**: băm trong transaction là giữ kết nối DB suốt lúc đó. Băm chạy trên một nhóm thread riêng bằng nửa số nhân CPU, không trên virtual thread của request: virtual thread không bị ép nhường, vài chục người đăng ký cùng lúc sẽ chiếm hết CPU của mọi request khác.
+- ④ `uk_account_email` mới là chỗ chống trùng thật: người thua nhận 409 `EMAIL_TAKEN`. Đăng ký xong **chưa** đăng nhập; trang web gọi tiếp `login`.
 
 ### Bước 1 — 8:00, An đăng nhập
 
@@ -1122,3 +1147,268 @@ Hai bên chờ nhau mãi, PostgreSQL phải hủy một bên. Cách chữa giố
 
 1. Trong `CartMerger`, bỏ dòng `carts.delete(guest)`: test nào đỏ, vì sao?
 2. Nếu `MergeCartService` có `@Transactional` thì lần thử thứ hai thấy gì?
+
+---
+
+## 19. Hủy đơn, hoàn tiền
+
+An đã trả thẻ 2.400.000 ₫ cho 2 đôi (mục 11), đơn `PAID`, kho `8 | 0`. An đổi ý và bấm "Hủy đơn hàng". Phải ra đúng ba điều, **mỗi điều đúng một lần**: đơn `CANCELLED`, 2 đôi về kho, 2.400.000 ₫ về thẻ. Kể cả khi Stripe lỗi đúng lúc đó, An bấm hai lần, hay nhân viên đúng lúc đó bấm "bắt đầu đóng gói".
+
+**Cái khó:** đơn và kho nằm trong database của mình, còn tiền nằm ở Stripe, chỉ đổi được qua mạng. Không có transaction nào bao được cả hai ([ADR-0013](adr/0013-refund-on-cancel.md)):
+
+| Gọi Stripe hoàn tiền… | Hỏng ở đâu |
+|---|---|
+| **trong** transaction hủy | Transaction rollback sau đó (ví dụ vì nhân viên vừa đổi đơn): tiền đã hoàn mà đơn chưa hủy. Trong lúc chờ mạng còn giữ kết nối DB và khóa dòng, đúng kiểu lỗi đã làm treo pool ở REV-03 |
+| **trước** transaction | Stripe lỗi thì không hủy được đơn, An phải bấm lại |
+| **sau** commit, không ghi lại gì | App tắt hay Stripe lỗi đúng lúc đó: đơn đã hủy mà không ai nhớ còn nợ An tiền |
+
+Cách làm: **ghi nợ hoàn tiền** trong transaction hủy, gọi Stripe **sau** commit, lỗi thì job trả nợ mỗi phút.
+
+### Bước 1 — Ai được hủy, hủy lúc nào
+
+`POST /api/v1/orders/SS-2026-000123/cancel` · 📄 [Order.java:205](../backend/src/main/java/com/strideshop/ordering/domain/model/Order.java#L205)
+
+```java
+public void cancelByCustomer(Instant now) {
+    if (!CUSTOMER_CANCELLABLE.contains(status))               // ① PENDING_PAYMENT, PAID, CONFIRMED_COD
+        throw new InvalidOrderTransitionException(status, CANCELLED);   // 409
+    cancel("cancelled by customer", customerId, now);
+}
+public void cancel(String reason, UUID by, Instant now) {
+    transitionTo(OrderStatus.CANCELLED, now, reason, by);     // ② thêm một dòng lịch sử
+    this.refundRequired = paymentRef != null;                 // ③
+    registerEvent(OrderCancelledEvent.of(…));
+}
+```
+
+- ① Khách chỉ tự hủy được khi đơn **chưa vào kho xử lý**. Đơn đang đóng gói hay đang giao thì phải biết hàng đang ở đâu, nên chỉ nhân viên hủy được (mục 20).
+- ② Ai hủy, lúc nào, vì sao: thành một dòng trong `order_status_history`.
+- ③ Có `paymentRef` nghĩa là đã thu tiền qua cổng, nên phải hoàn. Đơn COD chưa thu đồng nào.
+
+| Đơn đang ở | Hủy thì |
+|---|---|
+| `PENDING_PAYMENT` | Hỏi Stripe trước, như job hết hạn (mục 13). Tiền không thể về: đóng thanh toán, nhả hàng giữ, đơn `CANCELLED`. Tiền vừa về: đơn đã `PAID`, hủy như dòng dưới. Chưa rõ: 503 `PAYMENT_NOT_SETTLED`, đơn không đổi, thử lại sau |
+| `PAID` | Hủy, hàng về kho, **hoàn tiền** |
+| `CONFIRMED_COD` | Hủy, hàng về kho |
+| Còn lại | 409 `ORDER_INVALID_TRANSITION` |
+
+### Bước 2 — Service: không transaction, chia ba khúc
+
+📄 [CancelOrderService.java:53](../backend/src/main/java/com/strideshop/ordering/application/service/CancelOrderService.java#L53)
+
+```java
+Order order = access.open(orderNumber, viewer);                    // ①
+if (!cancelledWhilePending(order)) {                               // ②
+    boolean paid = canceller.cancelForCustomer(order.getId(), now);// ③ một transaction
+    if (paid) refundAfterCommit(order);                            // ④ gọi Stripe, sau commit
+}
+return getOrder.get(orderNumber, viewer);
+```
+
+- ① Kiểm quyền như lúc xem đơn (mục 12): đơn của người khác là 404, không phải 403.
+- ② Chỉ đơn `PENDING_PAYMENT` mới đi nhánh này (bảng trên). Hỏi Stripe là gọi mạng, nên phải nằm **ngoài** transaction.
+- ③ Phần ghi database, ở bước 3.
+- ④ Phần gọi Stripe, ở bước 4.
+
+Service **không có `@Transactional`** vì có tới hai lần gọi mạng (② và ④), và chờ mạng không được giữ kết nối DB.
+
+### Bước 3 — Một transaction: đơn → kho → nợ hoàn
+
+📄 [OrderCanceller.java:75](../backend/src/main/java/com/strideshop/ordering/application/service/OrderCanceller.java#L75)
+
+```java
+Order order = orders.findById(orderId)…;          // ① đọc lại, trong transaction này
+cancellation.accept(order);                       // ② cancelByCustomer: 409 nếu không hủy được
+orders.save(order);                               // ③ ghi đơn TRƯỚC, flush ngay
+restock.restock(orderId);                         // ④ hàng về kho
+if (order.isRefundRequired())
+    requestRefund.requestRefund(orderId);         // ⑤ chỉ GHI nợ, không gọi Stripe
+events.publishAll(order.pullDomainEvents());
+```
+
+- ① Bản đọc ở bước 2 có thể đã cũ. Chỉ bản đọc **trong** transaction mới mang đúng `version` để bắt ghi chồng.
+- ② Đơn đã đóng gói, đã hủy: ném lỗi ở đây, **chưa ghi gì**.
+- ③ Lưu đơn là **bước ghi đầu tiên**. Từ lúc này dòng `orders` bị khóa tới hết transaction (mục 0.4). Ai muốn đổi cùng đơn phải chờ ở đây, xem bước 5.
+- ④ 📄 [Reservation.java:105](../backend/src/main/java/com/strideshop/inventory/domain/model/Reservation.java#L105): lượt giữ hàng của đơn `COMMITTED → RETURNED`, rồi mỗi SKU một câu `UPDATE stock_item SET on_hand = on_hand + 2` và một dòng `RESTOCK` trong sổ kho. Lượt giữ đã `RETURNED` thì gọi lần hai sẽ lỗi, nên kho **không bao giờ cộng hai lần**. SKU vẫn khóa theo thứ tự như mọi thao tác kho khác, nên không deadlock với người đang mua.
+- ⑤ Ghi `payment.refund_requested_at = now`. Cột này là **cuốn sổ nợ**: chừng nào thanh toán còn `PAID` mà có cột này, shop còn nợ An tiền.
+
+Bước nào lỗi thì cả năm cùng rollback: không có đơn hủy mà kho chưa cộng, không có kho cộng mà không ghi nợ.
+
+| Bảng | Trước | Sau commit |
+|---|---|---|
+| `orders` | `PAID`, `version` 3 | `CANCELLED`, `version` 4, `refund_required` |
+| `order_status_history` | … → `PAID` | thêm `PAID → CANCELLED`, "cancelled by customer", tài khoản của An |
+| `reservation` | `COMMITTED` | `RETURNED` |
+| `stock_item` | `8 \| 0` | `10 \| 0` |
+| `inventory_movement` | | thêm `RESTOCK +2` |
+| `payment` | `PAID` | `PAID`, `refund_requested_at` = 10:00 (**đang nợ**) |
+
+### Bước 4 — Sau commit, mới gọi Stripe
+
+📄 [RefundPaymentService.java:33](../backend/src/main/java/com/strideshop/payment/application/service/RefundPaymentService.java#L33)
+
+```java
+if (!payment.isRefundPending()) return;                     // ① PAID + có refund_requested_at
+providers.forAttempt(attempt).refund(orderNumber, paidRef); // ② key "refund-<PaymentIntent>"
+recorder.refunded(paidRef);                                 // ③ transaction ngắn: REFUNDED
+```
+
+- ① Hết nợ rồi (lần chạy khác đã hoàn) thì thôi.
+- ② Stripe nhận idempotency key `refund-<PaymentIntent>`: gửi lại bao nhiêu lần cũng chỉ ra **một** khoản hoàn.
+- ③ Thanh toán thành `REFUNDED`, cuốn sổ nợ xóa dòng này.
+
+Stripe lỗi ở ② thì `CancelOrderService` **chỉ ghi log, không ném lỗi**: đơn đã hủy thật rồi. An thấy "Đã hủy, đang hoàn tiền" (`refundStatus: PENDING`). Job 📄 [RefundRetryJob](../backend/src/main/java/com/strideshop/payment/infrastructure/scheduler/RefundRetryJob.java) chạy mỗi phút, tìm các khoản còn nợ (index một phần `ix_payment_refund_pending`) và gọi lại đúng hàm trên.
+
+| Giờ | Chuyện gì xảy ra | An thấy |
+|---|---|---|
+| 10:00:00 | Transaction hủy commit, nợ được ghi | |
+| 10:00:01 | Gọi Stripe: lỗi mạng. Ghi log, trả đơn | "Đã hủy" · "Đang hoàn tiền" |
+| 10:01:00 | Job thấy còn nợ, gọi Stripe: được. Ghi `REFUNDED` | "Đã hoàn tiền" (lần sau mở trang) |
+
+### Bước 5 — Hai việc cùng lúc
+
+**An bấm hủy ở hai tab, hoặc đúng lúc nhân viên bấm "bắt đầu đóng gói":**
+
+| # | Tab 1 (hủy) | Tab 2 (hủy lần nữa, hoặc nhân viên) |
+|---|---|---|
+| 1 | đọc đơn: `PAID`, `version` 3 | đọc đơn: `PAID`, `version` 3 |
+| 2 | ③ `UPDATE orders … WHERE version = 3`: khóa dòng | |
+| 3 | ④ ⑤ nhập kho, ghi nợ | `UPDATE orders … WHERE version = 3`: **đứng chờ** |
+| 4 | commit, đơn `version` 4 | chạy tiếp: `version` đã là 4, **0 dòng** → lỗi optimistic lock → rollback → 409 |
+
+Vì lưu đơn là bước ghi **đầu tiên**, bên thua dừng trước khi đụng tới kho hay tiền. Nếu nhập kho trước rồi mới lưu đơn, bên thua đã kịp khóa SKU, và phải nhờ rollback gỡ ra.
+
+**Hoàn đúng một lần, nhờ ba lớp:**
+
+1. Transaction hủy chỉ thành công **một** lần (khóa dòng đơn + `version`), nên nợ chỉ được ghi một lần.
+2. Thanh toán đã `REFUNDED` thì ① ở bước 4 dừng, không gọi Stripe nữa.
+3. Lần hoàn ngay sau commit và job chạy **chồng nhau** (cùng thấy còn nợ, cùng gọi Stripe): idempotency key làm Stripe trả lại cùng một khoản hoàn. Lần ghi sau thấy đã `REFUNDED` thì thôi.
+
+📄 [OrderCancellationIT](../backend/src/test/java/com/strideshop/ordering/infrastructure/restapi/OrderCancellationIT.java) kiểm từng chuyện trên bằng database thật:
+
+- `sameOrderCancelledManyTimesAtOnce_isCancelledOnce`: 8 lượt hủy cùng một đơn, cùng một lúc (chạy lại 3 lần). Đúng một 200, bảy 409, sổ kho đúng một dòng `RESTOCK`, cổng giả nhận đúng một khoản hoàn.
+- `staffHoldsTheOrder_memberCancelsMeanwhile_staffWins_stockUntouched`: không trông vào may rủi. Test giữ transaction của nhân viên lại cho tới khi **thấy** lượt hủy của An đang đứng chờ khóa dòng (hỏi `pg_stat_activity`), rồi mới cho nhân viên commit.
+- `providerDownWhileCancelling_orderStaysCancelled_andTheJobRefundsLater`: cổng giả lỗi lúc hủy, rồi job hoàn lại.
+- `moreCancellationsThanPooledConnections_allSucceed`: số người hủy cùng lúc gấp 5 lần số kết nối DB, tất cả qua.
+
+### Bước 6 — Trên trình duyệt (WEB-14)
+
+📄 [cancel-order.tsx:29](../frontend/src/features/ordering/components/cancel-order.tsx#L29)
+
+- Nút "Hủy đơn hàng" chỉ hiện khi đơn đang ở một trong ba trạng thái khách hủy được. Đây chỉ là giao diện: server vẫn là nơi quyết định.
+- Bấm thì hỏi lại trước (`AlertDialog`), nói trước "đơn đã trả sẽ được hoàn tiền".
+- Hủy xong, server trả lại cả đơn mới, trang vẽ luôn không cần tải lại.
+
+| Server trả | Trang làm gì |
+|---|---|
+| 200 | "Đã hủy đơn hàng." Có thêm dòng hoàn tiền: "Đang hoàn tiền" hoặc "Đã hoàn tiền", theo `refundStatus` |
+| 409 | **Tải lại đơn** rồi nói theo trạng thái mới. Đã `CANCELLED` (tab khác vừa hủy): coi như xong. Đã sang trạng thái khách không hủy được: "Đơn vừa chuyển sang "Đang xử lý" nên không hủy được nữa…". Vẫn hủy được: "Đơn vừa thay đổi trong lúc bạn hủy…" |
+| 503 `PAYMENT_NOT_SETTLED` | "Cổng thanh toán chưa xác nhận khoản thanh toán của đơn này. Hãy thử lại sau ít phút." |
+
+### Tự thử
+
+1. Chuyển `requestRefund.requestRefund(orderId)` ra **sau** commit, cạnh `refundAfterCommit`. App tắt đúng giữa hai bước đó thì sao?
+2. Gọi Stripe ngay trong `OrderCanceller`, trước `restock`. Nhân viên đổi đơn cùng lúc làm transaction rollback: tiền ở đâu, đơn ở đâu?
+3. Đổi thứ tự ③ và ④ (nhập kho trước, lưu đơn sau). Hai tab cùng hủy thì kho có bị cộng hai lần không? Cái gì chặn?
+4. Stripe ngừng ba ngày. Có bao nhiêu khoản nợ bị mất?
+
+<details><summary>Gợi ý trả lời</summary>
+
+1. Đơn đã hủy, hàng đã về kho, nhưng không còn dấu vết nào cho biết shop nợ An tiền. Job không biết để hoàn.
+2. Tiền đã về thẻ An, còn đơn vẫn `PAID` và kho chưa cộng: rollback không lấy lại được tiền đã gửi qua mạng.
+3. Không cộng hai lần: lượt giữ `COMMITTED → RETURNED` và cột `version` của nó chặn lần thứ hai. Nhưng bên thua đã kịp khóa và cộng SKU rồi mới bị rollback; lưu đơn trước thì nó dừng sớm hơn, ít khóa hơn.
+4. Không mất khoản nào: nợ nằm trong database, job thử lại mỗi phút cho tới khi Stripe sống lại. An thấy "Đang hoàn tiền" suốt ba ngày.
+
+</details>
+
+---
+
+## 20. Nhân viên xử lý đơn
+
+Bình là nhân viên kho. Đơn của An (lần này An không hủy) phải đi từ "đã trả" tới tay An. M4 chưa có màn hình cho nhân viên: Bình dùng API qua Swagger UI (M4 plan Q-2).
+
+```
+PAID / CONFIRMED_COD ──► PROCESSING ──► SHIPPED ──► DELIVERED
+        │                    │              │
+        └── (khách hủy)      └── CANCELLED ─┘   (chỉ nhân viên; SHIPPED: hàng đã về lại kho)
+```
+
+### Bước 1 — Bảng chuyển trạng thái
+
+📄 [OrderStatus.java:23](../backend/src/main/java/com/strideshop/ordering/domain/model/OrderStatus.java#L23)
+
+```java
+PENDING_PAYMENT, EnumSet.of(PAID, CONFIRMED_COD, EXPIRED, CANCELLED),
+CONFIRMED_COD,   EnumSet.of(PROCESSING, CANCELLED),
+PAID,            EnumSet.of(PROCESSING, CANCELLED),
+PROCESSING,      EnumSet.of(SHIPPED, CANCELLED),
+SHIPPED,         EnumSet.of(DELIVERED, CANCELLED),
+DELIVERED,       EnumSet.of(RETURN_REQUESTED),
+```
+
+Mọi đường đi hợp lệ nằm trong **một** bảng. Đi đường không có trong bảng (ví dụ `PAID → DELIVERED`, bỏ qua đóng gói) là 409 `ORDER_INVALID_TRANSITION`, ở domain, trước khi ghi gì.
+
+Bảng chung cho cả khách lẫn nhân viên, nên "khách chỉ hủy trước khi vào kho" không nằm ở đây mà ở `Order.cancelByCustomer` (mục 19). Lúc làm ORD-10, thêm `PROCESSING → CANCELLED` vào bảng đã làm khách hủy được cả đơn đang đóng gói. Test đua giữa khách và nhân viên của ORD-09 bắt được lỗi này.
+
+### Bước 2 — Tìm đơn cần làm
+
+`GET /api/v1/admin/orders?status=PAID&from=2026-12-15&to=2026-12-15&page=1`
+
+Mọi đơn, mới nhất trước, lọc theo trạng thái và ngày đặt. Ngày tính theo **giờ cửa hàng** (`Asia/Ho_Chi_Minh`) và **cả hai đầu**: Bình hỏi "đơn hôm nay" thì đơn đặt lúc 6:30 sáng giờ Việt Nam (tức 23:30 hôm trước theo UTC) vẫn phải có mặt.
+
+### Bước 3 — Đưa đơn đi tiếp
+
+`POST /api/v1/admin/orders/SS-2026-000123/transitions` · 📄 [TransitionOrderService.java:54](../backend/src/main/java/com/strideshop/ordering/application/service/TransitionOrderService.java#L54)
+
+```json
+{ "to": "PROCESSING" }
+{ "to": "SHIPPED", "trackingNo": "GHN123456" }
+{ "to": "DELIVERED" }
+{ "to": "CANCELLED", "reason": "Khách từ chối nhận, hàng đã về kho" }
+```
+
+```java
+Order order = find(command.orderNumber());                     // ① 404 nếu không có
+if (command.to() == StaffTransition.CANCELLED) cancel(order, command, now);   // ②
+else advancer.advance(order.getId(), command, now);            // ③
+```
+
+- ① Mã sai định dạng cũng là 404, như mã không có.
+- ② Hủy đi qua đúng `OrderCanceller` của mục 19: lưu đơn trước, hàng về kho, ghi nợ hoàn, gọi Stripe sau commit.
+- ③ 📄 [OrderAdvancer.java:33](../backend/src/main/java/com/strideshop/ordering/application/service/OrderAdvancer.java#L33): một transaction, đọc lại đơn, gọi `startProcessing` / `ship` / `deliver`, lưu. **Không đụng kho hay tiền**: hàng đã bán từ lúc đặt (COD) hoặc lúc tiền về (thẻ).
+
+Thiếu `trackingNo` khi giao, hay thiếu `reason` khi hủy: 400 ngay ở request, chưa vào service. Mỗi lần chuyển thêm một dòng lịch sử với `changed_by` là id tài khoản của Bình, lấy từ access token, **không** từ body: không ai ghi được tên người khác vào lịch sử. Cột này không có FK sang `identity` (mỗi module một schema), và là NULL với việc do hệ thống hay khách vãng lai làm.
+
+### Bước 4 — Hủy đơn đang xử lý, hoặc giao thất bại
+
+| Đơn đang ở | Nhân viên hủy được? | Kho | Tiền |
+|---|---|---|---|
+| `PAID`, `CONFIRMED_COD` | Được | Cộng lại | Thẻ: hoàn. COD: không có gì để hoàn |
+| `PROCESSING` | Được (khách thì không) | Cộng lại | Như trên |
+| `SHIPPED` | Được, **khi hàng đã về tới kho** (BD-17) | Cộng ngay | Như trên. COD đã gửi đi vẫn chưa thu đồng nào |
+| `PENDING_PAYMENT` | **Không** (409) | | Tiền có thể đang về. Chỉ khách hoặc job hết hạn đóng đơn này, sau khi hỏi Stripe |
+
+Hủy đơn `SHIPPED` là **một** bước: lần bấm hủy chính là Bình xác nhận hàng đã nằm lại trên kệ, nên kho cộng ngay. Không có trạng thái "đang trả về kho": thêm nó là thêm một chỗ để đơn mắc kẹt mà M4 chưa cần.
+
+### Bước 5 — Ai gọi được, hai người cùng bấm
+
+- Khách vãng lai gọi `/admin/orders/**` → 401, khách có tài khoản → 403, `STAFF` và `ADMIN` → được (bảng "Người gác cổng" ở mục 17).
+- Bình và một đồng nghiệp cùng bấm "giao" một đơn: cả hai đọc cùng `version`, người ghi sau chờ ở khóa dòng rồi lỗi optimistic lock → 409. Đọc lại đơn rồi mới quyết.
+
+📄 [AdminOrderIT](../backend/src/test/java/com/strideshop/ordering/infrastructure/restapi/AdminOrderIT.java): đơn COD đi hết tới `DELIVERED` và mỗi bước ghi tên nhân viên; hủy đơn đang đóng gói thì hàng và tiền về; hủy đơn COD đã gửi mà giao thất bại thì hàng về, không có gì để hoàn; đơn còn chờ tiền là 409; nhảy cóc là 409; hai nhân viên cùng lúc thì một 409; lọc ngày theo giờ cửa hàng, tính cả hai đầu.
+
+### Tự thử
+
+Tài khoản nhân viên đầu tiên tạo lúc khởi động từ `BOOTSTRAP_STAFF_EMAIL`, `BOOTSTRAP_STAFF_PASSWORD` (M4 plan D-14). Đặt hai biến đó trong `backend/.env`, khởi động lại, rồi:
+
+```bash
+A=http://localhost:8081/api/v1
+T=$(curl -s -H 'Content-Type: application/json' -d '{"email":"binh@strideshop.local","password":"…"}' $A/auth/login | sed 's/.*"accessToken":"\([^"]*\)".*/\1/')
+curl -s -H "Authorization: Bearer $T" "$A/admin/orders?status=CONFIRMED_COD"
+curl -s -H "Authorization: Bearer $T" -H 'Content-Type: application/json' -d '{"to":"DELIVERED"}' $A/admin/orders/SS-2026-000123/transitions   # 409: chưa đóng gói
+curl -s -H "Authorization: Bearer $T" -H 'Content-Type: application/json' -d '{"to":"PROCESSING"}' $A/admin/orders/SS-2026-000123/transitions # 200
+```
+
+1. Vì sao `OrderAdvancer` không cần khóa SKU, còn hủy thì cần?
+2. Cho nhân viên hủy đơn `PENDING_PAYMENT` bằng cách gọi thẳng `OrderCanceller`. Khách trả tiền đúng lúc đó thì sao?
+3. Lấy `changed_by` từ body request thay vì từ token thì sai ở đâu?
