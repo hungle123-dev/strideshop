@@ -253,7 +253,7 @@ test('WEB-13: xem lại đơn trong tài khoản; chưa đăng nhập thì phả
     await page.getByRole('menuitem', { name: 'Đơn hàng của tôi' }).click();
     await page.getByRole('main').getByRole('link', { name: orderNumber }).click();
     await expect(page).toHaveURL(new RegExp(`/account/orders/${orderNumber}$`));
-    await expect(page.getByText('Le Thi Hoa')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Giao tới' })).toContainText('Le Thi Hoa');
     const history = page.getByRole('region', { name: 'Lịch sử đơn hàng' });
     await expect(history.getByRole('listitem')).toHaveText([/^Đã đặt hàng/, /^Đã xác nhận/]);
   });
@@ -268,7 +268,7 @@ test('WEB-13: xem lại đơn trong tài khoản; chưa đăng nhập thì phả
     );
     await page.goto('https://mail.example/inbox');
     await page.getByRole('link', { name: 'Xem đơn' }).click();
-    await expect(page.getByText('Le Thi Hoa')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Giao tới' })).toContainText('Le Thi Hoa');
     await expect(page).toHaveURL(orderPage);
   });
 
