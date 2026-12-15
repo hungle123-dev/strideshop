@@ -6,7 +6,7 @@
 | **Lịch** | 4 sprint × 2 tuần (Sprint 13–16, ~25 giờ/sprint). Roadmap ghi 2 sprint, nhưng ước lượng lại là 61 SP lõi + 5 SP co giãn, **sau khi** đã dời 3 việc sang M6 (Q-1) |
 | **Velocity dùng để lập kế hoạch** | 15 SP/sprint. M3 làm 61 SP trong 3 sprint, nhưng 18 SP là việc phát sinh, nên không lấy 20 SP/sprint làm chuẩn |
 | **Phiên bản** | backend `0.5.0-SNAPSHOT`, frontend `0.5.0` → tag `v0.5.0` khi xong M4 |
-| **Trạng thái** | 🚧 Sprint 16: AUTH-03, ORD-11, CART-03 xong; còn QA-03, REL-05 (+ CUS-01) — phạm vi (§2.1) chốt 2026-12-14; quyết định kỹ thuật (§2.2) chốt ở đầu story dùng tới nó |
+| **Trạng thái** | 🚧 Sprint 16: AUTH-03, ORD-11, CART-03, CUS-01 xong; còn QA-03, REL-05 — phạm vi (§2.1) chốt 2026-12-14; quyết định kỹ thuật (§2.2) chốt ở đầu story dùng tới nó |
 
 ## 1. Tiêu chí hoàn thành M4 (Exit criteria)
 
@@ -296,9 +296,12 @@ Story khó nhất mốc: đụng cả đơn, kho và tiền.
 
 - Như REL-04: ma trận, CHANGELOG, đo lại đặt đơn, retro, tag + GitHub Release. Cập nhật [docs/17](../17-usecase-walkthrough.md) cho các use case mới.
 
-### CUS-01 — Sổ địa chỉ (5 SP, co giãn)
+### CUS-01 — Sổ địa chỉ (5 SP, co giãn) ✅
 
 - FR-ACC-05: module `customer`, tối đa 10 địa chỉ, một mặc định (index UNIQUE một phần); chọn địa chỉ ở checkout. Trễ thì dời đầu M5.
+- *Chốt* (2026-12-15; module `customer` theo ADR-0011 do chủ dự án chốt, còn lại Claude chọn theo hướng dễ dùng): API đúng dòng đã định ở docs/06 (`/me/addresses[/{id}]`, GET/POST/PUT/DELETE), đặt mặc định bằng `makeDefault` trong body chứ không thêm endpoint. Mọi API trả cả sổ, mặc định đứng đầu. **Mặc định là cột `default_address_id` trên sổ**, không phải index UNIQUE một phần như dòng trên: hai mặc định không ghi được, và không vướng việc đổi mặc định cần hai câu UPDATE mà index UNIQUE không hoãn được (docs/05). Địa chỉ đầu tiên tự thành mặc định; xoá mặc định thì địa chỉ cũ nhất còn lại thay. Checkout điền sẵn địa chỉ mặc định khi các ô còn trống, đơn vẫn chép địa chỉ. Luật số điện thoại chuyển vào `common.PhoneNumber` (như `Email`) và frontend `shared/lib/address-fields`, để địa chỉ đã lưu luôn đặt đơn được.
+- *Làm*: `V23__customer_address_book.sql`; aggregate `AddressBook` (≤ 10, đúng một mặc định) với `Address`, `AddressDetails`; mỗi lần ghi `lockOrOpen` (`INSERT … ON CONFLICT DO NOTHING` rồi `SELECT … FOR UPDATE`) nên các lần ghi vào một sổ chạy lần lượt. Web: feature `customer` (trang quản lý, `SavedAddressPicker` ở bước 1 checkout), mục "Sổ địa chỉ" trong menu tài khoản. `AddressBookIT`: 20 lần thêm cùng lúc vào một sổ → đúng 10 cái 201, 10 cái 409; nhiều sổ hơn cỡ pool cùng lúc → tất cả 201; DB chặn mặc định trỏ sang sổ khác và số điện thoại chưa chuẩn hoá. `AccessControlIT` thêm 4 endpoint (chỉ người đã đăng nhập). Đi từng bước ở [17 §24](../17-usecase-walkthrough.md#24-sổ-địa-chỉ).
+- *Còn lại*: checkout chưa có ô "lưu địa chỉ này vào sổ"; khách lưu ở trang sổ địa chỉ.
 
 **Demo cuối sprint**: chạy E2E-01..05 trước người xem.
 

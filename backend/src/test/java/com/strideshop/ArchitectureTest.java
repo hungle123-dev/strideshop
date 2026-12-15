@@ -25,6 +25,7 @@ class ArchitectureTest {
             List.of(
                     "catalog",
                     "cart",
+                    "customer",
                     "identity",
                     "inventory",
                     "ordering",

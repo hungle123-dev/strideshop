@@ -122,9 +122,9 @@ HTTP status suy từ loại exception, không khai báo từng mã:
 | `ValidationException` | 400 | `VALIDATION_FAILED`, `INVALID_PRICE`, `ORDER_TOTAL_MISMATCH`, `PROMO_CODE_INVALID`, `PROMO_CODE_EXPIRED`, `PASSWORD_TOO_COMMON`, `RESET_TOKEN_INVALID` |
 | `UnauthenticatedException` | 401 | `UNAUTHENTICATED`, `INVALID_CREDENTIALS`, `SESSION_ENDED` |
 | `ForbiddenException` | 403 | `FORBIDDEN`, `ORIGIN_NOT_ALLOWED` |
-| `ResourceNotFoundException` | 404 | `PRODUCT_NOT_FOUND`, `CART_ITEM_NOT_FOUND`, `ORDER_NOT_FOUND` |
+| `ResourceNotFoundException` | 404 | `PRODUCT_NOT_FOUND`, `CART_ITEM_NOT_FOUND`, `ORDER_NOT_FOUND`, `ADDRESS_NOT_FOUND` |
 | `UnprocessableException` | 422 | `IDEMPOTENCY_KEY_REUSED` |
-| `ResourceConflictException` | 409 | `REQUEST_IN_PROGRESS`, `PRODUCT_SLUG_TAKEN`, `DUPLICATE_COLORWAY`, `DUPLICATE_SIZE`, `PRODUCT_NOT_PUBLISHABLE`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK`, `RESERVATION_NOT_ACTIVE`, `PROMO_CODE_EXHAUSTED`, `ORDER_INVALID_TRANSITION`, `ORDER_NOT_PAYABLE`, `PREVIOUS_ORDER_PAID`, `CHECKOUT_IN_PROGRESS`, `CART_ALREADY_ORDERED`, `PRICE_CHANGED`, `PAYMENT_CLOSED`, `RETURN_WINDOW_EXPIRED`, `CART_LINE_LIMIT_EXCEEDED`, `EMAIL_TAKEN`, `REFRESH_RACED` |
+| `ResourceConflictException` | 409 | `REQUEST_IN_PROGRESS`, `PRODUCT_SLUG_TAKEN`, `DUPLICATE_COLORWAY`, `DUPLICATE_SIZE`, `PRODUCT_NOT_PUBLISHABLE`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK`, `RESERVATION_NOT_ACTIVE`, `PROMO_CODE_EXHAUSTED`, `ORDER_INVALID_TRANSITION`, `ORDER_NOT_PAYABLE`, `PREVIOUS_ORDER_PAID`, `CHECKOUT_IN_PROGRESS`, `CART_ALREADY_ORDERED`, `PRICE_CHANGED`, `PAYMENT_CLOSED`, `RETURN_WINDOW_EXPIRED`, `CART_LINE_LIMIT_EXCEEDED`, `EMAIL_TAKEN`, `REFRESH_RACED`, `ADDRESS_BOOK_FULL` |
 | `ServiceUnavailableException` | 503 | `PAYMENT_PROVIDER_UNAVAILABLE` (cổng thanh toán lỗi/quá giờ; gọi lại sau), `PREVIOUS_ORDER_PAYMENT_PENDING` (chưa chắc đơn cũ của giỏ còn nhận tiền hay không; gọi lại sau) |
 
 Hai request cùng sửa một bản ghi (cột `version` không khớp, optimistic lock) → 409 `CONCURRENT_MODIFICATION`: client tải lại rồi thử lại (TD-08).
@@ -134,7 +134,7 @@ Lỗi kỹ thuật (không có exception nghiệp vụ) lấy mã theo status: J
 Lỗi nghiệp vụ có thể mang thêm dữ liệu cùng cấp với `code` (`DomainException.details()`), ví dụ `shortages` của `INSUFFICIENT_STOCK`, `skuIds` của `CART_ITEM_UNAVAILABLE`, `expectedTotal` và `total` của `PRICE_CHANGED`.
 
 Danh mục mã lỗi nghiệp vụ (ổn định, frontend dựa vào đây để hiển thị):
-`VALIDATION_FAILED`, `PRODUCT_NOT_FOUND`, `PRODUCT_SLUG_TAKEN`, `INVALID_PRICE`, `DUPLICATE_COLORWAY`, `DUPLICATE_SIZE`, `PRODUCT_NOT_PUBLISHABLE`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK`, `CART_LINE_LIMIT_EXCEEDED`, `CART_ITEM_NOT_FOUND`, `CART_EMPTY`, `CART_ITEM_UNAVAILABLE`, `CONCURRENT_MODIFICATION`, `RESERVATION_NOT_ACTIVE`, `PROMO_CODE_INVALID`, `PROMO_CODE_EXPIRED`, `PROMO_CODE_EXHAUSTED`, `ORDER_INVALID_TRANSITION`, `ORDER_TOTAL_MISMATCH`, `ORDER_NOT_PAYABLE`, `PREVIOUS_ORDER_PAID`, `CHECKOUT_IN_PROGRESS`, `CART_ALREADY_ORDERED`, `PRICE_CHANGED`, `PREVIOUS_ORDER_PAYMENT_PENDING`, `PAYMENT_CLOSED`, `PAYMENT_PROVIDER_UNAVAILABLE`, `RETURN_WINDOW_EXPIRED`, `IDEMPOTENCY_KEY_REQUIRED`, `IDEMPOTENCY_KEY_REUSED`, `REQUEST_IN_PROGRESS`, `EMAIL_ALREADY_REGISTERED`, `INVALID_CREDENTIALS`, `ACCOUNT_LOCKED`, `RATE_LIMITED`, `DROP_NOT_STARTED`, `DROP_LIMIT_REACHED`.
+`VALIDATION_FAILED`, `PRODUCT_NOT_FOUND`, `PRODUCT_SLUG_TAKEN`, `INVALID_PRICE`, `DUPLICATE_COLORWAY`, `DUPLICATE_SIZE`, `PRODUCT_NOT_PUBLISHABLE`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK`, `CART_LINE_LIMIT_EXCEEDED`, `CART_ITEM_NOT_FOUND`, `CART_EMPTY`, `CART_ITEM_UNAVAILABLE`, `CONCURRENT_MODIFICATION`, `RESERVATION_NOT_ACTIVE`, `PROMO_CODE_INVALID`, `PROMO_CODE_EXPIRED`, `PROMO_CODE_EXHAUSTED`, `ORDER_INVALID_TRANSITION`, `ORDER_TOTAL_MISMATCH`, `ORDER_NOT_PAYABLE`, `PREVIOUS_ORDER_PAID`, `CHECKOUT_IN_PROGRESS`, `CART_ALREADY_ORDERED`, `PRICE_CHANGED`, `PREVIOUS_ORDER_PAYMENT_PENDING`, `PAYMENT_CLOSED`, `PAYMENT_PROVIDER_UNAVAILABLE`, `RETURN_WINDOW_EXPIRED`, `IDEMPOTENCY_KEY_REQUIRED`, `IDEMPOTENCY_KEY_REUSED`, `REQUEST_IN_PROGRESS`, `EMAIL_ALREADY_REGISTERED`, `INVALID_CREDENTIALS`, `ACCOUNT_LOCKED`, `RATE_LIMITED`, `DROP_NOT_STARTED`, `DROP_LIMIT_REACHED`, `ADDRESS_BOOK_FULL`, `ADDRESS_NOT_FOUND`.
 
 ## 4. Danh mục endpoint
 
@@ -377,6 +377,17 @@ Bản đang chạy (ORD-04, `common/web/idempotency/IdempotencyFilter`): module 
 | GET | `/me/wishlist` | Danh sách |
 | PUT / DELETE | `/me/wishlist/{colorwayCode}` | Toggle (PUT idempotent) |
 | POST | `/products/{productSlug}/reviews` | Viết review |
+
+**Sổ địa chỉ** (CUS-01, FR-ACC-05): cần đăng nhập, chủ sổ lấy từ access token. Mọi API trả **cả sổ** `{ "data": { "addresses": [ { "id", "fullName", "phone", "line1", "line2", "ward", "district", "province", "isDefault" } ], "maxAddresses": 10 } }`, địa chỉ mặc định đứng đầu, sau đó theo thứ tự thêm; `Cache-Control: no-store`.
+
+| API | Thành công | Lỗi |
+|---|---|---|
+| `GET /me/addresses` | 200; chưa lưu gì thì `addresses: []` | 401 |
+| `POST /me/addresses` `{ fullName, phone, line1, line2?, ward?, district?, province, makeDefault? }` | 201. Địa chỉ đầu tiên luôn thành mặc định | 400 `VALIDATION_FAILED` (luật như `shippingAddress` khi đặt đơn); 409 `ADDRESS_BOOK_FULL` (đã 10) |
+| `PUT /me/addresses/{id}` (body như trên) | 200. `makeDefault: true` đặt làm mặc định; `false` trên địa chỉ đang mặc định **không** bỏ được mặc định | 400; 404 `ADDRESS_NOT_FOUND` (không có, hoặc của người khác) |
+| `DELETE /me/addresses/{id}` | 200. Xoá địa chỉ mặc định thì địa chỉ cũ nhất còn lại thành mặc định | 404 `ADDRESS_NOT_FOUND` |
+
+Số điện thoại lưu ở dạng đã chuẩn hoá (`+84 90…` → `090…`). Đặt đơn vẫn gửi `shippingAddress` đầy đủ: đơn chép địa chỉ lúc đặt, sửa sổ sau đó không đổi đơn cũ.
 
 Đã làm (AUTH-01):
 

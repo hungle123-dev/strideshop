@@ -76,7 +76,11 @@ class AccessControlIT {
                             Map.entry("POST /api/v1/auth/logout", EVERYBODY),
                             Map.entry("POST /api/v1/auth/password/forgot", EVERYBODY),
                             Map.entry("POST /api/v1/auth/password/reset", EVERYBODY),
-                            Map.entry("GET /api/v1/me", SIGNED_IN)));
+                            Map.entry("GET /api/v1/me", SIGNED_IN),
+                            Map.entry("GET /api/v1/me/addresses", SIGNED_IN),
+                            Map.entry("POST /api/v1/me/addresses", SIGNED_IN),
+                            Map.entry("PUT /api/v1/me/addresses/{addressId}", SIGNED_IN),
+                            Map.entry("DELETE /api/v1/me/addresses/{addressId}", SIGNED_IN)));
 
     @Autowired MockMvcTester mvc;
     @Autowired JwtEncoder encoder;
@@ -263,7 +267,8 @@ class AccessControlIT {
         String url =
                 parts[1].replace("{skuId}", UUID.randomUUID().toString())
                         .replace("{orderNumber}", "SS-2026-000001")
-                        .replace("{colorwayCode}", "NOPE99");
+                        .replace("{colorwayCode}", "NOPE99")
+                        .replace("{addressId}", UUID.randomUUID().toString());
         MvcTestResult result = call(HttpMethod.valueOf(parts[0]), url, role);
         int status = result.getResponse().getStatus();
         if (status != 401 && status != 403) {

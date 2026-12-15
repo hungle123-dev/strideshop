@@ -28,7 +28,7 @@ Máy dev có PostgreSQL cài sẵn chiếm 5432/5433, nên compose dùng **55432
 
 ## Kiến trúc backend
 
-Modular monolith, gói `com.strideshop.<module>`: `catalog`, `inventory`, `cart`, `ordering`, `pricing`, `search` (read model PLP, [ADR-0008](docs/adr/0008-search-read-model.md)); `common` dùng chung; `devseed` là công cụ sinh dữ liệu dev, không phải module nghiệp vụ.
+Modular monolith, gói `com.strideshop.<module>`: `catalog`, `inventory`, `cart`, `ordering`, `pricing`, `customer` (sổ địa chỉ), `search` (read model PLP, [ADR-0008](docs/adr/0008-search-read-model.md)); `common` dùng chung; `devseed` là công cụ sinh dữ liệu dev, không phải module nghiệp vụ.
 
 Mỗi module theo khuôn **A1A-T-Pro** ([ADR-0007](docs/adr/0007-a1a-code-style.md)) — chi tiết ở [docs/14](docs/14-backend-structure-conventions.md), file mẫu ở [docs/15](docs/15-backend-code-templates.md):
 

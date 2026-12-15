@@ -20,6 +20,8 @@ Tài liệu này để mở cạnh code. Mỗi use case đi theo **một request
 | [20](#20-nhân-viên-xử-lý-đơn) | Nhân viên đưa đơn tới tay khách, hoặc hủy đơn đang xử lý, giao thất bại |
 | [21](#21-quên-mật-khẩu) | Quên mật khẩu: xin link, dùng link một lần, đăng xuất mọi nơi |
 | [22](#22-giá-đổi-và-hai-tab-cùng-đặt) | Giá đổi lúc đang thanh toán; hai tab cùng bấm "Đặt hàng" một giỏ COD |
+| [23](#23-giỏ-báo-trước-dòng-thiếu-hàng) | Giỏ báo dòng thiếu hàng trước khi thanh toán |
+| [24](#24-sổ-địa-chỉ) | Sổ địa chỉ: tối đa 10, luôn đúng một mặc định, điền sẵn lúc thanh toán |
 
 ---
 
@@ -1750,3 +1752,124 @@ curl -s -b c.txt -X PATCH -H "$J" -d '{"quantity":2}' $A/cart/items/<sku>   # "s
 1. Đổi ③ thành `<=`. Test nào đỏ? An còn đặt được 3 đôi khi kho có đúng 3 không?
 2. Vì sao assembler không hỏi kho từng dòng một, dù code ngắn hơn?
 3. Giả sử trả thêm "còn N" chỉ khi `SHORT`. Người ngoài dò được gì, và cần bao nhiêu request?
+
+## 24. Sổ địa chỉ
+
+An đã có tài khoản. Lần nào thanh toán cũng gõ lại tên, số điện thoại, địa chỉ. Giờ An lưu được tối đa **10 địa chỉ**, một cái là **mặc định**, và bước thanh toán điền sẵn cái đó.
+
+Sổ địa chỉ nằm ở module mới `customer`, không nằm ở `identity`: `identity` lo "anh là ai, có được vào không", `customer` lo "anh là khách thế nào" ([ADR-0011](adr/0011-bounded-contexts.md)).
+
+| Tên dễ nhớ | Tên thật | Nằm ở đâu |
+|---|---|---|
+| **Sổ** | `AddressBook` (aggregate, id = `accountId`) | `customer.address_book`, một dòng mỗi tài khoản |
+| **Một địa chỉ** | `Address` (entity con trong sổ) | `customer.address` |
+| **Mặc định** | `defaultAddressId` của sổ | Cột `default_address_id` |
+
+### Bước 1 — Luật nằm trong sổ, không nằm trong từng địa chỉ
+
+📄 [AddressBook.java](../backend/src/main/java/com/strideshop/customer/domain/model/AddressBook.java)
+
+```java
+public Address add(AddressDetails details, boolean makeDefault, Instant now) {
+    if (addresses.size() >= MAX_ADDRESSES) {                       // ①
+        throw new AddressBookFullException(MAX_ADDRESSES);
+    }
+    Address address = Address.create(details, now);
+    addresses.add(address);
+    if (makeDefault || defaultAddressId == null) {                 // ②
+        defaultAddressId = address.getId();
+    }
+    …
+}
+
+public void remove(UUID addressId, Instant now) {
+    …
+    if (address.getId().equals(defaultAddressId)) {               // ③
+        defaultAddressId = addresses.isEmpty() ? null : addresses.getFirst().getId();
+    }
+}
+```
+
+- ① "Tối đa 10" là luật trên **cả sổ**, nên sổ là aggregate. Nếu mỗi địa chỉ là aggregate riêng, không ai đứng ra đếm.
+- ② Địa chỉ đầu tiên luôn thành mặc định, An không cần tích ô. Sửa địa chỉ với `makeDefault: false` **không** bỏ mặc định: sổ không bao giờ rơi vào cảnh có địa chỉ mà không có mặc định.
+- ③ Xóa địa chỉ mặc định thì cái cũ nhất còn lại lên thay. Xóa hết thì không còn mặc định.
+
+Mặc định là **một cột trên sổ**, không phải cờ `is_default` trên từng địa chỉ. Một cột thì không thể có hai mặc định. Kế hoạch ban đầu định dùng partial unique index trên cờ, nhưng đổi mặc định là hai câu `UPDATE` (tắt cái cũ, bật cái mới) mà Hibernate có thể chạy theo thứ tự ngược lại, index không hoãn được nên báo trùng giữa chừng ([05](05-database-design.md)).
+
+### Bước 2 — Hai request cùng thêm: khóa dòng sổ
+
+📄 [AddAddressService.java](../backend/src/main/java/com/strideshop/customer/application/service/AddAddressService.java), [AddressBookPersistenceAdapter.java](../backend/src/main/java/com/strideshop/customer/infrastructure/adapter/AddressBookPersistenceAdapter.java)
+
+```java
+// service, trong @Transactional
+AddressBook book = books.lockOrOpen(command.accountId(), now);     // ①
+Address added = book.add(command.details(), command.makeDefault(), now);
+AddressBook saved = books.save(book);
+
+// adapter
+public AddressBook lockOrOpen(UUID accountId, Instant now) {
+    books.insertIfAbsent(accountId, now);    // ② INSERT … ON CONFLICT (account_id) DO NOTHING
+    books.lockRow(accountId);                // ③ SELECT … FOR UPDATE
+    return books.findById(accountId).map(this::toDomain).orElseThrow();   // ④
+}
+```
+
+- ① An mở hai tab, cả hai thêm địa chỉ thứ 10. Không khóa thì cả hai cùng đọc "có 9", cùng thêm, sổ có 11.
+- ② Sổ chưa có (lần đầu An lưu địa chỉ) thì tạo. `ON CONFLICT DO NOTHING`: hai request cùng tạo thì một cái tạo, cái kia không làm gì, không ai lỗi.
+- ③ Giữ dòng sổ tới hết transaction. Request thứ hai đứng chờ ở đây cho tới khi request đầu commit.
+- ④ Đọc **sau** khi đã khóa, nên request thứ hai thấy "có 10" và nhận 409 `ADDRESS_BOOK_FULL`.
+
+Giống giữ hàng ở [phần 0](#0-nền-cần-có-trước-khi-đọc): khóa một dòng "cha" để xếp hàng mọi ghi trên cùng một sổ. Hai tài khoản khác nhau khóa hai dòng khác nhau, không chờ nhau. `AddressBookIT` thử cả hai: 20 request cùng thêm vào một sổ → đúng 10 cái 201, 10 cái 409, một mặc định; nhiều tài khoản cùng lúc (nhiều hơn số kết nối trong pool) → tất cả 201.
+
+Đọc sổ (`GET`) không gọi `lockOrOpen`: An chưa có sổ thì trả sổ rỗng, không ghi gì vào database.
+
+### Bước 3 — Database chặn lần cuối
+
+📄 [V23__customer_address_book.sql](../backend/src/main/resources/db/migration/V23__customer_address_book.sql)
+
+```sql
+CONSTRAINT uk_address_account_id UNIQUE (account_id, id),             -- ①
+CONSTRAINT ck_address_phone CHECK (phone ~ '^0[0-9]{9,10}$')           -- ②
+
+ALTER TABLE customer.address_book
+  ADD CONSTRAINT fk_address_book_default FOREIGN KEY (account_id, default_address_id)
+  REFERENCES customer.address (account_id, id) DEFERRABLE INITIALLY DEFERRED;   -- ③
+```
+
+- ① Đích cho khóa ngoại ③. Index của nó cũng dùng cho "các địa chỉ của tài khoản này".
+- ② Số điện thoại lưu dạng đã chuẩn hóa (`0901234567`, không có `+84`, dấu cách, gạch).
+- ③ FK **hai cột**: mặc định phải là địa chỉ **của chính sổ này**, không thể trỏ sang địa chỉ của Bình. `DEFERRED`: đổi hay xóa mặc định là vài câu (`UPDATE` sổ, `INSERT`/`DELETE` địa chỉ) trong một transaction. Kiểm lúc commit thì đúng hay sai chỉ phụ thuộc kết quả cuối, không phụ thuộc thứ tự Hibernate gửi từng câu.
+
+### Bước 4 — Một luật số điện thoại cho cả sổ và đơn
+
+📄 [PhoneNumber.java](../backend/src/main/java/com/strideshop/common/domain/model/PhoneNumber.java), [address-fields.ts](../frontend/src/shared/lib/address-fields.ts)
+
+Địa chỉ trong sổ sẽ được điền vào form thanh toán. Nếu sổ nhận `+84 901 234 567` mà đơn hàng chê, An lưu xong lại bị báo lỗi lúc đặt. Nên luật chuẩn hóa số điện thoại chuyển lên `common.PhoneNumber`, `ShippingAddress` (đơn) và `AddressDetails` (sổ) cùng dùng. Phía web cũng vậy: `shared/lib/address-fields.ts` là schema chung cho form thanh toán và form sổ.
+
+### Bước 5 — Thanh toán điền sẵn
+
+📄 [saved-address-picker.tsx](../frontend/src/features/customer/components/saved-address-picker.tsx)
+
+- Đã đăng nhập và có sổ: bước liên hệ hiện danh sách địa chỉ đã lưu. Form còn trống thì điền sẵn địa chỉ mặc định (đứng đầu danh sách), **một lần**; An đã gõ gì thì không ghi đè.
+- Chọn địa chỉ khác thì điền lại cả form. Địa chỉ đang được chọn suy ra từ chính giá trị form (mọi ô khớp), không giữ state riêng: An sửa một ô thì tự thành "địa chỉ khác".
+- Khách chưa đăng nhập: không gọi API sổ, không hiện gì.
+
+Đơn hàng **chép** địa chỉ vào `ordering` lúc đặt. An sửa hay xóa địa chỉ trong sổ sau đó, đơn cũ không đổi.
+
+### Tự thử
+
+```bash
+A=http://localhost:8081/api/v1
+J='Content-Type: application/json'
+T="Authorization: Bearer <access token>"
+D='{"fullName":"An","phone":"+84 901 234 567","line1":"1 Lê Lợi","province":"TP.HCM"}'
+curl -s -H "$T" $A/me/addresses                               # {"data":{"addresses":[],"maxAddresses":10}}
+curl -s -H "$T" -H "$J" -d "$D" $A/me/addresses               # 201, phone "0901234567", isDefault true
+for i in $(seq 2 11); do curl -s -o /dev/null -w '%{http_code} ' -H "$T" -H "$J" -d "$D" $A/me/addresses; done
+# 201 … 201 409   (cái thứ 11: ADDRESS_BOOK_FULL)
+curl -s -X DELETE -H "$T" $A/me/addresses/<id mặc định>       # cái cũ nhất còn lại thành mặc định
+```
+
+1. Bỏ ③ ở bước 2 (không `FOR UPDATE`). Test nào trong `AddressBookIT` đỏ, và sổ có thể có bao nhiêu địa chỉ?
+2. Vì sao FK mặc định phải có `account_id`, chỉ `default_address_id → address(id)` thì sao?
+3. Bỏ `DEFERRABLE INITIALLY DEFERRED`. Thứ tự Hibernate gửi `INSERT`/`UPDATE`/`DELETE` lúc flush giờ quan trọng ra sao? Câu nào phải chạy trước câu nào khi An xóa địa chỉ mặc định?

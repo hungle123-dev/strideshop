@@ -51,6 +51,7 @@ sequenceDiagram
 | Xem catalog | ✅ | ✅ | ✅ | ✅ |
 | Giỏ, checkout | ✅ | ✅ | ✅ | ✅ |
 | Xem/hủy đơn của **mình** | (qua mã + email) | ✅ | — | — |
+| Sổ địa chỉ của **mình** | — | ✅ | ✅ | ✅ |
 | Xem/xử lý mọi đơn | — | — | ✅ | ✅ |
 | CRUD catalog, tồn kho, khuyến mãi | — | — | — | ✅ |
 

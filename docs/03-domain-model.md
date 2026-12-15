@@ -49,7 +49,7 @@ Core/supporting/generic là phán đoán chiến lược cho StrideShop: core l�
 | **Ordering** | `ordering` | Order, OrderStatus, StatusChange | State machine, chụp giá lúc mua, hết hạn, thay đơn | ✅ M3 |
 | **Payment** | `payment` | Payment, PaymentAttempt, Refund | Một đơn nhiều lần thử, tối đa một lần thành công; mỗi lần hoàn tối đa một lần; đối soát giao dịch | ✅ M3 (ARCH-01) |
 | **Identity & Access** | `identity` | Account, Credential, Role, Session | Mật khẩu, khóa tài khoản, quyền `CUSTOMER`/`STAFF`/`ADMIN` | 🚧 M4 (đăng ký: AUTH-01) |
-| **Customer** | `customer` | CustomerProfile, AddressBook | Địa chỉ mặc định, tùy chọn | Khi có tính năng cần |
+| **Customer** | `customer` | CustomerProfile, AddressBook | Địa chỉ mặc định, tùy chọn | 🚧 M4 (sổ địa chỉ: CUS-01); CustomerProfile khi có tính năng cần |
 | **Fulfillment** | `fulfillment` | Shipment, Carrier, Tracking | Giao, giao lỗi, nhận hàng trả | Khi tích hợp GHN (TD-13) |
 | **Review** | `review` | Review, Rating, Moderation | Chỉ người đã nhận hàng; một review mỗi sản phẩm; phải duyệt | M6 |
 | **Loyalty** | `loyalty` | Points, Tier | Cộng/trừ điểm, lên hạng | M8 |

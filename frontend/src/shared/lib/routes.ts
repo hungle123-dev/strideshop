@@ -13,6 +13,7 @@ export const routes = {
   forgotPassword: '/forgot-password',
   resetPassword: '/reset-password',
   orders: '/account/orders',
+  addresses: '/account/addresses',
   order: (orderNumber: string) => `/account/orders/${orderNumber}`,
   category: (slug: string) => `/categories/${slug}`,
   product: (slug: string, code: string) => `/products/${slug}/${code}`,

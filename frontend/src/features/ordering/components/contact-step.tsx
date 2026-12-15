@@ -1,3 +1,4 @@
+import { SavedAddressPicker } from '@/features/customer';
 import { t } from '@/shared/i18n';
 import { TextField } from '@/shared/components/text-field';
 import type { CheckoutValues } from '../lib/checkout-schema';
@@ -11,13 +12,17 @@ function Field(
   return <TextField form="checkout" {...props} />;
 }
 
-/** Bước 1: email + địa chỉ nhập tự do (M3 plan D-11, chưa có API đơn vị hành chính). */
+/**
+ * Bước 1: email + địa chỉ nhập tự do (M3 plan D-11, chưa có API đơn vị hành chính). Đã đăng nhập
+ * và có sổ địa chỉ thì chọn được địa chỉ đã lưu (CUS-01).
+ */
 export function ContactStep() {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <div className="sm:col-span-2">
         <Field name="email" label={f.email} hint={f.emailHint} type="email" autoComplete="email" />
       </div>
+      <SavedAddressPicker />
       <Field name="fullName" label={f.fullName} autoComplete="name" />
       <Field name="phone" label={f.phone} type="tel" autoComplete="tel" inputMode="tel" />
       <div className="sm:col-span-2">

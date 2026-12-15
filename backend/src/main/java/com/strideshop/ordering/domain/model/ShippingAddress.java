@@ -1,7 +1,6 @@
 package com.strideshop.ordering.domain.model;
 
-import java.util.regex.Pattern;
-
+import com.strideshop.common.domain.model.PhoneNumber;
 import com.strideshop.common.domain.util.Preconditions;
 
 /**
@@ -9,8 +8,8 @@ import com.strideshop.common.domain.util.Preconditions;
  * làm đổi đơn cũ.
  *
  * <p>Bắt buộc: họ tên, số điện thoại, line1, tỉnh/thành. Trường tuỳ chọn lưu chuỗi rỗng, không bao
- * giờ {@code null}. Số điện thoại chuẩn hoá về dạng trong nước ({@code +84 90…} → {@code 090…}).
- * {@link #toString()} che dữ liệu cá nhân.
+ * giờ {@code null}. Số điện thoại chuẩn hoá về dạng trong nước ({@code +84 90…} → {@code 090…},
+ * {@link PhoneNumber}). {@link #toString()} che dữ liệu cá nhân.
  */
 public record ShippingAddress(
         String fullName,
@@ -22,12 +21,10 @@ public record ShippingAddress(
         String province) {
 
     private static final int MAX_FIELD_LENGTH = 100;
-    private static final Pattern PHONE_SEPARATORS = Pattern.compile("[\\s.\\-()]");
-    private static final Pattern VN_PHONE = Pattern.compile("0\\d{9,10}");
 
     public ShippingAddress {
         fullName = required(fullName, "fullName");
-        phone = normalizePhone(required(phone, "phone"));
+        phone = new PhoneNumber(required(phone, "phone")).value();
         line1 = required(line1, "line1");
         line2 = optional(line2, "line2");
         ward = optional(ward, "ward");
@@ -38,20 +35,6 @@ public record ShippingAddress(
     @Override
     public String toString() {
         return "ShippingAddress[province=" + province + ", other fields hidden]";
-    }
-
-    private static String normalizePhone(String raw) {
-        String digits = PHONE_SEPARATORS.matcher(raw).replaceAll("");
-        if (digits.startsWith("+84")) {
-            digits = "0" + digits.substring(3);
-        } else if (digits.startsWith("84") && digits.length() >= 11) {
-            digits = "0" + digits.substring(2);
-        }
-        if (!VN_PHONE.matcher(digits).matches()) {
-            throw new IllegalArgumentException(
-                    "Phone must be a Vietnamese number with 10-11 digits");
-        }
-        return digits;
     }
 
     private static String required(String value, String name) {
