@@ -11,6 +11,7 @@ import java.util.UUID;
 import com.strideshop.common.domain.model.AggregateRoot;
 import com.strideshop.common.domain.util.Preconditions;
 import com.strideshop.inventory.domain.exception.ReservationNotActiveException;
+import com.strideshop.inventory.domain.exception.ReservationNotCommittedException;
 
 import lombok.AccessLevel;
 import lombok.Builder;
@@ -19,7 +20,8 @@ import lombok.NoArgsConstructor;
 
 /**
  * Hàng được giữ cho một lần checkout (FR-CHK-02..04). Kết thúc đúng một lần: {@link #commit()} sau
- * khi trả tiền hoặc {@link #release()} khi hết hạn / đơn bị huỷ.
+ * khi trả tiền hoặc {@link #release()} khi hết hạn / đơn bị huỷ. Hàng đã bán mà đơn bị huỷ thì
+ * {@link #returnToStock()}, cũng đúng một lần (ORD-09).
  *
  * <p><b>{@link #getLines()} luôn theo {@link #SKU_ORDER}</b>, mỗi SKU một dòng, dù tạo mới hay đọc
  * lên từ DB (DB không bảo đảm thứ tự dòng). Nơi nào khóa tồn kho thì chỉ việc đi theo danh sách
@@ -94,6 +96,17 @@ public class Reservation extends AggregateRoot<UUID> {
 
     public void release() {
         finish(ReservationStatus.RELEASED);
+    }
+
+    /**
+     * Đơn đã bán bị huỷ: hàng về lại kho (M4 plan D-9). Chỉ từ {@code COMMITTED}; lần gọi thứ hai
+     * gặp {@code RETURNED} và dừng ở đây, nên kho không bị cộng hai lần.
+     */
+    public void returnToStock() {
+        if (status != ReservationStatus.COMMITTED) {
+            throw new ReservationNotCommittedException(id, status);
+        }
+        status = ReservationStatus.RETURNED;
     }
 
     public void requireActive() {

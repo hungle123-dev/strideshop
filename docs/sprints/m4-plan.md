@@ -6,7 +6,7 @@
 | **Lịch** | 4 sprint × 2 tuần (Sprint 13–16, ~25 giờ/sprint). Roadmap ghi 2 sprint, nhưng ước lượng lại là 61 SP lõi + 5 SP co giãn, **sau khi** đã dời 3 việc sang M6 (Q-1) |
 | **Velocity dùng để lập kế hoạch** | 15 SP/sprint. M3 làm 61 SP trong 3 sprint, nhưng 18 SP là việc phát sinh, nên không lấy 20 SP/sprint làm chuẩn |
 | **Phiên bản** | backend `0.5.0-SNAPSHOT`, frontend `0.5.0` → tag `v0.5.0` khi xong M4 |
-| **Trạng thái** | 🚧 Sẵn sàng làm Sprint 13 — phạm vi (§2.1) chốt 2026-12-14; quyết định kỹ thuật (§2.2) chốt ở đầu story dùng tới nó |
+| **Trạng thái** | 🚧 Đang làm Sprint 15 — phạm vi (§2.1) chốt 2026-12-14; quyết định kỹ thuật (§2.2) chốt ở đầu story dùng tới nó |
 
 ## 1. Tiêu chí hoàn thành M4 (Exit criteria)
 
@@ -48,8 +48,8 @@ Chủ dự án chốt 2026-12-14, theo cả ba đề xuất.
 | D-5 ✅ | Trình duyệt biết "có phiên" bằng cách nào mà không phải thử refresh ở mọi lượt xem? | Cookie phụ `signed_in=1`, JavaScript đọc được, không chứa dữ liệu. Chỉ để giao diện quyết định có gọi refresh và có vào `/account` không; quyền thật luôn do API kiểm | 07, WEB-12 |
 | D-6 ✅ | Giỏ guest vào tài khoản thế nào? | Frontend gọi `POST /cart/merge` sau khi đăng nhập (identity không gọi ngược `cart`). Tài khoản **chưa có giỏ** → nhận luôn giỏ guest, giữ nguyên id, nên đơn thẻ đang chờ từ giỏ đó vẫn khớp BD-09. **Đã có giỏ** → gộp rồi xóa giỏ guest. Gọi lại lần hai không cộng thêm | 06, CART-05 |
 | D-7 ✅ | Cookie `cart_id` sau khi gộp? | Xóa cookie, và giỏ đã có `customer_id` thì **không mở được bằng `cart_id`**. Thiếu bước này thì đăng xuất trên máy chung, người sau vẫn thấy giỏ | 08, CART-05 |
-| D-8 | Hoàn tiền khi hủy đơn `PAID`: gọi Stripe lỗi thì sao? | Hủy đơn, cộng kho và ghi "cần hoàn" (`payment.refund_requested_at`) trong **một** transaction. Gọi Stripe **sau** commit; lỗi thì job mỗi phút thử lại. Idempotency key của Stripe `refund-<pi>` (đã có) chặn hoàn hai lần. Khách thấy "đã hủy, đang hoàn tiền" | ADR-0013, ORD-09 |
-| D-9 | Cộng lại kho đúng một lần bằng cách nào? | Lượt giữ hàng có thêm trạng thái `RETURNED`: `COMMITTED → RETURNED` + `RESTOCK` trong sổ kho, khóa SKU theo thứ tự như mọi thao tác kho khác. Gọi lần hai thì trạng thái chặn | 05, ORD-09 |
+| D-8 ✅ | Hoàn tiền khi hủy đơn `PAID`: gọi Stripe lỗi thì sao? | Hủy đơn, cộng kho và ghi "cần hoàn" (`payment.refund_requested_at`) trong **một** transaction. Gọi Stripe **sau** commit; lỗi thì job mỗi phút thử lại. Idempotency key của Stripe `refund-<pi>` (đã có) chặn hoàn hai lần. Khách thấy "đã hủy, đang hoàn tiền" | ADR-0013, ORD-09 |
+| D-9 ✅ | Cộng lại kho đúng một lần bằng cách nào? | Lượt giữ hàng có thêm trạng thái `RETURNED`: `COMMITTED → RETURNED` + `RESTOCK` trong sổ kho, khóa SKU theo thứ tự như mọi thao tác kho khác. Gọi lần hai thì trạng thái chặn | 05, ORD-09 |
 | D-10 | TD-18: hai tab đặt COD cùng giỏ thành hai đơn | Đơn lưu `cart_version`, index UNIQUE `(cart_id, cart_version)` cho đơn chưa `CANCELLED`/`EXPIRED`. Chỉ khóa dòng giỏ như TD-18 ghi là **chưa đủ**: giỏ được xóa sau commit, tab thứ hai chờ xong vẫn thấy giỏ còn hàng. Lỗi → 409 `CART_ALREADY_ORDERED` | 05, ORD-11 |
 | D-11 ✅ | E2E cần đơn đã trả thẻ, mà CI không có tài khoản Stripe | CI dùng cổng giả; helper của test tự ký webhook bằng secret test, như `StripeWebhookIT`. Riêng E2E-01 và E2E-04 nhập thẻ thật vào Stripe test mode: chạy tay trước khi phát hành, ghi kết quả vào PR | 09, QA-02 |
 | D-12 | Gửi email quên mật khẩu thế nào khi email bất đồng bộ ở M6? | SMTP qua `spring-boot-starter-mail`, local dùng **Mailpit** trong docker compose. Gửi sau commit bằng `@Async`. Không ghi link đặt lại mật khẩu ra log. Email đơn hàng vẫn để M6 | 10, AUTH-03 |
@@ -207,7 +207,7 @@ Bài học: domain viết sớm ở M0, trước khi biết DB sẽ làm gì, l�
 
 **Sprint goal**: hủy đơn thì tiền và hàng đều về đúng chỗ; staff đưa đơn tới `DELIVERED`.
 
-### ORD-09 — Member hủy đơn (8 SP)
+### ORD-09 — Member hủy đơn (8 SP) ✅ chờ review
 
 Story khó nhất mốc: đụng cả đơn, kho và tiền.
 
@@ -227,6 +227,11 @@ Story khó nhất mốc: đụng cả đơn, kho và tiền.
   - Member hủy đúng lúc staff bấm "đóng gói" → một bên thắng, bên kia 409, kho khớp.
   - 50 đơn bị hủy cùng lúc → không treo pool.
 - **Phần cốt lõi**: thứ tự các bước quanh transaction, chủ dự án tự viết hoặc giải thích lại được từng dòng.
+- *Chốt thêm với chủ dự án*: đơn thẻ đang chờ mà chưa rõ tiền có về không (cổng đang xử lý, cổng lỗi, khách vừa mở bước trả) → 503 `PAYMENT_NOT_SETTLED`, đơn không đổi. Hủy đơn đã hủy → 409 như bảng trên. Chi tiết đơn có `refundStatus` ngay trong ORD-09 để WEB-14 chỉ còn làm giao diện. Job hoàn tiền có index một phần kèm số đo.
+- *Làm*: `OrderCanceller` là transaction duy nhất hủy đơn đã bán: đọc lại đơn → hủy → **lưu đơn trước tiên** (khóa dòng, bên thua dừng trước khi đụng kho hay tiền) → nhập lại kho → ghi nợ hoàn. `CancelOrderService` không mở transaction: hỏi cổng trước (đơn chờ), hoàn tiền sau commit, lỗi thì để job `refund-retry`. Đơn chờ thì dùng lại `PendingOrderCloser`. `V19`: lượt giữ thêm `RETURNED`, `payment.refund_requested_at`, index `ix_payment_refund_pending` (19,4 ms → 0,57 ms, [perf/refund-retry.md](../perf/refund-retry.md)). Cổng giả đếm số lần hoàn và giả lập lỗi được.
+- *Test bắt được*: ShedLock nhớ trong bộ nhớ là dòng khóa đã có; test xóa dòng đó thì lần chạy sau không giành được khóa, job trả `null`. Chỉ một test chạy job thật, các test khác gọi thẳng use case.
+- *Phá tay*: đảo cộng kho lên trước lưu đơn → `OrderCancellerTest` đỏ 2 test; bỏ ghi nợ hoàn → đỏ 1 test.
+- *Còn lại*: job hoàn tiền chưa có lùi thời gian và chưa nhận ra Stripe báo "đã hoàn" sau 24 giờ (TD-23). TD-19 dời sang M5 cùng TD-23.
 
 ### ORD-10 — Staff xử lý đơn qua API (5 SP)
 

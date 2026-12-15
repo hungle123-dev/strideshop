@@ -11,6 +11,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 import com.strideshop.inventory.domain.exception.ReservationNotActiveException;
+import com.strideshop.inventory.domain.exception.ReservationNotCommittedException;
 
 class ReservationTest {
 
@@ -53,6 +54,39 @@ class ReservationTest {
         }
         assertThat(committed.getStatus()).isEqualTo(ReservationStatus.COMMITTED);
         assertThat(released.getStatus()).isEqualTo(ReservationStatus.RELEASED);
+    }
+
+    /** ORD-09, M4 plan D-9: a sold hold goes back on the shelf once. */
+    @Test
+    void soldHold_returnsToStock_once() {
+        Reservation sold = active();
+        sold.commit();
+
+        sold.returnToStock();
+
+        assertThat(sold.getStatus()).isEqualTo(ReservationStatus.RETURNED);
+        assertThatThrownBy(sold::returnToStock)
+                .isInstanceOf(ReservationNotCommittedException.class)
+                .hasFieldOrPropertyWithValue("code", "RESERVATION_NOT_COMMITTED")
+                .hasMessageContaining("RETURNED");
+        assertThatThrownBy(sold::release).isInstanceOf(ReservationNotActiveException.class);
+        assertThatThrownBy(sold::commit).isInstanceOf(ReservationNotActiveException.class);
+        assertThat(sold.getStatus()).isEqualTo(ReservationStatus.RETURNED);
+    }
+
+    @Test
+    void unsoldHold_cannotReturnToStock() {
+        Reservation held = active();
+        Reservation released = active();
+        released.release();
+
+        for (Reservation r : List.of(held, released)) {
+            ReservationStatus before = r.getStatus();
+            assertThatThrownBy(r::returnToStock)
+                    .isInstanceOf(ReservationNotCommittedException.class)
+                    .hasMessageContaining(before.name());
+            assertThat(r.getStatus()).isEqualTo(before);
+        }
     }
 
     @Test

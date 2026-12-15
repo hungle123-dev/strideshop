@@ -7,6 +7,7 @@ import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -17,6 +18,7 @@ import com.strideshop.common.web.response.UIApiResponse;
 import com.strideshop.common.web.response.UIPageResponse;
 import com.strideshop.ordering.application.dto.OrderSummaryView;
 import com.strideshop.ordering.application.dto.OrderViewer;
+import com.strideshop.ordering.application.port.driving.CancelOrderUseCase;
 import com.strideshop.ordering.application.port.driving.GetOrderUseCase;
 import com.strideshop.ordering.application.port.driving.ListCustomerOrdersUseCase;
 import com.strideshop.ordering.infrastructure.restapi.uidto.response.OrderDetailResponse;
@@ -28,8 +30,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 
 /**
- * Đơn của tài khoản đang đăng nhập (ORD-08, FR-ORD-04). Chủ đơn lấy từ access token, không bao giờ
- * từ tham số; đơn của người khác là 404 như không có.
+ * Đơn của tài khoản đang đăng nhập (ORD-08, FR-ORD-04), huỷ đơn (ORD-09, FR-ORD-06). Chủ đơn lấy từ
+ * access token, không bao giờ từ tham số; đơn của người khác là 404 như không có.
  */
 @Tag(name = "Orders")
 @SecurityRequirement(name = "accessToken")
@@ -42,6 +44,7 @@ public class OrderController {
 
     private final ListCustomerOrdersUseCase listOrders;
     private final GetOrderUseCase getOrder;
+    private final CancelOrderUseCase cancelOrder;
 
     @Operation(summary = "Các đơn của tôi, mới nhất trước")
     @GetMapping
@@ -72,5 +75,22 @@ public class OrderController {
                 .body(
                         UIApiResponse.of(
                                 OrderDetailResponse.from(getOrder.get(orderNumber, viewer))));
+    }
+
+    @Operation(
+            summary =
+                    "Huỷ đơn của tôi khi chưa xử lý (PENDING_PAYMENT, PAID, CONFIRMED_COD): hàng về"
+                        + " kho, đơn đã trả thì hoàn tiền (refundStatus PENDING rồi REFUNDED)."
+                        + " Trạng thái khác 409; tiền của đơn thẻ còn chờ chưa rõ thì 503, thử lại")
+    @PostMapping("/{orderNumber}/cancel")
+    public ResponseEntity<UIApiResponse<OrderDetailResponse>> cancel(
+            Principal caller, @PathVariable String orderNumber) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(
+                        UIApiResponse.of(
+                                OrderDetailResponse.from(
+                                        cancelOrder.cancel(
+                                                orderNumber, SignedInAccount.idOf(caller)))));
     }
 }

@@ -17,7 +17,7 @@
 | Xác thực | `Authorization: Bearer <accessToken>`; refresh token trong cookie HttpOnly `/api/v1/auth/refresh` |
 | Giỏ hàng | Khách vãng lai: cookie HttpOnly `cart_id`. Đã đăng nhập: theo tài khoản trong access token, bỏ qua cookie |
 | Tracing | Request có thể gửi `X-Request-Id`; response luôn trả `X-Request-Id` |
-| Idempotency | Header `Idempotency-Key` (UUID) bắt buộc cho `POST /checkout/orders`. Hoàn tiền (M5) là thao tác của admin trên đơn, dùng idempotency key của Stripe (= id đơn), không cần header này |
+| Idempotency | Header `Idempotency-Key` (UUID) bắt buộc cho `POST /checkout/orders`. Hủy đơn (ORD-09) không cần header này: gọi lại thì trạng thái đơn chặn (409), và hoàn tiền dùng idempotency key của Stripe `refund-<PaymentIntent>` ([ADR-0013](adr/0013-refund-on-cancel.md)) |
 | Concurrency | Tài nguyên admin trả `ETag`; cập nhật gửi `If-Match` → 412 nếu đã bị người khác sửa |
 
 ### Mã HTTP
@@ -224,7 +224,12 @@ Danh mục mã lỗi nghiệp vụ (ổn định, frontend dựa vào đây đ�
 **Đơn của tôi** (ORD-08)
 
 - `GET /orders?page=1&pageSize=10` → `UIPageResponse`, mới nhất trước: `{ "number": 1, "size": 10, "totalElements": 3, "totalPages": 1, "numberOfElements": 3, "content": [ { "orderNumber": "SS-2026-000123", "status": "CONFIRMED_COD", "paymentMethod": "COD", "placedAt": "…", "total": { … }, "productName": "Evo Runner", "imageUrl": "…", "totalQuantity": 3 } ] }`. `productName`, `imageUrl` là của dòng hàng đầu tiên.
-- `GET /orders/{orderNumber}` → cùng body với `GET /checkout/orders/{orderNumber}`, gồm `statusHistory: [ { "status": "PENDING_PAYMENT", "at": "…" }, … ]` (cũ nhất trước; ghi chú nội bộ không trả ra).
+- `GET /orders/{orderNumber}` → cùng body với `GET /checkout/orders/{orderNumber}`, gồm `statusHistory: [ { "status": "PENDING_PAYMENT", "at": "…" }, … ]` (cũ nhất trước; ghi chú nội bộ không trả ra) và `refundStatus`: `NONE` (không có gì để hoàn), `PENDING` (đã hủy, đang hoàn tiền), `REFUNDED` (ORD-09).
+- `POST /orders/{orderNumber}/cancel` (ORD-09, FR-ORD-06), không body → `200` cùng body chi tiết đơn, đơn đã `CANCELLED`; đơn đã trả thẻ thì `refundStatus` là `REFUNDED`, hoặc `PENDING` nếu cổng lỗi lúc đó (job thử lại mỗi phút). Hủy được khi đơn `PENDING_PAYMENT`, `PAID`, `CONFIRMED_COD`. Lỗi:
+  - 404 `ORDER_NOT_FOUND`: không có đơn, hoặc đơn của người khác.
+  - 409 `ORDER_INVALID_TRANSITION`: đơn đã xử lý, đã giao, đã hủy, đã hết hạn.
+  - 409 `CONCURRENT_MODIFICATION`: request khác (lần bấm hủy khác, nhân viên xử lý đơn) đổi đơn đúng lúc đó. Tải lại đơn để biết kết quả.
+  - 503 `PAYMENT_NOT_SETTLED`: đơn thẻ đang chờ mà chưa rõ tiền có về không (cổng đang xử lý, cổng lỗi, khách vừa mở bước trả). Đơn không đổi, thử lại sau ít phút.
 - Chủ đơn lấy từ access token. Đơn của người khác, đơn guest, mã không có đều là 404 `ORDER_NOT_FOUND`, không phân biệt được. Chưa đăng nhập: 401.
 - Đặt đơn khi đã đăng nhập: đơn thuộc tài khoản, `shippingFee` bằng 0 (FR-CHK-10), **không** có cookie `order_access`. Đăng xuất trên máy chung thì người sau không mở được đơn.
 

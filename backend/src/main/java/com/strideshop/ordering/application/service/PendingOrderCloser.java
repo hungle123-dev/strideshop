@@ -41,7 +41,7 @@ public class PendingOrderCloser {
     private final DomainEventPublisher events;
 
     /** Kết quả một lần đóng. */
-    enum Closing {
+    public enum Closing {
         /** Đã đóng thanh toán, nhả hàng, đơn đổi trạng thái. */
         CLOSED,
         /** Đơn vừa được trả tiền (webhook tới trước): không làm gì. */
@@ -56,6 +56,15 @@ public class PendingOrderCloser {
     @Transactional
     public boolean expire(UUID orderId, Instant now) {
         return close(orderId, order -> order.expire(now)) == Closing.CLOSED;
+    }
+
+    /**
+     * Khách huỷ đơn còn chờ tiền (ORD-09), sau khi payment đã chắc tiền không thể về. Ghi chú giống
+     * lúc huỷ đơn đã bán.
+     */
+    @Transactional
+    public Closing cancel(UUID orderId, Instant now) {
+        return close(orderId, order -> order.cancel(OrderCanceller.NOTE, now));
     }
 
     /**

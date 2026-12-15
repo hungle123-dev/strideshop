@@ -59,6 +59,25 @@ class PaymentSchemaIT {
                 .isEqualTo("PAID|pi_3Abc");
     }
 
+    /** V19 (ORD-09): a paid payment may owe a refund, and keeps the time once refunded. */
+    @Test
+    void paidPayment_mayOweARefund_untilRefunded() {
+        jdbc.sql(
+                        "UPDATE payment.payment SET status = 'PAID', paid_ref = 'pi_3Abc',"
+                                + " refund_requested_at = now() WHERE id = ?")
+                .param(paymentId)
+                .update();
+        jdbc.sql("UPDATE payment.payment SET status = 'REFUNDED' WHERE id = ?")
+                .param(paymentId)
+                .update();
+
+        assertThat(
+                        jdbc.sql("SELECT refund_requested_at IS NOT NULL FROM" + " payment.payment")
+                                .query(Boolean.class)
+                                .single())
+                .isTrue();
+    }
+
     @Test
     void deletingAPayment_deletesItsAttempts() {
         jdbc.sql("DELETE FROM payment.payment WHERE id = ?").param(paymentId).update();
@@ -98,6 +117,8 @@ class PaymentSchemaIT {
                 "ck_payment_currency          | UPDATE payment.payment SET currency = 'USD'",
                 "ck_payment_paid_ref          | UPDATE payment.payment SET status = 'PAID'",
                 "ck_payment_paid_ref          | UPDATE payment.payment SET paid_ref = 'pi_3Abc'",
+                "ck_payment_refund_requested  | UPDATE payment.payment SET refund_requested_at ="
+                        + " now()",
                 "uk_payment_attempt_position  | INSERT INTO payment.payment_attempt SELECT"
                         + " gen_random_uuid(), payment_id, position, provider, 'pi_other',"
                         + " status, created_at, updated_at FROM payment.payment_attempt",

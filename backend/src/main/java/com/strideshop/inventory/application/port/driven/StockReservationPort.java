@@ -35,6 +35,14 @@ public interface StockReservationPort {
     boolean release(UUID skuId, int quantity, UUID orderId);
 
     /**
+     * Hàng đã bán về lại kho (đơn bị huỷ, ORD-09): tăng {@code on_hand}, {@code reserved} giữ
+     * nguyên, kèm một dòng {@code inventory_movement} lý do {@code RESTOCK}.
+     *
+     * @return {@code false} nếu SKU không có tồn kho; không đổi gì cả
+     */
+    boolean restock(UUID skuId, int quantity, UUID orderId);
+
+    /**
      * Khóa dòng tồn kho của các SKU, lần lượt theo thứ tự {@code sku_id} (cùng thứ tự với giữ, nhả,
      * trừ kho). SKU không có tồn kho thì bỏ qua: giữ hàng sau đó sẽ báo thiếu.
      */

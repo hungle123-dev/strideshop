@@ -199,6 +199,33 @@ class PendingOrderCloserTest {
         }
     }
 
+    /** ORD-09: a member cancels an order still waiting for money that can no longer come. */
+    @Nested
+    class Cancel {
+
+        @Test
+        void closesThePayment_releasesTheHold_andCancels() {
+            Order order = givenOrder(OrderStatus.PENDING_PAYMENT);
+
+            assertThat(closer.cancel(ORDER, NOW)).isEqualTo(PendingOrderCloser.Closing.CLOSED);
+
+            assertThat(order.getStatus()).isEqualTo(OrderStatus.CANCELLED);
+            assertThat(order.getHistory().getLast().note()).isEqualTo("cancelled by customer");
+            assertThat(order.isRefundRequired()).isFalse();
+            verify(closePayment).close(ORDER);
+            verify(releaseReservation).release(ORDER);
+            verify(orders).save(order);
+        }
+
+        @Test
+        void paidMeanwhile_isLeftForTheCaller() {
+            givenOrder(OrderStatus.PAID);
+
+            assertThat(closer.cancel(ORDER, NOW)).isEqualTo(PendingOrderCloser.Closing.PAID);
+            verifyNoInteractions(closePayment, releaseReservation);
+        }
+    }
+
     private Order givenOrder(OrderStatus status) {
         Order order =
                 Order.builder()

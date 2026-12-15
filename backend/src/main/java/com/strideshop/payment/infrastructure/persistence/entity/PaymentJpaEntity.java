@@ -62,6 +62,9 @@ public class PaymentJpaEntity {
     @Column(name = "paid_ref")
     private String paidRef;
 
+    @Column(name = "refund_requested_at")
+    private Instant refundRequestedAt;
+
     @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true)
     @JoinColumn(name = "payment_id", nullable = false, updatable = false)
     @OrderBy("position")

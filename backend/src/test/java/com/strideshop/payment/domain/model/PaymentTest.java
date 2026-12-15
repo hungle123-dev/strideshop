@@ -472,6 +472,73 @@ class PaymentTest {
         }
     }
 
+    /** ORD-09, M4 plan D-8: the refund is written down first, the provider is called later. */
+    @Nested
+    class RequestRefund {
+
+        private Payment paid() {
+            Payment payment = withAttempt("pi_1");
+            payment.confirm("pi_1", T1);
+            return payment;
+        }
+
+        @Test
+        void paid_owesARefund_untilTheProviderHasPaidItBack() {
+            Payment payment = paid();
+            assertThat(payment.isRefundPending()).isFalse();
+
+            payment.requestRefund(T2);
+
+            assertThat(payment.getRefundRequestedAt()).isEqualTo(T2);
+            assertThat(payment.getUpdatedAt()).isEqualTo(T2);
+            assertThat(payment.getStatus()).isEqualTo(PaymentStatus.PAID);
+            assertThat(payment.isRefundPending()).isTrue();
+
+            payment.refunded("pi_1", T2.plusSeconds(1));
+
+            assertThat(payment.getStatus()).isEqualTo(PaymentStatus.REFUNDED);
+            assertThat(payment.isRefundPending()).isFalse();
+            assertThat(payment.getRefundRequestedAt()).isEqualTo(T2);
+        }
+
+        @Test
+        void askedTwice_keepsTheFirstTime() {
+            Payment payment = paid();
+            payment.requestRefund(T1);
+
+            payment.requestRefund(T2);
+
+            assertThat(payment.getRefundRequestedAt()).isEqualTo(T1);
+            assertThat(payment.getUpdatedAt()).isEqualTo(T1);
+        }
+
+        @Test
+        void notPaid_hasNothingToRefund() {
+            Payment closed = awaiting();
+            closed.close(T1);
+            Payment refunded = paid();
+            refunded.refunded("pi_1", T1);
+
+            for (Payment payment : java.util.List.of(awaiting(), closed, refunded)) {
+                PaymentStatus before = payment.getStatus();
+                assertThatThrownBy(() -> payment.requestRefund(T2))
+                        .isInstanceOf(InvalidPaymentTransitionException.class)
+                        .hasFieldOrPropertyWithValue("from", before.name())
+                        .hasFieldOrPropertyWithValue("to", "REFUNDED");
+                assertThat(payment.getRefundRequestedAt()).isNull();
+                assertThat(payment.isRefundPending()).isFalse();
+            }
+        }
+
+        @Test
+        void needsTime() {
+            Payment payment = paid();
+
+            assertThatThrownBy(() -> payment.requestRefund(null))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+    }
+
     @Test
     void rehydrate_withoutAttempts_hasAnEmptyList() {
         Payment payment =

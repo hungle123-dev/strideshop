@@ -31,6 +31,8 @@ import lombok.NoArgsConstructor;
  *   <li>Lần thử nào cổng đã tạo cũng được ghi, kể cả khi thanh toán đã hết nhận: tiền về cho nó thì
  *       hoàn (BD-11), không có {@code providerRef} lạ.
  *   <li>Mỗi lần thử hoàn tối đa một lần, luôn toàn bộ (BD-16).
+ *   <li>Chỉ thanh toán đã trả mới được yêu cầu hoàn ({@link #refundRequestedAt}); còn nợ hoàn khi
+ *       vẫn {@code PAID} (ADR-0013).
  * </ul>
  */
 @Getter
@@ -49,6 +51,12 @@ public class Payment extends AggregateRoot<UUID> {
     /** {@code providerRef} của lần thử đã trả cho đơn; {@code null} khi chưa trả. */
     private String paidRef;
 
+    /**
+     * Đơn đã trả bị huỷ, phải hoàn tiền (ORD-09, ADR-0013): ghi cùng transaction huỷ đơn, cổng được
+     * gọi sau commit. {@code null} khi không ai yêu cầu hoàn.
+     */
+    private Instant refundRequestedAt;
+
     private List<PaymentAttempt> attempts = new ArrayList<>();
     private Instant createdAt;
     private Instant updatedAt;
@@ -61,6 +69,7 @@ public class Payment extends AggregateRoot<UUID> {
             Money amount,
             PaymentStatus status,
             String paidRef,
+            Instant refundRequestedAt,
             List<PaymentAttempt> attempts,
             Instant createdAt,
             Instant updatedAt) {
@@ -71,6 +80,7 @@ public class Payment extends AggregateRoot<UUID> {
         payment.amount = amount;
         payment.status = status;
         payment.paidRef = paidRef;
+        payment.refundRequestedAt = refundRequestedAt;
         payment.attempts = attempts == null ? new ArrayList<>() : new ArrayList<>(attempts);
         payment.createdAt = createdAt;
         payment.updatedAt = updatedAt;
@@ -194,6 +204,26 @@ public class Payment extends AggregateRoot<UUID> {
         }
         status = PaymentStatus.CLOSED;
         updatedAt = now;
+    }
+
+    /**
+     * Đơn đã trả bị huỷ: ghi lại là phải hoàn tiền (M4 plan D-8). Chỉ ghi, chưa gọi cổng: bên gọi
+     * đang ở trong transaction huỷ đơn. Đã yêu cầu rồi thì giữ nguyên thời điểm đầu.
+     */
+    public void requestRefund(Instant now) {
+        Preconditions.requireNonNull(now, "now");
+        if (status != PaymentStatus.PAID) {
+            throw new InvalidPaymentTransitionException("payment", status, PaymentStatus.REFUNDED);
+        }
+        if (refundRequestedAt == null) {
+            refundRequestedAt = now;
+            updatedAt = now;
+        }
+    }
+
+    /** Đã yêu cầu hoàn mà cổng chưa hoàn xong. */
+    public boolean isRefundPending() {
+        return status == PaymentStatus.PAID && refundRequestedAt != null;
     }
 
     /**

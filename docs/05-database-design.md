@@ -200,7 +200,7 @@ CREATE TABLE inventory_movement (
 CREATE TABLE reservation (
   id          uuid PRIMARY KEY,
   order_id    uuid NOT NULL UNIQUE,
-  status      text NOT NULL CHECK (status IN ('ACTIVE','COMMITTED','RELEASED')),
+  status      text NOT NULL CHECK (status IN ('ACTIVE','COMMITTED','RELEASED','RETURNED')),
   expires_at  timestamptz NOT NULL
 );
 CREATE INDEX ix_reservation_active_expiry ON reservation (expires_at) WHERE status = 'ACTIVE';
@@ -286,7 +286,7 @@ Thanh toán là module riêng ([ADR-0012](adr/0012-payment-module.md)): mỗi đ
 
 | Bảng | Cột chính | Ràng buộc |
 |---|---|---|
-| `payment.payment` | `id`, `order_id`, `order_number` (gửi cổng, dùng khi đối soát), `currency`, `amount`, `status` (`AWAITING`/`PAID`/`CLOSED`/`REFUNDED`), `paid_ref` (ref của lần thử đã trả), `created_at`, `updated_at`, `version` | `UNIQUE order_id`; `amount > 0`; `currency = 'VND'` (BD-05); `paid_ref` có khi và chỉ khi `PAID`/`REFUNDED` (BD-16: tối đa một lần thử được trả) |
+| `payment.payment` | `id`, `order_id`, `order_number` (gửi cổng, dùng khi đối soát), `currency`, `amount`, `status` (`AWAITING`/`PAID`/`CLOSED`/`REFUNDED`), `paid_ref` (ref của lần thử đã trả), `refund_requested_at` (V19: đơn đã trả bị hủy, phải hoàn; [ADR-0013](adr/0013-refund-on-cancel.md)), `created_at`, `updated_at`, `version` | `UNIQUE order_id`; `amount > 0`; `currency = 'VND'` (BD-05); `paid_ref` có khi và chỉ khi `PAID`/`REFUNDED` (BD-16: tối đa một lần thử được trả); `refund_requested_at` chỉ có khi `PAID`/`REFUNDED`; index một phần `ix_payment_refund_pending (refund_requested_at) WHERE status = 'PAID' AND refund_requested_at IS NOT NULL` cho job hoàn tiền — đo ở [perf/refund-retry.md](perf/refund-retry.md) |
 | `payment.payment_attempt` | `id`, `payment_id`, `position` (1, 2, …), `provider` (`STRIPE`/`FAKE`), `provider_ref`, `status` (`OPEN`/`SUCCEEDED`/`CANCELED`/`REFUNDED`), `created_at`, `updated_at` | FK `payment_id` (xóa theo thanh toán); `UNIQUE (payment_id, position)`: idempotency key gửi cổng là `<paymentId>-<position>`, và hai request cùng thêm lần thử thì một bên lỗi; `UNIQUE (provider_ref, provider)`: webhook tìm theo ref; `position > 0` |
 | `payment.processed_provider_event` | `event_id`, `event_type`, `processed_at` | Bảng `ordering.processed_webhook_event` của V11 dời sang (dữ liệu giữ nguyên). Ghi trong cùng transaction với thanh toán `PAID` |
 
@@ -298,7 +298,7 @@ Chuyển dữ liệu từ `ordering.payment` (V8/V11, một dòng mỗi đơn): 
 
 | Bảng | Cột chính | Ràng buộc |
 |---|---|---|
-| `inventory.reservation` | `id`, `order_id`, `status`, `created_at`, `expires_at`, `version` | `UNIQUE order_id` (mỗi đơn một lượt giữ); CHECK `status IN (ACTIVE, COMMITTED, RELEASED)`, `expires_at > created_at`; index một phần `ix_reservation_active_expiry (expires_at) WHERE status = 'ACTIVE'` — đo ở [perf/reservation-expiry.md](perf/reservation-expiry.md) |
+| `inventory.reservation` | `id`, `order_id`, `status`, `created_at`, `expires_at`, `version` | `UNIQUE order_id` (mỗi đơn một lượt giữ); CHECK `status IN (ACTIVE, COMMITTED, RELEASED, RETURNED)` (`RETURNED` từ V19: hàng đã bán về lại kho khi hủy đơn, ORD-09), `expires_at > created_at`; index một phần `ix_reservation_active_expiry (expires_at) WHERE status = 'ACTIVE'` — đo ở [perf/reservation-expiry.md](perf/reservation-expiry.md) |
 | `inventory.reservation_line` | `reservation_id`, `sku_id`, `quantity` | PK (`reservation_id`, `sku_id`); `quantity > 0` |
 
 ### Schema `common` (ORD-04, `V7__idempotency_key.sql`)

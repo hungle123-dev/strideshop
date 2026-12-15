@@ -10,10 +10,14 @@ import com.strideshop.ordering.domain.model.OrderLine;
 import com.strideshop.ordering.domain.model.OrderStatus;
 import com.strideshop.ordering.domain.model.PaymentMethod;
 import com.strideshop.ordering.domain.model.ShippingAddress;
+import com.strideshop.payment.application.dto.RefundStatus;
 
 /**
  * Một đơn như lúc đặt cộng trạng thái hiện tại, cho trang xác nhận (M3 plan D-10) và lịch sử đơn
  * (ORD-08).
+ *
+ * @param refundStatus tiền của đơn đã huỷ đang được hoàn hay đã hoàn xong (ORD-09); {@code NONE}
+ *     khi không có gì để hoàn
  */
 public record OrderDetailView(
         String orderNumber,
@@ -27,7 +31,8 @@ public record OrderDetailView(
         MoneyView discount,
         MoneyView shippingFee,
         MoneyView total,
-        List<StatusStep> statusHistory) {
+        List<StatusStep> statusHistory,
+        RefundStatus refundStatus) {
 
     /** Đơn vào trạng thái {@code status} lúc {@code at}; ghi chú nội bộ không trả ra ngoài. */
     public record StatusStep(OrderStatus status, Instant at) {}
@@ -55,7 +60,7 @@ public record OrderDetailView(
         }
     }
 
-    public static OrderDetailView from(Order order) {
+    public static OrderDetailView from(Order order, RefundStatus refundStatus) {
         return new OrderDetailView(
                 order.getNumber().value(),
                 order.getStatus(),
@@ -70,6 +75,7 @@ public record OrderDetailView(
                 MoneyView.from(order.getCharges().total()),
                 order.getHistory().stream()
                         .map(change -> new StatusStep(change.to(), change.at()))
-                        .toList());
+                        .toList(),
+                refundStatus);
     }
 }

@@ -42,6 +42,7 @@ public class PaymentPersistenceAdapter implements PaymentRepositoryPort {
         }
         entity.setStatus(payment.getStatus());
         entity.setPaidRef(payment.getPaidRef());
+        entity.setRefundRequestedAt(payment.getRefundRequestedAt());
         entity.setUpdatedAt(payment.getUpdatedAt());
 
         Map<UUID, PaymentAttemptJpaEntity> stored =
@@ -90,6 +91,7 @@ public class PaymentPersistenceAdapter implements PaymentRepositoryPort {
                                 entity.getAmount(), Currency.getInstance(entity.getCurrency())))
                 .status(entity.getStatus())
                 .paidRef(entity.getPaidRef())
+                .refundRequestedAt(entity.getRefundRequestedAt())
                 .attempts(
                         entity.getAttempts().stream()
                                 .map(PaymentPersistenceAdapter::toDomain)

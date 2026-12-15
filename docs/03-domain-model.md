@@ -206,6 +206,7 @@ classDiagram
 
 - Mọi id là `UUID` (không bọc thành `OrderId`, `SkuId`… — [ADR-0007](adr/0007-a1a-code-style.md)); inventory chỉ giữ `orderId` của ordering, không phụ thuộc kiểu của module đó.
 - Giữ, bán, nhả hàng **không** làm trên object `StockItem`: nhiều khách tranh một SKU nên phải là UPDATE có điều kiện ở DB ([ADR-0005](adr/0005-inventory-reservation.md)). `StockItem` để đọc mức tồn và cho nhân viên nhập, chỉnh kho. `Reservation.getLines()` luôn gộp theo SKU và theo thứ tự UUID của PostgreSQL, nên mọi transaction đi theo nó đều khóa cùng một thứ tự, không deadlock. (Bản M0 có `StockReserver` giữ hàng trong bộ nhớ; bỏ ở REV-04 vì không nơi nào dùng.)
+- `Reservation` kết thúc đúng một lần: `ACTIVE → COMMITTED` (trả tiền, hoặc COD lúc đặt) hoặc `ACTIVE → RELEASED` (hết hạn, bị thay, hủy khi chưa trả). Hàng đã bán mà đơn bị hủy thì `COMMITTED → RETURNED` (`returnToStock`, ORD-09, M4 plan D-9): `on_hand` cộng lại, sổ kho ghi `RESTOCK`. Gọi lần hai gặp `RETURNED` → 409 `RESERVATION_NOT_COMMITTED`, nên kho không bị cộng đôi.
 - `version` (optimistic locking) và lý do điều chỉnh (`adjust`) thuộc tầng persistence / sổ `inventory_movement`, thêm ở M1.
 
 **Bất biến cốt lõi (NFR-CONS-01)**: `0 ≤ reserved ≤ onHand`, tức `available = onHand − reserved ≥ 0`.
@@ -291,6 +292,7 @@ classDiagram
     Money amount
     PaymentStatus status
     String paidRef
+    Instant refundRequestedAt
     List~PaymentAttempt~ attempts
     +open(orderId, orderNumber, amount, now)$ Payment
     +recordAttempt(provider, providerRef, now) PaymentAttempt
@@ -298,6 +300,8 @@ classDiagram
     +confirm(providerRef, now) Confirmation
     +canClose() boolean
     +close(now)
+    +requestRefund(now)
+    +isRefundPending() boolean
     +refunded(providerRef, now)
   }
   class PaymentAttempt {
@@ -314,6 +318,7 @@ classDiagram
 - `PaymentAttempt`: một lần khách trả ở cổng (Stripe PaymentIntent; mã QR MoMo sau này). Thẻ bị từ chối thì khách thử lại trên cùng lần thử (BD-14); lần thử mới chỉ khi không còn lần nào `OPEN` (mã QR hết hạn, đổi cổng).
 - Bất biến: tối đa một lần thử làm `Payment` `PAID` (`paidRef`); chỉ `close` khi không còn lần thử `OPEN` (BD-10); lần thử nào cũng được ghi, kể cả khi `Payment` đã hết nhận, để tiền lỡ về thì hoàn được (BD-11); mỗi lần thử hoàn tối đa một lần, luôn toàn bộ (BD-16).
 - `confirm` trả `PAID` (vừa thành công, phát `PaymentSucceededEvent`), `ALREADY_CONFIRMED`, hoặc `REFUND_REQUIRED` (tiền về cho lần thử khi `Payment` đã hết nhận: phải hoàn).
+- `requestRefund` (ORD-09): đơn đã trả bị hủy thì ghi `refundRequestedAt` trong transaction hủy đơn, chỉ khi `PAID`. Còn nợ hoàn (`isRefundPending`) khi vẫn `PAID` mà đã yêu cầu; cổng hoàn xong thì `refunded` → `REFUNDED`. Gọi cổng nằm ngoài aggregate, sau commit ([ADR-0013](adr/0013-refund-on-cancel.md)).
 - Không biết gì về `Order`: chỉ giữ `orderId` và `orderNumber` (để ghi metadata ở cổng, log, đối soát).
 
 ### 2.6. Value Object dùng chung
@@ -336,7 +341,7 @@ classDiagram
 | `OrderPlacedEvent` (có `paymentMethod`) | Ordering | Cart, Notification (chỉ COD) | Đơn **COD**: trừ hàng đã đặt khỏi giỏ, email "đã nhận đơn" (BD-13). Trừ kho COD gọi trực tiếp trong transaction đặt đơn (M3 D-12, TD-10), không qua event |
 | `PaymentSucceededEvent` | Payment | Ordering (đồng bộ, cùng transaction) | Đơn `PAID`, trừ kho (commit reservation) cùng commit với `Payment` `PAID` ([ADR-0012](adr/0012-payment-module.md)) |
 | `OrderPaidEvent` | Ordering | Cart, Notification, Loyalty | Trừ hàng đã đặt khỏi giỏ, mail, chuẩn bị điểm (sau commit) |
-| `OrderCancelledEvent` (có `previousStatus`, `refundRequired`) | Ordering | Inventory, Payment (M4: hoàn tiền) | `previousStatus = PENDING_PAYMENT` → release; `CONFIRMED_COD`/`PAID`/`PROCESSING`/`SHIPPED` → restock (với `SHIPPED`: staff chỉ hủy khi hàng đã về, BD-17); `refundRequired` → hoàn tiền |
+| `OrderCancelledEvent` (có `previousStatus`, `refundRequired`) | Ordering | Chưa ai nghe (Notification ở M6) | Nhả hàng, nhập lại kho, ghi nợ hoàn tiền **không** đi qua event: phải thành công cùng việc hủy đơn nên `ordering` gọi thẳng `inventory.application` và `payment.application` trong transaction hủy (ORD-09, [ADR-0013](adr/0013-refund-on-cancel.md)), như trừ kho COD lúc đặt. `previousStatus = PENDING_PAYMENT` → release; `CONFIRMED_COD`/`PAID` (và `PROCESSING`/`SHIPPED` ở ORD-10, BD-17) → restock; `refundRequired` → hoàn tiền |
 | `OrderDeliveredEvent` | Ordering | Loyalty, Review | Cộng điểm, mở quyền review |
 | `OrderReturnedEvent` | Ordering | Inventory (restock), Payment (hoàn tiền, M5) | Nhận lại hàng trả |
 | ~~`ReservationExpiredEvent`~~ | — | — | Bỏ ở DISC-02: trước khi nhả hàng phải hỏi cổng thanh toán (BD-10), nên job hết hạn nằm ở **ordering** và gọi `inventory.application` để nhả, không chờ event từ inventory |
