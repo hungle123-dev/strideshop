@@ -1,0 +1,219 @@
+# Kế hoạch M5 — Triển khai và quản trị
+
+| | |
+|---|---|
+| **Mục tiêu M5** | Có **staging trên internet**: HTTPS, sau basic auth, mỗi lần gộp vào `main` tự build image, quét, deploy và kiểm tra; rollback được. Admin quản lý catalog, ảnh, tồn kho trên web; staff xử lý đơn trên web. Đo k6 cho NFR-PERF-01/02 trên staging |
+| **Lịch** | **4 sprint** × 2 tuần (Sprint 17–20, ~25 giờ/sprint). Roadmap ghi 2 sprint; xem Q-1 |
+| **Velocity dùng để lập kế hoạch** | 15–16 SP/sprint. M4 làm 69 SP trong 4 sprint (17 SP/sprint), nhưng M5 nhiều việc hạ tầng lần đầu làm, khó ước lượng hơn |
+| **Phiên bản** | backend `0.6.0-SNAPSHOT`, frontend `0.6.0` → tag `v0.6.0` khi xong M5 |
+| **Trạng thái** | 📋 **Đã chốt kế hoạch** (2026-12-15), §2.1 chủ dự án đã chọn. Chưa bắt đầu Sprint 17. Đầu vào: [review M4](../reviews/2026-12-15-m4.md), [retro M4](m4-plan.md#9-retro-m4), nợ kỹ thuật hẹn M5 ở [13 §5](../13-roadmap-backlog.md#5-nợ-kỹ-thuật-tech-debt-register), [10 DevOps](../10-devops.md) |
+
+## 1. Tiêu chí hoàn thành M5 (Exit criteria)
+
+- [ ] Staging có URL HTTPS, các trang web nằm sau basic auth (API bảo vệ bằng JWT như hiện tại, D-7). Cookie phiên có `Secure`; trang chạy trên HTTPS nên `navigator.locks` hoạt động ([review M4](../reviews/2026-12-15-m4.md) R-2).
+- [ ] Gộp vào `main` → build image backend, frontend **một lần** → quét (Trivy) → deploy staging → smoke test, không ai bấm tay. Image không chứa secret.
+- [ ] Rollback về bản trước trong ≤ 5 phút, đã diễn tập và ghi lại (NFR-OPS-01, phần staging).
+- [ ] Không còn lỗ hổng High/Critical trong image, hoặc có ghi rõ vì sao chấp nhận (NFR-SEC-02, phần image).
+- [ ] Admin tạo, sửa, ẩn được danh mục, sản phẩm, phối màu, SKU, ảnh (FR-ADM-01). Sản phẩm vừa publish hiện ở danh sách sản phẩm mà không cần deploy (E2E-06).
+- [ ] Admin nhập, điều chỉnh tồn kho; mỗi thay đổi ghi vào sổ kho kèm ai, khi nào, bao nhiêu, lý do (FR-ADM-02). Điều chỉnh cùng lúc với đặt đơn **không bao giờ** làm `on_hand − reserved < 0`, có test vượt cỡ pool.
+- [ ] Staff xem, lọc, chuyển trạng thái và hủy đơn trên web (Q-2 của M4).
+- [ ] Tài khoản `ADMIN` đầu tiên tạo được mà không phải sửa DB tay (R-1).
+- [ ] Giỏ vãng lai quá 30 ngày và phiên đăng nhập đã kết thúc được dọn bằng job (DISC-01, TD-20).
+- [ ] k6 trên staging: NFR-PERF-01 (danh sách, chi tiết sản phẩm) và NFR-PERF-02 (đặt đơn, có cả đơn của thành viên), ghi ở `docs/perf/`.
+- [ ] Có metrics và một kiểm tra còn sống từ bên ngoài cho staging (retro M3, NFR-AVAIL-01 bắt đầu đếm).
+- [ ] E2E-01..06 xanh trong CI; CI xanh, JaCoCo ≥ 80%, PIT domain ≥ 80%; tag `v0.6.0`, CHANGELOG, retro M5.
+
+## 2. Cần chốt đầu M5
+
+### 2.1. Phạm vi và lựa chọn của chủ dự án
+
+Chủ dự án đã chốt cả năm câu ngày 2026-12-15 (✅ = phương án đã chọn).
+
+| # | Câu hỏi | Đã chốt | Phương án khác (không chọn) |
+|---|---|---|---|
+| Q-1 | Toàn bộ việc gắn M5 (roadmap, SRS, nợ hẹn M5) là khoảng **80 SP**, hơn 5 sprint. Roadmap ghi 2. Bớt gì? | ✅ **4 sprint (66 SP)**. Dời sang M6: trả hàng cả đơn FR-ORD-10 (8 SP), TD-09 trang 404 trả mã 200 (2 SP, làm cùng SEO). TD-15 và TD-19 + TD-23 là phần co giãn | (a) 5 sprint, giữ hết. (b) 3 sprint: thêm việc bỏ màn hình catalog cho admin, admin dùng API qua Swagger, chỉ làm màn hình đơn cho staff |
+| Q-2 | Staging chạy ở đâu? Quyết định chi phí hằng tháng, lượng việc vận hành, và độ gần với bài G6.04 | ✅ **Một VPS nhỏ** chạy Docker Compose: nginx (HTTPS bằng Let's Encrypt qua certbot, basic auth, Mailpit theo Q-5), backend, frontend, PostgreSQL, backup DB hằng ngày ra object storage. Rẻ nhất, và tự làm phần vận hành nên học được nhiều nhất. Chọn nginx thay Caddy: phổ biến hơn khi đi làm, tự cấu hình TLS và header proxy là phần đáng học; đổi lại INF-10 thêm 1 SP cho certbot và tự gia hạn chứng chỉ | (a) PaaS (Render, Fly.io, Railway) + Postgres có quản lý (Neon, Supabase) như [10 §2](../10-devops.md#2-môi-trường): ít việc vận hành; gói miễn phí hay ngủ hoặc giới hạn, khó đo k6 cho đúng. (b) AWS như bài G6.04 (ECS Fargate, RDS, ALB): giống thật nhất, đắt nhất. *Kiểm lại giá lúc chọn* |
+| Q-3 | Ảnh admin tải lên lưu ở đâu? | ✅ **Object storage kiểu S3** sau một port `ImageStoragePort`: SeaweedFS (S3 API) trong compose ở máy dev và trong test, Cloudflare R2 ở staging/prod; chỉ đổi cấu hình (endpoint, bucket, key), không đổi code. Không dùng MinIO vì bản cộng đồng đã ngừng phát triển tích cực từ 2025. Trình duyệt tải thẳng lên bằng presigned URL, backend không giữ file. Backend giữ stateless (NFR-SCAL-01) | Thư mục trên đĩa của server (volume): đơn giản nhất, nhưng chạy hai instance hay đổi máy là mất ảnh |
+| Q-4 | Màn hình admin, staff nằm ở đâu? | ✅ **Trong app Next.js hiện tại**, nhóm route `/admin` có layout riêng, server chặn theo vai trò (như `proxy.ts` chặn `/account`). Đúng với TD-03 đã ghi. Lưu xong gọi được `revalidateTag('product:…')` ngay, nên trang shop đổi liền | App riêng (`admin/`): tách hẳn bundle và deploy, nhưng thêm một image, một pipeline, và phải tự báo cho app shop xóa cache |
+| Q-5 | Domain và email ở staging? | ✅ **Mua một domain rẻ**, DNS ở Cloudflare (cùng tài khoản với R2), staging ở `staging.<domain>` để certbot lấy chứng chỉ cho nginx. **Email: Mailpit chạy trên staging**, xem ở `/mail` sau basic auth của nginx. Không tốn tiền, không gửi nhầm thư, không phải cấu hình SPF/DKIM; SMTP thật để lúc lên production | SMTP có gói miễn phí, chỉ gửi tới địa chỉ cho phép: người ngoài vẫn không nhận được thư, nên kết quả gần như Mailpit mà thêm việc. Subdomain của PaaS: không dùng vì Q-2 chọn VPS |
+
+### 2.2. Quyết định kỹ thuật
+
+Đề xuất, đánh dấu ✅ khi chốt ở đầu story tương ứng.
+
+| # | Câu hỏi | Đề xuất | Ghi ở |
+|---|---|---|---|
+| D-1 | Image backend dựng thế nào? | Dockerfile multi-stage như [10 §4](../10-devops.md#4-dockerfile-backend-multi-stage): layered jar, JRE 21, user không phải root, `HEALTHCHECK` vào `/actuator/health/liveness`. Không dùng buildpacks: Dockerfile tự viết thì thấy rõ từng layer (G6.01) | 10, INF-08 |
+| D-2 | Frontend đang ghi cứng địa chỉ backend (`API_INTERNAL_URL` của rewrite) và `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` **lúc build**, nên không build một lần cho mọi môi trường được | Đọc địa chỉ backend lúc chạy (route handler hoặc proxy đọc env). Publishable key: server đọc env rồi đưa xuống trang, không dùng `NEXT_PUBLIC_*`. Nếu không kịp thì tạm build image riêng cho staging và ghi nợ | 07, 10, INF-08 |
+| D-3 | Web và API cùng origin hay khác? | **Cùng origin**: trình duyệt chỉ thấy địa chỉ của web, `/api/v1/*` đi qua nginx tới backend. Cookie `SameSite=Strict`, path `/api/v1/auth` giữ nguyên, không cần CORS | 08, INF-10 |
+| D-4 | Registry, tag | GHCR, tag theo commit SHA; deploy và rollback theo **digest**. Không dùng tag `latest` | 10, INF-09 |
+| D-5 | Migration lúc deploy | Flyway chạy lúc app khởi động (như bây giờ), chỉ một instance nên không tranh nhau. Migration chỉ tiến, theo expand → contract ([10 §6](../10-devops.md#6-chiến-lược-deploy--rollback)), để rollback code không cần rollback DB | 10, INF-10 |
+| D-6 | Secret ở đâu? | GitHub Environment `staging` giữ secret, deploy ghi ra file env trên máy chủ (quyền 600). Không có secret trong image, repo hay log của Actions | 08, 10, INF-10 |
+| D-7 | Basic auth đặt ở đâu? | Ở nginx, **chỉ cho các trang web**, không cho `/api/v1/**`. Lý do: trình duyệt gửi `Authorization: Bearer` khi gọi API (`api-client.ts`), một header không thể vừa Basic vừa Bearer, nên basic auth trên `/api` sẽ chặn mọi request đã đăng nhập. API vẫn được bảo vệ bằng JWT và quyền như hiện tại; webhook Stripe tự kiểm chữ ký. Request từ server Next.js tới backend đi đường nội bộ, không qua basic auth | 08, INF-10 |
+| D-8 | Tạo `ADMIN` đầu tiên thế nào? (R-1) | Thêm `BOOTSTRAP_STAFF_ROLE` (`STAFF` hoặc `ADMIN`, mặc định `STAFF`). Như bây giờ: email đã có tài khoản thì không đụng tới, không nâng quyền | 08, 10, REV-05 |
+| D-9 | Admin sửa catalog thì PLP đổi thế nào? | Read model `search` đọc thẳng bảng catalog (ADR-0008) nên API đổi ngay. Web xóa cache bằng `revalidateTag` sau khi lưu thành công (Q-4) | 07, ADM-01, WEB-15 |
+| D-10 | Điều chỉnh tồn kho cùng lúc với đặt đơn | Không bao giờ ghi đè cả dòng `stock_item` ([perf/reserve-spike.md](../perf/reserve-spike.md)). Nhập hàng là `on_hand = on_hand + :n`; giảm là `UPDATE … WHERE on_hand - reserved >= :n`, không đủ thì 409. Mỗi lần ghi một dòng `inventory_movement` trong cùng transaction | 03, 05, ADM-03 |
+| D-11 | Metrics | `micrometer-registry-prometheus`, `/actuator/prometheus` **không** đi qua cổng công khai (nginx chặn, hoặc cổng quản trị riêng). Dashboard Grafana để M8; M5 chỉ cần số đo có sẵn khi cần điều tra (retro M3) | 10, INF-11 |
+| D-12 | k6 chạy từ đâu? | Từ máy dev vào staging, chạy tay, kết quả ghi `docs/perf/`. Không chạy trong CI: tốn phút chạy và làm bẩn dữ liệu staging. Tài khoản cho đơn thành viên tạo trước khi đo, không tính giờ | 09, PERF-04 |
+
+## 3. Tổng quan
+
+| Sprint | Mục tiêu | Story | SP |
+|---|---|---|---|
+| 17 | Có image, có pipeline; trả nợ backend trước khi lên internet | REV-05, INF-08, INF-09, ORD-12, CART-06 | 16 |
+| 18 | Staging chạy thật; admin catalog qua API | INF-10, ADM-01 | 17 |
+| 19 | Ảnh, tồn kho, màn hình staff; theo dõi staging | INF-11, ADM-02, ADM-03, WEB-16 | 18 |
+| 20 | Admin catalog trên web, đo, phát hành `v0.6.0` | WEB-15, QA-04, PERF-04, REL-06 (+ TD-15, TD-19/23 nếu kịp) | 15 (+5) |
+
+Tổng **66 SP lõi + 5 SP co giãn** (Q-1). Sprint 18, 19 hơi quá velocity: nếu tràn thì cắt theo §8.
+
+Thứ tự phụ thuộc:
+
+```
+REV-05 ──────────────────────────────┐
+INF-08 (image) ─► INF-09 (pipeline) ──┴► INF-10 (staging) ─► INF-11 (theo dõi) ─► PERF-04 (k6) ─┐
+ADM-01 (catalog API) ─┬─► ADM-02 (ảnh) ─┬─► WEB-15 (admin web) ─┐                               ├─► REL-06
+                      └─► ADM-03 (kho) ──┘                       ├─► QA-04 (E2E-06) ─────────────┘
+WEB-16 (staff web; API có từ ORD-10) ────────────────────────────┘
+ORD-12, CART-06 (độc lập)
+```
+
+Khác với roadmap và SRS:
+
+| Thay đổi | Lý do |
+|---|---|
+| 2 sprint → 4 sprint | Roadmap chưa tính màn hình staff (dời từ M4, Q-2), các nợ hẹn M5 và việc làm lần đầu (image, pipeline, máy chủ) |
+| Trả hàng cả đơn FR-ORD-10 → M6 (Q-1) | Cần màn hình cho cả khách và staff; M6 có email thật để báo cho khách |
+| Thêm REV-05 | [Review M4](../reviews/2026-12-15-m4.md): R-1, R-2, R-3 phải xong trước khi lên internet |
+
+---
+
+## 4. Sprint 17 — "Có image, có pipeline"
+
+**Sprint goal**: một lệnh dựng được image backend, frontend chạy được ở bất kỳ đâu; gộp vào `main` thì image tự build, quét và đẩy lên registry. Trong lúc đó trả các nợ backend phải xong trước khi lên internet.
+
+### REV-05 — Sửa sau review M4 (2 SP)
+
+- R-1 (D-8): `BOOTSTRAP_STAFF_ROLE`. Test: tạo được `ADMIN`; email đã có tài khoản thì không đổi vai trò.
+- R-2: `strideshop.web.cookie-secure` mặc định `true`, profile `local` và test đặt `false`. Bật `server.forward-headers-strategy` chỉ tin proxy nội bộ. Test: không đặt gì thì `Set-Cookie` có `Secure`.
+- R-3: danh sách module trong `CLAUDE.md` (thêm `identity`, `payment`), kiểm docs/14.
+
+### INF-08 — Image backend, frontend (3 SP)
+
+- Chốt D-1, D-2. `backend/Dockerfile`, `frontend/Dockerfile` (multi-stage, user không phải root, `HEALTHCHECK`), `.dockerignore`.
+- Compose "giống staging" ở `infra/docker/`: chạy hai image vừa build với PostgreSQL, SeaweedFS (Q-3), nginx.
+- Acceptance: `docker compose up` từ image đã build đặt được một đơn COD; image backend dưới 300 MB; khởi động không cần mạng ra ngoài; `docker history` không có secret.
+
+### INF-09 — Pipeline build, quét, đẩy image (5 SP)
+
+- Theo [G6.02 §4](file:///D:/LearningSE/Lessons/gd6-devops/02-ci-cd.md): PR chỉ test (như bây giờ). Push lên `main` → build image **một lần** → đẩy GHCR theo SHA → smoke (chạy image, gọi `/actuator/health`) và Trivy song song.
+- Trivy chặn ở High/Critical có bản sửa; mỗi ngoại lệ ghi lý do ở `.trivyignore`.
+- Acceptance: một PR làm hỏng Dockerfile thì đỏ trước khi gộp (build image ở PR nhưng không đẩy); digest của image hiện ở tóm tắt job.
+
+### ORD-12 — Mã đơn đếm theo năm (3 SP)
+
+- TD-11, phải xong trước khi chạy thật: bảng `order_number_counter(year, last)`, tăng bằng `UPDATE … RETURNING` trong transaction đặt đơn. Test đua: N đơn cùng lúc → N số liên tiếp, không trùng; sang năm mới bắt đầu lại từ 1.
+
+### CART-06 — Dọn giỏ vãng lai và phiên cũ (3 SP)
+
+- Job theo lô (ShedLock như job hết hạn): xóa giỏ không chủ quá 30 ngày (DISC-01), phiên đã kết thúc hoặc hết hạn quá 30 ngày cùng refresh token của nó (TD-20).
+- Không xóa giỏ đang có đơn thẻ chờ trả (BD-09). Lô không xóa được phần tử đầu thì vẫn đi tiếp (loại 4 ở [reviews](../reviews/README.md#các-loại-lỗi-hay-lặp-lại)).
+
+---
+
+## 5. Sprint 18 — "Staging chạy thật"
+
+**Sprint goal**: gộp vào `main` là staging có bản mới sau vài phút; admin tạo được sản phẩm đầy đủ qua API.
+
+### INF-10 — Staging, deploy tự động, rollback (9 SP)
+
+- Theo Q-2, Q-5 đã chốt; chốt D-3, D-5, D-6, D-7. Dựng máy chủ theo Q-2 (ghi từng bước ở docs/10 để dựng lại được), HTTPS bằng certbot và tự gia hạn, basic auth, Mailpit ở `/mail` (Q-5), backup DB hằng ngày và **thử khôi phục một lần**.
+- Job `deploy-staging` sau `image`, dùng GitHub Environment `staging`: kéo đúng digest, chạy lại, smoke test qua internet: trang chủ, `/api/v1/products`, `Set-Cookie` có `Secure`, webhook đi qua được basic auth.
+- Rollback: chạy lại job deploy với digest trước. Diễn tập một lần, bấm giờ.
+- Stripe test mode ở staging: endpoint webhook đăng ký trong Stripe sandbox, secret riêng cho staging.
+- *Cốt lõi*: chủ dự án tự viết job deploy và tự làm diễn tập rollback (G6.06).
+
+### ADM-01 — API quản trị catalog (8 SP)
+
+- `/api/v1/admin/categories`, `/products`, `/products/{id}/colorways`, `/colorways/{id}/skus`: tạo, sửa, ẩn/hiện (không xóa cứng sản phẩm đã có đơn). Chỉ `ADMIN`; thêm vào `AccessControlIT`.
+- Domain `catalog` đã có aggregate từ M1; thêm hành vi sửa, đổi trạng thái `DRAFT → PUBLISHED → ARCHIVED`, kiểm mã SKU trùng.
+- Hai admin sửa cùng sản phẩm → một bên 409 (`version`). SKU mới tạo luôn có `stock_item` với `on_hand = 0` trong cùng transaction.
+
+---
+
+## 6. Sprint 19 — "Ảnh, kho, staff"
+
+**Sprint goal**: admin gắn ảnh và điều chỉnh kho qua API; staff xử lý đơn trên web; staging được theo dõi.
+
+### INF-11 — Metrics, kiểm tra còn sống (3 SP)
+
+- Chốt D-11. `/actuator/prometheus`, log dạng JSON có `requestId` ở profile staging, `server.shutdown=graceful`.
+- Một dịch vụ uptime miễn phí gọi `/actuator/health/readiness` qua basic auth, báo khi sập; bắt đầu đếm NFR-AVAIL-01.
+
+### ADM-02 — Ảnh sản phẩm (5 SP)
+
+- Chốt Q-3. `ImageStoragePort` (driven) ở `catalog`; adapter S3-compatible (SeaweedFS ở dev, IT bằng Testcontainers chạy image SeaweedFS; R2 ở staging/prod).
+- Trình duyệt xin presigned URL, tải thẳng lên kho ảnh, rồi báo backend gắn ảnh vào phối màu. Kiểm loại file (JPEG, PNG, WebP), cỡ tối đa, thứ tự ảnh.
+- Web thêm host ảnh vào `images.remotePatterns`.
+
+### ADM-03 — Tồn kho cho admin (5 SP)
+
+- FR-ADM-02, chốt D-10. `POST /admin/skus/{id}/stock-adjustments` (`delta`, `note`). Sổ `inventory_movement` đã có `actor` (ghi id admin) và `reason` (mã loại: thêm `RECEIVE`, `ADJUST`); thêm cột `note` cho lý do admin gõ.
+- Acceptance: 50 lần đặt đơn và 50 lần giảm kho cùng lúc trên một SKU (vượt cỡ pool) → bất biến `on_hand − reserved ≥ 0` luôn đúng, sổ kho cộng lại khớp `on_hand`.
+- *Cốt lõi*: câu `UPDATE` có điều kiện và test đua, chủ dự án tự viết.
+
+### WEB-16 — Màn hình đơn cho staff (5 SP)
+
+- `/admin/orders`: lọc trạng thái, ngày; chi tiết đơn; nút chuyển trạng thái (mã vận đơn khi giao), hủy kèm lý do. API có từ ORD-10.
+- TD-25: đo `EXPLAIN (ANALYZE, BUFFERS)` câu danh sách với vài chục nghìn đơn seed, thêm index nếu cần, ghi `docs/perf/`.
+
+---
+
+## 7. Sprint 20 — "Admin trên web, đo, phát hành"
+
+**Sprint goal**: admin làm mọi việc trên web, không cần Swagger; có số đo k6 trên staging; phát hành `v0.6.0`.
+
+### WEB-15 — Admin catalog trên web (8 SP)
+
+- Chốt Q-4. Nhóm route `/admin`, server chặn không phải `ADMIN`. Danh sách sản phẩm (tìm, lọc trạng thái), form sản phẩm → phối màu → SKU → ảnh (kéo thả thứ tự), tồn kho từng SKU, publish.
+- Lưu xong gọi `revalidateTag` (D-9). Form theo RHF + Zod như checkout; lỗi 409 thì tải lại và nói rõ ai vừa sửa.
+
+### QA-04 — E2E cho admin và staff (3 SP)
+
+- E2E-06: admin tạo sản phẩm + phối màu + SKU + ảnh, nhập kho, publish → khách thấy ở danh sách, thêm vào giỏ được.
+- Staff đưa một đơn COD tới `DELIVERED` trên web.
+
+### PERF-04 — k6 trên staging (3 SP)
+
+- Chốt D-12. Kịch bản `load-tests/`: PLP và PDP ở 100 RPS (NFR-PERF-01), đặt đơn ở 20 RPS, nửa vãng lai nửa thành viên (NFR-PERF-02). So với số đo ở máy dev.
+
+### REL-06 — Phát hành `v0.6.0` (1 SP)
+
+- Như REL-05. Chạy tay trên **staging** với Stripe test mode, gõ thẻ vào ô nhập thẻ thật (R-7). Cập nhật docs/17 cho các use case mới.
+
+### Co giãn (5 SP, nếu kịp)
+
+- TD-15 (2 SP): hạn tổng cho một lần gọi Stripe.
+- TD-19 + TD-23 (3 SP): job hoàn tiền lùi thời gian giữa các lần thử, coi `charge_already_refunded` là đã hoàn.
+
+**Demo cuối sprint**: gộp một PR nhỏ → xem pipeline đưa lên staging → admin tạo sản phẩm → khách mua trên staging → staff giao đơn → rollback về bản trước.
+
+---
+
+## 8. Rủi ro và điều chỉnh phạm vi
+
+| Rủi ro | Xử lý |
+|---|---|
+| Hạ tầng lần đầu làm, ước lượng sai | INF-08, INF-09 đặt ở sprint đầu, cùng việc backend nhỏ (ORD-12, CART-06) để dời được nếu tràn; không dời staging |
+| Lộ secret khi deploy (log của Actions, image, repo) | D-6; `docker history` và log job được kiểm trong acceptance của INF-08, INF-10 |
+| Staging trên internet khi chưa có khóa đăng nhập sai, rate limit (M7) | Basic auth cho các trang web, API dựa vào JWT và phân quyền (D-7); staging không gửi mail ra ngoài, chỉ vào Mailpit (Q-5) |
+| Admin điều chỉnh kho làm sai số giữ hàng | D-10: không ghi đè dòng, câu `UPDATE` có điều kiện, test đua vượt cỡ pool |
+| Chi phí staging tăng dần | Q-2; ghi chi phí thật mỗi tháng vào retro |
+| Sprint 19 tràn | Đường cắt theo thứ tự: kéo thả thứ tự ảnh → tìm kiếm trong danh sách admin → WEB-16 chỉ còn danh sách + chuyển trạng thái. Không cắt test đua của ADM-03 |
+| AI viết hộ phần cốt lõi ([13 §6](../13-roadmap-backlog.md#6-dùng-ai-coding-tools-có-kiểm-soát)) | Hai phần đánh dấu "cốt lõi" (INF-10 job deploy + rollback, ADM-03 câu kho + test đua): chủ dự án tự viết, Claude giải thích và review |
+
+Không làm ở M5: trả hàng (M6, Q-1), production thật, nhiều instance sau load balancer (NFR-SCAL-01, M8), Kubernetes, Terraform (M9), dashboard Grafana và cảnh báo theo SLO (M8), import CSV (M6), audit log (M7).
+
+## 9. Retro M5
+
+*(Điền khi xong M5.)*

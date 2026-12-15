@@ -40,6 +40,8 @@ Cột "Bài học trọng tâm" chỉ nêu tên bài; bài nào áp vào story n
 > **Kế hoạch chi tiết và retro M3** (✅ xong, 3 sprint, `v0.4.0`): [sprints/m3-plan.md](sprints/m3-plan.md)
 >
 > **Kế hoạch chi tiết và retro M4** (✅ xong, 4 sprint, `v0.5.0`): [sprints/m4-plan.md](sprints/m4-plan.md)
+>
+> **Kế hoạch chi tiết M5** (📋 đã chốt, 4 sprint, Sprint 17–20, 66 SP): [sprints/m5-plan.md](sprints/m5-plan.md)
 
 ## 3. Epic và story (backlog ban đầu)
 
@@ -146,6 +148,8 @@ Ghi lại khi cố tình đi tắt, để không quên trả.
 | TD-21 | Khách vãng lai đặt đơn **thẻ** chưa trả, rồi đăng nhập vào tài khoản **đã có giỏ**: giỏ vãng lai bị xóa khi gộp nên đơn chờ không còn giỏ nào khớp. Đặt lại thì đơn cũ không bị thay (BD-09), giữ hàng tới hết 15 phút; trả đơn cũ thì hàng đã mua vẫn còn trong giỏ | Hiếm, không mất tiền hay mất hàng: đơn tự hết hạn, khách tự xóa được dòng trong giỏ. Tài khoản chưa có giỏ thì không bị (giữ nguyên id giỏ) | Khi có người gặp: chuyển `cart_id` của đơn chờ sang giỏ của tài khoản lúc gộp |
 | TD-23 | Job hoàn tiền (ORD-09, [ADR-0013](adr/0013-refund-on-cancel.md)) thử lại mỗi phút, không lùi thời gian, và không biết khi nào thì dừng. (1) Idempotency key của Stripe chỉ có hiệu lực 24 giờ: nếu Stripe hoàn xong mà ghi `REFUNDED` lỗi suốt hơn 24 giờ, lần gọi lại bị từ chối (`charge_already_refunded`) và khoản đó bị thử mãi. (2) Khoản lỗi mãi (ví dụ đổi cổng giữa chừng) nằm đầu lô; nhiều hơn 50 khoản như vậy thì các khoản sau không tới lượt | Cả hai cần lỗi kéo dài nhiều giờ; log `payment.refund.retry.failed` ghi từng lần | M5, cùng đối soát: coi `charge_already_refunded` là đã hoàn, thêm `refund_retry_after` để lùi lần thử như `expiry_check_after` |
 | TD-22 | Khách vãng lai **chưa có giỏ** bấm "Thêm vào giỏ" hai lần thật nhanh: cả hai request đi khi chưa có cookie `cart_id`, server tạo hai giỏ, trình duyệt giữ giỏ của response về sau nên mất một món | Có từ CART-01/CART-02, lộ ra khi viết E2E cho CART-05. Cần bấm lại trong khoảng 0,1 giây; số trên mini-cart tự về đúng số server đang giữ | Chưa xếp lịch. Cách sửa gọn: web gửi lần lượt các lượt thêm vào giỏ |
+| TD-24 | Swagger UI và `/v3/api-docs` mở ở mọi profile, không cần đăng nhập ([review M4](reviews/2026-12-15-m4.md) R-5) | Tiện thử API; staging M5 nằm sau basic auth | Khi có production: tắt, hoặc chỉ cho `ADMIN` |
+| TD-25 | Danh sách đơn cho staff (`GET /admin/orders`) sắp theo `placed_at` trên cả bảng `orders`, lọc `status` không có index, mỗi trang thêm một câu `count(*)` ([review M4](reviews/2026-12-15-m4.md) R-4) | Ít đơn nên chưa chậm, và thêm index phải có số đo `EXPLAIN` | M5, WEB-16: đo với dữ liệu seed, thêm index nếu cần |
 
 ## 6. Dùng AI coding tools có kiểm soát
 

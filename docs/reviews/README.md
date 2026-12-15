@@ -6,6 +6,7 @@ Mỗi lần deep review một file. Ghi **cái sai** chứ không chỉ cái đ�
 |---|---|---|---|
 | [2026-12-12 — ORD-07 + ARCH-01](2026-12-12-ord07-arch01.md) | Job hết hạn, đơn thay thế, module `payment` | REV-02 | 9 + 4 tự phát hiện |
 | [2026-12-13 — đo tải đặt đơn](2026-12-13-checkout-load.md) | Đặt đơn khi nhiều người cùng lúc, `Idempotency-Key`, số trên mini-cart | REV-03 | 5 |
+| [2026-12-15 — M4](2026-12-15-m4.md) | Cả M4: phiên, quên mật khẩu, gộp giỏ, hủy đơn, staff, sổ địa chỉ, web | REV-05 (M5) | 3 + 4 ghi nhận |
 
 Lần trước đó (cuối Sprint 11) ghi ở [m3-plan REV-01](../sprints/m3-plan.md#rev-01--sửa-sau-deep-review-3-sp-): gọi Stripe trong transaction đặt đơn (ngược G4.06), tên thương hiệu thật trong seed, FR-CAT-05 chưa chặn ở API.
 
