@@ -82,6 +82,11 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
     </dependency>
+    <!-- Password reset emails over SMTP (AUTH-03, M4 plan D-12); Mailpit on a developer machine -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-mail</artifactId>
+    </dependency>
     <!-- Card payments (ORD-05, M3 plan D-4), behind PaymentGatewayPort -->
     <dependency>
       <groupId>com.stripe</groupId>

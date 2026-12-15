@@ -2,7 +2,12 @@ import { routes, withQuery } from '@/shared/lib/routes';
 
 /** Tên miền không có thật, chỉ để đọc `next` giống hệt cách trình duyệt đọc. */
 const BASE = 'http://shop.invalid';
-const AUTH_PAGES: string[] = [routes.login, routes.register];
+const AUTH_PAGES: string[] = [
+  routes.login,
+  routes.register,
+  routes.forgotPassword,
+  routes.resetPassword,
+];
 
 /**
  * `?next=` là chữ trên URL, ai cũng gửi được link `…/login?next=https://trang-gia`. Chỉ nhận đường

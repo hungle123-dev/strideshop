@@ -20,18 +20,31 @@ const newPassword = required(t.account.required.password)
     message: t.account.passwordTooLong,
   });
 
+const confirmPassword = required(t.account.required.confirmPassword);
+
+/** Hai ô mật khẩu phải khớp, so sau khi chuẩn hóa như backend. */
+const sameTwice = {
+  path: ['confirmPassword'],
+  message: t.account.passwordMismatch,
+  // Mặc định Zod chờ mọi ô khác đúng rồi mới so: email còn sai thì khách chưa thấy lỗi này.
+  when: () => true,
+};
+const matches = (form: { password: string; confirmPassword: string }) =>
+  normalized(form.password) === normalized(form.confirmPassword);
+
 export const registerSchema = z
-  .object({
-    email: emailField,
-    password: newPassword,
-    confirmPassword: required(t.account.required.confirmPassword),
-  })
-  .refine((form) => normalized(form.password) === normalized(form.confirmPassword), {
-    path: ['confirmPassword'],
-    message: t.account.passwordMismatch,
-    // Mặc định Zod chờ mọi ô khác đúng rồi mới so: email còn sai thì khách chưa thấy lỗi này.
-    when: () => true,
-  });
+  .object({ email: emailField, password: newPassword, confirmPassword })
+  .refine(matches, sameTwice);
+
+/** Quên mật khẩu (AUTH-03): chỉ cần email. */
+export const forgotPasswordSchema = z.object({ email: emailField });
+
+/** Mật khẩu mới theo đúng luật đăng ký. */
+export const resetPasswordSchema = z
+  .object({ password: newPassword, confirmPassword })
+  .refine(matches, sameTwice);
+
+export type ResetPasswordValues = z.infer<typeof resetPasswordSchema>;
 
 /** Đăng nhập chỉ cần có nhập: mật khẩu ngắn cũng chỉ là mật khẩu sai. */
 export const loginSchema = z.object({

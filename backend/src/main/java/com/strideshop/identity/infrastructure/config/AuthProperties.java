@@ -27,11 +27,29 @@ public class AuthProperties {
 
     private FirstStaff firstStaff = new FirstStaff();
 
+    private PasswordReset passwordReset = new PasswordReset();
+
     /** Tài khoản nhân viên đầu tiên (M4 plan D-14); để trống thì không tạo. */
     @Getter
     @Setter
     public static class FirstStaff {
         private String email = "";
         private String password = "";
+    }
+
+    /** Email quên mật khẩu (AUTH-03, M4 plan D-12). */
+    @Getter
+    @Setter
+    public static class PasswordReset {
+
+        /**
+         * Địa chỉ của web ({@code WEB_BASE_URL}): link trong email là địa chỉ này cộng {@code
+         * /reset-password}. Lấy từ cấu hình, <b>không</b> từ header {@code Host} của request: ai
+         * cũng sửa được header đó, và email thật sẽ mang link tới trang của kẻ tấn công.
+         */
+        private String linkBase = "http://localhost:3000";
+
+        /** Người gửi ({@code MAIL_FROM}). */
+        private String mailFrom = "StrideShop <no-reply@strideshop.local>";
     }
 }

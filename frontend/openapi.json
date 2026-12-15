@@ -155,6 +155,50 @@
         "tags" : [ "Auth" ]
       }
     },
+    "/api/v1/auth/password/forgot" : {
+      "post" : {
+        "operationId" : "forgotPassword",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ForgotPasswordRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "Quên mật khẩu: gửi link đặt lại (30 phút, dùng một lần) tới email nếu email có tài khoản. Luôn 202, có tài khoản hay không cũng vậy. Xin lại thì link cũ hết tác dụng",
+        "tags" : [ "Auth" ]
+      }
+    },
+    "/api/v1/auth/password/reset" : {
+      "post" : {
+        "operationId" : "resetPassword",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ResetPasswordRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "summary" : "Đặt mật khẩu mới bằng token trong link email, rồi đăng xuất mọi phiên của tài khoản (không đăng nhập luôn). 400 RESET_TOKEN_INVALID: link đã dùng, hết hạn hoặc đã có link mới hơn; 400 PASSWORD_TOO_COMMON",
+        "tags" : [ "Auth" ]
+      }
+    },
     "/api/v1/auth/refresh" : {
       "post" : {
         "operationId" : "refresh",
@@ -1158,6 +1202,17 @@
           }
         }
       },
+      "ForgotPasswordRequest" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string",
+            "format" : "email",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "email" ]
+      },
       "LoginRequest" : {
         "type" : "object",
         "properties" : {
@@ -1509,6 +1564,21 @@
           }
         },
         "required" : [ "email", "password" ]
+      },
+      "ResetPasswordRequest" : {
+        "type" : "object",
+        "properties" : {
+          "password" : {
+            "type" : "string",
+            "format" : "password",
+            "minLength" : 8
+          },
+          "token" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "password", "token" ]
       },
       "ShippingAddressResponse" : {
         "type" : "object",

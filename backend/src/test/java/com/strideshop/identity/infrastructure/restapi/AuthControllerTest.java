@@ -32,19 +32,24 @@ import com.strideshop.common.domain.model.Email;
 import com.strideshop.identity.application.dto.AccessTokenView;
 import com.strideshop.identity.application.dto.AccountView;
 import com.strideshop.identity.application.dto.RegisterAccountCommand;
+import com.strideshop.identity.application.dto.ResetPasswordCommand;
 import com.strideshop.identity.application.dto.SignedInView;
+import com.strideshop.identity.application.port.driving.ForgotPasswordUseCase;
 import com.strideshop.identity.application.port.driving.LoginUseCase;
 import com.strideshop.identity.application.port.driving.LogoutUseCase;
 import com.strideshop.identity.application.port.driving.RefreshSessionUseCase;
 import com.strideshop.identity.application.port.driving.RegisterAccountUseCase;
+import com.strideshop.identity.application.port.driving.ResetPasswordUseCase;
 import com.strideshop.identity.domain.exception.EmailTakenException;
 import com.strideshop.identity.domain.exception.InvalidCredentialsException;
 import com.strideshop.identity.domain.exception.PasswordTooCommonException;
 import com.strideshop.identity.domain.exception.RefreshRacedException;
+import com.strideshop.identity.domain.exception.ResetTokenInvalidException;
 import com.strideshop.identity.domain.exception.SessionEndedException;
 import com.strideshop.identity.domain.model.RawPassword;
 import com.strideshop.identity.infrastructure.config.AuthProperties;
 import com.strideshop.identity.infrastructure.restapi.uidto.RegisterRequest;
+import com.strideshop.identity.infrastructure.restapi.uidto.ResetPasswordRequest;
 import com.strideshop.identity.infrastructure.security.AllowedOrigins;
 
 @WebMvcTest(AuthController.class)
@@ -58,6 +63,8 @@ class AuthControllerTest {
     @MockitoBean LoginUseCase login;
     @MockitoBean RefreshSessionUseCase refreshSession;
     @MockitoBean LogoutUseCase logout;
+    @MockitoBean ForgotPasswordUseCase forgotPassword;
+    @MockitoBean ResetPasswordUseCase resetPassword;
 
     @TestConfiguration
     @EnableConfigurationProperties(AuthProperties.class)
@@ -240,6 +247,78 @@ class AuthControllerTest {
         assertBothCookiesCleared(result);
         verify(logout).logout("r1");
         assertThat(mvc.post().uri("/api/v1/auth/logout")).hasStatus(HttpStatus.NO_CONTENT);
+    }
+
+    @Test
+    void forgot_isAlwaysAccepted_withNothingInTheBody() {
+        MvcTestResult result = post("password/forgot", "{\"email\":\" An@Example.com \"}");
+
+        assertThat(result).hasStatus(HttpStatus.ACCEPTED);
+        assertThat(result.getResponse().getHeader(HttpHeaders.CACHE_CONTROL)).isEqualTo("no-store");
+        assertThat(result.getResponse().getContentLength()).isZero();
+        verify(forgotPassword).requestReset(new Email("an@example.com"));
+    }
+
+    @Test
+    void forgot_badEmail_isNamed() {
+        MvcTestResult result = post("password/forgot", "{\"email\":\"not-an-email\"}");
+
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(result).bodyJson().extractingPath("$.errors[0].field").isEqualTo("emailValid");
+        verifyNoInteractions(forgotPassword);
+    }
+
+    @Test
+    void reset_changesThePassword_andClearsTheCookies() {
+        MvcTestResult result =
+                post("password/reset", "{\"token\":\"t1\",\"password\":\"giay chay bo moi\"}");
+
+        assertThat(result).hasStatus(HttpStatus.NO_CONTENT);
+        assertBothCookiesCleared(result);
+        verify(resetPassword)
+                .reset(new ResetPasswordCommand("t1", new RawPassword("giay chay bo moi")));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"t1, short, passwordValid", "'', giay chay bo moi, token", "t1, '', password"})
+    void reset_invalidField_isNamed_andTheRejectedValueIsNotEchoed(
+            String token, String password, String field) throws Exception {
+        MvcTestResult result =
+                post(
+                        "password/reset",
+                        "{\"token\":\"" + token + "\",\"password\":\"" + password + "\"}");
+
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+        var json = assertThat(result).bodyJson();
+        json.extractingPath("$.code").isEqualTo("VALIDATION_FAILED");
+        json.extractingPath("$.errors[0].field").isEqualTo(field);
+        if (!password.isEmpty()) {
+            assertThat(result.getResponse().getContentAsString()).doesNotContain(password);
+        }
+        verifyNoInteractions(resetPassword);
+    }
+
+    @Test
+    void reset_deadLink_isBadRequest_andKeepsTheCookies() {
+        org.mockito.Mockito.doThrow(new ResetTokenInvalidException())
+                .when(resetPassword)
+                .reset(any());
+
+        MvcTestResult result =
+                post("password/reset", "{\"token\":\"t1\",\"password\":\"giay chay bo moi\"}");
+
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("RESET_TOKEN_INVALID");
+        assertThat(result.getResponse().getHeader(HttpHeaders.SET_COOKIE)).isNull();
+    }
+
+    @Test
+    void resetRequest_printsNeitherTokenNorPassword() {
+        ResetPasswordRequest request = new ResetPasswordRequest("t1-secret", "giay chay bo moi");
+
+        assertThat(request.toString() + request.toCommand())
+                .doesNotContain("t1-secret")
+                .doesNotContain("giay chay bo moi");
     }
 
     private static void assertBothCookiesCleared(MvcTestResult result) {

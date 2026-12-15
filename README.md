@@ -31,7 +31,7 @@ git config core.hooksPath .githooks
 ```
 
 ```bash
-docker compose -f infra/docker/docker-compose.yml up -d   # PostgreSQL 16 ở localhost:55432
+docker compose -f infra/docker/docker-compose.yml up -d   # PostgreSQL 16 ở localhost:55432, Mailpit (email) ở http://localhost:8025
 cd backend
 ./mvnw verify            # build + unit test + integration test (Docker) + ArchUnit + coverage + format
 ./mvnw spotless:apply    # tự format code (google-java-format kiểu AOSP, docs/14 §5.1)

@@ -31,6 +31,8 @@ const a = t.account;
 
 export function LoginForm() {
   const signIn = useSignIn();
+  // vừa đặt lại mật khẩu xong (AUTH-03): trang đặt lại chuyển sang đây với `?reset=1`
+  const passwordChanged = useSearchParams().get('reset') === '1';
   return (
     <AuthForm
       id="login"
@@ -43,6 +45,17 @@ export function LoginForm() {
       submitting={a.signingIn}
       password={{ autoComplete: 'current-password' }}
       other={{ question: a.noAccount, label: a.register, page: routes.register }}
+      notice={passwordChanged ? a.passwordChanged : null}
+      belowPassword={
+        <p className="text-right text-sm">
+          <Link
+            href={routes.forgotPassword}
+            className="text-muted-foreground underline underline-offset-4 hover:text-foreground"
+          >
+            {a.forgotPassword}
+          </Link>
+        </p>
+      }
     />
   );
 }
@@ -100,6 +113,8 @@ function AuthForm({
   submitting,
   password,
   other,
+  notice = null,
+  belowPassword = null,
 }: {
   id: string;
   schema: typeof loginSchema | typeof registerSchema;
@@ -113,6 +128,10 @@ function AuthForm({
   submitting: string;
   password: { autoComplete: string; hint?: string; confirm?: boolean };
   other: { question: string; label: string; page: '/login' | '/register' };
+  /** Thông báo (không phải lỗi) ở đầu form. */
+  notice?: string | null;
+  /** Ngay dưới các ô mật khẩu, ví dụ link quên mật khẩu. */
+  belowPassword?: React.ReactNode;
 }) {
   const router = useRouter();
   const session = useSession();
@@ -165,6 +184,11 @@ function AuthForm({
         })}
         className="space-y-4"
       >
+        {notice && (
+          <p role="status" className="rounded-lg bg-muted p-3 text-sm">
+            {notice}
+          </p>
+        )}
         <TextField form={id} name="email" label={a.email} type="email" autoComplete="email" />
         <TextField
           form={id}
@@ -186,6 +210,7 @@ function AuthForm({
             action={toggle}
           />
         )}
+        {belowPassword}
         {error && (
           <p role="alert" className="text-sm text-destructive">
             {error}

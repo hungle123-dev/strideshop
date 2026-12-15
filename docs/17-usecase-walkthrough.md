@@ -18,6 +18,7 @@ Tài liệu này để mở cạnh code. Mỗi use case đi theo **một request
 | [18](#18-đăng-nhập-thì-giỏ-đi-theo) | Đăng nhập thì giỏ khách vãng lai đi theo vào tài khoản |
 | [19](#19-hủy-đơn-hoàn-tiền) | Khách hủy đơn: hàng về kho đúng một lần, tiền hoàn đúng một lần, kể cả khi Stripe lỗi |
 | [20](#20-nhân-viên-xử-lý-đơn) | Nhân viên đưa đơn tới tay khách, hoặc hủy đơn đang xử lý, giao thất bại |
+| [21](#21-quên-mật-khẩu) | Quên mật khẩu: xin link, dùng link một lần, đăng xuất mọi nơi |
 
 ---
 
@@ -1412,3 +1413,137 @@ curl -s -H "Authorization: Bearer $T" -H 'Content-Type: application/json' -d '{"
 1. Vì sao `OrderAdvancer` không cần khóa SKU, còn hủy thì cần?
 2. Cho nhân viên hủy đơn `PENDING_PAYMENT` bằng cách gọi thẳng `OrderCanceller`. Khách trả tiền đúng lúc đó thì sao?
 3. Lấy `changed_by` từ body request thay vì từ token thì sai ở đâu?
+
+---
+
+## 21. Quên mật khẩu
+
+An quên mật khẩu. Tệ hơn, An nghi có người đã đăng nhập được vào tài khoản mình trên một máy lạ. An cần ba thứ: đặt được mật khẩu mới **chỉ bằng email**, link trong email **chỉ dùng được một lần**, và đổi xong thì **mọi máy đang đăng nhập đều bị đá ra**, kể cả máy lạ kia.
+
+| Tên dễ nhớ | Tên thật | Sống | Nằm ở đâu |
+|---|---|---|---|
+| **Chìa dự phòng** | token trong link đặt lại mật khẩu | 30 phút, một lần | Email của An. Database chỉ giữ SHA-256 của nó |
+
+### Bước 1 — 9:00, An xin link
+
+`POST /api/v1/auth/password/forgot` `{ "email": "an@example.com" }` · 📄 [ForgotPasswordService.java:40](../backend/src/main/java/com/strideshop/identity/application/service/ForgotPasswordService.java#L40)
+
+```java
+Optional<Account> found = accounts.findByEmail(email);
+if (found.isEmpty()) return;                                          // ①
+String token = SecretTokens.newToken();                               // ②
+resets.replace(PasswordReset.issue(id, SecretTokens.hash(token), now)); // ③ tự commit
+mail.sendResetLink(account.getEmail(), token);                        // ④ @Async
+```
+
+- ① Email không có tài khoản: không làm gì, nhưng **vẫn trả 202**, như khi có. Trả 404 thì ai cũng dò được email nào là khách của shop.
+- ② 32 byte ngẫu nhiên, không đoán được. Bản gốc chỉ đi vào email.
+- ③ Ghi **bản băm** vào `identity.password_reset`. Bảng này mỗi tài khoản **một dòng** (khóa chính `account_id`): An bấm "gửi lại" thì dòng cũ bị ghi đè bằng `INSERT … ON CONFLICT`, nên link trong email trước chết. Service cố ý không có `@Transactional`: câu ghi tự commit **trước** khi gửi mail. Gửi trước khi commit thì An có thể bấm link khi database chưa biết nó.
+- ④ Gửi mail trên thread khác, response không chờ. Gửi SMTP mất hàng trăm ms; nếu chờ thì email có tài khoản trả lời chậm hẳn, **bấm giờ** là biết email nào có tài khoản, dù câu trả lời giống nhau.
+
+Email có link `http://localhost:3000/reset-password#token=…`. Hai chi tiết:
+
+- Địa chỉ `http://localhost:3000` lấy từ cấu hình `WEB_BASE_URL`, **không** từ header `Host` của request. Nếu lấy từ `Host`, kẻ xấu gửi yêu cầu cho email của An kèm `Host: trang-gia.com`, và An nhận một email **thật** của shop dẫn tới trang giả. Bấm vào là chìa dự phòng rơi vào tay kẻ xấu.
+- Token nằm sau dấu `#`. Trình duyệt **không bao giờ** gửi phần sau `#` lên server, nên token không lọt vào log của web hay header `Referer`. Trang web đọc nó bằng JavaScript rồi xóa khỏi thanh địa chỉ.
+
+| `password_reset` của An | Sau 9:00 | An bấm "gửi lại" lúc 9:02 |
+|---|---|---|
+| `token_hash` | hash(T1) | hash(T2): **T1 chết** |
+| `expires_at` | 9:30 | 9:32 |
+| `used_at` | NULL | NULL |
+
+### Bước 2 — 9:10, An gõ mật khẩu mới
+
+`POST /api/v1/auth/password/reset` `{ "token": "T2", "password": "…" }` · 📄 [ResetPasswordService.java:45](../backend/src/main/java/com/strideshop/identity/application/service/ResetPasswordService.java#L45)
+
+```java
+boolean usable = resets.findByTokenHash(hash).filter(r -> r.isUsable(now)).isPresent(); // ①
+if (!usable) throw new ResetTokenInvalidException();                                    //   400
+if (commonPasswords.contains(command.newPassword())) throw new PasswordTooCommonException();
+lifecycle.complete(hash, passwordHasher.hash(command.newPassword()));                   // ② ③
+```
+
+- ① Xem trước link, đọc **không khóa**, chỉ để khỏi tốn công băm cho một link chắc chắn hỏng. Đây **không** phải chỗ chặn dùng hai lần: hai tab cùng lúc đều thấy "còn dùng được".
+- ② Băm mật khẩu mới bằng BCrypt, khoảng 250 ms CPU, **ngoài transaction**. Như lúc đăng ký: giữ kết nối database trong lúc băm thì vài người đổi mật khẩu cùng lúc là cạn pool, cả shop đứng chờ.
+- ③ Có bản băm rồi mới mở transaction ngắn, ở bước 3.
+
+Một mã lỗi `RESET_TOKEN_INVALID` cho mọi lý do: không có, đã dùng, hết hạn, đã bị link mới thay. Lý do nào thì An cũng chỉ làm được một việc: xin link mới.
+
+### Bước 3 — Ba việc, một transaction, khóa theo thứ tự
+
+📄 [PasswordResetLifecycle.java:46](../backend/src/main/java/com/strideshop/identity/application/service/PasswordResetLifecycle.java#L46)
+
+```java
+@Transactional
+public void complete(String tokenHash, String newPasswordHash) {
+    PasswordReset reset = resets.findByTokenHashForUpdate(tokenHash)…;  // ① khóa dòng link
+    reset.redeem(now);                                                  // ② đã dùng/hết hạn → lỗi
+    resets.save(reset);
+    account.changePassword(newPasswordHash);                            // ③
+    accounts.save(account);
+    sessions.revokeAll(account.getId(), now);                           // ④
+}
+```
+
+📄 [PasswordReset.java:73](../backend/src/main/java/com/strideshop/identity/domain/model/PasswordReset.java#L73)
+
+```java
+public void redeem(Instant now) {
+    if (!isUsable(now)) throw new ResetTokenInvalidException();   // usedAt != null, hoặc now ≥ expiresAt
+    usedAt = now;
+}
+```
+
+- ① `SELECT … FOR UPDATE` dòng link. Đây mới là chỗ quyết định ai thắng.
+- ② Ghi `used_at`: từ giờ link chết.
+- ③ Đổi `password_hash`.
+- ④ `UPDATE identity.session SET revoked_at = now WHERE account_id = …`: **mọi** phiên của An kết thúc, cả máy lạ kia. Phiếu đổi của máy đó (phần 17) giờ nhận 401 `SESSION_ENDED`.
+
+Ba việc phải cùng thành hoặc cùng không. Thiếu ② thì link dùng lại được trong 30 phút. Thiếu ④ thì đổi mật khẩu vô ích: kẻ đang ở trong tài khoản vẫn ở lại.
+
+**Hai tab cùng bấm "Đổi mật khẩu" với cùng một link** (An bấm hai lần, hoặc kẻ xấu cũng có email):
+
+| # | Tab 1 | Tab 2 |
+|---|---|---|
+| 1 | ① xem trước: còn dùng được, băm mật khẩu A | ① xem trước: còn dùng được, băm mật khẩu B |
+| 2 | `FOR UPDATE` dòng link: lấy được khóa | `FOR UPDATE` cùng dòng: **đứng chờ** |
+| 3 | `redeem`, đổi mật khẩu thành A, hủy phiên, commit | |
+| 4 | | chạy tiếp, đọc lại dòng: `used_at` đã có → `redeem` ném lỗi → rollback → 400 |
+
+Mật khẩu là A, không bị B ghi đè. `PasswordResetIT` cho 8 tab cùng gửi một link: đúng một 204, bảy 400.
+
+**Thứ tự khóa: link → tài khoản → phiên.** Đổi phiếu (phần 17) khóa phiếu → phiên. Hai luồng chỉ gặp nhau ở **phiên** và đều khóa nó cuối cùng, nên không deadlock. Nếu máy lạ đang đổi phiếu đúng lúc đó: nó khóa phiên trước thì `UPDATE` chờ nó xong rồi hủy; `UPDATE` khóa trước thì nó tới sau, thấy phiên đã hủy.
+
+### Bước 4 — Trên trình duyệt
+
+📄 [password-reset-forms.tsx](../frontend/src/features/identity/components/password-reset-forms.tsx)
+
+- Trang `/reset-password` đọc token sau `#` **một lần**, rồi xóa nó khỏi thanh địa chỉ (`history.replaceState`), để token không nằm lại trong lịch sử trình duyệt.
+- API trả 204 và xóa cookie phiên của trình duyệt này. Trang **tải lại** `/login?reset=1`, không chỉ chuyển trang: nếu tab này đang đăng nhập thì vòng tay vẫn nằm trong bộ nhớ, tải lại là quên sạch. Trang đăng nhập thấy `reset=1` thì báo "Đã đổi mật khẩu, hãy đăng nhập".
+- **Không đăng nhập luôn** sau khi đổi: ai cầm được email cũng vẫn phải tự gõ mật khẩu mới.
+
+| Chuyện xảy ra | An thấy gì |
+|---|---|
+| Link đã dùng, quá 30 phút, hay đã có link mới hơn | "Link … đã hết hạn …" và nút "Xin link mới" |
+| Mật khẩu mới nằm trong danh sách phổ biến | Lỗi ngay dưới ô mật khẩu; link **vẫn dùng được** |
+| Email gõ không có tài khoản | Vẫn "Nếu email có tài khoản, link đã được gửi…" |
+
+**Chưa chặn**: vòng tay cũ còn dùng được tới 15 phút (như đăng xuất); ai cũng bấm "gửi lại" được nhiều lần vào email người khác (rate limit ở M7).
+
+### Tự thử
+
+Chạy `docker compose -f infra/docker/docker-compose.yml up -d` (có Mailpit), rồi trong Git Bash:
+
+```bash
+A=http://localhost:8081/api/v1/auth
+curl -s -o /dev/null -w '%{http_code}\n' -H 'Content-Type: application/json' -d '{"email":"an@example.com"}' $A/password/forgot      # 202
+curl -s -o /dev/null -w '%{http_code}\n' -H 'Content-Type: application/json' -d '{"email":"khong.co@example.com"}' $A/password/forgot # cũng 202
+# mở http://localhost:8025, chép phần sau #token= trong email vào T
+T=...
+curl -s -o /dev/null -w '%{http_code}\n' -H 'Content-Type: application/json' -d "{\"token\":\"$T\",\"password\":\"giay chay bo moi\"}" $A/password/reset  # 204
+curl -s -H 'Content-Type: application/json' -d "{\"token\":\"$T\",\"password\":\"mot mat khau khac\"}" $A/password/reset   # 400 RESET_TOKEN_INVALID
+```
+
+1. Trong `PasswordResetLifecycle.complete`, bỏ dòng `resets.save(reset)`: test nào đỏ? (Gợi ý: `usedLink_cannotBeUsedAgain`, và cả test 8 tab.)
+2. `findByTokenHashForUpdate` có `propagation = MANDATORY`. Đổi thành mặc định thì khóa ① được giữ tới khi nào?
+3. Vì sao bước ① ở bước 2 đọc không khóa mà hệ thống vẫn đúng?

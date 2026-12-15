@@ -20,6 +20,20 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+  # Password reset emails (AUTH-03, M4 plan D-12). The default is Mailpit from docker compose; real
+  # environments set the provider's SMTP host and credentials (docs/10 §2).
+  mail:
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:1025}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${MAIL_SMTP_AUTH:false}
+      mail.smtp.starttls.enable: ${MAIL_STARTTLS:false}
+      # JavaMail waits forever by default: a stuck mail server would pile up threads
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
   jpa:
     # Flyway owns the schema; Hibernate only checks that entities match it.
     hibernate:
@@ -56,6 +70,10 @@ management:
     health:
       probes:
         enabled: true
+  health:
+    # The shop sells without email; a mail server being down must not take the instance out of service.
+    mail:
+      enabled: false
   info:
     java:
       enabled: true
@@ -72,6 +90,10 @@ strideshop:
     first-staff:
       email: ${BOOTSTRAP_STAFF_EMAIL:}
       password: ${BOOTSTRAP_STAFF_PASSWORD:}
+    # AUTH-03: the link in the email is link-base + /reset-password; never taken from the Host header
+    password-reset:
+      link-base: ${WEB_BASE_URL:http://localhost:3000}
+      mail-from: ${MAIL_FROM:StrideShop <no-reply@strideshop.local>}
   pricing:
     # FR-CHK-10, M3 plan D-5: amounts in the smallest unit of the currency (BD-05)
     shipping:

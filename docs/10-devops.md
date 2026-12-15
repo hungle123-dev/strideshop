@@ -33,11 +33,22 @@ Biến cho đăng nhập (AUTH-02):
 | `AUTH_ALLOWED_ORIGINS` | Địa chỉ của web, cách nhau bằng dấu phẩy | `http://localhost:3000` |
 | `BOOTSTRAP_STAFF_EMAIL`, `BOOTSTRAP_STAFF_PASSWORD` | Tạo tài khoản nhân viên đầu tiên lúc khởi động nếu email chưa có | Không tạo |
 
+Biến cho email quên mật khẩu (AUTH-03, M4 plan D-12). Mặc định trỏ vào Mailpit của compose, nên máy dev không cần đặt gì:
+
+| Biến | Dùng để | Để trống |
+|---|---|---|
+| `MAIL_HOST`, `MAIL_PORT` | Máy chủ SMTP | `localhost`, `1025` (Mailpit) |
+| `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_SMTP_AUTH`, `MAIL_STARTTLS` | Đăng nhập SMTP của nhà cung cấp (bật cả hai cờ `true`) | Không đăng nhập, không TLS |
+| `MAIL_FROM` | Người gửi | `StrideShop <no-reply@strideshop.local>` |
+| `WEB_BASE_URL` | Địa chỉ web; link trong email là địa chỉ này + `/reset-password#token=…`. Không bao giờ lấy từ header `Host` | `http://localhost:3000` |
+
+Gửi mail lỗi chỉ ghi log `password.reset-mail.failed` (khách bấm gửi lại), không làm request lỗi. Máy chủ mail ngừng cũng không làm `/actuator/health` báo `DOWN` (`management.health.mail.enabled: false`): cửa hàng vẫn bán được khi không có email. Ở `backend/.env`, để các dòng `MAIL_*` **bị comment**: dòng `MAIL_HOST=` trống ghi đè mặc định thành chuỗi rỗng.
+
 Tạo khóa: `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048`. Đổi khóa thì mọi access token đang có hỏng ngay, trình duyệt tự đổi bằng refresh token nên khách không phải đăng nhập lại.
 
 ## 3. Docker Compose (local)
 
-Đã có từ CAT-01: [`infra/docker/docker-compose.yml`](../infra/docker/docker-compose.yml) với `postgres`. Các service còn lại dưới đây thêm dần theo mốc (Redis, MinIO, Mailpit, `api`, `web`).
+Đã có: [`infra/docker/docker-compose.yml`](../infra/docker/docker-compose.yml) với `postgres` (CAT-01) và `mailpit` (AUTH-03: SMTP ở `localhost:1025`, hộp thư xem ở http://localhost:8025; đổi cổng bằng `MAILPIT_SMTP_PORT`, `MAILPIT_UI_PORT`). Các service còn lại dưới đây thêm dần theo mốc (Redis, MinIO, `api`, `web`).
 
 ```yaml
 # infra/docker/docker-compose.yml
@@ -57,8 +68,8 @@ services:
     environment: { MINIO_ROOT_USER: minio, MINIO_ROOT_PASSWORD: minio12345 }
     ports: ["9000:9000", "9001:9001"]
   mailpit:
-    image: axllent/mailpit
-    ports: ["8025:8025", "1025:1025"]
+    image: axllent/mailpit:v1.27
+    ports: ["${MAILPIT_SMTP_PORT:-1025}:1025", "${MAILPIT_UI_PORT:-8025}:8025"]
   api:
     build: ../../backend
     env_file: ../../.env

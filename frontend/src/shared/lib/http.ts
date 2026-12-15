@@ -71,8 +71,8 @@ async function toApiError(res: Response): Promise<ApiError> {
 }
 
 /**
- * Gửi đúng một request, không biết gì về đăng nhập; trả JSON đã parse, `undefined` khi 204; lỗi HTTP
- * ném `ApiError`. Feature dùng `apiFetch`/`apiData` (`api-client.ts`), không gọi thẳng hàm này.
+ * Gửi đúng một request, không biết gì về đăng nhập; trả JSON đã parse, `undefined` khi không có thân
+ * (204, hay 202 của quên mật khẩu); lỗi HTTP ném `ApiError`. Feature dùng `apiFetch`/`apiData` (`api-client.ts`), không gọi thẳng hàm này.
  */
 export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
@@ -83,5 +83,6 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
   const res = await fetch(apiUrl(path), { ...init, headers });
   if (!res.ok) throw await toApiError(res);
   if (res.status === 204) return undefined as T;
-  return (await res.json()) as T;
+  const body = await res.text();
+  return (body ? JSON.parse(body) : undefined) as T;
 }

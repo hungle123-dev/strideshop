@@ -37,6 +37,19 @@ export function useRegister() {
   });
 }
 
+/** Quên mật khẩu (AUTH-03). Chỉ có email: không cần quên tham số như hai mutation có mật khẩu. */
+export function useForgotPassword() {
+  return useMutation({ mutationFn: (email: string) => identityApi.forgotPassword(email) });
+}
+
+export function useResetPassword() {
+  return useMutation({
+    ...FORGET_PASSWORD,
+    mutationFn: ({ token, password }: { token: string; password: string }) =>
+      identityApi.resetPassword(token, password),
+  });
+}
+
 /**
  * Đăng xuất xong thì tải lại cả trang thay vì chỉ xóa cache TanStack Query: Next còn giữ vài trang vừa
  * xem (ẩn) cùng form đang gõ dở, ví dụ địa chỉ ở checkout. Tải lại là quên sạch.

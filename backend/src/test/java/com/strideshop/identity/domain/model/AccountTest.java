@@ -28,4 +28,18 @@ class AccountTest {
         assertThatThrownBy(() -> Account.registerCustomer(EMAIL, " "))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void changePassword_keepsEverythingElse() {
+        Account account = Account.registerCustomer(EMAIL, "{bcrypt}old");
+
+        account.changePassword("{bcrypt}new");
+
+        assertThat(account.getPasswordHash()).isEqualTo("{bcrypt}new");
+        assertThat(account.getEmail()).isEqualTo(EMAIL);
+        assertThat(account.getRole()).isEqualTo(Role.CUSTOMER);
+        assertThatThrownBy(() -> account.changePassword(""))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(account.getPasswordHash()).isEqualTo("{bcrypt}new");
+    }
 }

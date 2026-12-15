@@ -44,6 +44,12 @@ public class Account extends AggregateRoot<UUID> {
         return create(email, passwordHash, Role.STAFF);
     }
 
+    /** Quên mật khẩu (FR-ACC-04): bên gọi lo thu hồi các phiên đang mở bằng mật khẩu cũ. */
+    public void changePassword(String newPasswordHash) {
+        Preconditions.requireNotBlank(newPasswordHash, "newPasswordHash");
+        passwordHash = newPasswordHash;
+    }
+
     private static Account create(Email email, String passwordHash, Role role) {
         Preconditions.requireNonNull(email, "email");
         Preconditions.requireNotBlank(passwordHash, "passwordHash");

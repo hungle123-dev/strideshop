@@ -322,7 +322,7 @@ Giỏ guest định danh bằng cookie `cart_id` = `cart.id` (D-7); giỏ member
 
 **Thứ tự khóa**: mọi thao tác ghi giỏ động vào dòng `cart` trước, `cart_line` sau. Riêng xóa giỏ thì Hibernate làm ngược (`cart_line` trước), nên `CartPersistenceAdapter.delete` khóa dòng `cart` (`SELECT … FOR UPDATE`) rồi mới xóa; thiếu câu đó thì gộp giỏ và thêm hàng cùng lúc sẽ deadlock.
 
-### Schema `identity` (AUTH-01, AUTH-02; `V15__identity.sql`, `V16__session.sql`)
+### Schema `identity` (AUTH-01, AUTH-02, AUTH-03; `V15__identity.sql`, `V16__session.sql`, `V21__password_reset.sql`)
 
 Tài khoản của mọi người đăng nhập, kể cả nhân viên. Module khác chỉ giữ id (`orders.customer_id`, `cart.customer_id`), không FK.
 
@@ -331,10 +331,13 @@ Tài khoản của mọi người đăng nhập, kể cả nhân viên. Module k
 | `identity.account` | `id`, `email` (chữ thường), `password_hash` (`{bcrypt}$2a$12$…`), `role`, `created_at`, `updated_at`, `version` | `uk_account_email`; CHECK `email = lower(email)` (để UNIQUE không phân biệt hoa thường), `password_hash` phải có dạng `{thuật toán}…` (không lưu nhầm mật khẩu gốc), enum `role` |
 | `identity.session` | `id`, `account_id`, `expires_at` (7 ngày từ lần đổi token cuối), `revoked_at` (đăng xuất, hoặc token bị dùng lại), `created_at`, `updated_at` | FK `account_id` ON DELETE CASCADE |
 | `identity.refresh_token` | `token_hash` (SHA-256), `session_id`, `used_at` (NULL = còn đổi được), `created_at` | PK `token_hash`; FK `session_id` ON DELETE CASCADE; CHECK 64 ký tự hex |
+| `identity.password_reset` | `account_id`, `token_hash` (SHA-256 của token trong link email), `expires_at` (30 phút sau khi xin), `used_at` (NULL = còn dùng được) | PK `account_id`: **mỗi tài khoản một link**, xin lại thì `INSERT … ON CONFLICT` ghi đè, link cũ hết tác dụng; `uk_password_reset_token` (tra theo token, và hai tài khoản không thể chung một token); FK `account_id` ON DELETE CASCADE; CHECK 64 ký tự hex |
 
 `uk_account_email` là chỗ chống trùng thật sự: truy vấn "email đã có chưa" trước khi băm chỉ để khỏi băm vô ích, hai request cùng lúc đều thấy "chưa có".
 
-Đổi refresh token khóa hai dòng theo thứ tự **token rồi session** (`SELECT … FOR UPDATE`): hai tab cùng token xếp hàng ở dòng token, chủ thật và kẻ trộm cầm hai token khác nhau gặp nhau ở dòng session. Token đã dùng phải giữ lại để nhận ra khi nó quay lại, nên bảng chỉ lớn lên; dọn phiên đã kết thúc là TD-20. Chưa có index cho `account_id`, `session_id` vì chưa truy vấn nào đi theo chúng.
+Đổi refresh token khóa hai dòng theo thứ tự **token rồi session** (`SELECT … FOR UPDATE`): hai tab cùng token xếp hàng ở dòng token, chủ thật và kẻ trộm cầm hai token khác nhau gặp nhau ở dòng session. Token đã dùng phải giữ lại để nhận ra khi nó quay lại, nên bảng chỉ lớn lên; dọn phiên đã kết thúc là TD-20. Chưa có index cho `session_id` vì chưa truy vấn nào đi theo nó.
+
+Đặt lại mật khẩu (AUTH-03) khóa theo thứ tự **link → account → session** trong một transaction: `SELECT … FOR UPDATE` dòng `password_reset` (hai request cùng link xếp hàng ở đây, request sau thấy `used_at`), cập nhật `account`, rồi `UPDATE identity.session SET revoked_at … WHERE account_id = ?` (khóa từng phiên nó sửa; đổi token đang chạy thì xong trước, lần sau thấy phiên đã hủy). Câu này đi theo `account_id` mà **không có index**: đo bằng `EXPLAIN (ANALYZE, BUFFERS)` trên 200.000 phiên (100.000 tài khoản), quét cả bảng mất ~17 ms, và chỉ chạy khi có người đặt lại mật khẩu. Thêm index khi TD-20 chưa xong mà bảng lớn hơn nhiều, kèm số đo trước/sau.
 
 ## 4. Index cho truy vấn PLP
 
