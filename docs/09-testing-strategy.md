@@ -81,7 +81,9 @@ Thêm test: hai đơn khóa hai SKU theo thứ tự ngược nhau không deadloc
 
 ## 5. Kịch bản E2E (Playwright)
 
-Nằm ở [`e2e/`](../e2e), chạy mỗi PR (workflow `e2e`), không cần tài khoản Stripe. `playwright.config.ts` tự dựng PostgreSQL trống, backend (jar), frontend (bản production) ở cổng riêng; `support/fixtures.sql` nạp dữ liệu viết tay, cố định. Đã có: E2E-01 (bản COD), E2E-02, `account.spec.ts` (WEB-12: đăng ký, tải lại trang, nhiều tab, đăng xuất).
+Nằm ở [`e2e/`](../e2e), chạy mỗi PR (workflow `e2e`), không cần tài khoản Stripe. `playwright.config.ts` tự dựng PostgreSQL trống, backend (jar), frontend (bản production) ở cổng riêng; `support/fixtures.sql` nạp dữ liệu viết tay, cố định. Đã có: E2E-01 (bản COD), E2E-02, E2E-03, E2E-04 và E2E-05 (bản cổng giả), `account.spec.ts` (WEB-12: đăng ký, tải lại trang, nhiều tab, đăng xuất).
+
+Thanh toán thẻ trong E2E (M4 plan D-11): backend chạy cổng giả, bản build web có publishable key giả nên vẫn chọn được "Thẻ", nhưng trang nhập thẻ thấy `provider: FAKE` thì không dựng form Stripe. Phần Stripe làm thì [`support/payments.ts`](../e2e/support/payments.ts) làm thay: mở lần thử thanh toán như trang nhập thẻ, rồi gửi webhook `payment_intent.succeeded` / `payment_failed` ký bằng `STRIPE_WEBHOOK_SECRET` của lượt chạy. Đổi trạng thái đơn, trừ kho, hoàn tiền vẫn là code thật. Bản nhập thẻ thật của E2E-01 (`4242…`) và E2E-04 (`4000 0000 0000 0002`) chạy tay với Stripe test mode trước khi phát hành.
 
 Quy ước để không chập chờn:
 - Không chờ theo giây, chỉ chờ theo trạng thái (`expect(...).toBeVisible()`). ESLint bắt lỗi quên `await`.

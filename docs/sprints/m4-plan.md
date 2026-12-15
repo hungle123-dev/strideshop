@@ -6,7 +6,7 @@
 | **Lịch** | 4 sprint × 2 tuần (Sprint 13–16, ~25 giờ/sprint). Roadmap ghi 2 sprint, nhưng ước lượng lại là 61 SP lõi + 5 SP co giãn, **sau khi** đã dời 3 việc sang M6 (Q-1) |
 | **Velocity dùng để lập kế hoạch** | 15 SP/sprint. M3 làm 61 SP trong 3 sprint, nhưng 18 SP là việc phát sinh, nên không lấy 20 SP/sprint làm chuẩn |
 | **Phiên bản** | backend `0.5.0-SNAPSHOT`, frontend `0.5.0` → tag `v0.5.0` khi xong M4 |
-| **Trạng thái** | 🚧 Sprint 16: AUTH-03, ORD-11, CART-03, CUS-01 xong; còn QA-03, REL-05 — phạm vi (§2.1) chốt 2026-12-14; quyết định kỹ thuật (§2.2) chốt ở đầu story dùng tới nó |
+| **Trạng thái** | 🚧 Sprint 16: AUTH-03, ORD-11, CART-03, CUS-01, QA-03 xong; còn REL-05 — phạm vi (§2.1) chốt 2026-12-14; quyết định kỹ thuật (§2.2) chốt ở đầu story dùng tới nó |
 
 ## 1. Tiêu chí hoàn thành M4 (Exit criteria)
 
@@ -288,9 +288,11 @@ Story khó nhất mốc: đụng cả đơn, kho và tiền.
 - *Còn lại*: khách sửa giỏ ở tab này đúng lúc tab kia đang đặt thì là hai trạng thái giỏ khác nhau, ra hai đơn, phần hàng chung bị đặt hai lần; cần sửa giỏ trong khoảng một lần đặt đơn (vài chục ms), staff gọi xác nhận đơn COD. Khi giá đổi mà giỏ có đơn thẻ chờ, lần thử thanh toán của đơn đó đã bị hủy ở cổng trước khi so tổng (như mọi lỗi khác của bước đặt); đơn cũ vẫn chờ tới hết hạn, khách đặt lại với tổng mới thì đơn mới thay nó.
 - *Phá tay*: bỏ dòng `throw new PriceChangedException` trong `OrderPlacer` → 2 test `OrderPlacerTest` và 1 test `PlaceOrderIT` đỏ; bỏ `uk_orders_cart_version` khỏi V22 → `OrderPersistenceAdapterIT` đỏ và test 8 tab của `CheckoutConcurrencyIT` đỏ cả 3 lần lặp. Thêm phần 22 vào [docs/17](../17-usecase-walkthrough.md#22-giá-đổi-và-hai-tab-cùng-đặt).
 
-### QA-03 — E2E cho tài khoản và hủy đơn (3 SP)
+### QA-03 — E2E cho tài khoản và hủy đơn (3 SP) ✅
 
 - E2E-03 (gộp giỏ; phần địa chỉ đã lưu chỉ khi CUS-01 xong), E2E-04, E2E-05. Cách tạo đơn đã trả theo D-11.
+- *Làm*: `member-journeys.spec.ts` (E2E-03: lưu địa chỉ ở sổ → mua lúc chưa đăng nhập → đăng nhập, giỏ theo vào, địa chỉ mặc định điền sẵn, số điện thoại đã chuẩn hóa; E2E-05: đơn thẻ đã trả → hủy trên web → `CANCELLED`, "Đã hoàn tiền", tồn kho về đúng như trước), `card-payment.spec.ts` (E2E-04: webhook `payment_failed` → đơn vẫn `PENDING_PAYMENT`, hàng vẫn giữ; mở lại ra đúng PaymentIntent cũ, webhook `succeeded` → trang đang mở tự chuyển sang đã trả). `support/payments.ts` thay Stripe theo D-11; backend E2E có `STRIPE_WEBHOOK_SECRET`, bản build web có publishable key giả để chọn được "Thẻ" (cổng giả nên không dựng form Stripe). Helper giao diện dùng chung chuyển sang `support/shop.ts`. Cả bộ chạy 3 lần liền (`--repeat-each=3`): 36/36 xanh.
+- *Còn lại*: bản nhập thẻ thật của E2E-01, E2E-04 chạy tay với Stripe test mode lúc phát hành (D-11).
 
 ### REL-05 — Phát hành `v0.5.0` (1 SP)
 

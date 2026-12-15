@@ -10,3 +10,5 @@ export const DATABASE = {
   user: 'app',
   password: 'app',
 };
+/** Secret ký webhook Stripe của lượt chạy E2E: helper ký bằng nó thay Stripe (M4 plan D-11). */
+export const WEBHOOK_SECRET = 'whsec_e2e_strideshop';

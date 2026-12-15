@@ -11,8 +11,10 @@ const env = {
   ...process.env,
   API_INTERNAL_URL: BACKEND_URL,
   SITE_URL: FRONTEND_URL,
-  // biến môi trường thắng .env.local: key Stripe của máy dev không lọt vào bản build này
-  NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: '',
+  // Biến môi trường thắng .env.local: key Stripe của máy dev không lọt vào bản build này. Key giả
+  // để web cho chọn "Thẻ"; backend chạy cổng giả nên trang nhập thẻ không dựng form Stripe, test
+  // tự báo kết quả bằng webhook (support/payments.ts, M4 plan D-11).
+  NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: 'pk_test_e2e_not_a_real_key',
 };
 
 await run('pnpm', ['build'], { cwd, env });
