@@ -43,8 +43,8 @@ Chủ dự án đã chốt cả năm câu ngày 2026-12-15 (✅ = phương án �
 
 | # | Câu hỏi | Đề xuất | Ghi ở |
 |---|---|---|---|
-| D-1 | Image backend dựng thế nào? | Dockerfile multi-stage như [10 §4](../10-devops.md#4-dockerfile-backend-multi-stage): layered jar, JRE 21, user không phải root, `HEALTHCHECK` vào `/actuator/health/liveness`. Không dùng buildpacks: Dockerfile tự viết thì thấy rõ từng layer (G6.01) | 10, INF-08 |
-| D-2 | Frontend đang ghi cứng địa chỉ backend (`API_INTERNAL_URL` của rewrite) và `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` **lúc build**, nên không build một lần cho mọi môi trường được | Đọc địa chỉ backend lúc chạy (route handler hoặc proxy đọc env). Publishable key: server đọc env rồi đưa xuống trang, không dùng `NEXT_PUBLIC_*`. Nếu không kịp thì tạm build image riêng cho staging và ghi nợ | 07, 10, INF-08 |
+| D-1 ✅ | Image backend dựng thế nào? | Dockerfile multi-stage như [10 §4](../10-devops.md#4-dockerfile-backend-multi-stage): layered jar, JRE 21, user không phải root, `HEALTHCHECK` vào `/actuator/health/liveness`. Không dùng buildpacks: Dockerfile tự viết thì thấy rõ từng layer (G6.01) | 10, INF-08 |
+| D-2 ✅ | Frontend đang ghi cứng địa chỉ backend (`API_INTERNAL_URL` của rewrite) và `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` **lúc build**, nên không build một lần cho mọi môi trường được | Đọc địa chỉ backend lúc chạy (route handler hoặc proxy đọc env). Publishable key: server đọc env rồi đưa xuống trang, không dùng `NEXT_PUBLIC_*`. Nếu không kịp thì tạm build image riêng cho staging và ghi nợ | 07, 10, INF-08 |
 | D-3 | Web và API cùng origin hay khác? | **Cùng origin**: trình duyệt chỉ thấy địa chỉ của web, `/api/v1/*` đi qua nginx tới backend. Cookie `SameSite=Strict`, path `/api/v1/auth` giữ nguyên, không cần CORS | 08, INF-10 |
 | D-4 | Registry, tag | GHCR, tag theo commit SHA; deploy và rollback theo **digest**. Không dùng tag `latest` | 10, INF-09 |
 | D-5 | Migration lúc deploy | Flyway chạy lúc app khởi động (như bây giờ), chỉ một instance nên không tranh nhau. Migration chỉ tiến, theo expand → contract ([10 §6](../10-devops.md#6-chiến-lược-deploy--rollback)), để rollback code không cần rollback DB | 10, INF-10 |
@@ -99,11 +99,14 @@ Khác với roadmap và SRS:
 - R-3: danh sách module trong `CLAUDE.md` (thêm `identity`, `payment`), kiểm docs/14.
 - Đã làm: `Account.staff` nhận `STAFF`/`ADMIN`, từ chối `CUSTOMER`; email đã có tài khoản với vai trò khác thì giữ nguyên, ghi cảnh báo. Cookie `Secure` mặc định; `application-local.yml`, `application-test.yml` và E2E (`STRIDESHOP_WEB_COOKIESECURE=false`) tắt. `forward-headers-strategy: native`: Tomcat chỉ tin header từ địa chỉ nội bộ; chưa có test tự động vì test dùng MockMvc, không qua Tomcat, phần này kiểm ở smoke test staging (INF-10). docs/10 thêm `BOOTSTRAP_STAFF_ROLE`, `STRIDESHOP_WEB_COOKIESECURE`; docs/14 cập nhật cây module.
 
-### INF-08 — Image backend, frontend (3 SP)
+### INF-08 — Image backend, frontend (3 SP) ✅
 
 - Chốt D-1, D-2. `backend/Dockerfile`, `frontend/Dockerfile` (multi-stage, user không phải root, `HEALTHCHECK`), `.dockerignore`.
-- Compose "giống staging" ở `infra/docker/`: chạy hai image vừa build với PostgreSQL, SeaweedFS (Q-3), nginx.
+- Compose "giống staging" ở `infra/docker/`: chạy hai image vừa build với PostgreSQL, nginx. SeaweedFS dời sang ADM-02 (chủ dự án đồng ý 2026-12-15): chưa có code dùng kho ảnh thì thêm container chỉ là chạy không.
 - Acceptance: `docker compose up` từ image đã build đặt được một đơn COD; image backend dưới 300 MB; khởi động không cần mạng ra ngoài; `docker history` không có secret.
+- Đã làm: `backend/Dockerfile`, `frontend/Dockerfile`, hai `.dockerignore`, `infra/docker/docker-compose.stack.yml` + `nginx/stack.conf` (cổng 8088). D-2: `STRIPE_PUBLISHABLE_KEY` đọc ở server lúc chạy (trang `/checkout`, `/checkout/payment/[n]` sau `connection()`), thay `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`; rewrite `/api/v1` vẫn ghi lúc build nên image để nginx chuyển `/api/v1` (D-3). docs/04 bỏ Redis, MinIO khỏi M1–M5; docs/10 §3–§4 viết lại theo file thật.
+- Kết quả đo (2026-12-15): đơn COD qua nginx `201 CONFIRMED_COD`, cookie có `Secure`; `/actuator`, Swagger qua nginx trả 404; cùng image đổi `STRIPE_PUBLISHABLE_KEY` lúc chạy thì trang nhận key mới; chạy trên mạng `internal` (không ra được internet) backend vẫn healthy và seed đủ 1.500 sản phẩm; không có `.env` trong image, `docker history` không có secret; backend chạy bằng `app`, frontend bằng `node`. **Cỡ image backend: 157 MB nén (cỡ đẩy/kéo qua registry), ~313 MB giải nén** (JRE 165 MB, thư viện 90 MB, code 3,8 MB); frontend 74 MB nén. Mốc "dưới 300 MB" đạt nếu tính cỡ nén, chưa đạt nếu tính giải nén: chủ dự án chốt lúc review.
+- Khác A1A (để chốt ở INF-09): A1A dựng image khách dùng từ **jar CI đã test** (`Dockerfile.stag` chép `target/*.jar`), còn D-1 build lại jar trong Docker. Dockerfile ở đây tự đủ để chạy `docker build` trên máy; INF-09 chọn giữ, hay chép jar từ job `verify` vào image như A1A.
 
 ### INF-09 — Pipeline build, quét, đẩy image (5 SP)
 
@@ -153,7 +156,7 @@ Khác với roadmap và SRS:
 
 ### ADM-02 — Ảnh sản phẩm (5 SP)
 
-- Chốt Q-3. `ImageStoragePort` (driven) ở `catalog`; adapter S3-compatible (SeaweedFS ở dev, IT bằng Testcontainers chạy image SeaweedFS; R2 ở staging/prod).
+- Chốt Q-3. `ImageStoragePort` (driven) ở `catalog`; adapter S3-compatible (SeaweedFS ở dev, IT bằng Testcontainers chạy image SeaweedFS; R2 ở staging/prod). Thêm SeaweedFS vào `docker-compose.yml` và `docker-compose.stack.yml` (dời từ INF-08).
 - Trình duyệt xin presigned URL, tải thẳng lên kho ảnh, rồi báo backend gắn ảnh vào phối màu. Kiểm loại file (JPEG, PNG, WebP), cỡ tối đa, thứ tự ảnh.
 - Web thêm host ảnh vào `images.remotePatterns`.
 

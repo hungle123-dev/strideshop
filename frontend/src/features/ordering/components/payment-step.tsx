@@ -5,7 +5,6 @@ import { t } from '@/shared/i18n';
 import { Label } from '@/shared/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/shared/ui/radio-group';
 import type { CheckoutValues } from '../lib/checkout-schema';
-import { stripePublishableKey } from '../lib/stripe';
 
 const p = t.checkout.payment;
 
@@ -13,9 +12,16 @@ const p = t.checkout.payment;
  * Bước 3: cách trả tiền + nơi giao. Thẻ được nhập ở bước sau khi đơn đã đặt (WEB-11, DISC-02 B2);
  * thiếu publishable key thì khóa thẻ, không để khách đặt một đơn không trả được.
  */
-export function PaymentStep({ onEditAddress }: { onEditAddress: () => void }) {
+export function PaymentStep({
+  stripeKey,
+  onEditAddress,
+}: {
+  /** Publishable key trang đọc lúc chạy; `null` = chưa cấu hình. */
+  stripeKey: string | null;
+  onEditAddress: () => void;
+}) {
   const { control } = useFormContext<CheckoutValues>();
-  const cardReady = stripePublishableKey() !== null;
+  const cardReady = stripeKey !== null;
   const [fullName, phone, line1, line2, ward, district, province] = useWatch({
     control,
     name: ['fullName', 'phone', 'line1', 'line2', 'ward', 'district', 'province'],

@@ -1,0 +1,73 @@
+# Cả hệ thống chạy từ image, giống cách staging chạy (INF-08). Khác compose dev (docker-compose.yml)
+# ở chỗ backend và frontend cũng là container, và trình duyệt chỉ nói chuyện với nginx.
+#
+#   docker compose -f infra/docker/docker-compose.stack.yml up -d --build    (từ gốc repo)
+#   mở http://localhost:8088 · thư gửi đi ở http://localhost:8025 khi bật mailpit (xem dưới)
+#
+# Lần đầu, profile `seed` của backend sinh 1.500 sản phẩm giả (DB trống mới chạy). Mật khẩu dưới đây
+# chỉ cho DB dùng một lần trên máy; staging đọc secret từ GitHub Environment (M5 plan D-6).
+# Chưa có ở đây (INF-10): HTTPS + certbot, basic auth, lưu ảnh (SeaweedFS, ADM-02).
+name: strideshop-stack
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: strideshop
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+    # không mở cổng ra máy: chỉ backend trong mạng compose cần tới DB
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d strideshop"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build: ../../backend
+    image: strideshop-backend:local
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      SPRING_PROFILES_ACTIVE: seed
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/strideshop
+      SPRING_DATASOURCE_USERNAME: app
+      SPRING_DATASOURCE_PASSWORD: app
+      # một instance, chạy trên máy: khóa ký JWT sinh lúc khởi động. Staging đặt JWT_PRIVATE_KEY.
+      STRIDESHOP_AUTH_GENERATEMISSINGKEY: "true"
+      AUTH_ALLOWED_ORIGINS: http://localhost:${STACK_PORT:-8088}
+      WEB_BASE_URL: http://localhost:${STACK_PORT:-8088}
+      MAIL_HOST: mailpit
+      MAIL_PORT: "1025"
+      # trống → cổng thanh toán giả; đặt key test của mình để thử thẻ thật
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      BOOTSTRAP_STAFF_EMAIL: ${BOOTSTRAP_STAFF_EMAIL:-}
+      BOOTSTRAP_STAFF_PASSWORD: ${BOOTSTRAP_STAFF_PASSWORD:-}
+      BOOTSTRAP_STAFF_ROLE: ${BOOTSTRAP_STAFF_ROLE:-STAFF}
+      # cookie giữ mặc định Secure như staging: trình duyệt vẫn nhận cookie Secure từ http://localhost
+
+  frontend:
+    build: ../../frontend
+    image: strideshop-frontend:local
+    depends_on: [backend]
+    environment:
+      # Server Component gọi backend thẳng trong mạng compose; trình duyệt đi qua nginx
+      API_INTERNAL_URL: http://backend:8080
+      SITE_URL: http://localhost:${STACK_PORT:-8088}
+      STRIPE_PUBLISHABLE_KEY: ${STRIPE_PUBLISHABLE_KEY:-}
+
+  nginx:
+    image: nginx:1.28-alpine
+    depends_on: [frontend, backend]
+    ports: ["${STACK_PORT:-8088}:80"]
+    volumes:
+      - ./nginx/stack.conf:/etc/nginx/conf.d/default.conf:ro
+
+  mailpit:
+    image: axllent/mailpit:v1.27
+    ports: ["${MAILPIT_UI_PORT:-8025}:8025"]
+
+volumes:
+  pgdata:

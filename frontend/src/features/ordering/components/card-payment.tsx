@@ -10,7 +10,7 @@ import { formatMoney } from '@/shared/lib/money';
 import { routes } from '@/shared/lib/routes';
 import { Button } from '@/shared/ui/button';
 import { useCardPayment, useOrderDetail } from '../hooks/use-checkout';
-import { getStripe, stripePublishableKey } from '../lib/stripe';
+import { getStripe } from '../lib/stripe';
 import type { OrderDetail } from '../lib/types';
 import { OrderSummary } from './order-summary';
 
@@ -27,9 +27,16 @@ const ENDED = ['ORDER_NOT_PAYABLE', 'PAYMENT_CLOSED'];
  * `clientSecret` lấy từ `POST /checkout/orders/{n}/payment`: cổng lỗi (503) thì cho thử lại; đơn
  * không còn chờ trả thì sang trang xác nhận.
  */
-export function CardPayment({ orderNumber }: { orderNumber: string }) {
+export function CardPayment({
+  orderNumber,
+  stripeKey,
+}: {
+  orderNumber: string;
+  /** Publishable key trang đọc lúc chạy; `null` = chưa cấu hình. */
+  stripeKey: string | null;
+}) {
   const router = useRouter();
-  const configured = stripePublishableKey() !== null;
+  const configured = stripeKey !== null;
   const order = useOrderDetail(orderNumber);
   const payment = useCardPayment(orderNumber, configured);
 
@@ -56,7 +63,7 @@ export function CardPayment({ orderNumber }: { orderNumber: string }) {
           <Elements
             // Payment Element không đổi được clientSecret sau khi tạo: lần thử mới → dựng lại.
             key={payment.data.clientSecret}
-            stripe={getStripe()}
+            stripe={getStripe(stripeKey)}
             options={{ clientSecret: payment.data.clientSecret, locale: 'vi' }}
           >
             <CardForm orderNumber={orderNumber} order={order.data} />

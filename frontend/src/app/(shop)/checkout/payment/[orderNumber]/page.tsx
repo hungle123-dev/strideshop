@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
+import { connection } from 'next/server';
 import { Suspense } from 'react';
 import { CardPayment } from '@/features/ordering';
+import { stripePublishableKey } from '@/features/ordering/server';
 import { t } from '@/shared/i18n';
 
 export const metadata: Metadata = {
@@ -27,5 +29,7 @@ export default function CardPaymentPage(props: Props) {
 
 async function Payment({ params }: Props) {
   const { orderNumber } = await params;
-  return <CardPayment orderNumber={orderNumber} />;
+  // publishable key đọc lúc có request, không lúc build (M5 plan D-2)
+  await connection();
+  return <CardPayment orderNumber={orderNumber} stripeKey={stripePublishableKey()} />;
 }

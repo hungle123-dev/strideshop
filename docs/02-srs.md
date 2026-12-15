@@ -364,4 +364,5 @@ Cập nhật khi làm. Có thể tự động hóa bằng cách gắn tag `@Tag(
 
 | Yêu cầu | Story | Mức | Test | Code |
 |---|---|---|---|---|
+| NFR-OPS-01, NFR-SEC-02 (chuẩn bị: image để deploy và quét) | INF-08 Image backend, frontend | Image và compose chạy trên máy; quét lỗ hổng, đẩy registry ở INF-09 | Kiểm tay: đơn COD qua nginx của `docker-compose.stack.yml`, khởi động không mạng, `docker history`; `stripe-key.test.ts`, `card-payment.test.tsx`, `payment-step.test.tsx` | `backend/Dockerfile`, `frontend/Dockerfile`, `infra/docker/docker-compose.stack.yml`, `infra/docker/nginx/stack.conf`, `frontend/src/features/ordering/lib/stripe-key.server.ts` |
 | NFR-SEC-03 (cookie `Secure` mặc định, sau proxy), FR-ADM-01 (tài khoản `ADMIN` đầu tiên) | REV-05 Sửa sau review M4 ([review](reviews/2026-12-15-m4.md) R-1..R-3) | Cookie, `ADMIN` đầy đủ; HTTPS thật kiểm ở smoke test staging (INF-10) | `AccountTest`, `SignInServicesTest`, `AuthControllerTest`, `CartControllerTest` | `common/web/CookieValues.java`, `identity/application/service/CreateFirstStaffService.java`, `identity/infrastructure/config/AuthProperties.java`, `application.yml` (`forward-headers-strategy`) |
