@@ -58,6 +58,8 @@ export const orderingApi = {
 
 export const orderingKeys = {
   quote: (shippingMethod: ShippingMethod) => ['checkout', 'quote', shippingMethod] as const,
+  /** Mọi báo giá, mọi cách giao hàng. */
+  allQuotes: ['checkout', 'quote'] as const,
   order: (orderNumber: string) => ['checkout', 'order', orderNumber] as const,
   payment: (orderNumber: string) => ['checkout', 'payment', orderNumber] as const,
   accountOrders: (page: number) => ['orders', 'list', page] as const,

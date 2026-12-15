@@ -55,8 +55,15 @@ export const emptyCheckout: CheckoutValues = {
   paymentMethod: 'COD',
 };
 
-/** Giá trị form (đã qua Zod: đã trim) → body `POST /checkout/orders`. */
-export function toPlaceOrderRequest(values: z.output<typeof checkoutSchema>): PlaceOrderRequest {
+/**
+ * Giá trị form (đã qua Zod: đã trim) → body `POST /checkout/orders`. `expectedTotal` là tổng đang
+ * hiện ở tóm tắt đơn (BD-12): server tự tính lại, khác con số này thì trả 409 `PRICE_CHANGED` chứ
+ * không tính khách một số tiền họ chưa thấy.
+ */
+export function toPlaceOrderRequest(
+  values: z.output<typeof checkoutSchema>,
+  expectedTotal: PlaceOrderRequest['expectedTotal'],
+): PlaceOrderRequest {
   return {
     email: values.email,
     shippingAddress: {
@@ -70,5 +77,6 @@ export function toPlaceOrderRequest(values: z.output<typeof checkoutSchema>): Pl
     },
     shippingMethod: values.shippingMethod,
     paymentMethod: values.paymentMethod,
+    expectedTotal: { amount: expectedTotal.amount, currency: expectedTotal.currency },
   };
 }

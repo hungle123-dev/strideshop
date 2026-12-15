@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.Instant;
+import java.util.Currency;
 import java.util.List;
 import java.util.UUID;
 
@@ -17,6 +18,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import com.strideshop.common.domain.model.Email;
+import com.strideshop.common.domain.model.Money;
 import com.strideshop.ordering.application.dto.PlaceOrderCommand;
 import com.strideshop.ordering.application.dto.PlacedOrderView;
 import com.strideshop.ordering.application.port.driven.OrderRepositoryPort;
@@ -131,6 +133,7 @@ class PlaceOrderServiceTest {
                 new ShippingAddress(
                         "Nguyen Van A", "0900000000", "1 Duong ABC", null, null, null, "Ha Noi"),
                 ShippingMethod.STANDARD,
-                PaymentMethod.COD);
+                PaymentMethod.COD,
+                Money.ofMinor(1_830_000, Currency.getInstance("VND")));
     }
 }

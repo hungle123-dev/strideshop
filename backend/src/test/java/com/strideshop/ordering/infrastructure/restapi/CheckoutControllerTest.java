@@ -7,6 +7,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.Instant;
+import java.util.Currency;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -30,6 +31,7 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import com.strideshop.cart.application.dto.CartOwner;
 import com.strideshop.cart.application.port.driving.CartQueryUseCase;
 import com.strideshop.common.application.dto.MoneyView;
+import com.strideshop.common.domain.model.Money;
 import com.strideshop.inventory.domain.exception.StockShortageException;
 import com.strideshop.ordering.application.dto.CheckoutLineView;
 import com.strideshop.ordering.application.dto.CheckoutQuoteView;
@@ -45,6 +47,7 @@ import com.strideshop.ordering.application.port.driving.StartCardPaymentUseCase;
 import com.strideshop.ordering.domain.exception.CartEmptyException;
 import com.strideshop.ordering.domain.exception.OrderNotFoundException;
 import com.strideshop.ordering.domain.exception.OrderNotPayableException;
+import com.strideshop.ordering.domain.exception.PriceChangedException;
 import com.strideshop.ordering.domain.model.OrderStatus;
 import com.strideshop.ordering.domain.model.PaymentMethod;
 import com.strideshop.ordering.domain.model.ShippingAddress;
@@ -73,7 +76,8 @@ class CheckoutControllerTest {
             {"email": " Guest@Example.com ",
              "shippingAddress": {"fullName": "Nguyen Van A", "phone": "+84 900 000 000",
                                  "line1": "1 Duong ABC", "province": "Ha Noi"},
-             "shippingMethod": "STANDARD", "paymentMethod": "%s"}
+             "shippingMethod": "STANDARD", "paymentMethod": "%s",
+             "expectedTotal": {"amount": 1830000, "currency": "VND"}}
             """;
 
     @BeforeEach
@@ -182,6 +186,8 @@ class CheckoutControllerTest {
         assertThat(sent.getValue().email().value()).isEqualTo("guest@example.com");
         assertThat(sent.getValue().shippingAddress().phone()).isEqualTo("0900000000");
         assertThat(sent.getValue().paymentMethod()).isEqualTo(PaymentMethod.CARD);
+        assertThat(sent.getValue().expectedTotal())
+                .isEqualTo(Money.ofMinor(1_830_000, Currency.getInstance("VND")));
     }
 
     @Test
@@ -344,6 +350,12 @@ class CheckoutControllerTest {
                 "+84 900 000 000|12345",
                 "\"line1\": \"1 Duong ABC\", |",
                 "\"%s\"|\"PAYPAL\"",
+                // BD-12: the total the customer saw must be there and be money
+                "\"amount\": 1830000|\"amount\": -1",
+                "\"amount\": 1830000, |",
+                "\"currency\": \"VND\"|\"currency\": \"XYZ\"",
+                "\"currency\": \"VND\"|\"currency\": \"VN\"",
+                "{\"amount\": 1830000, \"currency\": \"VND\"}|null",
             })
     void placeOrder_invalidDetails_isBadRequest(String replacement) {
         String[] parts = replacement.split("\\|", -1);
@@ -359,6 +371,30 @@ class CheckoutControllerTest {
         assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
         assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("VALIDATION_FAILED");
         verifyNoInteractions(placeOrder);
+    }
+
+    @Test
+    void placeOrder_priceChanged_isConflict_withBothTotals() {
+        Currency vnd = Currency.getInstance("VND");
+        when(placeOrder.place(any()))
+                .thenThrow(
+                        new PriceChangedException(
+                                Money.ofMinor(1_830_000, vnd), Money.ofMinor(1_930_000, vnd)));
+
+        var result =
+                mvc.post()
+                        .uri("/api/v1/checkout/orders")
+                        .cookie(new Cookie("cart_id", CART.toString()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(ORDER.formatted("COD"))
+                        .exchange();
+
+        assertThat(result).hasStatus(HttpStatus.CONFLICT);
+        var json = assertThat(result).bodyJson();
+        json.extractingPath("$.code").isEqualTo("PRICE_CHANGED");
+        json.extractingPath("$.expectedTotal.amount").isEqualTo(1_830_000);
+        json.extractingPath("$.total.amount").isEqualTo(1_930_000);
+        json.extractingPath("$.total.currency").isEqualTo("VND");
     }
 
     @Test
@@ -402,7 +438,8 @@ class CheckoutControllerTest {
                 vnd(1_800_000),
                 vnd(0),
                 vnd(30_000),
-                vnd(1_830_000));
+                vnd(1_830_000),
+                7L);
     }
 
     private static MoneyView vnd(long amount) {

@@ -1,10 +1,9 @@
 package com.strideshop.cart.application.port.driving;
 
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import com.strideshop.cart.application.dto.CartItemView;
+import com.strideshop.cart.application.dto.CartContentsView;
 import com.strideshop.cart.application.dto.CartOwner;
 import com.strideshop.cart.application.dto.CartView;
 
@@ -24,9 +23,9 @@ public interface CartQueryUseCase {
 
     /**
      * Các dòng giỏ theo thứ tự thêm, chưa ghép tên hay giá: checkout tự lấy giá hiện tại từ catalog
-     * (ORD-02). Giỏ rỗng hoặc không có thì danh sách rỗng.
+     * (ORD-02), kèm phiên bản giỏ (ORD-11). Không có giỏ thì {@link CartContentsView#empty()}.
      *
      * @param cartId lấy từ {@link #findId}, không kiểm quyền lại
      */
-    List<CartItemView> items(UUID cartId);
+    CartContentsView contents(UUID cartId);
 }

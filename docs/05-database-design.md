@@ -280,6 +280,15 @@ ORD-08 (`V18__customer_orders_index.sql`):
 |---|---|---|
 | `ix_orders_customer_placed_at` | `ordering.orders (customer_id, placed_at DESC) WHERE customer_id IS NOT NULL` | Danh sách đơn của một tài khoản, mới nhất trước, và đếm tổng. Index một phần vì đơn guest không ai tìm theo tài khoản — đo ở [perf/customer-orders.md](perf/customer-orders.md) |
 
+ORD-11 (`V22__order_cart_version.sql`, M4 plan D-10, TD-18):
+
+| Cột / index | Cột chính | Ràng buộc |
+|---|---|---|
+| `ordering.orders.cart_version` | `cart.cart.version` lúc đọc ra các dòng hàng của đơn: cùng `cart_id` nó chỉ đúng **những gì đã mua**. NULL với đơn đặt trước V22 | CHECK `ck_orders_cart_version`: có `cart_version` thì phải có `cart_id`. Không FK (khác module) |
+| `uk_orders_cart_version` | `UNIQUE ordering.orders (cart_id, cart_version) WHERE status NOT IN ('CANCELLED', 'EXPIRED')` | Mỗi trạng thái của một giỏ chỉ ra một đơn còn hiệu lực. Hai tab cùng đặt COD đọc cùng một phiên bản giỏ và cùng qua mọi bước kiểm: hàng đã mua rời giỏ **sau** commit, nên khóa dòng giỏ cũng không chặn được tab thứ hai. Lần ghi sau chờ lần trước commit rồi vấp index → 409 `CART_ALREADY_ORDERED`. Đơn hủy/hết hạn không tính, nên giỏ đặt lại được. Hai đơn thẻ cùng phiên bản vấp `uk_orders_pending_cart` trước (PostgreSQL kiểm index theo thứ tự tạo) → vẫn `CHECKOUT_IN_PROGRESS`. Không câu đọc nào dùng index này; chi phí ghi đo ở [perf/order-cart-version.md](perf/order-cart-version.md) |
+
+Phiên bản giỏ và các dòng hàng được đọc trong **một** câu SELECT (`CartJpaRepository.findWithLinesById`, `LEFT JOIN cart_line`): đọc bằng hai câu thì giữa chúng, request khác có thể đã sửa giỏ và commit, phiên bản đọc được không còn khớp các dòng.
+
 ### Schema `payment` (ARCH-01, `V14__payment_module.sql`)
 
 Thanh toán là module riêng ([ADR-0012](adr/0012-payment-module.md)): mỗi đơn trực tuyến một `payment`, tạo trong cùng transaction đặt đơn; mỗi lần khách mở bước trả tiền mà không còn lần thử nào mở thì thêm một `payment_attempt` (một PaymentIntent của Stripe, sau này một giao dịch MoMo). Không FK sang `ordering` (khác module): `order_id`, `order_number` chỉ là giá trị.
@@ -315,7 +324,7 @@ Giỏ guest định danh bằng cookie `cart_id` = `cart.id` (D-7); giỏ member
 
 | Bảng | Cột chính | Ràng buộc |
 |---|---|---|
-| `cart.cart` | `id`, `customer_id` (NULL = guest), `created_at`, `updated_at` (từ domain, cho job dọn giỏ M5), `version` (optimistic lock) | PK `id`; `uk_cart_customer` UNIQUE (`customer_id`): mỗi tài khoản một giỏ, guest không bị ràng buộc vì NULL không trùng nhau |
+| `cart.cart` | `id`, `customer_id` (NULL = guest), `created_at`, `updated_at` (từ domain, cho job dọn giỏ M5), `version` (optimistic lock; đơn lưu lại số này, ORD-11) | PK `id`; `uk_cart_customer` UNIQUE (`customer_id`): mỗi tài khoản một giỏ, guest không bị ràng buộc vì NULL không trùng nhau |
 | `cart.cart_line` | `cart_id`, `position` (thứ tự thêm), `sku_id`, `quantity` | PK (`cart_id`, `position`); `UNIQUE (cart_id, sku_id) DEFERRABLE INITIALLY DEFERRED`; `CHECK quantity BETWEEN 1 AND 5` |
 
 `cart_line` là `@ElementCollection` + `@OrderColumn(position)`: xóa dòng giữa thì các dòng sau dịch lên trong cùng transaction, nên UNIQUE theo SKU phải kiểm ở cuối transaction (deferred), nếu không sẽ trùng tạm thời giữa các câu UPDATE.

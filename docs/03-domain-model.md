@@ -234,6 +234,8 @@ classDiagram
     UUID id
     OrderNumber number
     UUID customerId
+    UUID cartId
+    Long cartVersion
     Email email
     ShippingAddress shippingAddress
     List~OrderLine~ lines
@@ -242,7 +244,7 @@ classDiagram
     PaymentMethod paymentMethod
     List~StatusChange~ history
     boolean refundRequired
-    +place(number, customerId, email, address, lines, charges, method, now)$ Order
+    +place(number, customerId, cartId, cartVersion, email, address, lines, charges, method, now)$ Order
     +markPaid(paymentRef, now)
     +expire(now)
     +cancelByCustomer(now)
@@ -276,6 +278,7 @@ classDiagram
 ```
 
 - `customerId` = `null` với đơn của guest (BD-02).
+- `cartId` + `cartVersion`: giỏ, đúng ở phiên bản đã đọc ra các dòng hàng (ORD-11). Hai giá trị đi cùng nhau: có cái này thì phải có cái kia. Database cho mỗi cặp chỉ một đơn còn hiệu lực (`uk_orders_cart_version`, docs/05), nên hai tab cùng đặt một giỏ chỉ ra một đơn.
 - `OrderCharges` do module pricing tính rồi truyền vào; `Order` chỉ kiểm tra `subtotal = Σ dòng` và `total = subtotal − discount + shippingFee`. Ordering không import pricing.
 - `refundRequired` bật khi hủy hoặc nhận lại hàng của đơn **đã thu tiền**: đơn thẻ từ `PAID` trở đi, đơn COD từ `DELIVERED` (tiền mặt thu lúc giao). Hủy đơn COD trước khi giao không phải hoàn gì (BD-16).
 

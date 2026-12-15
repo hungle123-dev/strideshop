@@ -41,6 +41,8 @@ import com.strideshop.inventory.domain.model.StockItem;
 import com.strideshop.inventory.infrastructure.adapter.StockItemPersistenceAdapter;
 import com.strideshop.ordering.application.dto.PlaceOrderCommand;
 import com.strideshop.ordering.application.port.driving.PlaceOrderUseCase;
+import com.strideshop.ordering.domain.exception.CartAlreadyOrderedException;
+import com.strideshop.ordering.domain.exception.CartEmptyException;
 import com.strideshop.ordering.domain.exception.CheckoutInProgressException;
 import com.strideshop.ordering.domain.model.PaymentMethod;
 import com.strideshop.ordering.domain.model.ShippingAddress;
@@ -60,6 +62,9 @@ class CheckoutConcurrencyIT {
     private static final int BUYERS = 20;
     private static final int PAIRS = 5;
     private static final Currency VND = Currency.getInstance("VND");
+
+    /** One pair at 900,000 ₫ plus 30,000 ₫ delivery: what every buyer here saw (BD-12). */
+    private static final Money TOTAL = Money.ofMinor(930_000, VND);
 
     @Autowired PlaceOrderUseCase placeOrder;
     @Autowired AddCartItemUseCase addToCart;
@@ -168,6 +173,27 @@ class CheckoutConcurrencyIT {
         assertThat(count("SELECT count(*) FROM payment.payment WHERE status = 'AWAITING'")).isOne();
     }
 
+    /**
+     * ORD-11 acceptance (TD-18, D-10): eight tabs place a cash order from one cart at once. Every
+     * tab reads the same cart version and passes every check, so only uk_orders_cart_version stops
+     * the others; the purchased pair leaves the cart only after commit.
+     */
+    @RepeatedTest(3)
+    void oneCart_cashOrderFromEightTabsAtOnce_isOneOrder_andOnePairSold() throws Exception {
+        UUID cart = addToCart.execute(new AddCartItemCommand(CartOwner.guest(null), sku, 1)).id();
+
+        List<Outcome> outcomes = checkOutAtOnce(Collections.nCopies(8, cart), PaymentMethod.COD);
+
+        assertThat(outcomes).containsOnlyOnce(Outcome.PLACED).doesNotContain(Outcome.SHORT);
+        assertThat(count("SELECT count(*) FROM ordering.orders")).isOne();
+        assertThat(stock()).isEqualTo((PAIRS - 1) + "|0");
+        assertThat(
+                        count(
+                                "SELECT count(*) FROM inventory.inventory_movement WHERE reason ="
+                                        + " 'COMMIT'"))
+                .isOne();
+    }
+
     @Test
     void moreBuyersThanPooledConnections_everyOrderIsPlaced_andEveryCartEmptied() throws Exception {
         // REV-03: an order holds its connection until its AFTER_COMMIT listeners return. While the
@@ -213,10 +239,13 @@ class CheckoutConcurrencyIT {
                                     } catch (StockShortageException e) {
                                         return Outcome.SHORT;
                                     } catch (CheckoutInProgressException
+                                            | CartAlreadyOrderedException
+                                            | CartEmptyException
                                             | OptimisticLockingFailureException
                                             | ReservationNotActiveException e) {
-                                        // the same cart's tabs racing: insert blocked by the
-                                        // unique index, or two tabs superseding the same order
+                                        // the same cart's tabs racing: insert blocked by a
+                                        // unique index, the winner already took the pair out
+                                        // of the cart, or two tabs superseding the same order
                                         return Outcome.LOST_RACE;
                                     }
                                 }));
@@ -238,7 +267,8 @@ class CheckoutConcurrencyIT {
                 new ShippingAddress(
                         "Nguyen Van A", "0900000000", "1 Duong ABC", null, null, null, "Ha Noi"),
                 ShippingMethod.STANDARD,
-                paymentMethod);
+                paymentMethod,
+                TOTAL);
     }
 
     private String stock() {

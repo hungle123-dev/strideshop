@@ -63,8 +63,9 @@ describe('checkoutSchema (cùng luật với backend)', () => {
     expect(errorsOf({ line2: 'x'.repeat(100) }).line2).toBeUndefined();
   });
 
-  it('dựng body đặt hàng: không gửi giá, số điện thoại đã chuẩn hóa', () => {
-    expect(toPlaceOrderRequest(checkoutSchema.parse(valid))).toEqual({
+  it('dựng body đặt hàng: không gửi giá từng dòng, chỉ tổng đã thấy; số điện thoại đã chuẩn hóa', () => {
+    const total = { amount: 930000, currency: 'VND' };
+    expect(toPlaceOrderRequest(checkoutSchema.parse(valid), total)).toEqual({
       email: 'guest@example.com',
       shippingAddress: {
         fullName: 'Nguyen Van A',
@@ -77,6 +78,7 @@ describe('checkoutSchema (cùng luật với backend)', () => {
       },
       shippingMethod: 'STANDARD',
       paymentMethod: 'COD',
+      expectedTotal: { amount: 930000, currency: 'VND' },
     });
   });
 });

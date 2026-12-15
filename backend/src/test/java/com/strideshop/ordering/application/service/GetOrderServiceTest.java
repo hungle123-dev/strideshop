@@ -215,6 +215,7 @@ class GetOrderServiceTest {
                 NUMBER,
                 customerId,
                 null,
+                null,
                 new Email("guest@example.com"),
                 new ShippingAddress(
                         "Nguyen Van A", "0900000000", "1 Duong ABC", null, null, null, "Ha Noi"),

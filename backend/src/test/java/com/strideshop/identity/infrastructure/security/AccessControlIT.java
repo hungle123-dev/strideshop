@@ -249,7 +249,8 @@ class AccessControlIT {
                         {"email": "guest@example.com",
                          "shippingAddress": {"fullName": "Nguyen Van A", "phone": "0900000000",
                                              "line1": "1 Duong ABC", "province": "Ha Noi"},
-                         "shippingMethod": "STANDARD", "paymentMethod": "COD"}
+                         "shippingMethod": "STANDARD", "paymentMethod": "COD",
+                         "expectedTotal": {"amount": 0, "currency": "VND"}}
                         """)
                 .exchange();
     }

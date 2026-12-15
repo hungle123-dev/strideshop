@@ -3,6 +3,7 @@ package com.strideshop.ordering.application.dto;
 import java.util.UUID;
 
 import com.strideshop.common.domain.model.Email;
+import com.strideshop.common.domain.model.Money;
 import com.strideshop.ordering.domain.model.PaymentMethod;
 import com.strideshop.ordering.domain.model.ShippingAddress;
 import com.strideshop.ordering.domain.model.ShippingMethod;
@@ -13,6 +14,7 @@ import com.strideshop.ordering.domain.model.ShippingMethod;
  *
  * @param customerId tài khoản đang đăng nhập; {@code null} với khách vãng lai
  * @param cartId giỏ của khách, lấy từ {@code CartQueryUseCase.findId}; {@code null} khi chưa có
+ * @param expectedTotal tổng tiền khách đã thấy (BD-12): chỉ để so, không dùng để tính
  */
 public record PlaceOrderCommand(
         UUID customerId,
@@ -20,4 +22,5 @@ public record PlaceOrderCommand(
         Email email,
         ShippingAddress shippingAddress,
         ShippingMethod shippingMethod,
-        PaymentMethod paymentMethod) {}
+        PaymentMethod paymentMethod,
+        Money expectedTotal) {}

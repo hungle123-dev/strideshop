@@ -59,7 +59,8 @@ class StripeWebhookIT {
             {"email": "guest@example.com",
              "shippingAddress": {"fullName": "Nguyen Van A", "phone": "0900000000",
                                  "line1": "1 Duong ABC", "province": "Ha Noi"},
-             "shippingMethod": "STANDARD", "paymentMethod": "CARD"}
+             "shippingMethod": "STANDARD", "paymentMethod": "CARD",
+             "expectedTotal": {"amount": 930000, "currency": "VND"}}
             """;
 
     @Autowired MockMvcTester mvc;

@@ -12,6 +12,7 @@ import {
   isCartProblem,
   isFinalFailure,
   orderingErrorMessage,
+  priceChangeOf,
   shortagesOf,
 } from '../lib/ordering-errors';
 import type { PlaceOrderRequest, ShippingMethod } from '../lib/types';
@@ -82,7 +83,9 @@ export function useCardPayment(orderNumber: string, enabled: boolean) {
  * 3. Lỗi:
  *    - 4xx mà server đã lưu → bỏ lượt, lần sau là lượt mới;
  *    - lỗi mạng, 5xx, `REQUEST_IN_PROGRESS` → giữ key, bấm lại an toàn;
- *    - lỗi về giỏ (thiếu hàng, giỏ trống, hàng ngừng bán) → về `/cart`, đánh dấu dòng thiếu.
+ *    - lỗi về giỏ (thiếu hàng, giỏ trống, hàng ngừng bán, tab khác vừa đặt giỏ này) → về `/cart`,
+ *      đánh dấu dòng thiếu;
+ *    - `PRICE_CHANGED` (BD-12) → ở lại, tải lại tóm tắt; khách đặt lại với tổng mới.
  */
 export function usePlaceOrder() {
   const queryClient = useQueryClient();
@@ -114,6 +117,12 @@ export function usePlaceOrder() {
       );
     },
     onError: (error) => {
+      if (priceChangeOf(error)) {
+        // BD-12: chưa đặt gì. Ở lại bước 3, tải lại tóm tắt để khách thấy tổng mới; lời báo nằm
+        // ngay cạnh nút (CheckoutFlow), lần bấm sau gửi tổng mới nên tự có key mới.
+        void queryClient.invalidateQueries({ queryKey: orderingKeys.allQuotes });
+        return;
+      }
       toast.error(orderingErrorMessage(error));
       if (isCartProblem(error)) {
         rememberShortLines(

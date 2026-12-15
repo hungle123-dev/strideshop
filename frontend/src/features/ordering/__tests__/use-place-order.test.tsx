@@ -25,6 +25,7 @@ const request: PlaceOrderRequest = {
   },
   shippingMethod: 'STANDARD',
   paymentMethod: 'COD',
+  expectedTotal: { amount: 930000, currency: 'VND' },
 };
 
 const placed =
@@ -224,6 +225,43 @@ describe('usePlaceOrder (Idempotency-Key, WEB-10)', () => {
     await clickPlace();
 
     await waitFor(() => expect(push).toHaveBeenCalledWith('/checkout/payment/SS-2026-000123'));
+  });
+
+  it('giá đổi (BD-12): không rời trang, không toast, tải lại báo giá; đặt lại với tổng mới dùng key mới', async () => {
+    const keys = stubOrders(
+      () =>
+        problem(409, 'PRICE_CHANGED', {
+          expectedTotal: { amount: 930000, currency: 'VND' },
+          total: { amount: 1030000, currency: 'VND' },
+        }),
+      placedCod,
+    );
+    const { client } = renderWithQueryClient(<PlaceButton />);
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+
+    await clickPlace();
+
+    await waitFor(() =>
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ['checkout', 'quote'] }),
+    );
+    expect(push).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
+
+    await clickPlace();
+    await waitFor(() => expect(keys).toHaveLength(2));
+    expect(keys[1]).not.toBe(keys[0]); // server đã lưu 409 theo key cũ
+  });
+
+  it('tab khác vừa đặt đúng giỏ này (ORD-11): báo rõ và về giỏ', async () => {
+    stubOrders(() => problem(409, 'CART_ALREADY_ORDERED'));
+    renderWithQueryClient(<PlaceButton />);
+
+    await clickPlace();
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/cart'));
+    expect(toast.error).toHaveBeenCalledWith(
+      'Giỏ này vừa được đặt thành đơn ở một tab khác, nên không đặt thêm.',
+    );
   });
 
   it('đơn trước từ giỏ vừa được trả: báo rõ thay vì lỗi chung', async () => {

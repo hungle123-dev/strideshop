@@ -1,13 +1,12 @@
 package com.strideshop.cart.application.service;
 
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.strideshop.cart.application.dto.CartItemView;
+import com.strideshop.cart.application.dto.CartContentsView;
 import com.strideshop.cart.application.dto.CartOwner;
 import com.strideshop.cart.application.dto.CartView;
 import com.strideshop.cart.application.port.driven.CartRepositoryPort;
@@ -44,19 +43,10 @@ public class CartQueryService implements CartQueryUseCase {
 
     @Override
     @Transactional(readOnly = true)
-    public List<CartItemView> items(UUID cartId) {
+    public CartContentsView contents(UUID cartId) {
         if (cartId == null) {
-            return List.of();
+            return CartContentsView.empty();
         }
-        return carts.findById(cartId)
-                .map(
-                        cart ->
-                                cart.getLines().stream()
-                                        .map(
-                                                line ->
-                                                        new CartItemView(
-                                                                line.skuId(), line.quantity()))
-                                        .toList())
-                .orElse(List.of());
+        return carts.findContents(cartId).orElseGet(CartContentsView::empty);
     }
 }

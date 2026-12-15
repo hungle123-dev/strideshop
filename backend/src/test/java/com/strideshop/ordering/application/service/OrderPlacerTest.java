@@ -47,6 +47,7 @@ import com.strideshop.ordering.application.port.driving.QuoteCheckoutUseCase;
 import com.strideshop.ordering.domain.event.OrderPlacedEvent;
 import com.strideshop.ordering.domain.exception.CartEmptyException;
 import com.strideshop.ordering.domain.exception.PreviousOrderPaidException;
+import com.strideshop.ordering.domain.exception.PriceChangedException;
 import com.strideshop.ordering.domain.model.Order;
 import com.strideshop.ordering.domain.model.OrderLine;
 import com.strideshop.ordering.domain.model.OrderNumber;
@@ -67,6 +68,7 @@ class OrderPlacerTest {
     private static final Instant NOW = Instant.parse("2026-12-11T10:00:00Z");
     private static final Instant EXPIRES = NOW.plusSeconds(15 * 60);
     private static final UUID CART = UUID.randomUUID();
+    private static final long CART_VERSION = 5;
     private static final UUID SKU = UUID.randomUUID();
     private static final OrderNumber NUMBER = OrderNumber.of(2026, 1);
 
@@ -152,6 +154,8 @@ class OrderPlacerTest {
                             assertThat(event.isCashOnDelivery()).isTrue();
                         });
         assertThat(order.getCartId()).isEqualTo(CART);
+        // ORD-11: the version the lines were read at, so a second tab cannot order the same cart.
+        assertThat(order.getCartVersion()).isEqualTo(CART_VERSION);
 
         assertThat(placed)
                 .isEqualTo(
@@ -188,6 +192,48 @@ class OrderPlacerTest {
         assertThat(savedOrder().isPlacedBy(lan)).isTrue();
         assertThat(savedOrder().getAccessTokenHash()).isNull();
         assertThat(placed.accessToken()).isNull();
+    }
+
+    /**
+     * BD-12: the customer agreed to 1,830,000 ₫; a price rose meanwhile. Nothing happens, not even
+     * closing the cart's old order: the customer may still want to pay that one.
+     */
+    @Test
+    void totalOtherThanTheOneSeen_placesNothing_andTellsBothTotals() {
+        UUID previous = UUID.randomUUID();
+        PlaceOrderCommand stale = command(null, PaymentMethod.COD, vndMoney(1_800_000));
+
+        assertThatThrownBy(() -> service.place(stale, List.of(previous)))
+                .isInstanceOfSatisfying(
+                        PriceChangedException.class,
+                        e -> {
+                            assertThat(e.getCode()).isEqualTo("PRICE_CHANGED");
+                            assertThat(e.getExpectedTotal()).isEqualTo(vndMoney(1_800_000));
+                            assertThat(e.getTotal()).isEqualTo(vndMoney(1_830_000));
+                        });
+        verifyNoInteractions(
+                orderNumbers,
+                lockStock,
+                closer,
+                reserveStock,
+                orders,
+                commitReservation,
+                openPayment,
+                events);
+    }
+
+    /** Same number in another currency is another price. */
+    @Test
+    void sameAmountInAnotherCurrency_isAChangedPrice() {
+        PlaceOrderCommand usd =
+                command(
+                        null,
+                        PaymentMethod.COD,
+                        Money.ofMinor(1_830_000, Currency.getInstance("USD")));
+
+        assertThatThrownBy(() -> service.place(usd, List.of()))
+                .isInstanceOf(PriceChangedException.class);
+        verifyNoInteractions(reserveStock, orders);
     }
 
     @Test
@@ -315,6 +361,11 @@ class OrderPlacerTest {
     }
 
     private static PlaceOrderCommand command(UUID customerId, PaymentMethod paymentMethod) {
+        return command(customerId, paymentMethod, vndMoney(1_830_000));
+    }
+
+    private static PlaceOrderCommand command(
+            UUID customerId, PaymentMethod paymentMethod, Money expectedTotal) {
         return new PlaceOrderCommand(
                 customerId,
                 CART,
@@ -322,7 +373,12 @@ class OrderPlacerTest {
                 new ShippingAddress(
                         "Nguyen Van A", "0900000000", "1 Duong ABC", null, null, null, "Ha Noi"),
                 ShippingMethod.STANDARD,
-                paymentMethod);
+                paymentMethod,
+                expectedTotal);
+    }
+
+    private static Money vndMoney(long amount) {
+        return Money.ofMinor(amount, Currency.getInstance("VND"));
     }
 
     private static CheckoutQuoteView quote() {
@@ -343,7 +399,8 @@ class OrderPlacerTest {
                 vnd(1_800_000),
                 vnd(0),
                 vnd(30_000),
-                vnd(1_830_000));
+                vnd(1_830_000),
+                CART_VERSION);
     }
 
     private static MoneyView vnd(long amount) {

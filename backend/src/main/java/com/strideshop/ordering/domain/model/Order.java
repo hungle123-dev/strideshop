@@ -65,6 +65,13 @@ public class Order extends AggregateRoot<UUID> {
      */
     private UUID cartId;
 
+    /**
+     * Phiên bản giỏ lúc đặt (ORD-11, M4 plan D-10): cùng {@link #cartId} chỉ đúng những gì đã mua.
+     * Hai đơn còn hiệu lực không được trùng cặp này ({@code uk_orders_cart_version}), nên hai tab
+     * cùng đặt một giỏ chỉ ra một đơn. {@code null} với đơn đặt trước ORD-11.
+     */
+    private Long cartVersion;
+
     private Email email;
     private ShippingAddress shippingAddress;
     private List<OrderLine> lines;
@@ -91,6 +98,7 @@ public class Order extends AggregateRoot<UUID> {
             OrderNumber number,
             UUID customerId,
             UUID cartId,
+            Long cartVersion,
             Email email,
             ShippingAddress shippingAddress,
             List<OrderLine> lines,
@@ -109,6 +117,7 @@ public class Order extends AggregateRoot<UUID> {
         order.number = number;
         order.customerId = customerId;
         order.cartId = cartId;
+        order.cartVersion = cartVersion;
         order.email = email;
         order.shippingAddress = shippingAddress;
         order.lines = lines == null ? List.of() : List.copyOf(lines);
@@ -125,11 +134,17 @@ public class Order extends AggregateRoot<UUID> {
         return order;
     }
 
-    /** Đặt đơn mới: đơn thẻ chờ thanh toán, đơn COD được xác nhận ngay. */
+    /**
+     * Đặt đơn mới: đơn thẻ chờ thanh toán, đơn COD được xác nhận ngay.
+     *
+     * @param cartId giỏ đã đặt ra đơn; {@code null} thì {@code cartVersion} cũng {@code null}
+     * @param cartVersion phiên bản giỏ đã đọc ra các dòng hàng (ORD-11), bắt buộc khi có giỏ
+     */
     public static Order place(
             OrderNumber number,
             UUID customerId,
             UUID cartId,
+            Long cartVersion,
             Email email,
             ShippingAddress shippingAddress,
             List<OrderLine> lines,
@@ -137,6 +152,10 @@ public class Order extends AggregateRoot<UUID> {
             PaymentMethod paymentMethod,
             Instant now) {
         Preconditions.requireNonNull(number, "number");
+        if ((cartId == null) != (cartVersion == null)) {
+            throw new IllegalArgumentException(
+                    "cartId and cartVersion go together: " + cartId + ", " + cartVersion);
+        }
         Preconditions.requireNonNull(email, "email");
         Preconditions.requireNonNull(shippingAddress, "shippingAddress");
         Preconditions.requireNonNull(charges, "charges");
@@ -159,6 +178,7 @@ public class Order extends AggregateRoot<UUID> {
                         .number(number)
                         .customerId(customerId)
                         .cartId(cartId)
+                        .cartVersion(cartVersion)
                         .email(email)
                         .shippingAddress(shippingAddress)
                         .lines(lines)

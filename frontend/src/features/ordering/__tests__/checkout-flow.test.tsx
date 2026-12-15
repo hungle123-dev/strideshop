@@ -1,5 +1,6 @@
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as session from '@/shared/lib/session';
 import { renderWithQueryClient } from '@tests/render';
@@ -138,6 +139,57 @@ describe('CheckoutFlow', () => {
       become(signedIn('an'));
       expect(screen.getByLabelText('Email')).toHaveValue('me@example.com');
     });
+  });
+
+  it('giá đổi lúc bấm Đặt hàng (BD-12): gửi tổng đang thấy, báo cạnh nút, tóm tắt hiện tổng mới', async () => {
+    let total = 930000;
+    const sent: unknown[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url.includes('/checkout/quote')) {
+          return Response.json({ data: { ...quote, total: vnd(total) } });
+        }
+        sent.push(JSON.parse(String(init?.body)));
+        total = 1030000; // giá vừa tăng trên server
+        return Response.json(
+          { status: 409, code: 'PRICE_CHANGED', expectedTotal: vnd(930000), total: vnd(1030000) },
+          { status: 409, headers: { 'content-type': 'application/problem+json' } },
+        );
+      }),
+    );
+    const { client, rerender } = renderWithQueryClient(<CheckoutFlow />);
+    const goTo = (step: number) => {
+      search = new URLSearchParams(`step=${step}`);
+      rerender(
+        <QueryClientProvider client={client}>
+          <CheckoutFlow />
+        </QueryClientProvider>,
+      );
+    };
+    const money = (text: string) =>
+      screen.findByText(text, { normalizer: (s) => s.replace(/\s/g, ' ') });
+
+    await userEvent.type(screen.getByLabelText('Email'), 'guest@example.com');
+    await userEvent.type(screen.getByLabelText('Họ và tên'), 'Nguyen Van A');
+    await userEvent.type(screen.getByLabelText('Số điện thoại'), '090 123 4567');
+    await userEvent.type(screen.getByLabelText('Địa chỉ'), '1 Duong ABC');
+    await userEvent.type(screen.getByLabelText('Tỉnh/Thành phố'), 'Ha Noi');
+    await userEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
+    await waitFor(() => expect(push).toHaveBeenCalledTimes(1));
+    goTo(2);
+    await userEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
+    await waitFor(() => expect(push).toHaveBeenCalledTimes(2));
+    goTo(3);
+    await money('930.000 ₫');
+    await userEvent.click(screen.getByRole('button', { name: 'Đặt hàng' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /Tổng tiền đã đổi từ 930.000 ₫ thành 1.030.000 ₫/,
+    );
+    expect(sent).toEqual([expect.objectContaining({ expectedTotal: vnd(930000) })]);
+    expect(await money('1.030.000 ₫')).toBeInTheDocument();
+    expect(push).toHaveBeenCalledTimes(2); // vẫn ở bước 3
   });
 
   it('giỏ trống: không cho thanh toán, mời về giỏ', async () => {
