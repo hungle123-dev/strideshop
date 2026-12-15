@@ -1,26 +1,15 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import {
+  addToCart,
+  cartLink,
+  field,
+  fillForm,
+  menu,
+  newEmail,
+  signInLink,
+} from '../support/shop.ts';
 
 /** WEB-12, CART-05: phiên đăng nhập trên trình duyệt thật, với cookie và `navigator.locks` thật. */
-
-const PASSWORD = 'giay chay bo 42';
-/** Mỗi lượt chạy một tài khoản, để chạy lặp (`--repeat-each`) không đụng email cũ. */
-const newEmail = (name: string) => `${name}-${Date.now()}@example.com`;
-// exact: nút đang gửi là "Đang tạo tài khoản…", khớp một phần chữ thì trúng cả nó
-const menu = (page: Page) => page.getByRole('button', { name: 'Tài khoản', exact: true });
-const signInLink = (page: Page) =>
-  page.getByRole('banner').getByRole('link', { name: 'Đăng nhập' });
-
-// Theo vai trò: Next giữ form vừa rời đi (ẩn) trong DOM, tìm theo nhãn sẽ trúng cả hai
-const field = (page: Page, name: string) => page.getByRole('textbox', { name, exact: true });
-
-async function fillForm(page: Page, email: string, button: string) {
-  // chờ đúng trang: form kia cũng có hai ô này, điền sớm là điền nhầm form sắp ẩn đi
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(button);
-  await field(page, 'Email').fill(email);
-  await field(page, 'Mật khẩu').fill(PASSWORD);
-  if (button === 'Đăng ký') await field(page, 'Nhập lại mật khẩu').fill(PASSWORD);
-  await page.getByRole('main').getByRole('button', { name: button }).click();
-}
 
 test('đăng ký → tải lại trang vẫn đăng nhập → đăng xuất → đăng nhập lại', async ({
   page,
@@ -95,26 +84,6 @@ test('nhiều tab cùng tải lại một lúc: không tab nào bị đăng xu�
 
   expect(refreshes).toEqual([200, 200, 200, 200]); // xếp hàng nên không có 409
 });
-
-/** Số trên mini-cart; 0 thì nhãn không có số. */
-const cartLink = (page: Page, count: number) =>
-  page.getByRole('banner').getByRole('link', {
-    name: count === 0 ? 'Giỏ hàng' : `Giỏ hàng, ${count} sản phẩm`,
-    exact: true,
-  });
-
-async function addToCart(page: Page, size: string, times: number, startingFrom = 0) {
-  await page.goto('/products/aero-runner/AERO1');
-  await page.getByRole('radio', { name: size, exact: true }).click();
-  for (let i = 1; i <= times; i++) {
-    // Số trên mini-cart tăng trước khi server trả lời. Bấm tiếp ngay lúc khách chưa có cookie giỏ thì
-    // server tạo hai giỏ (TD-22), nên chờ lượt này lưu xong.
-    const saved = page.waitForResponse((r) => r.url().endsWith('/cart/items') && r.ok());
-    await page.getByRole('button', { name: 'Thêm vào giỏ' }).click();
-    await saved;
-    await expect(cartLink(page, startingFrom + i)).toBeVisible();
-  }
-}
 
 test('CART-05: giỏ khách vãng lai theo vào tài khoản, đăng xuất thì không ai thấy', async ({
   page,

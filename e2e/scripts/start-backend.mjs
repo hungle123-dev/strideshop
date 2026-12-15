@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { run } from './run.mjs';
-import { BACKEND_PORT, DATABASE, FRONTEND_URL } from './stack.mjs';
+import { BACKEND_PORT, DATABASE, FRONTEND_URL, WEBHOOK_SECRET } from './stack.mjs';
 
 const e2e = fileURLToPath(new URL('..', import.meta.url));
 const backend = fileURLToPath(new URL('../../backend', import.meta.url));
@@ -36,6 +36,7 @@ await run('java', ['-jar', `target/strideshop-backend-${version}.jar`], {
     AUTH_ALLOWED_ORIGINS: FRONTEND_URL,
     // rỗng → cổng thanh toán giả: E2E không bao giờ gọi Stripe (M4 plan D-11)
     STRIPE_SECRET_KEY: '',
-    STRIPE_WEBHOOK_SECRET: '',
+    // test tự ký webhook "đã trả", "bị từ chối" bằng secret này (support/payments.ts)
+    STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET,
   },
 });
