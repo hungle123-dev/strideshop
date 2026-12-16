@@ -20,6 +20,10 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 - Backend đọc `X-Forwarded-Proto`/`X-Forwarded-For` từ proxy nội bộ (`server.forward-headers-strategy: native`), chuẩn bị chạy sau nginx ở staging (REV-05).
 - Hai image nâng gói Alpine lúc build (`apk upgrade`); image frontend bỏ npm, corepack, yarn, không dùng lúc chạy. Lần quét Trivy đầu tiên chặn 12 lỗi High ở base backend và 35 ở npm của base frontend (INF-09).
 
+### Fixed
+
+- Image frontend build được từ bản checkout sạch: `frontend/public/` trống nên git không lưu, Dockerfile giờ tự tạo thư mục này. Lỗi có từ INF-08, job `image` ở PR của INF-09 phát hiện.
+
 ## [0.5.0] - 2026-12-15
 
 Xong M4: khách có tài khoản; giỏ, đơn và sổ địa chỉ theo tài khoản; tự hủy đơn và được hoàn tiền; nhân viên xử lý đơn qua API; luồng mua chính có E2E chạy trong CI.
