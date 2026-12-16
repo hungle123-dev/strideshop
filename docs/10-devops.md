@@ -115,6 +115,40 @@ Image (INF-09, M5 plan D-4):
 - Hai Dockerfile chạy `apk upgrade` ở stage runtime: base image Temurin, Node ra bản mới chậm hơn Alpine vá lỗi (lần quét đầu, 2026-12-16: 12 lỗi High của openssl, busybox, sqlite trong base backend). Image frontend xóa npm, corepack, yarn: lúc chạy chỉ cần `node`, mà npm đi kèm mang 35 lỗi High (tar, cross-spawn…).
 - `concurrency`: PR hủy lần chạy cũ; `main` không hủy giữa chừng, lần sau chờ lần trước.
 
+### 5.1. Từng bước: một thay đổi đi từ máy dev tới image
+
+Từ ngữ của GitHub Actions: **workflow** là một file `.yml` (khi nào chạy, chạy gì); mỗi lần kích hoạt là một **run**; run gồm các **job**, mỗi job chạy trên **một máy ảo Ubuntu mới tinh** (`runs-on: ubuntu-latest`), bước đầu `actions/checkout` kéo đúng commit về, chạy xong máy bị xóa. Job chờ nhau bằng `needs:` (mũi tên trên sơ đồ của run); không có `needs` thì chạy song song.
+
+Vì máy luôn trống, CI chỉ thấy **những gì có trong git**. File bị `.gitignore`, file chưa commit, thư mục trống trên máy dev: CI không có. (Ví dụ thật ở INF-09: `frontend/public/` trống, git không giữ, `docker build` trên máy dev chạy được còn ở CI thì hỏng; Dockerfile giờ tự tạo thư mục đó.)
+
+**Bước 0 — máy dev.** Nhánh từ `main`; `./mvnw spotless:apply`, `./mvnw verify` / `pnpm lint`, `pnpm test`; commit, push nhánh. Hook `.githooks/pre-push` chặn push thẳng vào `main` (§1).
+
+**Bước 1 — mở PR: kiểm tra.** Ba workflow chạy cùng lúc:
+
+| Workflow | Job | Làm gì |
+|---|---|---|
+| `backend.yml` | `verify` | `./mvnw verify`: format, unit, integration test (Testcontainers dựng PostgreSQL thật), ArchUnit, JaCoCo ≥ 80% |
+| | `mutation` (song song) | PIT trên domain, điểm ≥ 80% |
+| | `image` (sau hai job trên) | `docker build` image backend, **không đẩy** |
+| `frontend.yml` | `verify` | install, lint, format, typecheck, vitest, `pnpm build` |
+| | `image` | `docker build` image frontend, **không đẩy** |
+| `e2e.yml` | `guest-journeys` | PostgreSQL trống + backend jar + frontend bản production, Playwright đi luồng mua hàng trên Chrome thật |
+
+Job `smoke`, `scan` hiện *skipped* ở PR: đúng như thiết kế. Push thêm commit vào PR thì lần chạy cũ bị hủy.
+
+**Bước 2 — gộp.** Mọi check xanh thì `gh pr merge <n> --rebase --delete-branch` (§1).
+
+**Bước 3 — push lên `main`: đóng gói và cất image.** Lần này có lọc đường dẫn: chỉ workflow của phần bị đổi chạy (đổi docs thôi thì không chạy gì).
+
+1. `verify` (+ `mutation`) chạy lại trên đúng cây mã đã vào `main`.
+2. `image`: build **một lần**, đẩy `ghcr.io/<owner>/strideshop-{backend,frontend}:sha-<commit>`. Tóm tắt của run ghi digest.
+3. Song song trên digest đó: `smoke` (máy mới kéo image về chạy: backend với PostgreSQL trống, chờ health `UP`, gọi `/api/v1/products`, kiểm user không phải root; frontend gọi `/robots.txt`) và `scan` (Trivy).
+4. Run trên `main` không bị hủy giữa chừng; run sau xếp hàng chờ.
+
+**Bước 4 — chưa có (INF-10).** `deploy-staging` kéo đúng digest đã qua `smoke` và `scan` lên VPS, smoke qua internet. Rollback là deploy lại digest trước. Production về sau: cùng digest, có người bấm duyệt.
+
+**Ngoài luồng PR.** Dependabot mỗi thứ Hai mở PR nâng thư viện Maven và action (§1); các PR đó đi đúng bước 1–3.
+
 Chưa có: deploy staging (INF-10). Chưa xếp vào mốc nào: gitleaks ([08](08-security.md)), CodeQL và quét dependency ngay ở PR (NFR-SEC-02), Lighthouse CI ([07](07-frontend.md)).
 
 ## 6. Chiến lược deploy & rollback
