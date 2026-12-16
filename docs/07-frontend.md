@@ -42,6 +42,7 @@ frontend/
 │   │   │   ├── cart/page.tsx
 │   │   │   └── account/                         layout (AccountGate), orders/, orders/[orderNumber]/
 │   │   ├── seed-img/…/route.ts                  ảnh giữ chỗ cho dữ liệu seed (devseed)
+│   │   ├── media/products/[file]/route.ts       ảnh sản phẩm từ kho ảnh (ADM-02)
 │   │   └── sitemap.ts, robots.ts
 │   ├── proxy.ts                                 chặn `/account/*` khi không có cookie `signed_in` (WEB-13)
 │   ├── features/
@@ -131,6 +132,7 @@ Next.js 16 bật `cacheComponents`: không còn `export const revalidate`; cache
 
 ## 7. Hiệu năng (NFR-PERF-03)
 
+- Ảnh sản phẩm ở `/media/products/<file>` (ADM-02): route handler đọc kho ảnh theo `IMAGE_ORIGIN_URL` lúc chạy, `next/image` thu nhỏ từ đó. Không dùng `images.remotePatterns` vì host bị ghi cứng lúc build (M5 plan D-2).
 - `next/image` với ảnh WebP/AVIF, `sizes` đúng theo lưới, ảnh đầu tiên `priority` (LCP).
 - Font qua `next/font` (tự host, không layout shift).
 - Giữ JS client nhỏ: mặc định Server Component; chỉ thêm `"use client"` cho phần tương tác.

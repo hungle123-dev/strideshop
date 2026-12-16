@@ -143,6 +143,47 @@
         "tags" : [ "Admin catalog" ]
       }
     },
+    "/api/v1/admin/colorways/{colorwayId}/images" : {
+      "put" : {
+        "operationId" : "changeColorwayImages",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "colorwayId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ChangeColorwayImagesRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UIApiResponseAdminProductResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Thay cả danh sách ảnh: thêm, bỏ, đổi thứ tự. Chưa tải file lên: 409 IMAGE_NOT_UPLOADED; nội dung không phải ảnh, trùng: 400 INVALID_IMAGE; bỏ hết ảnh khi đang bán: 409 COLORWAY_NOT_READY",
+        "tags" : [ "Admin catalog" ]
+      }
+    },
     "/api/v1/admin/colorways/{colorwayId}/skus" : {
       "post" : {
         "operationId" : "addSku",
@@ -181,6 +222,38 @@
           "accessToken" : [ ]
         } ],
         "summary" : "Thêm size cho colorway, tồn kho bắt đầu từ 0. Trùng size: 409 DUPLICATE_SIZE",
+        "tags" : [ "Admin catalog" ]
+      }
+    },
+    "/api/v1/admin/media/presigned-upload" : {
+      "post" : {
+        "operationId" : "requestImageUpload",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RequestImageUploadRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UIApiResponseImageUploadResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Xin địa chỉ tải một ảnh lên, dùng trong 10 phút. Không phải JPEG, PNG, WebP: 400 INVALID_IMAGE; kho ảnh không trả lời: 503 IMAGE_STORAGE_UNAVAILABLE",
         "tags" : [ "Admin catalog" ]
       }
     },
@@ -2078,6 +2151,25 @@
         },
         "required" : [ "quantity" ]
       },
+      "ChangeColorwayImagesRequest" : {
+        "type" : "object",
+        "properties" : {
+          "images" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "minLength" : 1
+            },
+            "maxItems" : 10,
+            "minItems" : 0
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "images", "version" ]
+      },
       "ChangeProductStatusRequest" : {
         "type" : "object",
         "properties" : {
@@ -2392,6 +2484,24 @@
           }
         },
         "required" : [ "email" ]
+      },
+      "ImageUploadResponse" : {
+        "type" : "object",
+        "properties" : {
+          "contentType" : {
+            "type" : "string"
+          },
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "imageUrl" : {
+            "type" : "string"
+          },
+          "uploadUrl" : {
+            "type" : "string"
+          }
+        }
       },
       "LoginRequest" : {
         "type" : "object",
@@ -2764,6 +2874,24 @@
         },
         "required" : [ "email", "password" ]
       },
+      "RequestImageUploadRequest" : {
+        "type" : "object",
+        "properties" : {
+          "contentType" : {
+            "type" : "string",
+            "enum" : [ "image/jpeg", "image/png", "image/webp" ],
+            "example" : "image/webp",
+            "minLength" : 1
+          },
+          "sizeBytes" : {
+            "type" : "integer",
+            "format" : "int64",
+            "exclusiveMinimum" : 0,
+            "maximum" : 5242880
+          }
+        },
+        "required" : [ "contentType" ]
+      },
       "ResetPasswordRequest" : {
         "type" : "object",
         "properties" : {
@@ -2954,6 +3082,14 @@
         "properties" : {
           "data" : {
             "$ref" : "#/components/schemas/CheckoutQuoteResponse"
+          }
+        }
+      },
+      "UIApiResponseImageUploadResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ImageUploadResponse"
           }
         }
       },

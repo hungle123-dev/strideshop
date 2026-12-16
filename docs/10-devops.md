@@ -35,6 +35,18 @@ Biến cho đăng nhập (AUTH-02):
 | `BOOTSTRAP_STAFF_ROLE` | Vai trò của tài khoản đó: `STAFF` hoặc `ADMIN` (M5 plan D-8). Email đã có tài khoản thì giữ nguyên vai trò cũ, chỉ ghi cảnh báo `account.first-staff.not-created`; giá trị khác thì app không khởi động | `STAFF` |
 | `STRIDESHOP_WEB_COOKIESECURE` | Cờ `Secure` của mọi cookie (review M4 R-2). Chỉ đặt `false` khi chạy `http://localhost`: profile `local`, test và E2E đã tự đặt | `true` |
 
+Biến cho ảnh sản phẩm (ADM-02). Profile `local` đã trỏ vào SeaweedFS của compose, nên máy dev không cần đặt gì:
+
+| Biến | Dùng để | Để trống |
+|---|---|---|
+| `IMAGE_S3_ENDPOINT`, `IMAGE_S3_BUCKET` | Kho ảnh, API S3 (R2: `https://<account-id>.r2.cloudflarestorage.com`) | Cửa hàng vẫn chạy; tải ảnh lên trả 503 |
+| `IMAGE_S3_ACCESS_KEY_ID`, `IMAGE_S3_SECRET_ACCESS_KEY` | Key đọc ghi của riêng bucket đó | Như trên |
+| `IMAGE_S3_UPLOAD_ENDPOINT` | Địa chỉ kho mà **trình duyệt** thấy, khi khác với backend (`docker-compose.stack.yml`) | Như `IMAGE_S3_ENDPOINT` |
+| `IMAGE_S3_REGION` | Vùng của bucket | `auto` (R2) |
+| `IMAGE_ORIGIN_URL` (frontend) | Địa chỉ đọc công khai của bucket, web lấy ảnh từ đây | `http://localhost:8333/strideshop-images` |
+
+Bucket cần: ai cũng đọc được file nhưng không liệt kê được, và CORS cho phép `PUT` từ origin của web.
+
 Biến cho email quên mật khẩu (AUTH-03, M4 plan D-12). Mặc định trỏ vào Mailpit của compose, nên máy dev không cần đặt gì:
 
 | Biến | Dùng để | Để trống |
@@ -54,8 +66,8 @@ Hai file ở `infra/docker/`, chạy từ gốc repo (compose của staging nằ
 
 | File | Chạy gì | Dùng khi |
 |---|---|---|
-| [`docker-compose.yml`](../infra/docker/docker-compose.yml) | `postgres` (cổng máy `55432`), `mailpit` (SMTP `1025`, hộp thư http://localhost:8025) | Dev thường ngày: backend chạy từ IDE hoặc `./mvnw spring-boot:run` (debug được), web chạy `pnpm dev` |
-| [`docker-compose.stack.yml`](../infra/docker/docker-compose.stack.yml) (INF-08) | `postgres`, `backend`, `frontend` từ image, `nginx` (http://localhost:8088), `mailpit` | Thử trên máy đúng cách staging chạy: image vừa build, trình duyệt chỉ thấy nginx |
+| [`docker-compose.yml`](../infra/docker/docker-compose.yml) | `postgres` (cổng máy `55432`), `mailpit` (SMTP `1025`, hộp thư http://localhost:8025), `seaweedfs` (kho ảnh S3 ở `8333`) | Dev thường ngày: backend chạy từ IDE hoặc `./mvnw spring-boot:run` (debug được), web chạy `pnpm dev` |
+| [`docker-compose.stack.yml`](../infra/docker/docker-compose.stack.yml) (INF-08) | `postgres`, `backend`, `frontend` từ image, `nginx` (http://localhost:8088), `mailpit`, `seaweedfs` (cổng `8334`) | Thử trên máy đúng cách staging chạy: image vừa build, trình duyệt chỉ thấy nginx |
 
 ```bash
 docker compose -f infra/docker/docker-compose.stack.yml up -d --build   # lần đầu seed 1.500 sản phẩm
@@ -64,7 +76,7 @@ docker compose -f infra/docker/docker-compose.stack.yml down            # thêm 
 
 Trong compose stack, nginx ([`nginx/stack.conf`](../infra/docker/nginx/stack.conf)) chuyển `/api/v1/*` tới backend, còn lại tới web (M5 plan D-3); `/actuator`, Swagger không ra ngoài. DB không mở cổng ra máy. Cookie giữ mặc định `Secure` như staging (trình duyệt nhận cookie `Secure` từ `http://localhost`). Muốn thử thẻ Stripe thật thì đặt `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PUBLISHABLE_KEY` trong shell trước khi `up`. HTTPS, basic auth chỉ có ở staging; lưu ảnh (SeaweedFS) thêm ở ADM-02.
 
-Thêm dần theo mốc: SeaweedFS khi có upload ảnh (ADM-02); Redis khi có rate limit (M7); broker, OpenSearch (M6); Prometheus, Grafana (M8).
+Thêm dần theo mốc: Redis khi có rate limit (M7); broker, OpenSearch (M6); Prometheus, Grafana (M8).
 
 ## 4. Image (INF-08)
 
@@ -77,7 +89,7 @@ Thêm dần theo mốc: SeaweedFS khi có upload ảnh (ADM-02); Redis khi có r
 **Frontend** — [`frontend/Dockerfile`](../frontend/Dockerfile) (M5 plan D-2):
 
 - Ba stage `node:22-alpine`: cài thư viện (`pnpm install --frozen-lockfile`, kiểu API sinh từ `openapi.json` đã commit), `pnpm build` với `output: 'standalone'`, runtime chỉ chép `.next/standalone`, `.next/static`, `public`; chạy bằng user `node`.
-- **Build một lần, chạy mọi môi trường**: không biến nào của môi trường bị ghi vào lúc build. `API_INTERNAL_URL`, `SITE_URL`, `STRIPE_PUBLISHABLE_KEY` đọc lúc chạy (key Stripe: trang thanh toán đọc ở server sau `connection()` rồi truyền xuống, không dùng `NEXT_PUBLIC_*`). Rewrite `/api/v1/*` trong `next.config.ts` vẫn bị ghi lúc build nên image không dựa vào nó: nginx chuyển `/api/v1/*` thẳng tới backend; rewrite chỉ phục vụ `pnpm dev` và E2E.
+- **Build một lần, chạy mọi môi trường**: không biến nào của môi trường bị ghi vào lúc build. `API_INTERNAL_URL`, `SITE_URL`, `IMAGE_ORIGIN_URL`, `STRIPE_PUBLISHABLE_KEY` đọc lúc chạy (key Stripe: trang thanh toán đọc ở server sau `connection()` rồi truyền xuống, không dùng `NEXT_PUBLIC_*`). Rewrite `/api/v1/*` trong `next.config.ts` vẫn bị ghi lúc build nên image không dựa vào nó: nginx chuyển `/api/v1/*` thẳng tới backend; rewrite chỉ phục vụ `pnpm dev` và E2E.
 
 `.dockerignore` của cả hai loại `.env`, `.env.*` (giữ `.env.example`): secret của máy dev không bao giờ vào image.
 

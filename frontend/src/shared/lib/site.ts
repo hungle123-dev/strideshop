@@ -11,3 +11,11 @@ export function siteUrl(): string {
 export function apiInternalUrl(): string {
   return process.env.API_INTERNAL_URL ?? 'http://localhost:8080';
 }
+
+/** Kho ảnh sản phẩm (ADM-02), không có `/` cuối. Chỉ server gọi; mặc định là SeaweedFS của compose. */
+export function imageOriginUrl(): string {
+  return (process.env.IMAGE_ORIGIN_URL ?? 'http://localhost:8333/strideshop-images').replace(
+    /\/$/,
+    '',
+  );
+}

@@ -12,6 +12,7 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 
 import com.strideshop.catalog.domain.exception.DuplicateSizeException;
+import com.strideshop.catalog.domain.exception.InvalidImageException;
 import com.strideshop.catalog.domain.exception.InvalidPriceException;
 import com.strideshop.catalog.domain.exception.InvalidProductException;
 import com.strideshop.common.domain.model.Money;
@@ -31,6 +32,8 @@ import lombok.NoArgsConstructor;
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Colorway {
+
+    public static final int MAX_IMAGES = 10;
 
     private static final Pattern CODE_FORMAT = Pattern.compile("[A-Z0-9]{4,12}");
 
@@ -148,6 +151,18 @@ public class Colorway {
 
     public void addImage(String url) {
         images.add(Preconditions.requireNotBlank(url, "url").strip());
+    }
+
+    /** Thay cả danh sách ảnh theo đúng thứ tự; ảnh đầu là ảnh chính trên thẻ sản phẩm. */
+    void changeImages(List<String> urls) {
+        if (urls.size() > MAX_IMAGES) {
+            throw new InvalidImageException("A colorway has at most " + MAX_IMAGES + " images");
+        }
+        if (Set.copyOf(urls).size() < urls.size()) {
+            throw new InvalidImageException("The same image appears twice");
+        }
+        images.clear();
+        urls.forEach(this::addImage);
     }
 
     /** Gán badge thủ công. {@link Badge#NEW} được tính từ ngày phát hành nên không gán tay. */

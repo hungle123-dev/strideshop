@@ -8,7 +8,7 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   // Ảnh seed là SVG cùng domain ở /seed-img (WEB-08): next/image tự bỏ qua tối ưu với file .svg.
-  // Ảnh thật (M5) nằm ở host khác thì khai báo host đó ở `images.remotePatterns`.
+  // Ảnh admin tải lên cũng cùng domain, ở /media/products (ADM-02): không cần `images.remotePatterns`.
   turbopack: {
     rules: {
       '*.css': {

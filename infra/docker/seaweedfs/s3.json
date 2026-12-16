@@ -1,0 +1,13 @@
+{
+  "identities": [
+    {
+      "name": "backend",
+      "credentials": [{ "accessKey": "strideshop-dev", "secretKey": "strideshop-dev-secret" }],
+      "actions": ["Read:strideshop-images", "Write:strideshop-images"]
+    },
+    {
+      "name": "anonymous",
+      "actions": ["Read:strideshop-images"]
+    }
+  ]
+}

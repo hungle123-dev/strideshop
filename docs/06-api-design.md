@@ -118,13 +118,13 @@ HTTP status suy từ loại exception, không khai báo từng mã:
 
 | Exception nghiệp vụ kế thừa | Status | Ví dụ mã |
 |---|---|---|
-| `ValidationException` | 400 | `VALIDATION_FAILED`, `INVALID_PRICE`, `ORDER_TOTAL_MISMATCH`, `PROMO_CODE_INVALID`, `PROMO_CODE_EXPIRED`, `PASSWORD_TOO_COMMON`, `RESET_TOKEN_INVALID` |
+| `ValidationException` | 400 | `VALIDATION_FAILED`, `INVALID_IMAGE`, `INVALID_PRICE`, `ORDER_TOTAL_MISMATCH`, `PROMO_CODE_INVALID`, `PROMO_CODE_EXPIRED`, `PASSWORD_TOO_COMMON`, `RESET_TOKEN_INVALID` |
 | `UnauthenticatedException` | 401 | `UNAUTHENTICATED`, `INVALID_CREDENTIALS`, `SESSION_ENDED` |
 | `ForbiddenException` | 403 | `FORBIDDEN`, `ORIGIN_NOT_ALLOWED` |
 | `ResourceNotFoundException` | 404 | `PRODUCT_NOT_FOUND`, `CATEGORY_NOT_FOUND`, `COLORWAY_NOT_FOUND`, `SKU_NOT_FOUND`, `CART_ITEM_NOT_FOUND`, `ORDER_NOT_FOUND`, `ADDRESS_NOT_FOUND` |
 | `UnprocessableException` | 422 | `IDEMPOTENCY_KEY_REUSED` |
-| `ResourceConflictException` | 409 | `REQUEST_IN_PROGRESS`, `PRODUCT_SLUG_TAKEN`, `CATEGORY_SLUG_TAKEN`, `DUPLICATE_COLORWAY`, `DUPLICATE_SIZE`, `PRODUCT_NOT_PUBLISHABLE`, `COLORWAY_NOT_READY`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK`, `RESERVATION_NOT_ACTIVE`, `PROMO_CODE_EXHAUSTED`, `ORDER_INVALID_TRANSITION`, `ORDER_NOT_PAYABLE`, `PREVIOUS_ORDER_PAID`, `CHECKOUT_IN_PROGRESS`, `CART_ALREADY_ORDERED`, `PRICE_CHANGED`, `PAYMENT_CLOSED`, `RETURN_WINDOW_EXPIRED`, `CART_LINE_LIMIT_EXCEEDED`, `EMAIL_TAKEN`, `REFRESH_RACED`, `ADDRESS_BOOK_FULL` |
-| `ServiceUnavailableException` | 503 | `PAYMENT_PROVIDER_UNAVAILABLE` (cổng thanh toán lỗi/quá giờ; gọi lại sau), `PREVIOUS_ORDER_PAYMENT_PENDING` (chưa chắc đơn cũ của giỏ còn nhận tiền hay không; gọi lại sau) |
+| `ResourceConflictException` | 409 | `REQUEST_IN_PROGRESS`, `PRODUCT_SLUG_TAKEN`, `CATEGORY_SLUG_TAKEN`, `DUPLICATE_COLORWAY`, `DUPLICATE_SIZE`, `PRODUCT_NOT_PUBLISHABLE`, `COLORWAY_NOT_READY`, `IMAGE_NOT_UPLOADED`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK`, `RESERVATION_NOT_ACTIVE`, `PROMO_CODE_EXHAUSTED`, `ORDER_INVALID_TRANSITION`, `ORDER_NOT_PAYABLE`, `PREVIOUS_ORDER_PAID`, `CHECKOUT_IN_PROGRESS`, `CART_ALREADY_ORDERED`, `PRICE_CHANGED`, `PAYMENT_CLOSED`, `RETURN_WINDOW_EXPIRED`, `CART_LINE_LIMIT_EXCEEDED`, `EMAIL_TAKEN`, `REFRESH_RACED`, `ADDRESS_BOOK_FULL` |
+| `ServiceUnavailableException` | 503 | `IMAGE_STORAGE_UNAVAILABLE` (kho ảnh), `PAYMENT_PROVIDER_UNAVAILABLE` (cổng thanh toán lỗi/quá giờ; gọi lại sau), `PREVIOUS_ORDER_PAYMENT_PENDING` (chưa chắc đơn cũ của giỏ còn nhận tiền hay không; gọi lại sau) |
 
 Hai request cùng sửa một bản ghi (cột `version` không khớp, optimistic lock) → 409 `CONCURRENT_MODIFICATION`: client tải lại rồi thử lại (TD-08).
 
@@ -133,7 +133,7 @@ Lỗi kỹ thuật (không có exception nghiệp vụ) lấy mã theo status: J
 Lỗi nghiệp vụ có thể mang thêm dữ liệu cùng cấp với `code` (`DomainException.details()`), ví dụ `shortages` của `INSUFFICIENT_STOCK`, `skuIds` của `CART_ITEM_UNAVAILABLE`, `expectedTotal` và `total` của `PRICE_CHANGED`.
 
 Danh mục mã lỗi nghiệp vụ (ổn định, frontend dựa vào đây để hiển thị):
-`VALIDATION_FAILED`, `PRODUCT_NOT_FOUND`, `CATEGORY_NOT_FOUND`, `COLORWAY_NOT_FOUND`, `SKU_NOT_FOUND`, `PRODUCT_SLUG_TAKEN`, `CATEGORY_SLUG_TAKEN`, `INVALID_PRICE`, `DUPLICATE_COLORWAY`, `DUPLICATE_SIZE`, `PRODUCT_NOT_PUBLISHABLE`, `COLORWAY_NOT_READY`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK`, `CART_LINE_LIMIT_EXCEEDED`, `CART_ITEM_NOT_FOUND`, `CART_EMPTY`, `CART_ITEM_UNAVAILABLE`, `CONCURRENT_MODIFICATION`, `RESERVATION_NOT_ACTIVE`, `PROMO_CODE_INVALID`, `PROMO_CODE_EXPIRED`, `PROMO_CODE_EXHAUSTED`, `ORDER_INVALID_TRANSITION`, `ORDER_TOTAL_MISMATCH`, `ORDER_NOT_PAYABLE`, `PREVIOUS_ORDER_PAID`, `CHECKOUT_IN_PROGRESS`, `CART_ALREADY_ORDERED`, `PRICE_CHANGED`, `PREVIOUS_ORDER_PAYMENT_PENDING`, `PAYMENT_CLOSED`, `PAYMENT_PROVIDER_UNAVAILABLE`, `RETURN_WINDOW_EXPIRED`, `IDEMPOTENCY_KEY_REQUIRED`, `IDEMPOTENCY_KEY_REUSED`, `REQUEST_IN_PROGRESS`, `EMAIL_ALREADY_REGISTERED`, `INVALID_CREDENTIALS`, `ACCOUNT_LOCKED`, `RATE_LIMITED`, `DROP_NOT_STARTED`, `DROP_LIMIT_REACHED`, `ADDRESS_BOOK_FULL`, `ADDRESS_NOT_FOUND`.
+`VALIDATION_FAILED`, `PRODUCT_NOT_FOUND`, `CATEGORY_NOT_FOUND`, `COLORWAY_NOT_FOUND`, `SKU_NOT_FOUND`, `PRODUCT_SLUG_TAKEN`, `CATEGORY_SLUG_TAKEN`, `INVALID_PRICE`, `DUPLICATE_COLORWAY`, `DUPLICATE_SIZE`, `PRODUCT_NOT_PUBLISHABLE`, `COLORWAY_NOT_READY`, `INVALID_IMAGE`, `IMAGE_NOT_UPLOADED`, `IMAGE_STORAGE_UNAVAILABLE`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK`, `CART_LINE_LIMIT_EXCEEDED`, `CART_ITEM_NOT_FOUND`, `CART_EMPTY`, `CART_ITEM_UNAVAILABLE`, `CONCURRENT_MODIFICATION`, `RESERVATION_NOT_ACTIVE`, `PROMO_CODE_INVALID`, `PROMO_CODE_EXPIRED`, `PROMO_CODE_EXHAUSTED`, `ORDER_INVALID_TRANSITION`, `ORDER_TOTAL_MISMATCH`, `ORDER_NOT_PAYABLE`, `PREVIOUS_ORDER_PAID`, `CHECKOUT_IN_PROGRESS`, `CART_ALREADY_ORDERED`, `PRICE_CHANGED`, `PREVIOUS_ORDER_PAYMENT_PENDING`, `PAYMENT_CLOSED`, `PAYMENT_PROVIDER_UNAVAILABLE`, `RETURN_WINDOW_EXPIRED`, `IDEMPOTENCY_KEY_REQUIRED`, `IDEMPOTENCY_KEY_REUSED`, `REQUEST_IN_PROGRESS`, `EMAIL_ALREADY_REGISTERED`, `INVALID_CREDENTIALS`, `ACCOUNT_LOCKED`, `RATE_LIMITED`, `DROP_NOT_STARTED`, `DROP_LIMIT_REACHED`, `ADDRESS_BOOK_FULL`, `ADDRESS_NOT_FOUND`.
 
 ## 4. Danh mục endpoint
 
@@ -442,7 +442,8 @@ Số điện thoại lưu ở dạng đã chuẩn hoá (`+84 90…` → `090…`
 | PUT | `/admin/colorways/{id}` | ADMIN — màu, giá, badge, ẩn/hiện |
 | POST | `/admin/colorways/{id}/skus` | ADMIN — thêm size, tồn kho bắt đầu ở 0 |
 | PUT | `/admin/skus/{id}` | ADMIN — ẩn/hiện |
-| POST | `/admin/media/presigned-upload` | ADMIN — trả URL upload thẳng lên S3 |
+| POST | `/admin/media/presigned-upload` | ADMIN — xin địa chỉ tải ảnh thẳng lên kho (ADM-02) |
+| PUT | `/admin/colorways/{id}/images` | ADMIN — thay cả danh sách ảnh của phối màu (ADM-02) |
 | POST | `/admin/inventory/{sku}/adjustments` | ADMIN |
 | GET | `/admin/orders?status=&from=&to=&page=&pageSize=` | STAFF, ADMIN (ORD-10) |
 | POST | `/admin/orders/{orderNumber}/transitions` | STAFF, ADMIN — `{ "to": "SHIPPED", "trackingNo": "…" }` (ORD-10) |
@@ -455,6 +456,13 @@ Quản trị catalog (ADM-01):
 - `PUT` thay toàn bộ các trường sửa được; thiếu `hidden` hay `promotionExcluded` → 400, không ngầm hiểu là `false`.
 - `slug`, mã phối màu, nhãn size không đổi được sau khi tạo, vì URL, đơn hàng và mã SKU dựa vào chúng.
 - `publish`: không có phối màu nào đủ ảnh và size → 409 `PRODUCT_NOT_PUBLISHABLE`; có phối màu đang hiện mà thiếu → 409 `COLORWAY_NOT_READY` (bổ sung hoặc ẩn nó). Phối màu thêm vào sản phẩm đang bán bắt đầu ở trạng thái ẩn.
+
+Ảnh sản phẩm (ADM-02), ba bước:
+1. `POST /admin/media/presigned-upload` body `{ "contentType": "image/webp", "sizeBytes": 81234 }` → `{ "uploadUrl", "contentType", "imageUrl", "expiresAt" }`. Chỉ JPEG, PNG, WebP (khác: 400 `INVALID_IMAGE`), tối đa 5 MB.
+2. Trình duyệt `PUT` file vào `uploadUrl` kèm header `Content-Type` đúng như trên. Địa chỉ dùng được 10 phút; loại file hay số byte khác lúc xin thì kho từ chối (403).
+3. `PUT /admin/colorways/{id}/images` body `{ "version": 7, "images": ["/media/products/….webp", …] }`: cả danh sách mới, đúng thứ tự, ảnh đầu là ảnh chính. Thêm, bỏ, đổi thứ tự đều là lệnh này.
+   - 409 `IMAGE_NOT_UPLOADED`: chưa có file trong kho. 400 `INVALID_IMAGE`: nội dung không phải loại ảnh đã khai, địa chỉ không phải của kho, hoặc trùng. 400 `VALIDATION_FAILED`: quá 10 ảnh. 409 `COLORWAY_NOT_READY`: bỏ hết ảnh của phối màu đang bán.
+- Kho không trả lời hoặc chưa cấu hình: 503 `IMAGE_STORAGE_UNAVAILABLE`.
 
 ## 5. Ví dụ Controller (Spring Boot)
 

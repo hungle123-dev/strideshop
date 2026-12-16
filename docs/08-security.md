@@ -79,7 +79,7 @@ Kiểm tra sở hữu đặt ở **tầng application**, không chỉ ở contro
 | A07 Auth Failures | Lockout, rate limit, refresh rotation, thông báo lỗi đăng nhập chung chung |
 | A08 Software & Data Integrity | Xác thực chữ ký webhook Stripe; pin version GitHub Actions bằng SHA; SBOM (CycloneDX) |
 | A09 Logging & Monitoring Failures | Log sự kiện bảo mật (login fail, đổi mật khẩu, thao tác admin), alert khi bất thường |
-| A10 SSRF | Không fetch URL do người dùng nhập; upload ảnh qua presigned URL thay vì server tải hộ |
+| A10 SSRF | Không fetch URL do người dùng nhập; upload ảnh qua presigned URL thay vì server tải hộ (ADM-02): tên file do server sinh, loại và số byte nằm trong chữ ký, backend đọc những byte đầu để chắc là ảnh thật, không nhận SVG |
 
 **CSRF**: API dùng Bearer token trong header → không bị CSRF. Riêng các endpoint dựa vào **cookie** (`/auth/refresh`, giỏ hàng guest `cart_id`) cần: `SameSite`, kiểm tra header `Origin`, hoặc double-submit token. Đã làm (AUTH-02): cookie `refresh_token` là `SameSite=Strict`, và `/auth/refresh`, `/auth/logout` kiểm `Origin` theo `AUTH_ALLOWED_ORIGINS` (403 `ORIGIN_NOT_ALLOWED`). Giỏ dùng `SameSite=Lax`.
 

@@ -42,6 +42,12 @@ services:
       # trống → cổng thanh toán giả; đặt key test của mình để thử thẻ thật
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      # kho ảnh: backend gọi trong mạng compose, còn trình duyệt tải ảnh lên qua cổng mở ra máy
+      IMAGE_S3_ENDPOINT: http://seaweedfs:8333
+      IMAGE_S3_UPLOAD_ENDPOINT: http://localhost:${SEAWEEDFS_PORT:-8334}
+      IMAGE_S3_BUCKET: strideshop-images
+      IMAGE_S3_ACCESS_KEY_ID: strideshop-dev
+      IMAGE_S3_SECRET_ACCESS_KEY: strideshop-dev-secret
       BOOTSTRAP_STAFF_EMAIL: ${BOOTSTRAP_STAFF_EMAIL:-}
       BOOTSTRAP_STAFF_PASSWORD: ${BOOTSTRAP_STAFF_PASSWORD:-}
       BOOTSTRAP_STAFF_ROLE: ${BOOTSTRAP_STAFF_ROLE:-STAFF}
@@ -56,6 +62,7 @@ services:
       API_INTERNAL_URL: http://backend:8080
       SITE_URL: http://localhost:${STACK_PORT:-8088}
       STRIPE_PUBLISHABLE_KEY: ${STRIPE_PUBLISHABLE_KEY:-}
+      IMAGE_ORIGIN_URL: http://seaweedfs:8333/strideshop-images
 
   nginx:
     image: nginx:1.28-alpine
@@ -68,5 +75,23 @@ services:
     image: axllent/mailpit:v1.27
     ports: ["${MAILPIT_UI_PORT:-8025}:8025"]
 
+  # Kho ảnh sản phẩm (ADM-02); staging dùng Cloudflare R2. Cổng 8334 để chạy cùng lúc với compose dev
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.58
+    command:
+      - mini
+      - -dir=/data
+      - -bucket=strideshop-images
+      - -s3.config=/etc/seaweedfs/s3.json
+      # CORS: chỉ trang của cửa hàng được tải ảnh lên từ trình duyệt
+      - -s3.allowedOrigins=http://localhost:${STACK_PORT:-8088}
+      - -webdav=false
+      - -admin.ui=false
+    ports: ["${SEAWEEDFS_PORT:-8334}:8333"]
+    volumes:
+      - ./seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+      - images:/data
+
 volumes:
   pgdata:
+  images:
