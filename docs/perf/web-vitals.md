@@ -1,6 +1,6 @@
 # Web Vitals — mốc M2 (REL-03)
 
-> Số đo đầu tiên của frontend, làm mốc cho [NFR-PERF-03](../02-srs.md) (LCP < 2,5 s, CLS < 0,1, INP < 200 ms trên mobile 4G) và [NFR-SEO-01](../02-srs.md) (Lighthouse SEO ≥ 95). **Chưa chặn CI**: gate Lighthouse CI ở M5.
+> Số đo đầu tiên của frontend, làm mốc cho [NFR-PERF-03](../02-srs.md) (LCP < 2,5 s, CLS < 0,1, INP < 200 ms trên mobile 4G) và [NFR-SEO-01](../02-srs.md) (Lighthouse SEO ≥ 95). **Chưa chặn CI**: gate Lighthouse CI chưa xếp vào mốc nào (kế hoạch M5 không có), theo dõi ở [TD-27](../13-roadmap-backlog.md#5-nợ-kỹ-thuật-tech-debt-register).
 
 ## 1. Cách đo
 
