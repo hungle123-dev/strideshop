@@ -33,7 +33,9 @@ public class CategoryQueryService implements CategoryQueryUseCase {
     @Override
     @Transactional(readOnly = true)
     public List<CategoryNodeView> getTree() {
-        List<Category> all = categories.findAll();
+        // Cha bị ẩn thì cả cây con biến mất theo: không có đường nào từ gốc tới nó.
+        List<Category> all =
+                categories.findAll().stream().filter(category -> !category.isHidden()).toList();
         Map<UUID, List<Category>> childrenByParent =
                 all.stream()
                         .filter(category -> !category.isRoot())

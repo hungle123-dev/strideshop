@@ -67,8 +67,9 @@ class ProductQueryServiceTest {
                 product.addColorway("TC75807", "Midnight Black", Set.of("black"), vnd(2_600_000));
         black.addImage("https://cdn.example/tc75807/1.webp");
         black.addImage("https://cdn.example/tc75807/2.webp");
-        product.addColorway("TC75808", "Pink", Set.of("pink"), vnd(2_600_000));
+        black.addSku(new Size("42", 420));
         product.publish(RELEASED);
+        product.addColorway("TC75808", "Pink", Set.of("pink"), vnd(2_600_000));
     }
 
     @Test

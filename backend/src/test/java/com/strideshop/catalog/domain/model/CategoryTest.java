@@ -84,4 +84,27 @@ class CategoryTest {
         assertThat(stored.getParentId()).isEqualTo(parentId);
         assertThat(stored.getPath()).isEqualTo("men/shoes");
     }
+
+    @Test
+    void edit_changesNameOrderVisibility_butNotTheUrl() {
+        Category shoes = Category.childOf(Category.root("Men", 1), "Shoes", 1);
+        String slug = shoes.getSlug();
+        String path = shoes.getPath();
+
+        shoes.edit("  Footwear ", 5, true);
+
+        assertThat(shoes.getName()).isEqualTo("Footwear");
+        assertThat(shoes.getSortOrder()).isEqualTo(5);
+        assertThat(shoes.isHidden()).isTrue();
+        assertThat(shoes.getSlug()).isEqualTo(slug);
+        assertThat(shoes.getPath()).isEqualTo(path);
+    }
+
+    @Test
+    void edit_needsAName() {
+        Category men = Category.root("Men", 1);
+
+        assertThatThrownBy(() -> men.edit(" ", 1, false))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
 }

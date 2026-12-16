@@ -31,6 +31,7 @@ public class SkuSummaryJdbcAdapter implements SkuSummaryReadPort {
             JOIN catalog.colorway c ON c.id = s.colorway_id
             JOIN catalog.product p ON p.id = c.product_id
             WHERE s.id IN (:ids) AND p.status = 'PUBLISHED'
+              AND NOT c.hidden AND NOT s.hidden
             """;
 
     private final JdbcClient jdbc;

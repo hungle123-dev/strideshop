@@ -21,13 +21,21 @@ public class Sku {
 
     private Size size;
 
+    /** Ẩn khỏi trang sản phẩm và không mua được nữa; đơn và tồn kho cũ vẫn giữ. */
+    private boolean hidden;
+
     @Builder
-    private static Sku rehydrate(UUID id, String code, Size size) {
+    private static Sku rehydrate(UUID id, String code, Size size, boolean hidden) {
         Sku sku = new Sku();
         sku.id = id;
         sku.code = code;
         sku.size = size;
+        sku.hidden = hidden;
         return sku;
+    }
+
+    void changeVisibility(boolean newHidden) {
+        hidden = newHidden;
     }
 
     static Sku create(String colorwayCode, Size size) {

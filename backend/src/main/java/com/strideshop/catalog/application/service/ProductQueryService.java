@@ -41,7 +41,10 @@ public class ProductQueryService implements ProductQueryUseCase {
                 products.findByColorwayCode(colorwayCode)
                         .filter(p -> p.getStatus() == ProductStatus.PUBLISHED)
                         .orElseThrow(() -> new ProductNotFoundException(colorwayCode));
-        Colorway current = product.findColorway(colorwayCode).orElseThrow();
+        Colorway current =
+                product.findColorway(colorwayCode)
+                        .filter(colorway -> !colorway.isHidden())
+                        .orElseThrow(() -> new ProductNotFoundException(colorwayCode));
         Map<UUID, String> levels =
                 availability.levelsOf(current.getSkus().stream().map(Sku::getId).toList());
         return new ProductDetailView(
@@ -54,7 +57,7 @@ public class ProductQueryService implements ProductQueryUseCase {
                 product.getAttributes(),
                 toDetail(product, current, levels, Instant.now(clock)),
                 product.getColorways().stream()
-                        .filter(c -> !c.getCode().equals(colorwayCode))
+                        .filter(c -> !c.isHidden() && !c.getCode().equals(colorwayCode))
                         .map(ProductQueryService::toSummary)
                         .toList());
     }
@@ -63,6 +66,7 @@ public class ProductQueryService implements ProductQueryUseCase {
             Product product, Colorway colorway, Map<UUID, String> levels, Instant now) {
         List<SizeView> sizes =
                 colorway.getSkus().stream()
+                        .filter(sku -> !sku.isHidden())
                         .map(
                                 sku ->
                                         new SizeView(

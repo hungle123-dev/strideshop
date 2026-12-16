@@ -38,9 +38,24 @@ public class Category extends AggregateRoot<UUID> {
     private String path;
     private int sortOrder;
 
+    /**
+     * Ẩn khỏi menu cùng cả cây con. Sản phẩm bên trong không đổi: muốn ngừng bán thì ẩn sản phẩm.
+     */
+    private boolean hidden;
+
+    /** Bản đang lưu trong DB; admin gửi lại số này khi sửa (ADM-01). */
+    private long version;
+
     @Builder
     private static Category rehydrate(
-            UUID id, UUID parentId, String slug, String name, String path, int sortOrder) {
+            UUID id,
+            UUID parentId,
+            String slug,
+            String name,
+            String path,
+            int sortOrder,
+            boolean hidden,
+            long version) {
         Category category = new Category();
         category.id = id;
         category.parentId = parentId;
@@ -48,6 +63,8 @@ public class Category extends AggregateRoot<UUID> {
         category.name = name;
         category.path = path;
         category.sortOrder = sortOrder;
+        category.hidden = hidden;
+        category.version = version;
         return category;
     }
 
@@ -73,6 +90,16 @@ public class Category extends AggregateRoot<UUID> {
                 .path(parent.path + "/" + segment)
                 .sortOrder(sortOrder)
                 .build();
+    }
+
+    /**
+     * Đổi tên hiển thị, thứ tự, ẩn/hiện. {@code slug} và {@code path} giữ nguyên dù tên đổi: chúng
+     * nằm trong URL đã chia sẻ và trong path của cả cây con.
+     */
+    public void edit(String newName, int newSortOrder, boolean newHidden) {
+        name = Preconditions.requireNotBlank(newName, "name").strip();
+        sortOrder = newSortOrder;
+        hidden = newHidden;
     }
 
     public boolean isRoot() {

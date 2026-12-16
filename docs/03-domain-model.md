@@ -135,6 +135,10 @@ classDiagram
     Instant releasedAt
     +draft(...)$ Product
     +addColorway(...) Colorway
+    +edit(details)
+    +editColorway(id, details, hidden)
+    +addSku(colorwayId, size) Sku
+    +changeSkuVisibility(skuId, hidden)
     +publish(now)
     +archive()
     +excludeFromPromotions()
@@ -172,7 +176,9 @@ classDiagram
 **Bất biến (invariants)**
 - `salePrice` nếu có thì `0 < salePrice < listPrice`.
 - Mã Colorway và SKU duy nhất toàn hệ thống.
-- Product chỉ `publish()` được khi có ≥ 1 Colorway có ≥ 1 ảnh và ≥ 1 SKU.
+- Product chỉ `publish()` được khi có ≥ 1 Colorway đang hiện, và mọi Colorway đang hiện đều có ≥ 1 ảnh và ≥ 1 SKU đang hiện (ADM-01).
+- Không xóa Product, Colorway, SKU: Product thì `archive()`, Colorway và SKU thì ẩn (`hidden`). Product đang bán thì Colorway mới thêm bắt đầu ở trạng thái ẩn, và chỉ hiện được khi đủ ảnh và SKU.
+- `slug`, mã Colorway, nhãn size không đổi sau khi tạo.
 
 > Vì sao Colorway là entity con chứ không phải aggregate riêng? Vì thay đổi Colorway (giá, ảnh) luôn đi trong ngữ cảnh Product và số lượng nhỏ (≤ ~40 màu). Nếu sau này cập nhật giá theo lô gây tranh chấp khóa, cân nhắc tách — ghi lại bằng ADR.
 

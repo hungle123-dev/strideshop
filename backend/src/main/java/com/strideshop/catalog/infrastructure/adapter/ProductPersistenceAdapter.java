@@ -10,10 +10,15 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.strideshop.catalog.application.port.driven.ProductRepositoryPort;
+import com.strideshop.catalog.domain.exception.DuplicateColorwayException;
+import com.strideshop.catalog.domain.exception.ProductSlugTakenException;
 import com.strideshop.catalog.domain.model.Colorway;
 import com.strideshop.catalog.domain.model.Product;
 import com.strideshop.catalog.domain.model.Size;
@@ -23,6 +28,7 @@ import com.strideshop.catalog.infrastructure.persistence.entity.ProductJpaEntity
 import com.strideshop.catalog.infrastructure.persistence.entity.SkuJpaEntity;
 import com.strideshop.catalog.infrastructure.persistence.repository.ProductJpaRepository;
 import com.strideshop.common.domain.model.Money;
+import com.strideshop.common.jpa.ConstraintViolations;
 
 import lombok.RequiredArgsConstructor;
 
@@ -42,13 +48,48 @@ public class ProductPersistenceAdapter implements ProductRepositoryPort {
         ProductJpaEntity entity =
                 products.findById(product.getId()).orElseGet(ProductJpaEntity::new);
         apply(product, entity);
-        return toDomain(products.save(entity));
+        try {
+            // Flush ngay để lỗi trùng mã hiện ra ở đây, và để version trả về là bản vừa ghi.
+            return toDomain(products.saveAndFlush(entity));
+        } catch (DataIntegrityViolationException e) {
+            if (ConstraintViolations.isViolationOf(e, "uk_product_slug")) {
+                throw new ProductSlugTakenException(product.getSlug());
+            }
+            if (ConstraintViolations.isViolationOf(e, "uk_colorway_code")) {
+                throw new DuplicateColorwayException();
+            }
+            throw e;
+        }
     }
 
     @Override
     @Transactional(readOnly = true)
     public Optional<Product> findById(UUID id) {
         return products.findById(id).map(this::toDomain);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<Product> claimForEdit(UUID id, long version) {
+        boolean claimed = products.claim(id, version) == 1;
+        Optional<Product> stored = findById(id);
+        if (!claimed && stored.isPresent()) {
+            throw new OptimisticLockingFailureException(
+                    "Product " + id + " is no longer at version " + version);
+        }
+        return stored;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<UUID> findIdByColorwayId(UUID colorwayId) {
+        return products.findIdByColorwayId(colorwayId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<UUID> findIdBySkuId(UUID skuId) {
+        return products.findIdBySkuId(skuId);
     }
 
     @Override
@@ -107,6 +148,7 @@ public class ProductPersistenceAdapter implements ProductRepositoryPort {
                 colorway.getSalePrice() == null ? null : colorway.getSalePrice().amountMinor());
         row.setCurrency(colorway.getListPrice().currency().getCurrencyCode());
         row.setSortOrder(sortOrder);
+        row.setHidden(colorway.isHidden());
         if (!row.getImages().equals(colorway.getImages())) {
             row.getImages().clear();
             row.getImages().addAll(colorway.getImages());
@@ -127,6 +169,7 @@ public class ProductPersistenceAdapter implements ProductRepositoryPort {
             skuRow.setCode(sku.getCode());
             skuRow.setSizeLabel(sku.getSize().label());
             skuRow.setSizeOrder(sku.getSize().sortOrder());
+            skuRow.setHidden(sku.isHidden());
         }
     }
 
@@ -157,6 +200,7 @@ public class ProductPersistenceAdapter implements ProductRepositoryPort {
                 .status(entity.getStatus())
                 .releasedAt(entity.getReleasedAt())
                 .colorways(entity.getColorways().stream().map(this::toDomain).toList())
+                .version(entity.getVersion())
                 .build();
     }
 
@@ -175,6 +219,7 @@ public class ProductPersistenceAdapter implements ProductRepositoryPort {
                 .images(new ArrayList<>(row.getImages()))
                 .badges(row.getBadges())
                 .skus(row.getSkus().stream().map(this::toDomain).toList())
+                .hidden(row.isHidden())
                 .build();
     }
 
@@ -183,6 +228,7 @@ public class ProductPersistenceAdapter implements ProductRepositoryPort {
                 .id(row.getId())
                 .code(row.getCode())
                 .size(new Size(row.getSizeLabel(), row.getSizeOrder()))
+                .hidden(row.isHidden())
                 .build();
     }
 }

@@ -6,6 +6,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 import com.strideshop.common.jpa.entity.AuditEntity;
 
@@ -23,6 +24,9 @@ public class CategoryJpaEntity extends AuditEntity {
 
     @Id private UUID id;
 
+    /** {@code null} = bản ghi mới, Spring Data gọi persist thay vì merge. */
+    @Version private Long version;
+
     @Column(name = "parent_id")
     private UUID parentId;
 
@@ -37,4 +41,7 @@ public class CategoryJpaEntity extends AuditEntity {
 
     @Column(name = "sort_order", nullable = false)
     private int sortOrder;
+
+    @Column(name = "hidden", nullable = false)
+    private boolean hidden;
 }

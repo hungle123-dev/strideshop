@@ -12,6 +12,9 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
+import com.strideshop.catalog.domain.exception.CatalogSkuNotFoundException;
+import com.strideshop.catalog.domain.exception.ColorwayNotFoundException;
+import com.strideshop.catalog.domain.exception.ColorwayNotReadyException;
 import com.strideshop.catalog.domain.exception.DuplicateColorwayException;
 import com.strideshop.catalog.domain.exception.InvalidProductException;
 import com.strideshop.catalog.domain.exception.ProductNotPublishableException;
@@ -29,7 +32,8 @@ import lombok.NoArgsConstructor;
  * Aggregate root của catalog: một mẫu sản phẩm (ví dụ "Mesa Classic") cùng các colorway và SKU.
  *
  * <p>Bất biến (docs/03 §2.1): mã colorway không trùng trong sản phẩm (trùng toàn hệ thống do DB
- * chặn); chỉ publish được khi có ít nhất một colorway có ảnh và có SKU.
+ * chặn); chỉ publish được khi có ít nhất một colorway đang hiện, và mọi colorway đang hiện đều có
+ * ảnh và có SKU. Không xóa colorway hay SKU, chỉ ẩn: đơn hàng và tồn kho còn trỏ tới chúng.
  */
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -57,6 +61,9 @@ public class Product extends AggregateRoot<UUID> {
 
     private List<Colorway> colorways = new ArrayList<>();
 
+    /** Bản đang lưu trong DB, tính cả colorway và SKU; admin gửi lại số này khi sửa (ADM-01). */
+    private long version;
+
     @Builder
     private static Product rehydrate(
             UUID id,
@@ -70,7 +77,8 @@ public class Product extends AggregateRoot<UUID> {
             boolean promotionExcluded,
             ProductStatus status,
             Instant releasedAt,
-            List<Colorway> colorways) {
+            List<Colorway> colorways,
+            long version) {
         Product product = new Product();
         product.id = id;
         product.slug = slug;
@@ -85,6 +93,7 @@ public class Product extends AggregateRoot<UUID> {
         product.status = status;
         product.releasedAt = releasedAt;
         product.colorways = colorways == null ? new ArrayList<>() : new ArrayList<>(colorways);
+        product.version = version;
         return product;
     }
 
@@ -108,6 +117,68 @@ public class Product extends AggregateRoot<UUID> {
                 .build();
     }
 
+    public static Product draft(ProductDetails details) {
+        Product product =
+                draft(details.name(), details.line(), details.gender(), details.categoryId());
+        product.edit(details);
+        return product;
+    }
+
+    /** Thay toàn bộ thông tin chung. {@code slug} giữ nguyên dù tên đổi: URL cũ vẫn dùng được. */
+    public void edit(ProductDetails details) {
+        name = Preconditions.requireNotBlank(details.name(), "name").strip();
+        line = Preconditions.requireNonNull(details.line(), "line");
+        gender = Preconditions.requireNonNull(details.gender(), "gender");
+        categoryId = Preconditions.requireNonNull(details.categoryId(), "categoryId");
+        describe(details.description());
+        attributes.clear();
+        details.attributes().forEach(this::setAttribute);
+        promotionExcluded = details.promotionExcluded();
+    }
+
+    /**
+     * Thêm colorway từ màn hình admin. Sản phẩm đang bán thì colorway mới bắt đầu ở trạng thái ẩn:
+     * lúc này nó chưa có ảnh và size, hiện ra ngay thì khách thấy một card trống.
+     */
+    public Colorway addColorway(String code, ColorwayDetails details) {
+        Colorway colorway =
+                addColorway(
+                        code, details.colorName(), details.colorFamilies(), details.listPrice());
+        colorway.edit(details);
+        colorway.changeVisibility(status == ProductStatus.PUBLISHED);
+        return colorway;
+    }
+
+    public void editColorway(UUID colorwayId, ColorwayDetails details, boolean hidden) {
+        Colorway colorway = colorwayById(colorwayId);
+        colorway.edit(details);
+        boolean appears = colorway.isHidden() && !hidden;
+        if (appears && status == ProductStatus.PUBLISHED && !colorway.isPublishable()) {
+            throw new ColorwayNotReadyException(colorway.getCode());
+        }
+        colorway.changeVisibility(hidden);
+    }
+
+    public Sku addSku(UUID colorwayId, Size size) {
+        return colorwayById(colorwayId).addSku(size);
+    }
+
+    public void changeSkuVisibility(UUID skuId, boolean hidden) {
+        colorways.stream()
+                .flatMap(colorway -> colorway.getSkus().stream())
+                .filter(sku -> sku.getId().equals(skuId))
+                .findFirst()
+                .orElseThrow(() -> new CatalogSkuNotFoundException(skuId))
+                .changeVisibility(hidden);
+    }
+
+    private Colorway colorwayById(UUID colorwayId) {
+        return colorways.stream()
+                .filter(colorway -> colorway.getId().equals(colorwayId))
+                .findFirst()
+                .orElseThrow(() -> new ColorwayNotFoundException(colorwayId));
+    }
+
     public Colorway addColorway(
             String code, String colorName, Set<String> colorFamilies, Money listPrice) {
         if (findColorway(code).isPresent()) {
@@ -124,9 +195,18 @@ public class Product extends AggregateRoot<UUID> {
 
     public void publish(Instant now) {
         Preconditions.requireNonNull(now, "now");
-        if (colorways.stream().noneMatch(Colorway::isPublishable)) {
+        List<Colorway> visible = colorways.stream().filter(c -> !c.isHidden()).toList();
+        if (visible.stream().noneMatch(Colorway::isPublishable)) {
             throw new ProductNotPublishableException(slug);
         }
+        // Còn một colorway đang hiện mà thiếu ảnh hay size thì khách thấy một card trống
+        visible.stream()
+                .filter(c -> !c.isPublishable())
+                .findFirst()
+                .ifPresent(
+                        c -> {
+                            throw new ColorwayNotReadyException(c.getCode());
+                        });
         status = ProductStatus.PUBLISHED;
         if (releasedAt == null) {
             releasedAt = now;

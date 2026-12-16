@@ -157,11 +157,17 @@ Khác với roadmap và SRS:
 - Đã thử ở máy dev (2026-12-16), chứng chỉ từ máy chủ ACME thử (Pebble), kho S3 giả (SeaweedFS): lấy và gia hạn chứng chỉ, smoke 11/11, backup và khôi phục (4 giây), image hỏng bị phát hiện, rollback 19 giây kể cả smoke.
 - Còn lại, cần VPS và domain: dựng máy chủ thật, webhook Stripe, thử khôi phục từ R2; chủ dự án viết job `deploy-staging` ([yêu cầu](../runbooks/staging.md#5-job-deploy-staging)) và diễn tập rollback.
 
-### ADM-01 — API quản trị catalog (8 SP)
+### ADM-01 — API quản trị catalog (8 SP) ✅
 
 - `/api/v1/admin/categories`, `/products`, `/products/{id}/colorways`, `/colorways/{id}/skus`: tạo, sửa, ẩn/hiện (không xóa cứng sản phẩm đã có đơn). Chỉ `ADMIN`; thêm vào `AccessControlIT`.
 - Domain `catalog` đã có aggregate từ M1; thêm hành vi sửa, đổi trạng thái `DRAFT → PUBLISHED → ARCHIVED`, kiểm mã SKU trùng.
 - Hai admin sửa cùng sản phẩm → một bên 409 (`version`). SKU mới tạo luôn có `stock_item` với `on_hand = 0` trong cùng transaction.
+- Đã làm: 13 endpoint ([06 §4.5](../06-api-design.md#45-admin-apiv1admin-role-admin-hoặc-staff)), V26 (`hidden`, `category.version`). Ẩn thay cho xóa ở mọi cấp; PLP, PDP, menu, giỏ, checkout đều bỏ qua thứ bị ẩn.
+  - **Hai admin cùng sửa**: client gửi lại `version` đã đọc. Đầu transaction chạy `UPDATE product SET version = version + 1 WHERE id = ? AND version = ?`; 0 dòng → 409. Chỉ dùng `@Version` của JPA thì không đủ: nó không biết bản admin đang nhìn trên màn hình, và sửa riêng phối màu hay SKU không làm tăng `version` của sản phẩm.
+  - Dòng tồn kho do `inventory` tạo qua `OpenStockUseCase` (`MANDATORY`): thêm size hỏng thì không còn dòng tồn kho mồ côi.
+  - Khác thiết kế cũ: docs/06 ghi `ETag`/`If-Match` → 412, nay là `version` trong body → 409 như mọi xung đột khác của hệ thống. Luật publish chặt hơn: phối màu đang hiện mà thiếu ảnh hay size thì không publish được.
+- Để lại cho WEB-15: màn hình cần "nói rõ ai vừa sửa" khi 409, hiện id admin chỉ có ở log, chưa lưu ở DB.
+- Test: `AdminCatalogIT`, `ProductTest.AdminEdits`, `CategoryTest`, `AccessControlIT` (13 endpoint). Ảnh trong IT chèn thẳng DB vì API ảnh ở ADM-02.
 
 ---
 

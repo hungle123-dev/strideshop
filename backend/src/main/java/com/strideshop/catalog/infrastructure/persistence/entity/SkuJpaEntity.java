@@ -36,4 +36,7 @@ public class SkuJpaEntity {
 
     @Column(name = "size_order", nullable = false)
     private int sizeOrder;
+
+    @Column(name = "hidden", nullable = false)
+    private boolean hidden;
 }

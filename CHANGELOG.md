@@ -8,6 +8,7 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ### Added
 
+- API quản trị catalog (ADM-01, chỉ `ADMIN`): tạo, sửa, ẩn/hiện danh mục, sản phẩm, phối màu, size; publish và archive; danh sách sản phẩm tìm theo tên, mã phối màu, lọc theo trạng thái. Không xóa cứng. Hai admin cùng sửa một sản phẩm thì người lưu sau nhận 409 `CONCURRENT_MODIFICATION`. Size mới có ngay dòng tồn kho bằng 0. Migration V26.
 - Cấu hình staging (INF-10, chưa có máy chủ thật): `infra/staging/` chạy cửa hàng trên một VPS sau nginx với HTTPS tự gia hạn, basic auth cho trang web, hộp thư thử ở `/mail`; script backup DB hằng ngày lên object storage, khôi phục, smoke test. Hướng dẫn ở `docs/runbooks/staging.md`.
 - Job đêm dọn dữ liệu cũ (CART-06): giỏ vãng lai không đổi gì quá 30 ngày (trừ giỏ đang trả bằng thẻ), phiên đăng nhập đã kết thúc quá 30 ngày cùng refresh token của nó. Giỏ của tài khoản và phiên còn sống không bị đụng tới. Migration V25 thêm index `refresh_token(session_id)`.
 - Tài khoản khởi tạo lúc khởi động chọn được vai trò bằng `BOOTSTRAP_STAFF_ROLE` (`STAFF` mặc định, hoặc `ADMIN`), nên có `ADMIN` đầu tiên mà không phải sửa DB (REV-05, review M4 R-1). Email đã có tài khoản thì vẫn giữ vai trò cũ, chỉ ghi cảnh báo.
@@ -17,6 +18,7 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ### Changed
 
+- Publish chặt hơn (ADM-01): mọi phối màu đang hiện phải có ảnh và size, trước đây chỉ cần một (409 `COLORWAY_NOT_READY`).
 - **Mã đơn đếm lại từ 1 mỗi năm** (ORD-12, TD-11): `SS-2027-000001` là đơn đầu tiên của 2027 theo giờ Việt Nam; tối đa 999.999 đơn một năm thay vì 999.999 đơn cho mọi năm. Số trong năm liền nhau (đơn đặt hỏng không làm mất số). Migration V24 tiếp tục từ số lớn nhất đã dùng của từng năm.
 - **Đổi tên biến**: publishable key Stripe của web là `STRIPE_PUBLISHABLE_KEY` (trước là `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`), đọc ở server lúc chạy thay vì ghi vào bundle lúc build, nên một image dùng cho mọi môi trường (INF-08, M5 plan D-2). Đổi tên trong `frontend/.env.local`.
 - Cookie mặc định có cờ `Secure` (`strideshop.web.cookie-secure` mặc định `true`); chỉ profile `local`, test và E2E tắt vì chạy `http://localhost` (REV-05, review M4 R-2).

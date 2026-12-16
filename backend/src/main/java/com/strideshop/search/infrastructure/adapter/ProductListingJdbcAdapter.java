@@ -48,7 +48,8 @@ public class ProductListingJdbcAdapter implements ProductListingReadPort {
                      WHERE i.colorway_id = c.id AND i.position = 0) AS image_url,
                    (SELECT i.url FROM catalog.colorway_image i
                      WHERE i.colorway_id = c.id AND i.position = 1) AS hover_image_url,
-                   (SELECT count(*) FROM catalog.colorway o WHERE o.product_id = p.id) AS color_count,
+                   (SELECT count(*) FROM catalog.colorway o
+                     WHERE o.product_id = p.id AND NOT o.hidden) AS color_count,
                    ARRAY(SELECT b.badge FROM catalog.colorway_badge b
                           WHERE b.colorway_id = c.id) AS badges,
                    p.released_at > :newSince AS is_new,
@@ -56,6 +57,7 @@ public class ProductListingJdbcAdapter implements ProductListingReadPort {
                    NOT EXISTS (SELECT 1 FROM catalog.sku s
                                JOIN inventory.stock_item st ON st.sku_id = s.id
                                WHERE s.colorway_id = c.id
+                                 AND NOT s.hidden
                                  AND st.on_hand - st.reserved > 0) AS sold_out
             """;
 
@@ -103,6 +105,7 @@ public class ProductListingJdbcAdapter implements ProductListingReadPort {
     private static String where(ProductSearchCriteria criteria, Map<String, Object> params) {
         List<String> conditions = new ArrayList<>();
         conditions.add("p.status = 'PUBLISHED'");
+        conditions.add("NOT c.hidden");
         if (criteria.category() != null) {
             // Cả cây con theo materialized path: chính nó hoặc path bắt đầu bằng "<path>/".
             conditions.add(
@@ -150,6 +153,7 @@ public class ProductListingJdbcAdapter implements ProductListingReadPort {
                             JOIN inventory.stock_item st ON st.sku_id = s.id
                             WHERE s.colorway_id = c.id
                               AND s.size_label IN (:sizes)
+                              AND NOT s.hidden
                               AND st.on_hand - st.reserved > 0)\
                     """);
             params.put("sizes", criteria.sizes());
