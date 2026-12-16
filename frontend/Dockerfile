@@ -22,7 +22,9 @@ COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
 # Kiểu API sinh từ openapi.json đã commit (không cần backend). Không gọi backend lúc build: dữ liệu
 # lấy khi có request (như job frontend ở CI).
-RUN pnpm gen:api && pnpm build
+# public/ chưa có file nào, mà git không giữ thư mục trống: bản checkout sạch (CI) không có nó,
+# nên tạo ở đây để stage sau chép được.
+RUN mkdir -p public && pnpm gen:api && pnpm build
 
 # ── Stage 3: runtime ────────────────────────────────────────────────────
 # output: 'standalone' chỉ kèm đúng thư viện server.js cần; file tĩnh phải tự chép vào.
