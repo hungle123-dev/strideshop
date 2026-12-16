@@ -24,7 +24,11 @@ alias dc='docker compose --env-file .env --env-file images.env'    # chạy tron
 ## 1. Chuẩn bị
 
 1. **VPS** Ubuntu 24.04, 2 vCPU, 4 GB RAM, 40 GB đĩa, có IPv4. Lúc rảnh cả hệ thống dùng khoảng 530 MB, tổng giới hạn các container là 2,7 GB.
-2. **Domain**, DNS ở Cloudflare: bản ghi `A` `staging` trỏ về IP của VPS, để **DNS only** (mây xám). Bật proxy thì Cloudflare đứng trước nginx: backend thấy IP của Cloudflare thay vì IP khách.
+2. **Domain**, DNS ở Cloudflare: bản ghi `A` (`staging`, hoặc tên khác, miễn khớp `DOMAIN` trong `.env`) trỏ về IP của VPS, bật **Proxied** (mây cam) **ngay từ lúc tạo**: để DNS only dù chỉ một lúc thì IP đã có thể bị các trang lưu lịch sử DNS ghi lại.
+   - **SSL/TLS → Full (strict)**. *Flexible* gây vòng lặp chuyển hướng, vì nginx luôn đưa cổng 80 sang HTTPS.
+   - **Always Use HTTPS** của Cloudflare: tắt. nginx đã tự chuyển hướng, và Let's Encrypt cần vào được cổng 80.
+   - Tường lửa của nhà cung cấp VPS: cổng 80, 443 chỉ nhận từ [dải IPv4 của Cloudflare](https://www.cloudflare.com/ips-v4), để không ai đi vòng qua Cloudflare. ufw không chặn được việc này vì cổng Docker mở đi vòng qua nó.
+   - nginx lấy IP khách từ `CF-Connecting-IP`, chỉ tin khi kết nối đến từ các dải đó (`nginx/templates/cloudflare.conf.template`). Cloudflare đổi dải IP thì sửa cả file này và tường lửa.
 3. **R2**, hai bucket, mỗi bucket một API token *Object Read & Write* chỉ trên bucket đó:
    - Backup: riêng tư.
    - Ảnh sản phẩm (ADM-02): bật đọc công khai (custom domain, hoặc địa chỉ `r2.dev` cho bản thử) và điền vào `IMAGE_ORIGIN_URL`. Đặt CORS policy, thiếu nó thì trình duyệt không tải ảnh lên được:
@@ -65,7 +69,8 @@ Cổng do Docker mở **đi vòng qua ufw**. Vì vậy compose chỉ mở cổng
 Từ máy dev, chép file lên (không kèm `.env`, vì git không có nó):
 
 ```bash
-git archive HEAD:infra/staging | ssh deploy@<ip> 'tar -x -C /opt/strideshop'
+# autocrlf=false: không có nó thì Git trên Windows đổi sang CRLF, script và .env hỏng trên Linux
+git -c core.autocrlf=false archive HEAD:infra/staging | ssh deploy@<ip> 'tar -x -C /opt/strideshop'
 ```
 
 Trên máy chủ, bằng user `deploy`, trong `/opt/strideshop`:
