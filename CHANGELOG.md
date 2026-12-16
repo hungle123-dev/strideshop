@@ -10,6 +10,7 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 - Tài khoản khởi tạo lúc khởi động chọn được vai trò bằng `BOOTSTRAP_STAFF_ROLE` (`STAFF` mặc định, hoặc `ADMIN`), nên có `ADMIN` đầu tiên mà không phải sửa DB (REV-05, review M4 R-1). Email đã có tài khoản thì vẫn giữ vai trò cũ, chỉ ghi cảnh báo.
 
+- Pipeline image (INF-09): `backend.yml`, `frontend.yml` build image ở mọi PR (không đẩy); trên `main` đẩy `ghcr.io/<owner>/strideshop-{backend,frontend}:sha-<commit>` sau khi test xanh, rồi smoke test và quét Trivy (chặn High/Critical đã có bản sửa, ngoại lệ ở `.trivyignore`) trên đúng digest đã đẩy.
 - Image Docker cho backend và frontend (INF-08): `backend/Dockerfile` (JRE 21 Alpine, jar tách layer, user không phải root, `HEALTHCHECK` liveness), `frontend/Dockerfile` (Next.js standalone, user `node`). `infra/docker/docker-compose.stack.yml` chạy cả hệ thống từ image sau nginx ở http://localhost:8088, giống cách staging sẽ chạy.
 
 ### Changed
@@ -17,6 +18,7 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 - **Đổi tên biến**: publishable key Stripe của web là `STRIPE_PUBLISHABLE_KEY` (trước là `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`), đọc ở server lúc chạy thay vì ghi vào bundle lúc build, nên một image dùng cho mọi môi trường (INF-08, M5 plan D-2). Đổi tên trong `frontend/.env.local`.
 - Cookie mặc định có cờ `Secure` (`strideshop.web.cookie-secure` mặc định `true`); chỉ profile `local`, test và E2E tắt vì chạy `http://localhost` (REV-05, review M4 R-2).
 - Backend đọc `X-Forwarded-Proto`/`X-Forwarded-For` từ proxy nội bộ (`server.forward-headers-strategy: native`), chuẩn bị chạy sau nginx ở staging (REV-05).
+- Hai image nâng gói Alpine lúc build (`apk upgrade`); image frontend bỏ npm, corepack, yarn, không dùng lúc chạy. Lần quét Trivy đầu tiên chặn 12 lỗi High ở base backend và 35 ở npm của base frontend (INF-09).
 
 ## [0.5.0] - 2026-12-15
 

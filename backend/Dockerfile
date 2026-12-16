@@ -24,6 +24,10 @@ RUN --mount=type=cache,target=/root/.m2 \
 # HEALTHCHECK, mà staging chạy Docker Compose chứ không có probe của Kubernetes.
 FROM eclipse-temurin:21-jre-alpine
 
+# Base image Temurin ra bản mới chậm hơn Alpine vá lỗi (openssl, busybox…): nâng gói hệ điều hành
+# lúc build, để Trivy ở CI (INF-09) không chặn vì lỗi đã có bản sửa.
+RUN apk upgrade --no-cache
+
 RUN addgroup -S app && adduser -S -G app -H -s /sbin/nologin app
 WORKDIR /app
 

@@ -16,12 +16,12 @@
 
 ## 2. Môi trường
 
-| Môi trường | Mục đích | Hạ tầng gợi ý (chi phí ~0) | Dữ liệu |
+| Môi trường | Mục đích | Hạ tầng | Dữ liệu |
 |---|---|---|---|
-| `local` | Phát triển | Docker Compose | Seed giả |
+| `local` | Phát triển | App chạy trực tiếp (`spring-boot:run`, `pnpm dev`), PostgreSQL và Mailpit trong Docker Compose. Thử từ image: `docker-compose.stack.yml` (§3) | Seed giả |
 | `test` (CI) | Test tự động | GitHub Actions + Testcontainers | Tạo/xóa mỗi lần chạy |
-| `staging` | Demo, E2E, load test nhẹ. Đặt sau basic auth tới khi M7 có khóa đăng nhập và rate limit (M4 plan Q-3); trừ `/api/v1/webhooks/**` để cổng thanh toán gọi được | Frontend: Vercel; Backend: Render / Fly.io / Railway / VPS nhỏ; DB: Neon / Supabase Postgres; Redis: Upstash | Seed giả |
-| `prod` (tùy chọn) | Portfolio công khai | Như staging hoặc 1 VPS + Docker Compose + Caddy | Seed giả |
+| `staging` (M5, INF-10) | Demo, E2E, load test nhẹ. Trang web đặt sau basic auth tới khi M7 có khóa đăng nhập và rate limit; `/api/v1/**` không qua basic auth (M5 plan D-7) | Một VPS nhỏ chạy Docker Compose: nginx (HTTPS bằng certbot), backend và frontend kéo từ GHCR theo digest, PostgreSQL, Mailpit ở `/mail`. Ảnh ở Cloudflare R2 (ADM-02). Chưa có Redis (M7, M8). Xem M5 plan Q-2, Q-3, Q-5 | Seed giả |
+| `prod` (tùy chọn, chưa làm ở M5) | Portfolio công khai | Như staging; deploy **cùng digest đã chạy ở staging**, cần người bấm duyệt (GitHub Environment) | Seed giả |
 
 Cấu hình theo **12-factor**: mọi khác biệt giữa môi trường nằm trong biến môi trường (`SPRING_DATASOURCE_URL`, `STRIPE_SECRET_KEY`, `JWT_PRIVATE_KEY`, `STRIPE_PUBLISHABLE_KEY`…), cùng một image chạy mọi nơi.
 
@@ -83,53 +83,48 @@ Thêm dần theo mốc: SeaweedFS khi có upload ảnh (ADM-02); Redis khi có r
 
 ## 5. CI/CD pipeline (GitHub Actions)
 
-```
-PR mở / push nhánh
-  ├─ backend: build → unit test → integration test (Testcontainers) → JaCoCo → ArchUnit → SpotBugs
-  ├─ frontend: install → lint → typecheck → vitest → build
-  ├─ e2e: PostgreSQL trống + backend jar + frontend bản production → Playwright (QA-02)
-  ├─ security: gitleaks → dependency scan (Trivy/OWASP DC) → CodeQL
-  └─ (tùy chọn) preview deploy frontend (Vercel)
+Nói ngắn: Dockerfile (§4) là công thức đóng gói app. Pipeline là GitHub tự làm theo công thức đó mỗi khi code đổi, thay vì làm tay trên máy dev:
 
-Merge vào main
-  ├─ build & push Docker image  ghcr.io/<user>/strideshop-api:<git-sha>
-  ├─ deploy staging (migration Flyway chạy lúc khởi động hoặc job riêng)
-  ├─ smoke test (GET /actuator/health, GET /api/v1/products)
-  ├─ E2E Playwright trên staging
-  └─ Lighthouse CI
+1. **PR**: chạy test, và thử đóng gói image (không cất đi đâu). Dockerfile sai thì PR đỏ, không lọt vào `main`.
+2. **Gộp vào `main`**: chạy lại test; xanh thì đóng gói image **một lần** và cất vào kho image của GitHub (GHCR), gắn nhãn bằng mã commit.
+3. Ngay sau đó, trên đúng image vừa cất: **chạy thử** (app có khởi động và trả lời không) và **quét bảo mật** (có thư viện nào dính lỗ hổng nghiêm trọng đã có bản vá không). Một trong hai đỏ thì image đó không được deploy.
+4. (INF-10) Server staging kéo đúng image đã qua bước 3 về chạy. Image không bao giờ được build lại trên server.
 
-Tag v*.*.*
-  └─ deploy prod (cần approve thủ công qua GitHub Environment)
+Ba workflow ở `.github/workflows/`, mỗi PR đều chạy đủ cả ba (không lọc đường dẫn, để check bắt buộc sau này không treo):
+
+```
+PR
+  ├─ backend.yml   verify (format, unit, IT, ArchUnit, JaCoCo) ║ mutation (PIT)  →  image: build, KHÔNG đẩy
+  ├─ frontend.yml  verify (lint, format, typecheck, vitest, build)               →  image: build, KHÔNG đẩy
+  └─ e2e.yml       PostgreSQL trống + backend jar + frontend bản production → Playwright (QA-02)
+
+Push lên main (backend.yml khi đổi backend/**, frontend.yml khi đổi frontend/**)
+  verify (+ mutation)  →  image: build MỘT lần, đẩy ghcr.io/<owner>/strideshop-{backend,frontend}:sha-<commit>
+                              ├─ smoke: chạy đúng digest đó (backend với PostgreSQL trống), health + một request, không chạy bằng root
+                              └─ scan:  Trivy trên digest đó, chặn High/Critical đã có bản sửa
+                          →  (INF-10) deploy staging theo digest + smoke qua internet
 ```
 
-```yaml
-# .github/workflows/backend.yml (rút gọn)
-name: backend
-on:
-  pull_request:                       # mọi PR (check bắt buộc)
-  push: { branches: [main], paths: ["backend/**"] }
-jobs:
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: "21", cache: maven }
-      - run: ./mvnw -B verify          # unit + IT (Testcontainers dùng Docker có sẵn trên runner)
-        working-directory: backend
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: reports, path: backend/target/site/jacoco }
-```
+Image (INF-09, M5 plan D-4):
+
+- **Một image, nhiều môi trường.** Image chỉ build sau khi test đã chạy trên đúng cây mã đó trong cùng lần chạy (`needs: [verify, mutation]`). Mọi bước sau dùng **digest** (`…@sha256:…`), không dùng tag. Tag duy nhất là `sha-<commit đầy đủ>`; không có `latest`.
+- **PR cũng build image**, chỉ không đẩy: Dockerfile hỏng thì PR đỏ trước khi gộp. Tóm tắt của job `image` ghi digest đã đẩy.
+- **Jar build lại trong Docker** (D-1), không chép jar từ job `verify` như A1A (`Dockerfile.stag`). Cả hai cách đều biên dịch lại cùng cây mã đã test (A1A cũng chạy lại `package -DskipTests` trước khi đóng image), nên độ tin cậy như nhau. Giữ Dockerfile tự đủ thì `docker build` chạy được ở máy dev, ở PR, ở CI như nhau, và không phải chuyển jar giữa các job qua artifact.
+- Cache layer Docker ở cache của Actions (`type=gha`, mỗi image một scope). `provenance: false`: mỗi tag một manifest trong GHCR.
+- **Trivy** (`aquasecurity/trivy-action`, ghim theo commit vì tag có thể bị dời sang mã khác): `--severity HIGH,CRITICAL --ignore-unfixed`. Lỗi chưa có bản sửa không chặn, vì không làm gì được. Ngoại lệ ghi ở [`.trivyignore`](../.trivyignore), mỗi dòng có lý do và ngày xem lại.
+- Hai Dockerfile chạy `apk upgrade` ở stage runtime: base image Temurin, Node ra bản mới chậm hơn Alpine vá lỗi (lần quét đầu, 2026-12-16: 12 lỗi High của openssl, busybox, sqlite trong base backend). Image frontend xóa npm, corepack, yarn: lúc chạy chỉ cần `node`, mà npm đi kèm mang 35 lỗi High (tar, cross-spawn…).
+- `concurrency`: PR hủy lần chạy cũ; `main` không hủy giữa chừng, lần sau chờ lần trước.
+
+Chưa có: deploy staging (INF-10). Chưa xếp vào mốc nào: gitleaks ([08](08-security.md)), CodeQL và quét dependency ngay ở PR (NFR-SEC-02), Lighthouse CI ([07](07-frontend.md)).
 
 ## 6. Chiến lược deploy & rollback
 
 | Kỹ thuật | Áp dụng |
 |---|---|
-| Rolling / Blue-green | Nền tảng PaaS thường có sẵn; với VPS dùng 2 container + Caddy/Nginx chuyển upstream |
+| Rolling / Blue-green | Chưa làm: một instance tới M8. Khi cần, chạy 2 container và để nginx chuyển upstream |
 | Migration tương thích ngược | Expand → deploy code → contract (không xóa cột trong cùng release đổi code) |
 | Feature flag | Bật tắt Drop, mã giảm giá, OpenSearch (Togglz hoặc bảng `feature_flag` đơn giản) |
-| Rollback | Deploy lại image SHA trước đó (≤ 5 phút, NFR-OPS-01); migration không rollback, chỉ tiến |
+| Rollback | Deploy lại **digest** của image trước đó (≤ 5 phút, NFR-OPS-01; diễn tập ở INF-10); migration không rollback, chỉ tiến |
 | Graceful shutdown | `server.shutdown=graceful`, readiness probe về `OUT_OF_SERVICE` trước khi tắt |
 
 ## 7. Kubernetes & Terraform (M9, tùy chọn)

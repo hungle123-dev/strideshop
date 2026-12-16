@@ -27,6 +27,11 @@ RUN pnpm gen:api && pnpm build
 # ── Stage 3: runtime ────────────────────────────────────────────────────
 # output: 'standalone' chỉ kèm đúng thư viện server.js cần; file tĩnh phải tự chép vào.
 FROM node:22-alpine
+# Lúc chạy chỉ cần `node`. npm, corepack, yarn có sẵn trong base image mang theo lỗ hổng (tar,
+# cross-spawn… mà Trivy chặn ở INF-09) và không bao giờ được gọi: xóa đi. Nâng gói Alpine như backend.
+RUN apk upgrade --no-cache \
+ && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /opt/yarn-* \
+           /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg
 WORKDIR /app
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \

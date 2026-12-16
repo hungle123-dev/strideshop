@@ -1,0 +1,7 @@
+# Vulnerabilities Trivy may let through (INF-09, .github/workflows/*.yml job `scan`).
+# One CVE per line, each with the reason it does not affect StrideShop and the date to look again:
+#
+#   # <image>: <package> — <why it is not reachable here>; review by YYYY-MM-DD
+#   CVE-YYYY-NNNNN
+#
+# Empty on purpose: both images were clean when this file was added.
