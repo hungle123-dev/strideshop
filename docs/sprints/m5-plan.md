@@ -6,7 +6,7 @@
 | **Lịch** | **4 sprint** × 2 tuần (Sprint 17–20, ~25 giờ/sprint). Roadmap ghi 2 sprint; xem Q-1 |
 | **Velocity dùng để lập kế hoạch** | 15–16 SP/sprint. M4 làm 69 SP trong 4 sprint (17 SP/sprint), nhưng M5 nhiều việc hạ tầng lần đầu làm, khó ước lượng hơn |
 | **Phiên bản** | backend `0.6.0-SNAPSHOT`, frontend `0.6.0` → tag `v0.6.0` khi xong M5 |
-| **Trạng thái** | 🚧 **Đang làm Sprint 17** (kế hoạch chốt 2026-12-15, §2.1 chủ dự án đã chọn). Đầu vào: [review M4](../reviews/2026-12-15-m4.md), [retro M4](m4-plan.md#9-retro-m4), nợ kỹ thuật hẹn M5 ở [13 §5](../13-roadmap-backlog.md#5-nợ-kỹ-thuật-tech-debt-register), [10 DevOps](../10-devops.md) |
+| **Trạng thái** | 🚧 **Sprint 17 xong (16/16 SP), tiếp Sprint 18** (kế hoạch chốt 2026-12-15, §2.1 chủ dự án đã chọn). Đầu vào: [review M4](../reviews/2026-12-15-m4.md), [retro M4](m4-plan.md#9-retro-m4), nợ kỹ thuật hẹn M5 ở [13 §5](../13-roadmap-backlog.md#5-nợ-kỹ-thuật-tech-debt-register), [10 DevOps](../10-devops.md) |
 
 ## 1. Tiêu chí hoàn thành M5 (Exit criteria)
 
@@ -128,10 +128,17 @@ Khác với roadmap và SRS:
 - Test: `OrderNumberCounterAdapterIT` (18:00 UTC ngày 31/12 là `SS-<năm sau>-000001`; đếm lại từ 1 khi sang năm; rollback trả lại số; 20 luồng cùng lúc ra đúng 1..20; số thứ 1.000.000 lỗi và bộ đếm không đổi; gọi ngoài transaction lỗi). `CheckoutConcurrencyIT` thêm kiểm số liên tiếp qua checkout thật: 20 người tranh 5 đôi, 15 người hết hàng rollback mà 5 đơn vẫn liền số; 50 người cùng đặt. `OrderPlacerTest`: khóa tồn kho trước khi lấy số. `OrderingSchemaIT`: ràng buộc của bảng, sequence cũ đã bỏ.
 - Kiểm tay (2026-12-16): chạy câu khởi tạo của V24 trên DB dev trong transaction rồi rollback: 47 đơn, cao nhất `SS-2026-000047` → bộ đếm 2026 = 47. `./mvnw verify`: 978 unit, 366 IT xanh.
 
-### CART-06 — Dọn giỏ vãng lai và phiên cũ (3 SP)
+### CART-06 — Dọn giỏ vãng lai và phiên cũ (3 SP) ✅
 
 - Job theo lô (ShedLock như job hết hạn): xóa giỏ không chủ quá 30 ngày (DISC-01), phiên đã kết thúc hoặc hết hạn quá 30 ngày cùng refresh token của nó (TD-20).
 - Không xóa giỏ đang có đơn thẻ chờ trả (BD-09). Lô không xóa được phần tử đầu thì vẫn đi tiếp (loại 4 ở [reviews](../reviews/README.md#các-loại-lỗi-hay-lặp-lại)).
+- Đã làm: hai job, mỗi module một (`cart.AbandonedCartCleanupJob` 03:23, `identity.EndedSessionCleanupJob` 03:43 giờ Việt Nam), ShedLock, lô 500, tối đa 200 lô một đêm. Mỗi lô một câu `DELETE` tự commit, không transaction bao cả lần chạy.
+  - Giỏ: chỉ giỏ `customer_id IS NULL` có `updated_at` quá 30 ngày; giỏ của tài khoản không bao giờ bị xóa. Đọc lô theo **con trỏ** `(updated_at, id)`: giỏ được giữ hay lô xóa lỗi không làm lô sau đọc lại chúng. Câu xóa kiểm lại điều kiện, nên giỏ vừa được sửa hay vừa gộp vào tài khoản sau lúc đọc lô thì còn nguyên.
+  - BD-09: `cart` khai báo port `OpenCheckoutPort`, `ordering.infrastructure.OpenCheckoutJdbcAdapter` cài đặt (đọc `ordering.orders` qua `uk_orders_pending_cart`). Không cho `cart` gọi `ordering` vì `ordering` đã gọi `cart` (vòng phụ thuộc); ghi cách làm ở docs/14 §3.
+  - Phiên: kết thúc = sớm hơn giữa `revoked_at` và `expires_at`, quá 30 ngày thì xóa, token đi theo FK `ON DELETE CASCADE`. Phiên còn sống giữ mọi token (phát hiện token bị dùng lại, ADR-0003). Lô lỗi thì dừng: không có phiên nào "xóa không được", lỗi là lỗi của DB.
+  - V25 `ix_refresh_token_session_id`: xóa 500 phiên trên 2 triệu token từ **82 s xuống 50–80 ms**. Không index `cart.updated_at`, `session.expires_at`: quét bảng 30–40 ms mỗi lô ban đêm, còn index trên cột đổi ở mọi lần ghi làm mất HOT update ([perf/session-cleanup.md](../perf/session-cleanup.md)).
+  - IT bắt được một lỗi chỉ lộ lúc chạy: ShedLock từ chối khóa method trả `int` (lúc instance khác giữ khóa nó cần trả `null`); job phiên trả `Integer`.
+- Test: `PurgeAbandonedCartsServiceTest`, `PurgeEndedSessionsServiceTest`; `AbandonedCartCleanupIT` (giỏ vãng lai cũ xóa cùng dòng hàng, giỏ mới và giỏ tài khoản ở lại; giỏ đang trả thẻ được giữ và không chặn giỏ sau nó với lô 1; nhiều giỏ cùng `updated_at`; giỏ sửa giữa lúc đọc và xóa thì ở lại; job chạy được qua ShedLock); `EndedSessionCleanupIT` (đăng xuất / hết hạn quá 30 ngày xóa cùng token; phiên sống giữ token cũ; nhiều lô; job).
 
 ---
 

@@ -8,6 +8,7 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ### Added
 
+- Job đêm dọn dữ liệu cũ (CART-06): giỏ vãng lai không đổi gì quá 30 ngày (trừ giỏ đang trả bằng thẻ), phiên đăng nhập đã kết thúc quá 30 ngày cùng refresh token của nó. Giỏ của tài khoản và phiên còn sống không bị đụng tới. Migration V25 thêm index `refresh_token(session_id)`.
 - Tài khoản khởi tạo lúc khởi động chọn được vai trò bằng `BOOTSTRAP_STAFF_ROLE` (`STAFF` mặc định, hoặc `ADMIN`), nên có `ADMIN` đầu tiên mà không phải sửa DB (REV-05, review M4 R-1). Email đã có tài khoản thì vẫn giữ vai trò cũ, chỉ ghi cảnh báo.
 
 - Pipeline image (INF-09): `backend.yml`, `frontend.yml` build image ở mọi PR (không đẩy); trên `main` đẩy `ghcr.io/<owner>/strideshop-{backend,frontend}:sha-<commit>` sau khi test xanh, rồi smoke test và quét Trivy (chặn High/Critical đã có bản sửa, ngoại lệ ở `.trivyignore`) trên đúng digest đã đẩy.
