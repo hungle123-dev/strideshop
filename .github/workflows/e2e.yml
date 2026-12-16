@@ -15,8 +15,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Real browser against the whole system (QA-02): empty PostgreSQL, backend jar, production build of
-  # the frontend. No Stripe account needed: the backend falls back to the fake payment provider.
+  # Real browser against the whole system (QA-02): empty PostgreSQL, image storage, backend jar,
+  # production build of the frontend. No Stripe account needed: the backend falls back to the fake payment provider.
   guest-journeys:
     runs-on: ubuntu-latest
     timeout-minutes: 15

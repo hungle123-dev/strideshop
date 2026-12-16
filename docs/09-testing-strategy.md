@@ -81,9 +81,11 @@ Thêm test: hai đơn khóa hai SKU theo thứ tự ngược nhau không deadloc
 
 ## 5. Kịch bản E2E (Playwright)
 
-Nằm ở [`e2e/`](../e2e), chạy mỗi PR (workflow `e2e`), không cần tài khoản Stripe. `playwright.config.ts` tự dựng PostgreSQL trống, backend (jar), frontend (bản production) ở cổng riêng; `support/fixtures.sql` nạp dữ liệu viết tay, cố định. Đã có: E2E-01 (bản COD), E2E-02, E2E-03, E2E-04 và E2E-05 (bản cổng giả), `account.spec.ts` (WEB-12: đăng ký, tải lại trang, nhiều tab, đăng xuất).
+Nằm ở [`e2e/`](../e2e), chạy mỗi PR (workflow `e2e`), không cần tài khoản Stripe. `playwright.config.ts` tự dựng PostgreSQL trống, kho ảnh SeaweedFS, backend (jar), frontend (bản production) ở cổng riêng; `support/fixtures.sql` nạp dữ liệu viết tay, cố định. Đã có: E2E-01 (bản COD), E2E-02, E2E-03, E2E-04 và E2E-05 (bản cổng giả), E2E-06, E2E-08, `account.spec.ts` (WEB-12: đăng ký, tải lại trang, nhiều tab, đăng xuất).
 
 Thanh toán thẻ trong E2E (M4 plan D-11): backend chạy cổng giả, bản build web có publishable key giả nên vẫn chọn được "Thẻ", nhưng trang nhập thẻ thấy `provider: FAKE` thì không dựng form Stripe. Phần Stripe làm thì [`support/payments.ts`](../e2e/support/payments.ts) làm thay: mở lần thử thanh toán như trang nhập thẻ, rồi gửi webhook `payment_intent.succeeded` / `payment_failed` ký bằng `STRIPE_WEBHOOK_SECRET` của lượt chạy. Đổi trạng thái đơn, trừ kho, hoàn tiền vẫn là code thật. Bản nhập thẻ thật của E2E-01 (`4242…`) và E2E-04 (`4000 0000 0000 0002`) chạy tay với Stripe test mode trước khi phát hành.
+
+Tài khoản nhân viên trong E2E (QA-04): không có API nâng quyền, nên [`support/staff.ts`](../e2e/support/staff.ts) đăng ký như khách, đổi `role` trong DB của lượt chạy rồi đăng nhập trên web.
 
 Quy ước để không chập chờn:
 - Không chờ theo giây, chỉ chờ theo trạng thái (`expect(...).toBeVisible()`). ESLint bắt lỗi quên `await`.
@@ -99,8 +101,9 @@ Quy ước để không chập chờn:
 | E2E-03 | Member: đăng nhập, giỏ guest được gộp, dùng địa chỉ đã lưu | CART-04, ACC |
 | E2E-04 | Thanh toán thất bại (thẻ test bị từ chối) → đơn vẫn `PENDING_PAYMENT`, cho thử lại | CHK |
 | E2E-05 | Member hủy đơn đã thanh toán → trạng thái `CANCELLED`, tồn kho trả lại | ORD-06 |
-| E2E-06 | Admin tạo product + colorway + SKU + ảnh, publish → xuất hiện ở PLP | ADM-01 |
+| E2E-06 | Khách mở PLP (vào cache) → admin tạo sản phẩm, màu, tải ảnh, size, nhập kho, publish trên web → khách tải lại PLP thấy ngay, mở ra có ảnh, thêm vào giỏ được | ADM-01..03, WEB-15 |
 | E2E-07 | Kiểm tra a11y (axe) trên PLP, PDP, Cart, Checkout | NFR-A11Y-01 |
+| E2E-08 | Khách đặt đơn COD → staff lọc, mở đơn, chuẩn bị hàng, gửi đi (mã vận đơn), xác nhận đã giao trên web → khách thấy "Đã giao hàng"; staff không vào được phần sản phẩm | ORD-10, WEB-16 |
 
 ## 6. Load test (k6)
 

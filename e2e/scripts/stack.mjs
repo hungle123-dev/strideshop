@@ -10,5 +10,12 @@ export const DATABASE = {
   user: 'app',
   password: 'app',
 };
+/** Kho ảnh của lượt chạy (SeaweedFS, docker-compose.yml); khóa khớp `infra/docker/seaweedfs/s3.json`. */
+export const IMAGES = {
+  endpoint: 'http://localhost:8340',
+  bucket: 'strideshop-images',
+  accessKeyId: 'strideshop-dev',
+  secretAccessKey: 'strideshop-dev-secret',
+};
 /** Secret ký webhook Stripe của lượt chạy E2E: helper ký bằng nó thay Stripe (M4 plan D-11). */
 export const WEBHOOK_SECRET = 'whsec_e2e_strideshop';

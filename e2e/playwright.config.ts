@@ -6,7 +6,7 @@ const ci = !!process.env.CI;
 const stdout = ci ? 'pipe' : 'ignore';
 
 /**
- * E2E (QA-02, docs/09 §5). Playwright tự dựng cả hệ thống: PostgreSQL trống, backend (jar), frontend
+ * E2E (QA-02, docs/09 §5). Playwright tự dựng cả hệ thống: PostgreSQL trống, kho ảnh, backend (jar), frontend
  * (bản production), rồi `support/global-setup.ts` nạp dữ liệu cố định.
  */
 export default defineConfig({

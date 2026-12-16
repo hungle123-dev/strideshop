@@ -14,7 +14,7 @@
 - [ ] Gộp vào `main` → build image backend, frontend **một lần** → quét (Trivy) → deploy staging → smoke test, không ai bấm tay. Image không chứa secret.
 - [ ] Rollback về bản trước trong ≤ 5 phút, đã diễn tập và ghi lại (NFR-OPS-01, phần staging).
 - [ ] Không còn lỗ hổng High/Critical trong image, hoặc có ghi rõ vì sao chấp nhận (NFR-SEC-02, phần image).
-- [ ] Admin tạo, sửa, ẩn được danh mục, sản phẩm, phối màu, SKU, ảnh (FR-ADM-01). Sản phẩm vừa publish hiện ở danh sách sản phẩm mà không cần deploy (E2E-06).
+- [x] Admin tạo, sửa, ẩn được danh mục (qua API, TD-29), sản phẩm, phối màu, SKU, ảnh (FR-ADM-01). Sản phẩm vừa publish hiện ở danh sách sản phẩm mà không cần deploy (E2E-06).
 - [x] Admin nhập, điều chỉnh tồn kho; mỗi thay đổi ghi vào sổ kho kèm ai, khi nào, bao nhiêu, lý do (FR-ADM-02). Điều chỉnh cùng lúc với đặt đơn **không bao giờ** làm `on_hand − reserved < 0`, có test vượt cỡ pool.
 - [x] Staff xem, lọc, chuyển trạng thái và hủy đơn trên web (Q-2 của M4).
 - [x] Tài khoản `ADMIN` đầu tiên tạo được mà không phải sửa DB tay (R-1).
@@ -236,10 +236,12 @@ Khác với roadmap và SRS:
   - **D-9**: xóa cache qua một Route Handler của Next. Route hỏi backend bằng token của người gọi, nên chỉ `ADMIN` xóa được cache.
   - **Chưa có màn hình danh mục**: kế hoạch không ghi, API có từ ADM-01. Ghi TD-29.
 
-### QA-04 — E2E cho admin và staff (3 SP)
+### QA-04 — E2E cho admin và staff (3 SP) ✅
 
 - E2E-06: admin tạo sản phẩm + phối màu + SKU + ảnh, nhập kho, publish → khách thấy ở danh sách, thêm vào giỏ được.
 - Staff đưa một đơn COD tới `DELIVERED` trên web.
+- Đã làm: `admin-catalog.spec.ts` (E2E-06), `staff-orders.spec.ts` (E2E-08, mã mới vì E2E-07 đã dành cho a11y). Bộ E2E có thêm kho ảnh SeaweedFS để admin tải ảnh thật.
+  - E2E-06 cho khách mở danh sách **trước** khi publish, để trang vào cache. Thử chặn bước xóa cache (D-9) thì test đỏ đúng ở chỗ khách tải lại danh sách.
 
 ### PERF-04 — k6 trên staging (3 SP)
 

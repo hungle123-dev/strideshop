@@ -1,4 +1,5 @@
-# Throwaway PostgreSQL for the E2E run: own port, data in memory, gone when the container stops.
+# Throwaway PostgreSQL and image storage for the E2E run: own ports, data in memory, gone when the
+# containers stop.
 # Never the dev database of infra/docker: the fixtures wipe every table they fill.
 name: strideshop-e2e
 
@@ -17,3 +18,24 @@ services:
       interval: 1s
       timeout: 3s
       retries: 30
+
+  # Product images (QA-04): the admin uploads a real file from the browser, as on staging with R2
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.58
+    command:
+      - mini
+      - -dir=/data
+      - -bucket=strideshop-images
+      - -s3.config=/etc/seaweedfs/s3.json
+      # CORS: FRONTEND_URL of scripts/stack.mjs
+      - -s3.allowedOrigins=http://localhost:3100
+      - -webdav=false
+      - -admin.ui=false
+    ports: ['127.0.0.1:8340:8333']
+    volumes: ['../infra/docker/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro']
+    tmpfs: [/data]
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -q -O /dev/null http://127.0.0.1:8333/healthz']
+      interval: 1s
+      timeout: 3s
+      retries: 60

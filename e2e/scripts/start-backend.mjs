@@ -1,9 +1,9 @@
-// Dựng PostgreSQL trống, đóng gói backend rồi chạy jar (Playwright gọi file này, xem
+// Dựng PostgreSQL trống và kho ảnh, đóng gói backend rồi chạy jar (Playwright gọi file này, xem
 // playwright.config.ts). Chạy jar thay vì spring-boot:run: tắt là tắt hẳn, không còn tiến trình con.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { run } from './run.mjs';
-import { BACKEND_PORT, DATABASE, FRONTEND_URL, WEBHOOK_SECRET } from './stack.mjs';
+import { BACKEND_PORT, DATABASE, FRONTEND_URL, IMAGES, WEBHOOK_SECRET } from './stack.mjs';
 
 const e2e = fileURLToPath(new URL('..', import.meta.url));
 const backend = fileURLToPath(new URL('../../backend', import.meta.url));
@@ -40,5 +40,11 @@ await run('java', ['-jar', `target/strideshop-backend-${version}.jar`], {
     STRIPE_SECRET_KEY: '',
     // test tự ký webhook "đã trả", "bị từ chối" bằng secret này (support/payments.ts)
     STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET,
+    // admin tải ảnh thật lên (E2E-06)
+    IMAGE_S3_ENDPOINT: IMAGES.endpoint,
+    IMAGE_S3_UPLOAD_ENDPOINT: '',
+    IMAGE_S3_BUCKET: IMAGES.bucket,
+    IMAGE_S3_ACCESS_KEY_ID: IMAGES.accessKeyId,
+    IMAGE_S3_SECRET_ACCESS_KEY: IMAGES.secretAccessKey,
   },
 });
