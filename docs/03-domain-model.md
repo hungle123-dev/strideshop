@@ -192,11 +192,6 @@ classDiagram
     int onHand
     int reserved
     +available() int
-    +reserve(qty)
-    +release(qty)
-    +commit(qty)
-    +restock(qty)
-    +adjust(delta)
     +level(lowThreshold) StockLevel
   }
   class Reservation {
@@ -211,9 +206,9 @@ classDiagram
 ```
 
 - Mọi id là `UUID` (không bọc thành `OrderId`, `SkuId`… — [ADR-0007](adr/0007-a1a-code-style.md)); inventory chỉ giữ `orderId` của ordering, không phụ thuộc kiểu của module đó.
-- Giữ, bán, nhả hàng **không** làm trên object `StockItem`: nhiều khách tranh một SKU nên phải là UPDATE có điều kiện ở DB ([ADR-0005](adr/0005-inventory-reservation.md)). `StockItem` để đọc mức tồn và cho nhân viên nhập, chỉnh kho. `Reservation.getLines()` luôn gộp theo SKU và theo thứ tự UUID của PostgreSQL, nên mọi transaction đi theo nó đều khóa cùng một thứ tự, không deadlock. (Bản M0 có `StockReserver` giữ hàng trong bộ nhớ; bỏ ở REV-04 vì không nơi nào dùng.)
+- Giữ, bán, nhả, nhập và chỉnh kho **không** làm trên object `StockItem`: nhiều người đổi một SKU cùng lúc nên phải là UPDATE có điều kiện ở DB ([ADR-0005](adr/0005-inventory-reservation.md)). `StockItem` chỉ để đọc mức tồn. Một lần admin chỉnh kho là `StockAdjustment` (thay đổi bao nhiêu, vì sao), áp dụng ở `StockAdjustmentJdbcAdapter` (ADM-03). `Reservation.getLines()` luôn gộp theo SKU và theo thứ tự UUID của PostgreSQL, nên mọi transaction đi theo nó đều khóa cùng một thứ tự, không deadlock. (Bản M0 có `StockReserver` giữ hàng trong bộ nhớ; bỏ ở REV-04 vì không nơi nào dùng.)
 - `Reservation` kết thúc đúng một lần: `ACTIVE → COMMITTED` (trả tiền, hoặc COD lúc đặt) hoặc `ACTIVE → RELEASED` (hết hạn, bị thay, hủy khi chưa trả). Hàng đã bán mà đơn bị hủy thì `COMMITTED → RETURNED` (`returnToStock`, ORD-09, M4 plan D-9): `on_hand` cộng lại, sổ kho ghi `RESTOCK`. Gọi lần hai gặp `RETURNED` → 409 `RESERVATION_NOT_COMMITTED`, nên kho không bị cộng đôi.
-- `version` (optimistic locking) và lý do điều chỉnh (`adjust`) thuộc tầng persistence / sổ `inventory_movement`, thêm ở M1.
+- `version` (optimistic locking) thuộc tầng persistence; lý do mỗi lần thay đổi nằm ở sổ `inventory_movement`.
 
 **Bất biến cốt lõi (NFR-CONS-01)**: `0 ≤ reserved ≤ onHand`, tức `available = onHand − reserved ≥ 0`.
 

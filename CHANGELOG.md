@@ -8,6 +8,7 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ### Added
 
+- Nhập hàng, chỉnh kho cho admin (ADM-03): `POST /admin/skus/{id}/stock-adjustments`, ghi sổ ai, bao nhiêu, vì sao. Không bớt được vào hàng đang giữ cho khách (409); gửi lại cùng `Idempotency-Key` không cộng hai lần. Migration V27.
 - Ảnh sản phẩm (ADM-02): admin xin địa chỉ rồi tải JPEG, PNG, WebP tối đa 5 MB thẳng lên kho ảnh S3, sau đó gắn, bỏ, xếp lại ảnh của phối màu. Web hiển thị ảnh qua `/media/products/…`. SeaweedFS trong Docker Compose làm kho ở máy dev; staging dùng Cloudflare R2 (biến `IMAGE_S3_*`, `IMAGE_ORIGIN_URL`).
 - API quản trị catalog (ADM-01, chỉ `ADMIN`): tạo, sửa, ẩn/hiện danh mục, sản phẩm, phối màu, size; publish và archive; danh sách sản phẩm tìm theo tên, mã phối màu, lọc theo trạng thái. Không xóa cứng. Hai admin cùng sửa một sản phẩm thì người lưu sau nhận 409 `CONCURRENT_MODIFICATION`. Size mới có ngay dòng tồn kho bằng 0. Migration V26.
 - Cấu hình staging (INF-10, chưa có máy chủ thật): `infra/staging/` chạy cửa hàng trên một VPS sau nginx với HTTPS tự gia hạn, basic auth cho trang web, hộp thư thử ở `/mail`; script backup DB hằng ngày lên object storage, khôi phục, smoke test. Hướng dẫn ở `docs/runbooks/staging.md`.

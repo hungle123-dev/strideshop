@@ -684,6 +684,56 @@
         "tags" : [ "Admin catalog" ]
       }
     },
+    "/api/v1/admin/skus/{skuId}/stock-adjustments" : {
+      "post" : {
+        "operationId" : "adjustStock",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "skuId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "UUID sinh một lần cho mỗi lần chỉnh; gửi lại cùng key trong 24 giờ nhận lại đúng response cũ, kho không đổi thêm",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AdjustStockRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UIApiResponseStockResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Thêm hoặc bớt hàng của một SKU, ghi vào sổ kho. Bớt quá số chưa giữ cho khách: 409 INSUFFICIENT_STOCK, không đổi gì",
+        "tags" : [ "Admin inventory" ]
+      }
+    },
     "/api/v1/auth/login" : {
       "post" : {
         "operationId" : "login",
@@ -1829,6 +1879,27 @@
             "type" : "string"
           }
         }
+      },
+      "AdjustStockRequest" : {
+        "type" : "object",
+        "properties" : {
+          "delta" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 100000,
+            "minimum" : -100000
+          },
+          "note" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "reason" : {
+            "type" : "string",
+            "enum" : [ "RECEIVE", "ADJUST" ]
+          }
+        },
+        "required" : [ "delta", "note", "reason" ]
       },
       "AdminCategoryResponse" : {
         "type" : "object",
@@ -3009,6 +3080,27 @@
           }
         }
       },
+      "StockResponse" : {
+        "type" : "object",
+        "properties" : {
+          "available" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "onHand" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "reserved" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "skuId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
       "TransitionOrderRequest" : {
         "type" : "object",
         "properties" : {
@@ -3160,6 +3252,14 @@
         "properties" : {
           "data" : {
             "$ref" : "#/components/schemas/SignedInResponse"
+          }
+        }
+      },
+      "UIApiResponseStockResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/StockResponse"
           }
         }
       },

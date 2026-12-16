@@ -257,8 +257,12 @@ class CartIT {
 
     private void takeStock(UUID skuId, int delta) {
         StockItem item = stockItems.findBySkuId(skuId).orElseThrow();
-        item.adjust(delta);
-        stockItems.save(item);
+        stockItems.save(
+                StockItem.builder()
+                        .skuId(skuId)
+                        .onHand(item.getOnHand() + delta)
+                        .reserved(item.getReserved())
+                        .build());
         entityManager.flush();
     }
 

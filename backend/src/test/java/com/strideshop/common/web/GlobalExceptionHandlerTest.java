@@ -49,8 +49,9 @@ import com.strideshop.identity.domain.exception.LoginRequiredException;
 import com.strideshop.identity.domain.exception.OriginNotAllowedException;
 import com.strideshop.identity.domain.exception.RefreshRacedException;
 import com.strideshop.identity.domain.exception.SessionEndedException;
-import com.strideshop.inventory.domain.exception.InsufficientStockException;
 import com.strideshop.inventory.domain.exception.ReservationNotActiveException;
+import com.strideshop.inventory.domain.exception.StockShortageException;
+import com.strideshop.inventory.domain.exception.StockShortageException.Shortage;
 import com.strideshop.inventory.domain.model.ReservationStatus;
 import com.strideshop.ordering.domain.exception.CheckoutInProgressException;
 import com.strideshop.ordering.domain.exception.InvalidOrderTransitionException;
@@ -119,7 +120,9 @@ class GlobalExceptionHandlerTest {
                         new DuplicateColorwayException("mesa", "TC75806"), HttpStatus.CONFLICT),
                 Arguments.of(new DuplicateSizeException("TC75806", "42"), HttpStatus.CONFLICT),
                 Arguments.of(new ProductNotPublishableException("mesa"), HttpStatus.CONFLICT),
-                Arguments.of(new InsufficientStockException(id, 2, 1), HttpStatus.CONFLICT),
+                Arguments.of(
+                        new StockShortageException(List.of(new Shortage(id, 2, 1))),
+                        HttpStatus.CONFLICT),
                 Arguments.of(
                         new ReservationNotActiveException(id, ReservationStatus.COMMITTED),
                         HttpStatus.CONFLICT),

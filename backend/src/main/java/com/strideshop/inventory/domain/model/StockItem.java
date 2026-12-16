@@ -4,7 +4,6 @@ import java.util.UUID;
 
 import com.strideshop.common.domain.model.AggregateRoot;
 import com.strideshop.common.domain.util.Preconditions;
-import com.strideshop.inventory.domain.exception.InsufficientStockException;
 
 import lombok.AccessLevel;
 import lombok.Builder;
@@ -14,12 +13,11 @@ import lombok.NoArgsConstructor;
 /**
  * Tồn kho của một SKU.
  *
- * <p>Bất biến (NFR-CONS-01): {@code 0 <= reserved <= onHand}, nên {@code available() >= 0}. Thao
- * tác nào cũng giữ bất biến hoặc ném lỗi mà không đổi trạng thái.
+ * <p>Bất biến (NFR-CONS-01): {@code 0 <= reserved <= onHand}, nên {@code available() >= 0}.
  *
- * <p>Giữ, bán và nhả hàng <b>không</b> nằm ở đây: nhiều khách tranh một SKU cùng lúc nên phải là
- * UPDATE có điều kiện ở {@code StockReservationJdbcAdapter} (ADR-0005). Class này dùng để đọc mức
- * tồn và cho nhân viên nhập, chỉnh kho.
+ * <p>Class này chỉ để đọc. Mọi thay đổi (giữ, bán, nhả, nhập, chỉnh kho) là UPDATE có điều kiện ở
+ * {@code StockReservationJdbcAdapter} (ADR-0005) và {@code StockAdjustmentJdbcAdapter} (ADM-03):
+ * nhiều người đổi một SKU cùng lúc, đọc ra rồi ghi đè là mất phần của nhau.
  */
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -49,22 +47,6 @@ public class StockItem extends AggregateRoot<UUID> {
     @Override
     public UUID getId() {
         return skuId;
-    }
-
-    public void restock(int quantity) {
-        requirePositive(quantity);
-        onHand = Math.addExact(onHand, quantity);
-    }
-
-    /** Admin chỉnh tay (kiểm kê, hàng hỏng...). Không được giảm xuống dưới số đang giữ. */
-    public void adjust(int delta) {
-        if (delta == 0) {
-            throw new IllegalArgumentException("Adjustment must not be zero");
-        }
-        if (delta < 0 && -delta > available()) {
-            throw new InsufficientStockException(skuId, -delta, available());
-        }
-        onHand = Math.addExact(onHand, delta);
     }
 
     public int available() {
