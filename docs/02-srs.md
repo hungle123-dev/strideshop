@@ -127,6 +127,7 @@ Scenario: Lọc kết hợp size và màu
 | FR-CART-04 | Khi guest đăng nhập, hệ thống phải gộp giỏ guest vào giỏ member (cộng số lượng, cắt theo giới hạn). | Should | M4 |
 | FR-CART-05 | Khi xem giỏ, hệ thống phải tính lại giá và kiểm tra tồn kho hiện tại; dòng nào hết hàng/thiếu hàng phải được đánh dấu. *(DISC-02: dời M3 → M4; M3 chỉ đánh dấu dòng thiếu sau khi đặt hàng thất bại, WEB-10)* | Must | M4 |
 | FR-CART-06 | Hệ thống phải hiển thị số lượng sản phẩm trong giỏ ở header (mini-cart). | Must | M2 |
+| NFR-OPS-01 (một phần), NFR-SEC-03 (HTTPS, sau proxy) | INF-10 Staging | Một phần: cấu hình và script đã thử ở máy dev; chưa có máy chủ thật, job deploy, diễn tập rollback trên staging | `infra/staging/scripts/smoke.sh`; kiểm tay: gia hạn chứng chỉ, backup và khôi phục, rollback | `infra/staging/`, `docs/runbooks/staging.md` |
 | FR-CART-07 | Ở nơi có mã giảm giá, hệ thống phải cho áp 1 mã/đơn và hiển thị số tiền giảm. | Should | M6 |
 | FR-CART-08 | Khách phải đổi được số lượng một dòng (1–5) và xóa dòng khỏi giỏ; giỏ hiển thị tên, ảnh, màu, size, đơn giá hiện tại và tạm tính. *(thêm ở DISC-01)* | Must | M2 |
 

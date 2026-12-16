@@ -45,11 +45,11 @@ Chủ dự án đã chốt cả năm câu ngày 2026-12-15 (✅ = phương án �
 |---|---|---|---|
 | D-1 ✅ | Image backend dựng thế nào? | Dockerfile multi-stage như [10 §4](../10-devops.md#4-dockerfile-backend-multi-stage): layered jar, JRE 21, user không phải root, `HEALTHCHECK` vào `/actuator/health/liveness`. Không dùng buildpacks: Dockerfile tự viết thì thấy rõ từng layer (G6.01) | 10, INF-08 |
 | D-2 ✅ | Frontend đang ghi cứng địa chỉ backend (`API_INTERNAL_URL` của rewrite) và `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` **lúc build**, nên không build một lần cho mọi môi trường được | Đọc địa chỉ backend lúc chạy (route handler hoặc proxy đọc env). Publishable key: server đọc env rồi đưa xuống trang, không dùng `NEXT_PUBLIC_*`. Nếu không kịp thì tạm build image riêng cho staging và ghi nợ | 07, 10, INF-08 |
-| D-3 | Web và API cùng origin hay khác? | **Cùng origin**: trình duyệt chỉ thấy địa chỉ của web, `/api/v1/*` đi qua nginx tới backend. Cookie `SameSite=Strict`, path `/api/v1/auth` giữ nguyên, không cần CORS | 08, INF-10 |
+| D-3 ✅ | Web và API cùng origin hay khác? | **Cùng origin**: trình duyệt chỉ thấy địa chỉ của web, `/api/v1/*` đi qua nginx tới backend. Cookie `SameSite=Strict`, path `/api/v1/auth` giữ nguyên, không cần CORS | 08, INF-10 |
 | D-4 ✅ | Registry, tag | GHCR, tag theo commit SHA; deploy và rollback theo **digest**. Không dùng tag `latest` | 10, INF-09 |
-| D-5 | Migration lúc deploy | Flyway chạy lúc app khởi động (như bây giờ), chỉ một instance nên không tranh nhau. Migration chỉ tiến, theo expand → contract ([10 §6](../10-devops.md#6-chiến-lược-deploy--rollback)), để rollback code không cần rollback DB | 10, INF-10 |
-| D-6 | Secret ở đâu? | GitHub Environment `staging` giữ secret, deploy ghi ra file env trên máy chủ (quyền 600). Không có secret trong image, repo hay log của Actions | 08, 10, INF-10 |
-| D-7 | Basic auth đặt ở đâu? | Ở nginx, **chỉ cho các trang web**, không cho `/api/v1/**`. Lý do: trình duyệt gửi `Authorization: Bearer` khi gọi API (`api-client.ts`), một header không thể vừa Basic vừa Bearer, nên basic auth trên `/api` sẽ chặn mọi request đã đăng nhập. API vẫn được bảo vệ bằng JWT và quyền như hiện tại; webhook Stripe tự kiểm chữ ký. Request từ server Next.js tới backend đi đường nội bộ, không qua basic auth | 08, INF-10 |
+| D-5 ✅ | Migration lúc deploy | Flyway chạy lúc app khởi động (như bây giờ), chỉ một instance nên không tranh nhau. Migration chỉ tiến, theo expand → contract ([10 §6](../10-devops.md#6-chiến-lược-deploy--rollback)), để rollback code không cần rollback DB | 10, INF-10 |
+| D-6 ✅ | Secret ở đâu? | **Chốt ở INF-10, khác đề xuất**: secret của app chỉ nằm ở `.env` trên máy chủ (quyền 600), GitHub chỉ giữ SSH key và basic auth cho job deploy, ở repository secrets. Lý do: gói Free không cho repo private dùng Environment, và job deploy không cần biết secret của app. Đề xuất ban đầu: GitHub Environment `staging` giữ secret, deploy ghi ra file env trên máy chủ (quyền 600). Không có secret trong image, repo hay log của Actions | 08, 10, INF-10 |
+| D-7 ✅ | Basic auth đặt ở đâu? | Ở nginx, **chỉ cho các trang web**, không cho `/api/v1/**`. Lý do: trình duyệt gửi `Authorization: Bearer` khi gọi API (`api-client.ts`), một header không thể vừa Basic vừa Bearer, nên basic auth trên `/api` sẽ chặn mọi request đã đăng nhập. API vẫn được bảo vệ bằng JWT và quyền như hiện tại; webhook Stripe tự kiểm chữ ký. Request từ server Next.js tới backend đi đường nội bộ, không qua basic auth | 08, INF-10 |
 | D-8 ✅ | Tạo `ADMIN` đầu tiên thế nào? (R-1) | Thêm `BOOTSTRAP_STAFF_ROLE` (`STAFF` hoặc `ADMIN`, mặc định `STAFF`). Như bây giờ: email đã có tài khoản thì không đụng tới, không nâng quyền | 08, 10, REV-05 |
 | D-9 | Admin sửa catalog thì PLP đổi thế nào? | Read model `search` đọc thẳng bảng catalog (ADR-0008) nên API đổi ngay. Web xóa cache bằng `revalidateTag` sau khi lưu thành công (Q-4) | 07, ADM-01, WEB-15 |
 | D-10 | Điều chỉnh tồn kho cùng lúc với đặt đơn | Không bao giờ ghi đè cả dòng `stock_item` ([perf/reserve-spike.md](../perf/reserve-spike.md)). Nhập hàng là `on_hand = on_hand + :n`; giảm là `UPDATE … WHERE on_hand - reserved >= :n`, không đủ thì 409. Mỗi lần ghi một dòng `inventory_movement` trong cùng transaction | 03, 05, ADM-03 |
@@ -146,13 +146,16 @@ Khác với roadmap và SRS:
 
 **Sprint goal**: gộp vào `main` là staging có bản mới sau vài phút; admin tạo được sản phẩm đầy đủ qua API.
 
-### INF-10 — Staging, deploy tự động, rollback (9 SP)
+### INF-10 — Staging, deploy tự động, rollback (9 SP) 🚧
 
 - Theo Q-2, Q-5 đã chốt; chốt D-3, D-5, D-6, D-7. Dựng máy chủ theo Q-2 (ghi từng bước ở docs/10 để dựng lại được), HTTPS bằng certbot và tự gia hạn, basic auth, Mailpit ở `/mail` (Q-5), backup DB hằng ngày và **thử khôi phục một lần**.
 - Job `deploy-staging` sau `image`, dùng GitHub Environment `staging`: kéo đúng digest, chạy lại, smoke test qua internet: trang chủ, `/api/v1/products`, `Set-Cookie` có `Secure`, webhook đi qua được basic auth.
 - Rollback: chạy lại job deploy với digest trước. Diễn tập một lần, bấm giờ.
 - Stripe test mode ở staging: endpoint webhook đăng ký trong Stripe sandbox, secret riêng cho staging.
 - *Cốt lõi*: chủ dự án tự viết job deploy và tự làm diễn tập rollback (G6.06).
+- Đã làm (phần không cần VPS): `infra/staging/` (compose, nginx HTTPS + basic auth + `/mail`, certbot, script `init-cert`, `backup`, `restore`, `smoke`), [runbook](../runbooks/staging.md). nginx chỉ chuyển `Authorization: Bearer` vào trong, bỏ `Basic`; `upstream … resolve` để container đổi IP sau deploy không gây 502.
+- Đã thử ở máy dev (2026-12-16), chứng chỉ từ máy chủ ACME thử (Pebble), kho S3 giả (SeaweedFS): lấy và gia hạn chứng chỉ, smoke 11/11, backup và khôi phục (4 giây), image hỏng bị phát hiện, rollback 19 giây kể cả smoke.
+- Còn lại, cần VPS và domain: dựng máy chủ thật, webhook Stripe, thử khôi phục từ R2; chủ dự án viết job `deploy-staging` ([yêu cầu](../runbooks/staging.md#5-job-deploy-staging)) và diễn tập rollback.
 
 ### ADM-01 — API quản trị catalog (8 SP)
 

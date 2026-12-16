@@ -20,7 +20,7 @@
 |---|---|---|---|
 | `local` | Phát triển | App chạy trực tiếp (`spring-boot:run`, `pnpm dev`), PostgreSQL và Mailpit trong Docker Compose. Thử từ image: `docker-compose.stack.yml` (§3) | Seed giả |
 | `test` (CI) | Test tự động | GitHub Actions + Testcontainers | Tạo/xóa mỗi lần chạy |
-| `staging` (M5, INF-10) | Demo, E2E, load test nhẹ. Trang web đặt sau basic auth tới khi M7 có khóa đăng nhập và rate limit; `/api/v1/**` không qua basic auth (M5 plan D-7) | Một VPS nhỏ chạy Docker Compose: nginx (HTTPS bằng certbot), backend và frontend kéo từ GHCR theo digest, PostgreSQL, Mailpit ở `/mail`. Ảnh ở Cloudflare R2 (ADM-02). Chưa có Redis (M7, M8). Xem M5 plan Q-2, Q-3, Q-5 | Seed giả |
+| `staging` (M5, INF-10) | Demo, E2E, load test nhẹ. Trang web đặt sau basic auth tới khi M7 có khóa đăng nhập và rate limit; `/api/v1/**` không qua basic auth (M5 plan D-7) | Một VPS nhỏ chạy Docker Compose: nginx (HTTPS bằng certbot), backend và frontend kéo từ GHCR theo digest, PostgreSQL, Mailpit ở `/mail`. Ảnh ở Cloudflare R2 (ADM-02). Chưa có Redis (M7, M8). Cách dựng và vận hành: [runbook staging](runbooks/staging.md) | Seed giả |
 | `prod` (tùy chọn, chưa làm ở M5) | Portfolio công khai | Như staging; deploy **cùng digest đã chạy ở staging**, cần người bấm duyệt (GitHub Environment) | Seed giả |
 
 Cấu hình theo **12-factor**: mọi khác biệt giữa môi trường nằm trong biến môi trường (`SPRING_DATASOURCE_URL`, `STRIPE_SECRET_KEY`, `JWT_PRIVATE_KEY`, `STRIPE_PUBLISHABLE_KEY`…), cùng một image chạy mọi nơi.
@@ -50,7 +50,7 @@ Tạo khóa: `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048`. Đ�
 
 ## 3. Docker Compose
 
-Hai file ở `infra/docker/`, chạy từ gốc repo:
+Hai file ở `infra/docker/`, chạy từ gốc repo (compose của staging nằm riêng ở [`infra/staging/`](../infra/staging/), xem [runbook](runbooks/staging.md)):
 
 | File | Chạy gì | Dùng khi |
 |---|---|---|
@@ -62,7 +62,7 @@ docker compose -f infra/docker/docker-compose.stack.yml up -d --build   # lần 
 docker compose -f infra/docker/docker-compose.stack.yml down            # thêm -v để xóa DB
 ```
 
-Trong compose stack, nginx ([`nginx/stack.conf`](../infra/docker/nginx/stack.conf)) chuyển `/api/v1/*` tới backend, còn lại tới web (M5 plan D-3); `/actuator`, Swagger không ra ngoài. DB không mở cổng ra máy. Cookie giữ mặc định `Secure` như staging (trình duyệt nhận cookie `Secure` từ `http://localhost`). Muốn thử thẻ Stripe thật thì đặt `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PUBLISHABLE_KEY` trong shell trước khi `up`. Chưa có (INF-10, ADM-02): HTTPS + certbot, basic auth, lưu ảnh (SeaweedFS).
+Trong compose stack, nginx ([`nginx/stack.conf`](../infra/docker/nginx/stack.conf)) chuyển `/api/v1/*` tới backend, còn lại tới web (M5 plan D-3); `/actuator`, Swagger không ra ngoài. DB không mở cổng ra máy. Cookie giữ mặc định `Secure` như staging (trình duyệt nhận cookie `Secure` từ `http://localhost`). Muốn thử thẻ Stripe thật thì đặt `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PUBLISHABLE_KEY` trong shell trước khi `up`. HTTPS, basic auth chỉ có ở staging; lưu ảnh (SeaweedFS) thêm ở ADM-02.
 
 Thêm dần theo mốc: SeaweedFS khi có upload ảnh (ADM-02); Redis khi có rate limit (M7); broker, OpenSearch (M6); Prometheus, Grafana (M8).
 
@@ -145,7 +145,7 @@ Job `smoke`, `scan` hiện *skipped* ở PR: đúng như thiết kế. Push thê
 3. Song song trên digest đó: `smoke` (máy mới kéo image về chạy: backend với PostgreSQL trống, chờ health `UP`, gọi `/api/v1/products`, kiểm user không phải root; frontend gọi `/robots.txt`) và `scan` (Trivy).
 4. Run trên `main` không bị hủy giữa chừng; run sau xếp hàng chờ.
 
-**Bước 4 — chưa có (INF-10).** `deploy-staging` kéo đúng digest đã qua `smoke` và `scan` lên VPS, smoke qua internet. Rollback là deploy lại digest trước. Production về sau: cùng digest, có người bấm duyệt.
+**Bước 4 — chưa có (INF-10, đang làm).** Cấu hình máy chủ và các lệnh deploy bằng tay đã có ở [runbook staging](runbooks/staging.md); còn job tự động. `deploy-staging` kéo đúng digest đã qua `smoke` và `scan` lên VPS, smoke qua internet. Rollback là deploy lại digest trước. Production về sau: cùng digest, có người bấm duyệt.
 
 **Ngoài luồng PR.** Dependabot mỗi thứ Hai mở PR nâng thư viện Maven và action (§1); các PR đó đi đúng bước 1–3.
 

@@ -5,8 +5,7 @@
 #   mở http://localhost:8088 · thư gửi đi ở http://localhost:8025 khi bật mailpit (xem dưới)
 #
 # Lần đầu, profile `seed` của backend sinh 1.500 sản phẩm giả (DB trống mới chạy). Mật khẩu dưới đây
-# chỉ cho DB dùng một lần trên máy; staging đọc secret từ GitHub Environment (M5 plan D-6).
-# Chưa có ở đây (INF-10): HTTPS + certbot, basic auth, lưu ảnh (SeaweedFS, ADM-02).
+# chỉ cho DB dùng một lần trên máy. Bản của staging, có HTTPS và basic auth: infra/staging/.
 name: strideshop-stack
 
 services:

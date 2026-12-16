@@ -453,5 +453,5 @@ Pattern: **cache-aside**. Tồn kho hiển thị có thể trễ vài giây; **k
 
 ## 9. Backup & dữ liệu nhạy cảm
 
-- Backup hằng ngày (`pg_dump` hoặc snapshot của nhà cung cấp), thử restore mỗi tháng.
+- Backup hằng ngày (`pg_dump` hoặc snapshot của nhà cung cấp), thử restore mỗi tháng. Cách làm ở staging: [runbook](runbooks/staging.md#6-backup-và-khôi-phục).
 - Không lưu dữ liệu thẻ. Email/SĐT/địa chỉ là PII: không ghi ra log, mask trong trang admin.
