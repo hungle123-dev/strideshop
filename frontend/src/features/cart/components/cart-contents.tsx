@@ -1,5 +1,6 @@
 'use client';
 
+import { ShoppingBag } from 'lucide-react';
 import Link from 'next/link';
 import { routes } from '@/shared/lib/routes';
 import { t } from '@/shared/i18n';
@@ -26,7 +27,8 @@ export function CartContents() {
   }
   if (cart.lines.length === 0) {
     return (
-      <div className="space-y-4 py-12 text-center">
+      <div className="flex flex-col items-center gap-5 rounded-3xl bg-muted px-6 py-20 text-center">
+        <ShoppingBag aria-hidden className="size-12" strokeWidth={1.25} />
         <p className="text-lg">{t.cart.empty}</p>
         <Button asChild>
           <Link href={routes.home}>{t.cart.continueShopping}</Link>
@@ -36,7 +38,7 @@ export function CartContents() {
   }
 
   return (
-    <div className="grid gap-8 md:grid-cols-[1fr_18rem]">
+    <div className="grid gap-8 lg:grid-cols-[1fr_22rem] lg:gap-12">
       <ul className="divide-y border-y" aria-busy={update.isPending}>
         {cart.lines.map((line) => (
           <CartLineItem

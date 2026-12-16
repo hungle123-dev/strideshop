@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: t.addresses.title };
 export default function AddressesPage() {
   return (
     <>
-      <h1 className="mb-6 font-heading text-3xl font-bold uppercase">{t.addresses.title}</h1>
+      <h1 className="mb-6 page-title">{t.addresses.title}</h1>
       <AddressBookManager />
     </>
   );

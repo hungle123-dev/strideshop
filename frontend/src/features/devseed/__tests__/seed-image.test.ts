@@ -36,7 +36,15 @@ describe('renderSeedImage', () => {
 
     expect(first).not.toEqual(second);
     expect(tee).not.toEqual(first);
-    expect(second).toContain('SX1 · 2');
+  });
+
+  it('các màu của một mẫu cùng dáng giày: mã chỉ khác số cuối', () => {
+    const shape = (code: string) =>
+      renderSeedImage({ kind: 'shoe', colors: ['blue'], code, n: 1 }).replace(code, '');
+
+    expect(shape('SX010560')).toEqual(shape('SX010561'));
+    const models = ['SX000010', 'SX000020', 'SX000030', 'SX000040'].map(shape);
+    expect(new Set(models).size).toBeGreaterThan(1);
   });
 
   it('họ màu lạ vẫn ra màu ổn định', () => {

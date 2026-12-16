@@ -18,8 +18,8 @@ type Props = PageProps<'/checkout/payment/[orderNumber]'>;
  */
 export default function CardPaymentPage(props: Props) {
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8">
-      <h1 className="mb-6 font-heading text-3xl font-bold uppercase">{t.checkout.title}</h1>
+    <div className="shell py-8 lg:py-12">
+      <h1 className="mb-6 page-title">{t.checkout.title}</h1>
       <Suspense fallback={null}>
         <Payment {...props} />
       </Suspense>

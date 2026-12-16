@@ -1,9 +1,14 @@
+import { Truck } from 'lucide-react';
 import Link from 'next/link';
+import { useSession } from '@/features/identity';
 import { t } from '@/shared/i18n';
 import { routes } from '@/shared/lib/routes';
 import { Button } from '@/shared/ui/button';
 import { formatMoney } from '@/shared/lib/money';
 import type { Cart } from '../lib/types';
+
+/** Mức miễn phí giao hàng cho khách vãng lai, như `strideshop.ordering.shipping` ở backend. */
+const FREE_SHIPPING_FROM = 2_000_000;
 
 /**
  * Khối tóm tắt: số sản phẩm, tạm tính, ghi chú phí vận chuyển, cảnh báo, nút "Thanh toán" (WEB-10).
@@ -15,8 +20,12 @@ export function CartSummary({ cart }: { cart: Cart }) {
   const hasShortage = cart.lines.some((line) => line.stock === 'SHORT' || line.stock === 'OUT');
   const canCheckout = !hasUnavailable && !hasShortage;
   return (
-    <aside className="h-fit space-y-4 rounded-lg bg-muted p-5" aria-label={t.cart.summary}>
-      <dl className="space-y-1">
+    <aside
+      className="h-fit space-y-5 rounded-2xl bg-muted p-6 lg:sticky lg:top-24"
+      aria-label={t.cart.summary}
+    >
+      <FreeShipping cart={cart} />
+      <dl className="space-y-2">
         <div className="flex justify-between gap-4 text-sm text-muted-foreground">
           <dt>{t.cart.itemCount}</dt>
           <dd>{cart.totalQuantity}</dd>
@@ -39,5 +48,30 @@ export function CartSummary({ cart }: { cart: Cart }) {
         </Button>
       )}
     </aside>
+  );
+}
+
+/** Chỉ để báo trước; phí thật do server tính ở bước thanh toán. */
+function FreeShipping({ cart }: { cart: Cart }) {
+  const session = useSession();
+  if (session.status === 'unknown' || !cart.subtotal) return null;
+  const missing = FREE_SHIPPING_FROM - cart.subtotal.amount;
+  const member = session.status === 'signed-in';
+  const text = member
+    ? t.cart.freeShippingMember
+    : missing > 0
+      ? t.cart.freeShippingMore(formatMoney({ ...cart.subtotal, amount: missing }))
+      : t.cart.freeShippingReached;
+  const percent = member ? 100 : Math.min(100, (cart.subtotal.amount / FREE_SHIPPING_FROM) * 100);
+  return (
+    <div className="space-y-2.5">
+      <p className="flex items-center gap-2 text-sm font-semibold">
+        <Truck aria-hidden className="size-5 shrink-0" strokeWidth={1.75} />
+        {text}
+      </p>
+      <div aria-hidden className="h-1.5 overflow-hidden rounded-full bg-border">
+        <div className="h-full rounded-full bg-foreground" style={{ width: `${percent}%` }} />
+      </div>
+    </div>
   );
 }

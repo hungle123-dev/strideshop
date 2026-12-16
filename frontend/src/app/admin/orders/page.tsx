@@ -9,7 +9,8 @@ export const metadata: Metadata = { title: t.staff.orders.title };
 export default function StaffOrdersPage() {
   return (
     <>
-      <h1 className="mb-6 font-heading text-3xl font-bold uppercase">{t.staff.orders.title}</h1>
+      <h1 className="page-title">{t.staff.orders.title}</h1>
+      <p className="mt-1 mb-5 text-sm text-muted-foreground">{t.staff.orders.intro}</p>
       <Suspense fallback={null}>
         <StaffOrderList />
       </Suspense>

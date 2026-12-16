@@ -22,7 +22,7 @@ export function ProductCard({
       className="group block"
       aria-label={card.name}
     >
-      <div className="relative aspect-square overflow-hidden bg-muted">
+      <div className="relative aspect-square overflow-hidden rounded-2xl bg-muted">
         {card.imageUrl && (
           <Image
             src={card.imageUrl}
@@ -31,7 +31,11 @@ export function ProductCard({
             sizes="(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw"
             preload={preload}
             fetchPriority={preload ? 'high' : undefined}
-            className={card.hoverImageUrl ? 'transition-opacity group-hover:opacity-0' : undefined}
+            className={
+              card.hoverImageUrl
+                ? 'object-cover transition-opacity duration-300 group-hover:opacity-0'
+                : 'object-cover'
+            }
           />
         )}
         {card.hoverImageUrl && (
@@ -40,15 +44,15 @@ export function ProductCard({
             alt=""
             fill
             sizes="(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw"
-            className="opacity-0 transition-opacity group-hover:opacity-100"
+            className="object-cover opacity-0 transition-opacity duration-300 group-hover:opacity-100"
           />
         )}
         {card.badges.length > 0 && (
-          <ul className="absolute top-2 left-2 flex flex-wrap gap-1">
+          <ul className="absolute top-3 left-3 flex flex-wrap gap-1">
             {card.badges.map((badge) => (
               <li
                 key={badge}
-                className="bg-background px-1.5 py-0.5 text-xs font-semibold uppercase"
+                className="rounded-full bg-background px-2.5 py-1 text-xs font-medium"
               >
                 {badgeLabel(badge)}
               </li>
@@ -56,14 +60,15 @@ export function ProductCard({
           </ul>
         )}
         {card.soldOut && (
-          <span className="absolute bottom-2 left-2 bg-foreground px-1.5 py-0.5 text-xs font-semibold text-background">
+          <span className="absolute bottom-3 left-3 rounded-full bg-foreground px-2.5 py-1 text-xs font-medium text-background">
             {t.product.soldOut}
           </span>
         )}
       </div>
-      <div className="mt-2 space-y-0.5 px-1">
-        <PriceTag price={card.price} />
-        <h3 className="leading-snug group-hover:underline">{card.name}</h3>
+      <div className="mt-3 space-y-1">
+        <h3 className="leading-snug font-medium underline-offset-4 group-hover:underline">
+          {card.name}
+        </h3>
         <p className="text-sm text-muted-foreground">
           {[
             lineLabel(card.line),
@@ -72,6 +77,7 @@ export function ProductCard({
             .filter(Boolean)
             .join(' · ')}
         </p>
+        <PriceTag price={card.price} />
       </div>
     </Link>
   );

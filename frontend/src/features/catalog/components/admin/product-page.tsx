@@ -31,7 +31,9 @@ import { productFormOf } from '../../lib/admin-product-schema';
 import type { AdminCategory, AdminProduct } from '../../lib/types';
 import { Colorways } from './colorways';
 import { LoadError, Outcome } from './form-fields';
+import { PublishChecklist } from './publish-checklist';
 import { ProductForm } from './product-form';
+import { ProductStatusBadge } from './product-status-badge';
 
 const p = t.staff.products;
 
@@ -86,38 +88,45 @@ function Editor({
 
   return (
     <ProductEditorProvider value={editor}>
-      <div className="space-y-10">
+      <div className="space-y-8">
         <header className="space-y-4">
-          <Link href={routes.adminProducts} className="text-sm underline underline-offset-4">
+          <Link
+            href={routes.adminProducts}
+            className="inline-block text-sm underline underline-offset-4"
+          >
             {p.backToList}
           </Link>
-          <h1 className="font-heading text-3xl font-bold uppercase">{product.name}</h1>
           <div className="flex flex-wrap items-center gap-3">
-            <span className="rounded-md bg-muted px-2 py-1 text-sm font-medium">
-              {p.statuses[product.status]}
-            </span>
-            {product.status === 'PUBLISHED' && visible && (
-              // tab mới: phần đang gõ dở ở đây còn nguyên
-              <Button asChild variant="outline">
-                <Link href={routes.product(product.slug, visible.code)} target="_blank">
-                  {p.viewInShop}
-                </Link>
-              </Button>
+            <h1 className="page-title">{product.name}</h1>
+            <ProductStatusBadge status={product.status} />
+            {product.status === 'PUBLISHED' && (
+              <div className="flex gap-2 sm:ml-auto">
+                {visible && (
+                  // tab mới: phần đang gõ dở ở đây còn nguyên
+                  <Button asChild variant="outline">
+                    <Link href={routes.product(product.slug, visible.code)} target="_blank">
+                      {p.viewInShop}
+                    </Link>
+                  </Button>
+                )}
+                <ArchiveButton />
+              </div>
             )}
           </div>
-          <StatusActions />
           {shopOutdated && (
-            <p role="status" className="rounded-lg border p-4 text-sm">
+            <p role="status" className="rounded-2xl border bg-card p-4 text-sm">
               {p.shopOutdated}
             </p>
           )}
         </header>
         <OutdatedNotice onReload={onReload} />
-        <section className="space-y-4">
-          <h2 className="font-heading text-xl font-semibold uppercase">{p.general}</h2>
+        {product.status !== 'PUBLISHED' && <PublishChecklist />}
+        {/* giá, ảnh, kho sửa thường xuyên nên đứng trước tên và mô tả */}
+        <Colorways />
+        <section className="space-y-5 panel">
+          <h2 className="text-lg font-semibold">{p.general}</h2>
           <GeneralInfo categories={categories} />
         </section>
-        <Colorways />
       </div>
     </ProductEditorProvider>
   );
@@ -153,7 +162,7 @@ function OutdatedNotice({ onReload }: { onReload: () => Promise<boolean> }) {
   return (
     <div
       role="alert"
-      className="sticky top-16 z-30 space-y-3 rounded-lg border border-destructive bg-background p-4"
+      className="sticky top-14 z-30 space-y-3 rounded-2xl border border-destructive bg-background p-4"
     >
       {!lastEdit.isLoading && <p className="font-semibold">{who}</p>}
       <p className="text-sm">{p.outdatedNote}</p>
@@ -163,39 +172,30 @@ function OutdatedNotice({ onReload }: { onReload: () => Promise<boolean> }) {
   );
 }
 
-function StatusActions() {
+function ArchiveButton() {
   const { product } = useProductEditor();
   const edit = useEditProduct();
   return (
     <div className="space-y-2">
-      {product.status === 'PUBLISHED' ? (
-        <AlertDialog>
-          <AlertDialogTrigger asChild>
-            <Button variant="outline" disabled={edit.busy}>
+      <AlertDialog>
+        <AlertDialogTrigger asChild>
+          <Button variant="outline" disabled={edit.busy}>
+            {p.archive}
+          </Button>
+        </AlertDialogTrigger>
+        <AlertDialogContent>
+          <AlertDialogTitle>{p.archiveTitle}</AlertDialogTitle>
+          <AlertDialogDescription>{p.archiveNote}</AlertDialogDescription>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{p.keep}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => edit.run((version) => adminCatalogApi.archive(product.id, version))}
+            >
               {p.archive}
-            </Button>
-          </AlertDialogTrigger>
-          <AlertDialogContent>
-            <AlertDialogTitle>{p.archiveTitle}</AlertDialogTitle>
-            <AlertDialogDescription>{p.archiveNote}</AlertDialogDescription>
-            <AlertDialogFooter>
-              <AlertDialogCancel>{p.keep}</AlertDialogCancel>
-              <AlertDialogAction
-                onClick={() => edit.run((version) => adminCatalogApi.archive(product.id, version))}
-              >
-                {p.archive}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-      ) : (
-        <Button
-          disabled={edit.busy}
-          onClick={() => edit.run((version) => adminCatalogApi.publish(product.id, version))}
-        >
-          {p.publish}
-        </Button>
-      )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <Outcome error={edit.error} />
     </div>
   );
@@ -210,13 +210,14 @@ function GeneralInfo({ categories }: { categories: AdminCategory[] }) {
       categories={categories}
       disabled={edit.busy}
       saving={edit.saving}
+      submitLabel={p.saveGeneral}
       onSave={(request, keep) =>
         edit.run((version) => adminCatalogApi.editProduct(product.id, version, request), {
           onSuccess: keep,
         })
       }
     >
-      <Outcome error={edit.error} saved={edit.saved} />
+      <Outcome error={edit.error} saved={edit.saved} warnUnsaved />
     </ProductForm>
   );
 }

@@ -2,11 +2,12 @@
 
 import { useFormContext } from 'react-hook-form';
 import { Label } from '@/shared/ui/label';
+import { Select } from '@/shared/ui/select';
 import { adminErrorMessage } from '../../lib/admin-errors';
 import { t } from '@/shared/i18n';
 
 /** Ô nhập của form admin mà `TextField` dùng chung không có: select, textarea, nhóm checkbox. */
-export const CONTROL =
+const TEXTAREA =
   'w-full rounded-lg border border-input bg-background px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 disabled:opacity-50 md:text-sm';
 
 type Option = { value: string; label: string };
@@ -33,18 +34,23 @@ function Message({ id, error, hint }: { id: string; error?: string; hint?: strin
   ) : null;
 }
 
-export function SelectField({ form, name, label, options }: FieldProps & { options: Option[] }) {
+export function SelectField({
+  form,
+  name,
+  label,
+  hint,
+  options,
+}: FieldProps & { hint?: string; options: Option[] }) {
   const { register } = useFormContext();
   const error = useFieldError(name);
   const id = `${form}-${name}`;
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}</Label>
-      <select
+      <Select
         id={id}
-        className={`${CONTROL} h-9`}
         aria-invalid={error ? true : undefined}
-        aria-describedby={error && `${id}-note`}
+        aria-describedby={error || hint ? `${id}-note` : undefined}
         {...register(name)}
       >
         {options.map(({ value, label: text }) => (
@@ -52,8 +58,8 @@ export function SelectField({ form, name, label, options }: FieldProps & { optio
             {text}
           </option>
         ))}
-      </select>
-      <Message id={`${id}-note`} error={error} />
+      </Select>
+      <Message id={`${id}-note`} error={error} hint={hint} />
     </div>
   );
 }
@@ -68,7 +74,7 @@ export function TextareaField({ form, name, label }: FieldProps) {
       <textarea
         id={id}
         rows={5}
-        className={`${CONTROL} py-2`}
+        className={`${TEXTAREA} py-2`}
         aria-invalid={error ? true : undefined}
         aria-describedby={error && `${id}-note`}
         {...register(name)}
@@ -105,8 +111,19 @@ export function CheckboxGroup({
   );
 }
 
-/** Kết quả lần bấm gần nhất của một phần trong trang. Gõ tiếp thì "Đã lưu" không còn đúng nữa. */
-export function Outcome({ error, saved }: { error?: unknown; saved?: boolean }) {
+/**
+ * Kết quả lần bấm gần nhất của một phần trong trang. Gõ tiếp thì "Đã lưu" không còn đúng nữa;
+ * `warnUnsaved` thì nhắc là còn chữ chưa lưu (form sửa, không phải form tạo mới).
+ */
+export function Outcome({
+  error,
+  saved,
+  warnUnsaved = false,
+}: {
+  error?: unknown;
+  saved?: boolean;
+  warnUnsaved?: boolean;
+}) {
   const typing = useFormContext()?.formState.isDirty;
   if (error) {
     return (
@@ -114,6 +131,9 @@ export function Outcome({ error, saved }: { error?: unknown; saved?: boolean }) 
         {adminErrorMessage(error)}
       </p>
     );
+  }
+  if (warnUnsaved && typing) {
+    return <p className="text-sm text-muted-foreground">{t.staff.products.unsaved}</p>;
   }
   return saved && !typing ? (
     <p role="status" className="text-sm">

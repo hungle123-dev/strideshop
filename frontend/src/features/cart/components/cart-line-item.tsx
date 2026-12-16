@@ -7,6 +7,7 @@ import { routes } from '@/shared/lib/routes';
 import { t } from '@/shared/i18n';
 import { formatMoney } from '@/shared/lib/money';
 import { Button } from '@/shared/ui/button';
+import { Select } from '@/shared/ui/select';
 import type { CartLine } from '../lib/types';
 
 /**
@@ -34,15 +35,15 @@ export function CartLineItem({
   const onSale = line.unitPrice && line.listPrice && line.unitPrice.amount < line.listPrice.amount;
 
   return (
-    <li className="flex gap-4 py-4">
-      <div className="relative size-24 shrink-0 overflow-hidden rounded bg-muted">
+    <li className="flex gap-4 py-6 sm:gap-6">
+      <div className="relative size-24 shrink-0 overflow-hidden rounded-xl bg-muted sm:size-36">
         {line.imageUrl && (
-          <Image src={line.imageUrl} alt="" fill sizes="96px" className="object-cover" />
+          <Image src={line.imageUrl} alt="" fill sizes="144px" className="object-cover" />
         )}
       </div>
       <div className="flex flex-1 flex-col gap-1">
         <div className="flex justify-between gap-4">
-          <p className="font-medium">
+          <p className="font-semibold">
             {href ? (
               <Link href={href} className="hover:underline">
                 {name}
@@ -51,7 +52,9 @@ export function CartLineItem({
               name
             )}
           </p>
-          {line.lineTotal && <p className="font-medium">{formatMoney(line.lineTotal)}</p>}
+          {line.lineTotal && (
+            <p className="font-semibold whitespace-nowrap">{formatMoney(line.lineTotal)}</p>
+          )}
         </div>
         {line.available ? (
           <>
@@ -84,8 +87,8 @@ export function CartLineItem({
           {line.available && (
             <label className="flex items-center gap-2 text-sm">
               {t.cart.quantity}
-              <select
-                className="rounded border bg-background px-2 py-1"
+              <Select
+                className="w-20"
                 value={line.quantity}
                 disabled={disabled}
                 onChange={(e) => onQuantity(Number(e.target.value))}
@@ -95,7 +98,7 @@ export function CartLineItem({
                     {n}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
           )}
           <Button

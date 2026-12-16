@@ -41,7 +41,7 @@ export function PurchasePanel({
       />
       <Button
         size="lg"
-        className="h-12 w-full text-base"
+        className="h-14 w-full"
         disabled={soldOut}
         onClick={() => {
           if (!selected) {

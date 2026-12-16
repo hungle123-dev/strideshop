@@ -34,9 +34,7 @@ export function OrderConfirmation({ orderNumber }: { orderNumber: string }) {
 
   return (
     <div className="space-y-6">
-      <h1 className="font-heading text-3xl font-bold uppercase">
-        {(status && c.titles[status]) ?? c.title}
-      </h1>
+      <h1 className="page-title">{(status && c.titles[status]) ?? c.title}</h1>
       <OrderFacts orderNumber={orderNumber} order={order.data} />
       {order.isPending && <p className="text-muted-foreground">{c.loading}</p>}
       {order.isError && <p className="text-muted-foreground">{c.unavailable}</p>}

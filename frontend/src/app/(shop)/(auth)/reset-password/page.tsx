@@ -12,9 +12,9 @@ export const metadata: Metadata = {
 /** Link trong email: `/reset-password#token=…` (AUTH-03). Form tự đọc token từ `#`. */
 export default function ResetPasswordPage() {
   return (
-    <div className="mx-auto max-w-sm px-4 py-12">
-      <h1 className="mb-6 font-heading text-3xl font-bold uppercase">{t.account.resetTitle}</h1>
+    <>
+      <h1 className="mb-6 page-title">{t.account.resetTitle}</h1>
       <ResetPasswordForm />
-    </div>
+    </>
   );
 }

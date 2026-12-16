@@ -2,7 +2,9 @@ import { cacheLife, cacheTag } from 'next/cache';
 import { apiFetch, type PageResponse } from '@/shared/lib/api-client';
 import { PRODUCT_LISTS_TAG } from '@/shared/lib/cache-tags';
 import { routes } from '@/shared/lib/routes';
-import { MAX_PAGE_SIZE, NEW_ARRIVALS_COUNT } from '../lib/search-config';
+import { MAX_PAGE_SIZE, RAIL_FETCH_SIZE } from '../lib/search-config';
+import type { Sort } from '../lib/filters';
+import { onePerProduct } from '../lib/one-per-product';
 import type { ProductCardData } from '../lib/types';
 
 /**
@@ -16,15 +18,22 @@ export async function searchProducts(query: string): Promise<PageResponse<Produc
   return apiFetch<PageResponse<ProductCardData>>(`/products?${query}`);
 }
 
-/** Sản phẩm mới nhất cho Home (WEB-06), cache 300 s. */
-export async function getNewArrivals(): Promise<ProductCardData[]> {
+export interface RailQuery {
+  sort: Sort;
+  onSale?: boolean;
+  category?: string;
+}
+
+/** Một dải sản phẩm (Home, gợi ý ở PDP), mỗi mẫu một thẻ. Cache 300 s. */
+export async function getRail(query: RailQuery): Promise<ProductCardData[]> {
   'use cache';
   cacheLife({ stale: 60, revalidate: 300, expire: 3600 });
   cacheTag(PRODUCT_LISTS_TAG);
-  const page = await apiFetch<PageResponse<ProductCardData>>(
-    `/products?sort=newest&pageSize=${NEW_ARRIVALS_COUNT}`,
-  );
-  return page.content;
+  const params = new URLSearchParams({ sort: query.sort, pageSize: String(RAIL_FETCH_SIZE) });
+  if (query.onSale) params.set('onSale', 'true');
+  if (query.category) params.set('category', query.category);
+  const page = await apiFetch<PageResponse<ProductCardData>>(`/products?${params}`);
+  return onePerProduct(page.content);
 }
 
 /** URL PDP của mọi colorway đã publish (canonical riêng từng màu) cho sitemap. Cache 1 ngày. */

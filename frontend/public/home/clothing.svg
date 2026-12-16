@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="800" height="800">
+  <defs>
+    <radialGradient id="shadow"><stop offset="0" stop-color="#171717" stop-opacity=".38"/><stop offset="1" stop-color="#171717" stop-opacity="0"/></radialGradient>
+    <linearGradient id="body" x1="0" y1="0" x2=".25" y2="1"><stop offset="0" stop-color="#5069a8"/><stop offset=".5" stop-color="#1f3f8f"/><stop offset="1" stop-color="#162d67"/></linearGradient>
+    <linearGradient id="foam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d9d9d9"/></linearGradient>
+    <linearGradient id="shine" x1=".1" y1="0" x2=".5" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".26"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".16"/></linearGradient>
+    <pattern id="mesh" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><circle cx="2" cy="2" r=".9" fill="#000" fill-opacity=".1"/></pattern>
+  </defs>
+  <g transform="">
+  <ellipse cx="200" cy="346" rx="106" ry="8" fill="url(#shadow)"/>
+  <path d="M150 78C166 66 234 66 250 78C234 104 166 104 150 78Z" fill="#91760e"/>
+  <path d="M150 78C166 96 234 96 250 78L292 92C306 98 314 110 318 124L338 184L290 202L278 170L282 326C256 334 144 334 118 326L122 170L110 202L62 184L82 124C86 110 94 98 108 92Z" fill="url(#body)"/>
+  <path d="M108 92C94 98 86 110 82 124L62 184L110 202L122 170C122 140 118 112 108 92ZM292 92C306 98 314 110 318 124L338 184L290 202L278 170C278 140 282 112 292 92Z" fill="#1a3578"/>
+  <path d="M121 214L280 150L281 186L120 250Z" fill="#f2c418"/>
+  <path d="M119 262L281 198L281 208L119 272Z" fill="#f2c418" opacity=".6"/>
+  <path d="M150 78C166 96 234 96 250 78L257 81C238 108 162 108 143 81Z" fill="#f2c418"/>
+  <path d="M150 78C166 96 234 96 250 78L292 92C306 98 314 110 318 124L338 184L290 202L278 170L282 326C256 334 144 334 118 326L122 170L110 202L62 184L82 124C86 110 94 98 108 92Z" fill="url(#mesh)"/>
+  <path d="M140 196C148 240 144 290 136 326M262 190C252 240 258 290 264 324" stroke="#000" stroke-opacity=".08" stroke-width="7" fill="none" stroke-linecap="round"/>
+  <path d="M150 78C166 96 234 96 250 78L292 92C306 98 314 110 318 124L338 184L290 202L278 170L282 326C256 334 144 334 118 326L122 170L110 202L62 184L82 124C86 110 94 98 108 92Z" fill="url(#shine)"/></g>
+</svg>

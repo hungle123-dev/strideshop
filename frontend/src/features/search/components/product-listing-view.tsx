@@ -4,6 +4,7 @@ import { findCategory, trailBreadcrumb, trailTitle } from '@/features/catalog';
 import { getCategoryTree } from '@/features/catalog/server';
 import { Breadcrumb } from '@/shared/components/breadcrumb';
 import { t } from '@/shared/i18n';
+import { routes } from '@/shared/lib/routes';
 import { searchProducts } from '../api/search.server';
 import { FilterProvider, PendingResults } from './filter-context';
 import { filterOptions } from '../lib/filter-options';
@@ -32,22 +33,39 @@ export async function ProductListingView({
   const trail = findCategory(await getCategoryTree(), category);
   if (!trail) notFound();
   const result = await searchProducts(toApiQuery(category, filters));
+  const children = trail.at(-1)?.children ?? [];
   const options = filterOptions(trail);
   const hrefFor = (page: number) => pageHref(category, filters, page);
 
   return (
     <FilterProvider category={category} filters={filters}>
-      <div className="mx-auto max-w-7xl px-4 py-6">
+      <div className="shell py-6">
         <Breadcrumb items={trailBreadcrumb(trail)} />
-        <h1 className="mt-3 font-heading text-4xl font-bold uppercase">
+        <h1 className="mt-4 page-title">
           {trailTitle(trail)}{' '}
           <span className="text-xl font-semibold text-muted-foreground">
             ({result.totalElements})
           </span>
         </h1>
+        {children.length > 0 && (
+          <nav aria-label={t.catalog.subcategories} className="mt-5">
+            <ul className="flex flex-wrap gap-2">
+              {children.map((child) => (
+                <li key={child.id}>
+                  <Link
+                    href={routes.category(child.slug)}
+                    className="inline-flex h-11 items-center rounded-full bg-muted px-5 text-sm font-medium transition-colors hover:bg-foreground hover:text-background"
+                  >
+                    {child.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )}
 
-        <div className="mt-6 lg:grid lg:grid-cols-[14rem_1fr] lg:gap-8">
-          <aside aria-label={t.listing.filters} className="hidden lg:block">
+        <div className="mt-6 lg:grid lg:grid-cols-[15rem_1fr] lg:gap-10">
+          <aside aria-label={t.listing.filters} className="hidden lg:block lg:border-r lg:pr-6">
             <FilterPanel options={options} />
           </aside>
           <div>
@@ -62,7 +80,7 @@ export async function ProductListingView({
               {/* thẻ sản phẩm là h3: cần h2 để thứ bậc tiêu đề không nhảy cấp (Lighthouse a11y) */}
               <h2 className="sr-only">{t.listing.resultsHeading}</h2>
               {result.content.length === 0 ? (
-                <p className="mt-10 text-muted-foreground">
+                <p className="mt-6 rounded-2xl bg-muted px-6 py-16 text-center text-muted-foreground">
                   {t.listing.noResults}{' '}
                   {filters.page > 1 && (
                     <Link href={hrefFor(1)} className="underline">
@@ -84,7 +102,7 @@ export async function ProductListingView({
 
 export function ProductListingSkeleton() {
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6" aria-busy="true">
+    <div className="shell py-6" aria-busy="true">
       <div className="h-4 w-48 animate-pulse bg-muted" />
       <div className="mt-4 h-10 w-72 animate-pulse bg-muted" />
       <ProductGridSkeleton />

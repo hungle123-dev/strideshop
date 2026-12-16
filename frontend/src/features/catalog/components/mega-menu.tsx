@@ -9,9 +9,14 @@ import {
   NavigationMenuList,
   NavigationMenuTrigger,
 } from '@/shared/ui/navigation-menu';
-import { routes } from '@/shared/lib/routes';
+import { routes, withQuery } from '@/shared/lib/routes';
 import { t } from '@/shared/i18n';
 import type { CategoryNode } from '../lib/types';
+
+const featuredLinks = (slug: string) => [
+  { label: t.catalog.topSellers, href: withQuery(routes.category(slug), 'sort=top_sellers') },
+  { label: t.catalog.onSale, href: withQuery(routes.category(slug), 'onSale=true') },
+];
 
 /**
  * Menu desktop: Men/Women/Kids › Shoes/Clothing › lá. Rê chuột hoặc Enter/Space/↓ trên mục gốc
@@ -23,7 +28,7 @@ export function MegaMenu({ tree }: { tree: CategoryNode[] }) {
       <NavigationMenuList>
         {tree.map((root) => (
           <NavigationMenuItem key={root.id}>
-            <NavigationMenuTrigger className="font-heading text-base font-semibold tracking-wide uppercase">
+            <NavigationMenuTrigger className="text-sm font-medium">
               {root.name}
             </NavigationMenuTrigger>
             <NavigationMenuContent>
@@ -51,7 +56,15 @@ export function MegaMenu({ tree }: { tree: CategoryNode[] }) {
                     </ul>
                   </div>
                 ))}
-                <div>
+                <div className="rounded-xl bg-muted p-3">
+                  <p className="p-2 text-sm font-medium text-muted-foreground">
+                    {t.catalog.featured}
+                  </p>
+                  {featuredLinks(root.slug).map(({ label, href }) => (
+                    <NavigationMenuLink asChild key={href}>
+                      <Link href={href}>{label}</Link>
+                    </NavigationMenuLink>
+                  ))}
                   <NavigationMenuLink asChild>
                     <Link href={routes.category(root.slug)} className="font-semibold underline">
                       {t.catalog.allOf(root.name)}

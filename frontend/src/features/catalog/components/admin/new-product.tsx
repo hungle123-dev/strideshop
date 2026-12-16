@@ -26,23 +26,26 @@ export function NewProduct() {
 
   return (
     <div className="space-y-6">
-      <h1 className="font-heading text-3xl font-bold uppercase">{p.newTitle}</h1>
+      <h1 className="page-title">{p.newTitle}</h1>
       <p className="text-sm text-muted-foreground">{p.createNote}</p>
       {categories.isPending && <p className="text-muted-foreground">{p.loading}</p>}
       {categories.isError && !categories.data && (
         <LoadError onRetry={() => void categories.refetch()} />
       )}
       {categories.data && (
-        <ProductForm
-          initial={emptyProductForm}
-          categories={categories.data}
-          // đã tạo xong thì chờ chuyển trang, không cho bấm thêm
-          disabled={create.isPending || create.isSuccess}
-          saving={create.isPending}
-          onSave={(request) => create.mutate(request)}
-        >
-          <Outcome error={create.error} />
-        </ProductForm>
+        <div className="panel">
+          <ProductForm
+            initial={emptyProductForm}
+            categories={categories.data}
+            // đã tạo xong thì chờ chuyển trang, không cho bấm thêm
+            disabled={create.isPending || create.isSuccess}
+            saving={create.isPending}
+            submitLabel={p.createSubmit}
+            onSave={(request) => create.mutate(request)}
+          >
+            <Outcome error={create.error} />
+          </ProductForm>
+        </div>
       )}
     </div>
   );

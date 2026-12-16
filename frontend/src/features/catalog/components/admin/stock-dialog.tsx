@@ -18,7 +18,6 @@ import { Button } from '@/shared/ui/button';
 import { useAdjustStock } from '../../hooks/use-admin-products';
 import { adminErrorMessage, availableIn, isUncertain } from '../../lib/admin-errors';
 import type { AdminSku } from '../../lib/types';
-import { SelectField } from './form-fields';
 
 const p = t.staff.products;
 const REASONS = ['RECEIVE', 'ADJUST'] as const;
@@ -40,11 +39,21 @@ const schema = z
 const EMPTY: z.input<typeof schema> = { reason: 'RECEIVE', delta: '', note: '' };
 
 /** Nhập thêm hoặc bớt tồn kho một size (ADM-03). Chỗ chống cộng hai lần ở `useAdjustStock`. */
-export function StockDialog({ productId, sku }: { productId: string; sku: AdminSku }) {
+export function StockDialog({
+  productId,
+  sku,
+  onHand,
+}: {
+  productId: string;
+  sku: AdminSku;
+  /** Số đang có; chưa tải được thì không hiện phần xem trước. */
+  onHand?: number;
+}) {
   const [open, setOpen] = useState(false);
   const adjust = useAdjustStock(productId, sku.id);
   const form = useForm({ resolver: zodResolver(schema), defaultValues: EMPTY });
-  const reason = useWatch({ control: form.control, name: 'reason' });
+  const [reason, delta] = useWatch({ control: form.control, name: ['reason', 'delta'] });
+  const change = /^[+-]?\d+$/.test(delta.trim()) ? Number(delta) : 0;
   const id = `stock-${sku.id}`;
 
   const submit = form.handleSubmit(({ delta, ...rest }) =>
@@ -78,12 +87,25 @@ export function StockDialog({ productId, sku }: { productId: string; sku: AdminS
         <AlertDialogTitle>{p.adjustSize(sku.sizeLabel)}</AlertDialogTitle>
         <FormProvider {...form}>
           <form noValidate onSubmit={(event) => void submit(event)} className="grid gap-4">
-            <SelectField
-              form={id}
-              name="reason"
-              label={p.reason}
-              options={REASONS.map((value) => ({ value, label: p.reasons[value] }))}
-            />
+            <fieldset>
+              <legend className="mb-1.5 text-sm font-medium">{p.reason}</legend>
+              <div className="grid grid-cols-2 gap-2">
+                {REASONS.map((value) => (
+                  <label
+                    key={value}
+                    className="flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2.5 has-checked:border-foreground has-checked:bg-muted has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
+                  >
+                    <input
+                      type="radio"
+                      value={value}
+                      className="size-4 accent-foreground"
+                      {...form.register('reason')}
+                    />
+                    {p.reasons[value]}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
             <TextField
               form={id}
               name="delta"
@@ -91,7 +113,19 @@ export function StockDialog({ productId, sku }: { productId: string; sku: AdminS
               hint={p.deltaHints[reason]}
               autoComplete="off"
             />
-            <TextField form={id} name="note" label={p.note} maxLength={500} autoComplete="off" />
+            {onHand !== undefined && (
+              <p aria-live="polite" className="rounded-lg bg-muted px-3.5 py-2.5 font-semibold">
+                {p.stockPreview(onHand, onHand + change)}
+              </p>
+            )}
+            <TextField
+              form={id}
+              name="note"
+              label={p.note}
+              hint={p.noteHint}
+              maxLength={500}
+              autoComplete="off"
+            />
             {adjust.error && (
               <p role="alert" className="text-sm text-destructive">
                 {messageOf(adjust.error)}

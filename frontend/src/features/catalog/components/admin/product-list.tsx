@@ -1,8 +1,10 @@
 'use client';
 
+import { ChevronRight } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { FilterTabs } from '@/shared/components/filter-tabs';
 import { Pagination } from '@/shared/components/pagination';
 import { t } from '@/shared/i18n';
 import { formatDateTime } from '@/shared/lib/date';
@@ -19,7 +21,8 @@ import {
   type AdminProductFilter,
 } from '../../lib/admin-product-filter';
 import type { AdminProductSummary } from '../../lib/types';
-import { CONTROL, LoadError } from './form-fields';
+import { LoadError } from './form-fields';
+import { ProductStatusBadge } from './product-status-badge';
 
 const p = t.staff.products;
 
@@ -35,11 +38,22 @@ export function AdminProductList() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="font-heading text-3xl font-bold uppercase">{p.title}</h1>
+        <div>
+          <h1 className="page-title">{p.title}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{p.intro}</p>
+        </div>
         <Button asChild>
           <Link href={routes.adminNewProduct}>{p.create}</Link>
         </Button>
       </div>
+      <FilterTabs
+        label={p.statusTabs}
+        tabs={(['', ...PRODUCT_STATUSES] as const).map((status) => ({
+          label: status ? p.statuses[status] : p.allStatuses,
+          href: hrefFor({ ...filter, status, page: 1 }),
+          active: status === filter.status,
+        }))}
+      />
       {/* key: URL đổi (Back, xóa lọc) thì các ô lấy lại giá trị theo URL */}
       <Filters key={query} filter={filter} />
       {products.isPending && <p className="text-muted-foreground">{p.loading}</p>}
@@ -93,76 +107,71 @@ function Filters({ filter }: { filter: AdminProductFilter }) {
           defaultValue={filter.q}
         />
       </div>
-      <div className="space-y-1.5">
-        <Label htmlFor="admin-product-status">{p.status}</Label>
-        <select
-          id="admin-product-status"
-          name="status"
-          defaultValue={filter.status}
-          className={`${CONTROL} h-9`}
-        >
-          <option value="">{p.allStatuses}</option>
-          {PRODUCT_STATUSES.map((status) => (
-            <option key={status} value={status}>
-              {p.statuses[status]}
-            </option>
-          ))}
-        </select>
-      </div>
-      <Button type="submit">{p.apply}</Button>
-      {(filter.q || filter.status) && (
+      {/* tìm lại thì vẫn ở tab đang xem */}
+      <input type="hidden" name="status" value={filter.status} />
+      <Button type="submit" variant="outline" className="admin:h-10">
+        {p.apply}
+      </Button>
+      {filter.q && (
         <Button asChild variant="ghost">
-          <Link href={routes.adminProducts}>{p.clear}</Link>
+          <Link href={hrefFor({ ...filter, q: '', page: 1 })}>{p.clear}</Link>
         </Button>
       )}
     </form>
   );
 }
 
-const HEADINGS = [p.image, p.name, p.line, p.gender, p.status, p.colorwayCount, p.updatedAt];
+const HEADINGS = [p.product, p.status, p.gender, p.line, p.colorwayCount, p.updatedAt];
 
 function ProductTable({ products }: { products: AdminProductSummary[] }) {
   return (
-    <div className="overflow-x-auto rounded-lg border">
+    <div className="panel-table">
       <table className="w-full min-w-3xl text-left text-sm">
-        <thead className="bg-muted">
+        <thead className="border-b bg-muted text-xs text-muted-foreground">
           <tr>
             {HEADINGS.map((heading) => (
-              <th key={heading} scope="col" className="px-4 py-2 font-medium">
+              <th key={heading} scope="col" className="px-4 py-3 font-medium">
                 {heading}
               </th>
             ))}
+            <td />
           </tr>
         </thead>
         <tbody>
           {products.map((product) => (
-            <tr key={product.id} className="border-t hover:bg-muted/50">
+            <tr key={product.id} className="relative border-t hover:bg-muted/50">
               <td className="px-4 py-2">
-                <div className="relative size-12 bg-muted">
-                  {product.imageUrl && (
-                    <Image
-                      src={product.imageUrl}
-                      alt=""
-                      fill
-                      sizes="48px"
-                      className="object-cover"
-                    />
-                  )}
+                <div className="flex items-center gap-3">
+                  <div className="relative size-12 shrink-0 overflow-hidden rounded-lg bg-muted">
+                    {product.imageUrl && (
+                      <Image
+                        src={product.imageUrl}
+                        alt=""
+                        fill
+                        sizes="48px"
+                        className="object-cover"
+                      />
+                    )}
+                  </div>
+                  <Link
+                    href={routes.adminProduct(product.id)}
+                    // phủ cả dòng: bấm đâu trên dòng cũng mở sản phẩm
+                    className="font-semibold after:absolute after:inset-0 hover:underline"
+                  >
+                    {product.name}
+                  </Link>
                 </div>
               </td>
               <td className="px-4 py-2">
-                <Link
-                  href={routes.adminProduct(product.id)}
-                  className="font-semibold underline underline-offset-4"
-                >
-                  {product.name}
-                </Link>
+                <ProductStatusBadge status={product.status} />
               </td>
-              <td className="px-4 py-2">{p.lines[product.line]}</td>
               <td className="px-4 py-2">{p.genders[product.gender]}</td>
-              <td className="px-4 py-2">{p.statuses[product.status]}</td>
-              <td className="px-4 py-2">{product.colorwayCount}</td>
+              <td className="px-4 py-2">{p.lines[product.line]}</td>
+              <td className="px-4 py-2 tabular-nums">{product.colorwayCount}</td>
               <td className="px-4 py-2 whitespace-nowrap">{formatDateTime(product.updatedAt)}</td>
+              <td className="px-4 py-2">
+                <ChevronRight aria-hidden className="size-4 text-muted-foreground" />
+              </td>
             </tr>
           ))}
         </tbody>

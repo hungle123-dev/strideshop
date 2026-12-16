@@ -19,13 +19,13 @@ import { useSession } from '../hooks/use-session';
 import { authLink, safeNext } from '../lib/next-path';
 
 const ICON_BUTTON =
-  'inline-flex size-10 items-center justify-center rounded-full hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none';
+  'inline-flex h-10 min-w-10 items-center justify-center gap-2 rounded-full px-2 text-sm font-medium hover:bg-muted lg:px-3 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none';
 
 /** Góc tài khoản ở header: khách thấy link đăng nhập, người đã đăng nhập thấy menu. */
 export function AccountMenu() {
   const session = useSession();
   // Chưa biết là ai (cả lúc render ở server): chừa chỗ, không nháy "Đăng nhập" rồi đổi.
-  if (session.status === 'unknown') return <span aria-hidden className="size-10" />;
+  if (session.status === 'unknown') return <span aria-hidden className="h-10 w-10 lg:w-32" />;
   if (session.status === 'guest') return <SignInLink />;
   return <SignedInMenu account={session.account} />;
 }
@@ -39,6 +39,7 @@ function SignInLink() {
   return (
     <Link href={authLink(routes.login, next)} aria-label={t.account.signIn} className={ICON_BUTTON}>
       <User className="size-5" />
+      <span className="hidden lg:inline">{t.account.signIn}</span>
     </Link>
   );
 }
@@ -49,6 +50,7 @@ function SignedInMenu({ account }: { account: Account }) {
     <DropdownMenu>
       <DropdownMenuTrigger aria-label={t.account.menu} className={ICON_BUTTON}>
         <User className="size-5 fill-current" />
+        <span className="hidden lg:inline">{t.account.menu}</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuLabel className="max-w-64 truncate">{account.email}</DropdownMenuLabel>

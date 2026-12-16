@@ -1,18 +1,16 @@
 import type { Metadata } from 'next';
-import { Barlow_Condensed, Inter } from 'next/font/google';
+import { Be_Vietnam_Pro } from 'next/font/google';
 import { siteUrl } from '@/shared/lib/site';
 import { t } from '@/shared/i18n';
 import { Toaster } from '@/shared/ui/sonner';
 import { Providers } from './providers';
 import './globals.css';
 
-const sans = Inter({ variable: '--font-inter', subsets: ['latin', 'vietnamese'] });
-
-// Chữ tiêu đề đậm, hẹp (docs/07 §9). Không dùng font của thương hiệu thật.
-const heading = Barlow_Condensed({
-  variable: '--font-barlow',
+// Một họ chữ cho cả trang (docs/07 §9), vẽ riêng cho tiếng Việt: dấu rõ ở cỡ nhỏ.
+const sans = Be_Vietnam_Pro({
+  variable: '--font-body',
   subsets: ['latin', 'vietnamese'],
-  weight: ['600', '700'],
+  weight: ['400', '500', '600', '700'],
 });
 
 export const metadata: Metadata = {
@@ -24,7 +22,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
-    <html lang="vi" className={`${sans.variable} ${heading.variable} h-full antialiased`}>
+    <html lang="vi" className={`${sans.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
         <Providers>{children}</Providers>
         <Toaster position="top-center" richColors />

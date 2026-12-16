@@ -110,7 +110,10 @@ describe('Danh sách đơn cho staff (WEB-16)', () => {
     expect(row).toContain('930.000 ₫');
     expect(row).toContain('Đang chuẩn bị hàng');
     expect(screen.queryByText(/guest@example.com/)).not.toBeInTheDocument();
-    expect(screen.getByLabelText('Trạng thái')).toHaveValue('PROCESSING');
+    expect(screen.getByRole('link', { name: 'Đang chuẩn bị hàng' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
     expect(screen.getByLabelText('Từ ngày')).toHaveValue('2026-12-12');
     expect(screen.getByRole('link', { name: 'Trang 3' })).toHaveAttribute(
       'href',
@@ -118,16 +121,37 @@ describe('Danh sách đơn cho staff (WEB-16)', () => {
     );
   });
 
-  it('lọc lại thì ghi lên URL và về trang 1; xóa lọc là link về danh sách đầy đủ', async () => {
+  it('bấm một trạng thái: giữ khoảng ngày, về trang 1', () => {
+    search = 'status=PROCESSING&from=2026-12-12&page=2';
+    stubList([summary], 45, 3);
+    renderWithQueryClient(<StaffOrderList />);
+
+    expect(screen.getByRole('link', { name: 'Mới, đã trả thẻ' })).toHaveAttribute(
+      'href',
+      '/admin/orders?status=PAID&from=2026-12-12',
+    );
+    expect(screen.getByRole('link', { name: 'Tất cả' })).toHaveAttribute(
+      'href',
+      '/admin/orders?from=2026-12-12',
+    );
+  });
+
+  it('trạng thái hiếm chỉ có trên URL vẫn hiện là đang lọc', () => {
+    search = 'status=RETURNED';
+    stubList([], 0, 0);
+    renderWithQueryClient(<StaffOrderList />);
+    expect(screen.getByRole('link', { current: 'page' })).toHaveTextContent('Đã trả hàng');
+  });
+
+  it('lọc theo ngày thì giữ trạng thái và về trang 1; xóa lọc là link về danh sách đầy đủ', async () => {
     search = 'status=PROCESSING&page=2';
     stubList([summary], 45, 3);
     renderWithQueryClient(<StaffOrderList />);
 
-    await userEvent.selectOptions(screen.getByLabelText('Trạng thái'), 'PAID');
     await userEvent.type(screen.getByLabelText('Đến ngày'), '2026-12-16');
-    await click('Lọc');
+    await click('Lọc theo ngày');
 
-    expect(push).toHaveBeenCalledExactlyOnceWith('/admin/orders?status=PAID&to=2026-12-16');
+    expect(push).toHaveBeenCalledExactlyOnceWith('/admin/orders?status=PROCESSING&to=2026-12-16');
     expect(screen.getByRole('link', { name: 'Xóa lọc' })).toHaveAttribute('href', '/admin/orders');
   });
 
@@ -137,7 +161,7 @@ describe('Danh sách đơn cho staff (WEB-16)', () => {
 
     await userEvent.type(screen.getByLabelText('Từ ngày'), '2026-12-17');
     await userEvent.type(screen.getByLabelText('Đến ngày'), '2026-12-16');
-    await click('Lọc');
+    await click('Lọc theo ngày');
 
     expect(screen.getByRole('alert')).toHaveTextContent('"Từ ngày" phải trước');
     expect(push).not.toHaveBeenCalled();
@@ -196,6 +220,24 @@ describe('Xử lý đơn (WEB-16)', () => {
       'Đã giao tới khách',
       'Hủy đơn hàng',
     ]);
+  });
+
+  it.each([
+    ['PROCESSING', 'Chuẩn bị hàng', /nhập mã vận đơn/],
+    ['DELIVERED', 'Đã giao', /Đơn đã xong/],
+  ] as const)('đơn %s: chỉ ra đang ở bước "%s" và việc tiếp theo', async (status, step, hint) => {
+    stubOrder([detail(status, [])], () => json({}));
+    open();
+    const progress = within(await screen.findByRole('list', { name: 'Đơn đang tới đâu' }));
+    expect(progress.getByRole('listitem', { current: 'step' })).toHaveTextContent(step);
+    expect(screen.getByText(hint)).toBeInTheDocument();
+  });
+
+  it('đơn đã hủy: không vẽ tiến độ, nói là không cần làm gì', async () => {
+    stubOrder([detail('CANCELLED', [])], () => json({}));
+    open();
+    expect(await screen.findByText(/Đơn đã đóng/)).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Đơn đang tới đâu' })).not.toBeInTheDocument();
   });
 
   it('đơn chờ trả tiền: không có nút, nói vì sao', async () => {

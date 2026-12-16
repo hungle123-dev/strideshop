@@ -35,7 +35,7 @@ export function ColorSwatches({
                 aria-label={c.colorName}
                 aria-current={selected ? 'true' : undefined}
                 className={cn(
-                  'relative block size-16 overflow-hidden border bg-muted',
+                  'relative block size-18 overflow-hidden rounded-xl border bg-muted',
                   selected ? 'border-foreground ring-1 ring-foreground' : 'hover:border-foreground',
                 )}
               >

@@ -1,5 +1,6 @@
 'use client';
 
+import { ChevronDown } from 'lucide-react';
 import { useId } from 'react';
 import { t } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
@@ -8,6 +9,9 @@ import { useFilters } from './filter-context';
 import { valueLabel, priceRangeLabel } from '../lib/filter-labels';
 import type { FilterOptions } from '../lib/filter-options';
 import { type Filters, MULTI_KEYS, toggleFilter, updateFilters } from '../lib/filters';
+
+const SUMMARY = 'flex cursor-pointer list-none items-center justify-between font-semibold';
+const CHEVRON = 'size-4 text-muted-foreground transition-transform group-open:rotate-180';
 
 /**
  * Các nhóm lọc (docs/07 §4, OBS-05..07). Mặc định đọc/ghi thẳng URL qua `useFilters` (sidebar
@@ -44,15 +48,18 @@ export function FilterPanel({
 
       {MULTI_KEYS.map((key) =>
         options[key].length === 0 ? null : (
-          <details key={key} open className="group py-3">
-            <summary className="cursor-pointer list-none font-medium">
-              {t.listing.facetTitles[key]}
-              {filters[key].length > 0 && (
-                <span className="ml-1 text-muted-foreground">({filters[key].length})</span>
-              )}
+          <details key={key} open className="group py-4">
+            <summary className={SUMMARY}>
+              <span>
+                {t.listing.facetTitles[key]}
+                {filters[key].length > 0 && (
+                  <span className="ml-1 text-muted-foreground">({filters[key].length})</span>
+                )}
+              </span>
+              <ChevronDown aria-hidden className={CHEVRON} />
             </summary>
             <fieldset
-              className={cn('mt-2', key === 'size' ? 'grid grid-cols-3 gap-1' : 'space-y-1')}
+              className={cn('mt-2', key === 'size' ? 'grid grid-cols-3 gap-2' : 'space-y-0.5')}
             >
               <legend className="sr-only">{t.listing.facetTitles[key]}</legend>
               {options[key].map((option) => {
@@ -63,7 +70,7 @@ export function FilterPanel({
                     <label
                       key={option}
                       className={cn(
-                        'flex h-9 cursor-pointer items-center justify-center border text-sm has-focus-visible:ring-2 has-focus-visible:ring-ring',
+                        'flex h-10 cursor-pointer items-center justify-center rounded-lg border text-sm transition-colors hover:border-foreground has-focus-visible:ring-2 has-focus-visible:ring-ring',
                         checked && 'border-foreground bg-foreground text-background',
                       )}
                     >
@@ -78,7 +85,10 @@ export function FilterPanel({
                   );
                 }
                 return (
-                  <label key={option} className="flex cursor-pointer items-center gap-2 text-sm">
+                  <label
+                    key={option}
+                    className="flex min-h-8 cursor-pointer items-center gap-2.5 text-sm"
+                  >
                     <input
                       type="checkbox"
                       className="size-4 accent-foreground"
@@ -101,12 +111,18 @@ export function FilterPanel({
         ),
       )}
 
-      <details open className="py-3">
-        <summary className="cursor-pointer list-none font-medium">{t.listing.price}</summary>
-        <fieldset className="mt-2 space-y-1">
+      <details open className="group py-4">
+        <summary className={SUMMARY}>
+          {t.listing.price}
+          <ChevronDown aria-hidden className={CHEVRON} />
+        </summary>
+        <fieldset className="mt-2 space-y-0.5">
           <legend className="sr-only">{t.listing.price}</legend>
           {[allPrices, ...PRICE_RANGES].map((range) => (
-            <label key={range.key} className="flex cursor-pointer items-center gap-2 text-sm">
+            <label
+              key={range.key}
+              className="flex min-h-8 cursor-pointer items-center gap-2.5 text-sm"
+            >
               <input
                 type="radio"
                 name={priceName}

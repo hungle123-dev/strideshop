@@ -23,6 +23,7 @@ Nguyên tắc: **trang càng công khai, càng cần SEO và càng ít thay đ�
 | `/account/*` | Tài khoản | CSR, chặn bằng `src/proxy.ts` (middleware của Next 16) và `AccountGate` | Riêng tư |
 | `/order-tracking` | Tra đơn | CSR | — |
 | `/help/*`, `/size-guide` | Nội dung | **SSG** | Gần như không đổi |
+| `/admin` | Tổng quan quản trị: đơn đang chờ, đơn mới nhất; admin thấy thêm số sản phẩm | CSR, `noindex`, như dòng dưới | Nội bộ |
 | `/admin/orders`, `/admin/orders/[orderNumber]` | Staff xử lý đơn (WEB-16) | CSR, `noindex`, chặn bằng `src/proxy.ts` và `StaffGate` | Nội bộ |
 | `/admin/products`, `/admin/products/new`, `/admin/products/[productId]` | Admin quản lý sản phẩm (WEB-15) | CSR, `noindex`, như trên và thêm `AdminGate` | Nội bộ |
 
@@ -163,9 +164,36 @@ Next.js 16 bật `cacheComponents`: không còn `export const revalidate`; cache
 
 ## 9. Thiết kế giao diện
 
-- **Không sao chép** logo, font, hình ảnh của adidas. Tự xây design system đơn giản: màu trung tính đen/trắng, 1 màu nhấn, typography đậm cho tiêu đề (phong cách "sporty" chung).
-- Design tokens (màu, spacing, radius) định nghĩa ở `tailwind.config.ts` và CSS variables, hỗ trợ dark mode (tùy chọn).
-- Mobile-first: quan sát cho thấy adidas tối ưu mobile (filter dạng sheet, header gọn).
+Làm lại ngày 2026-12-16, theo lối tối giản của Shopify: theme [Horizon](https://theme-horizon-demo.myshopify.com/) và [Dawn](https://theme-dawn-demo.myshopify.com/) cho shop, [Polaris](https://shopify.dev/docs/api/polaris) cho quản trị. Chỉ lấy nguyên tắc (một họ chữ, đen trắng, nhiều khoảng trống, để sản phẩm mang màu). **Không sao chép** logo, font, hình ảnh của thương hiệu thật.
+
+| Phần | Quy ước | Ở đâu |
+|---|---|---|
+| Màu | Giao diện chỉ đen, trắng, xám. Màu để dành cho ảnh sản phẩm, giá giảm (`sale`), trạng thái đơn (`Badge`) và lỗi. `ink` là mảng tối: khối thành viên, thanh trên cùng của admin | `globals.css` |
+| Chữ | Một họ chữ Be Vietnam Pro. Tiêu đề viết thường, nét vừa (500), cỡ lớn; câu thứ hai của thông điệp lớn chuyển xám. Dòng tiêu đề ≥ 1.15 cỡ chữ vì dấu tiếng Việt chồng hai tầng | `layout.tsx`, `page-title`, `section-title` |
+| Hình khối | Nút và chip bo tròn hẳn, khối nội dung bo `2xl`, ô nhập bo `lg`. Chiều cao nút 40–48 px, ô nhập 44 px | `button.tsx`, `input.tsx`, `panel` |
+| Lề | Mọi trang shop dùng `shell`: đầu trang, nội dung, chân trang thẳng một lề | `globals.css` |
+| Ô chọn | `Select` (trình duyệt lo phần xổ xuống), cùng dáng với `Input`; không tự viết `<select>` | `shared/ui/select.tsx` |
+| Nút chính | Nút đen đặc, mỗi vùng một nút; việc phụ dùng `outline` | `button.tsx` |
+| Trạng thái | `Badge` có chấm màu, chữ luôn nói đủ: không dựa vào màu | `OrderStatusBadge`, `ProductStatusBadge` |
+| Quản trị | Cùng component, gọn hơn: nền xám, khối trắng đổ bóng nhẹ, góc bo 8 px, nút 36 px, ô nhập 40 px. Đổi qua `--radius` và biến thể `admin:` nên hộp thoại cũng theo | `globals.css` |
+| Chuyển động | Chỉ khi rê chuột và đôi giày ở banner; tắt hết khi máy bật "giảm chuyển động" | `globals.css` |
+
+**Bố cục**, theo nghiên cứu của Baymard ([trang chủ và menu](https://baymard.com/blog/ecommerce-navigation-best-practice), [danh sách](https://baymard.com/blog/current-state-product-list-and-filtering), [trang sản phẩm](https://baymard.com/blog/current-state-ecommerce-product-page-ux), [thanh toán](https://baymard.com/blog/current-state-of-checkout-ux)) và cách Shopify dựng trang quản trị ([layout](https://shopify.dev/docs/apps/design/layout)):
+
+- Trang chủ: banner tĩnh một thông điệp (không carousel) → lợi ích → Nam/Nữ/Trẻ em → hàng mới → theo môn → giảm giá → thành viên → bán chạy. Mỗi dải gộp các màu của một mẫu thành một thẻ (`onePerProduct`).
+- Danh sách: nhóm con có link ngay dưới tiêu đề; bộ lọc ở cột trái.
+- Chi tiết: size là nút, phí giao hàng và cách trả tiền ngay dưới nút mua, gợi ý cùng danh mục ở cuối.
+- Giỏ: báo còn thiếu bao nhiêu để được miễn phí giao hàng. Mức 2.000.000 ₫ chép từ cấu hình backend, đổi thì sửa cả `cart-summary.tsx` và `vi.ts`.
+- Danh mục đọc xuôi tiếng Việt: lá mang tên đủ nghĩa ("Giày chạy bộ"), tiêu đề ghép lá với gốc ("Giày chạy bộ nam", `trailTitle`). Slug giữ tiếng Anh.
+- Đơn hàng, cả phía khách lẫn nhân viên: thanh bốn bước cho biết đơn đang tới đâu (`OrderProgress`).
+- `/admin` viết theo **việc phải làm**, không theo tên trong hệ thống:
+  - Danh sách đơn, sản phẩm lọc bằng một hàng nút trạng thái (`FilterTabs`), bấm đâu trên dòng cũng mở. Đơn mới tách "trả khi nhận" và "đã trả thẻ".
+  - Trang đơn mở đầu bằng "Bước tiếp theo": một câu nói việc cần làm và đúng nút của bước đó.
+  - Sản phẩm chưa bán có danh sách "Còn gì để bán được?" (`publishChecks`, cùng luật với backend); nút bán khóa tới khi đủ.
+  - Mỗi màu thu gọn thành một dòng (ảnh, giá, số bán được, thiếu gì). Size hay dùng bấm là thêm; chỉnh kho cho thấy trước "Trong kho: 0 → 12".
+- `/admin`: khung riêng, thanh đen trên cùng, menu bên trái nền xám, trang đầu là **Tổng quan** (đơn đang chờ, đơn mới nhất, số sản phẩm, hướng dẫn nhanh). Số đếm lấy từ `totalElements` của danh sách đã lọc vì chưa có API thống kê.
+
+Chỉ ghi lợi ích shop đang làm thật: chưa có đổi trả thì không hứa đổi trả.
 
 ## 10. Kiểm thử frontend
 

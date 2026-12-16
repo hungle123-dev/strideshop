@@ -11,8 +11,11 @@ const s = t.checkout.summary;
  */
 export function OrderSummary({ quote, isError }: { quote?: OrderTotals; isError: boolean }) {
   return (
-    <aside className="h-fit space-y-4 rounded-lg bg-muted p-5" aria-label={s.title}>
-      <h2 className="font-heading text-xl font-bold uppercase">{s.title}</h2>
+    <aside
+      className="h-fit space-y-5 rounded-2xl bg-muted p-6 in-data-[area=admin]:bg-card in-data-[area=admin]:shadow-card"
+      aria-label={s.title}
+    >
+      <h2 className="text-lg font-semibold">{s.title}</h2>
       {!quote ? (
         <p className="text-sm text-muted-foreground">{isError ? s.error : s.loading}</p>
       ) : (
@@ -20,9 +23,9 @@ export function OrderSummary({ quote, isError }: { quote?: OrderTotals; isError:
           <ul className="space-y-3">
             {quote.lines.map((line) => (
               <li key={line.skuId} className="flex gap-3 text-sm">
-                <div className="relative size-14 shrink-0 overflow-hidden rounded bg-background">
+                <div className="relative size-16 shrink-0 overflow-hidden rounded-xl bg-background">
                   {line.imageUrl && (
-                    <Image src={line.imageUrl} alt="" fill sizes="56px" className="object-cover" />
+                    <Image src={line.imageUrl} alt="" fill sizes="64px" className="object-cover" />
                   )}
                 </div>
                 <div className="flex-1">
@@ -35,7 +38,7 @@ export function OrderSummary({ quote, isError }: { quote?: OrderTotals; isError:
               </li>
             ))}
           </ul>
-          <dl className="space-y-1 border-t pt-3 text-sm">
+          <dl className="space-y-2 border-t pt-4 text-sm">
             <div className="flex justify-between">
               <dt>{s.subtotal}</dt>
               <dd>{formatMoney(quote.subtotal)}</dd>

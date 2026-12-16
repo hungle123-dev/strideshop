@@ -7,6 +7,7 @@ import { useSession } from '@/features/identity';
 import { t } from '@/shared/i18n';
 import { routes } from '@/shared/lib/routes';
 import { Label } from '@/shared/ui/label';
+import { Select } from '@/shared/ui/select';
 import { useAddressBook } from '../hooks/use-address-book';
 import { addressLine } from '../lib/address-schema';
 import type { SavedAddress } from '../lib/types';
@@ -44,9 +45,8 @@ export function SavedAddressPicker() {
   return (
     <div className="space-y-1.5 sm:col-span-2">
       <Label htmlFor="checkout-saved-address">{a.picker}</Label>
-      <select
+      <Select
         id="checkout-saved-address"
-        className="h-10 w-full rounded-md border bg-background px-3 text-sm"
         value={chosen}
         onChange={(e) => {
           const address = addresses.find((item) => item.id === e.target.value);
@@ -62,7 +62,7 @@ export function SavedAddressPicker() {
             </option>
           );
         })}
-      </select>
+      </Select>
       <Link href={routes.addresses} className="text-xs text-muted-foreground underline">
         {a.manage}
       </Link>

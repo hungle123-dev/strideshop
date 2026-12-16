@@ -9,6 +9,7 @@ import { Button } from '@/shared/ui/button';
 import { useStaffOrder } from '../hooks/use-staff-orders';
 import type { StaffOrderDetail } from '../lib/types';
 import { OrderDetails, OrderFacts } from './order-details';
+import { StaffStatusBadge } from './order-status-badge';
 import { StaffOrderActions } from './staff-order-actions';
 
 const o = t.orders;
@@ -20,11 +21,11 @@ export function StaffOrder({ orderNumber }: { orderNumber: string }) {
   const notFound = detail.error instanceof ApiError && detail.error.status === 404;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <Link href={routes.staffOrders} className="text-sm underline underline-offset-4">
+    <div className="space-y-6">
+      <Link href={routes.staffOrders} className="inline-block text-sm underline underline-offset-4">
         {o.backToList}
       </Link>
-      <h1 className="font-heading text-3xl font-bold uppercase">{o.detailTitle}</h1>
+      <h1 className="page-title">{s.orderTitle(orderNumber)}</h1>
       {detail.isPending && <p className="text-muted-foreground">{o.loading}</p>}
       {notFound && <p>{s.notFound}</p>}
       {detail.isError && !notFound && (
@@ -38,14 +39,22 @@ export function StaffOrder({ orderNumber }: { orderNumber: string }) {
       {/* tải lại lỗi thì vẫn giữ bản đang xem, kèm câu báo lỗi ở trên */}
       {detail.data && !notFound && (
         <>
-          <OrderFacts
-            orderNumber={orderNumber}
-            order={detail.data.order}
-            extra={contactAndTracking(detail.data)}
-          />
           <StaffOrderActions orderNumber={orderNumber} detail={detail.data} />
-          <History changes={detail.data.history} />
-          <OrderDetails order={detail.data.order} />
+          {/* trái: đơn có gì, giao đi đâu; phải: thông tin phụ và lịch sử */}
+          <div className="grid items-start gap-6 lg:grid-cols-[1fr_20rem] xl:grid-cols-[1fr_24rem]">
+            <div className="space-y-6">
+              <OrderDetails order={detail.data.order} />
+            </div>
+            <div className="space-y-6">
+              <OrderFacts
+                orderNumber={orderNumber}
+                order={detail.data.order}
+                extra={contactAndTracking(detail.data)}
+                badge={<StaffStatusBadge status={detail.data.order.status} />}
+              />
+              <History changes={detail.data.history} />
+            </div>
+          </div>
         </>
       )}
     </div>
@@ -61,8 +70,8 @@ function contactAndTracking({ order, trackingNo }: StaffOrderDetail): [string, s
 /** Ghi chú khác (`picking`, mã thanh toán) là chữ máy ghi; chỉ hiện lý do hủy do nhân viên gõ. */
 function History({ changes }: { changes: StaffOrderDetail['history'] }) {
   return (
-    <section className="rounded-lg border p-4 text-sm" aria-label={o.history}>
-      <h2 className="mb-2 font-medium">{o.history}</h2>
+    <section className="panel text-sm" aria-label={o.history}>
+      <h2 className="mb-3 text-base font-semibold">{o.history}</h2>
       <ol className="space-y-2">
         {changes.map((change, i) => (
           <li key={i}>
