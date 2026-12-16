@@ -39,6 +39,8 @@ services:
     image: ${BACKEND_IMAGE:?set in images.env}
     # JVM lấy 75% giới hạn này làm heap (backend/Dockerfile); không có giới hạn thì lấy 75% cả máy
     mem_limit: 1g
+    # Docker mặc định giết sau 10 giây; app cần tối đa 20 + 10 giây để làm nốt việc dở (application.yml)
+    stop_grace_period: 40s
     depends_on:
       postgres: { condition: service_healthy }
     environment:
@@ -47,6 +49,8 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/strideshop
       SPRING_DATASOURCE_USERNAME: app
       SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+      # mỗi dòng log là một JSON có requestId (docs/11 §1)
+      LOGGING_STRUCTURED_FORMAT_CONSOLE: logstash
       JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY:?set in .env}
       AUTH_ALLOWED_ORIGINS: https://${DOMAIN:?set in .env}
       WEB_BASE_URL: https://${DOMAIN}
@@ -123,6 +127,7 @@ services:
     volumes: ["./backups:/backups"]
     environment:
       BACKUP_BUCKET: ${BACKUP_S3_BUCKET:-}
+      BACKUP_PING_URL: ${BACKUP_PING_URL:-}
       RCLONE_CONFIG_BACKUP_TYPE: s3
       RCLONE_CONFIG_BACKUP_PROVIDER: ${BACKUP_S3_PROVIDER:-Cloudflare}
       RCLONE_CONFIG_BACKUP_ENDPOINT: ${BACKUP_S3_ENDPOINT:-}

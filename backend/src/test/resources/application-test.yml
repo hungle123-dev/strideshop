@@ -2,6 +2,13 @@
 server:
   shutdown: immediate
 
+# Spring Boot turns metrics export off in tests; StrideShopApplicationIT reads /actuator/prometheus
+management:
+  prometheus:
+    metrics:
+      export:
+        enabled: true
+
 strideshop:
   auth:
     generate-missing-key: true

@@ -7,6 +7,7 @@ import java.time.ZoneOffset;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.health.actuate.endpoint.HealthEndpointGroups;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
@@ -22,6 +23,7 @@ class StrideShopApplicationIT {
 
     @Autowired MockMvcTester mvc;
     @Autowired Clock clock;
+    @Autowired HealthEndpointGroups healthGroups;
 
     @Test
     void health_isUp() {
@@ -39,6 +41,30 @@ class StrideShopApplicationIT {
                 .bodyJson()
                 .extractingPath("$.build.artifact")
                 .isEqualTo("strideshop-backend");
+    }
+
+    @Test
+    void readiness_includesTheDatabase_livenessDoesNot() {
+        assertThat(mvc.get().uri("/actuator/health/readiness")).hasStatusOk();
+        assertThat(mvc.get().uri("/actuator/health/liveness")).hasStatusOk();
+
+        assertThat(healthGroups.get("readiness").isMember("db")).isTrue();
+        assertThat(healthGroups.get("liveness").isMember("db")).isFalse();
+    }
+
+    @Test
+    void prometheus_countsRequestsPerRoute_andShowsTheConnectionPool() {
+        assertThat(mvc.get().uri("/api/v1/categories/tree")).hasStatusOk();
+
+        assertThat(mvc.get().uri("/actuator/prometheus"))
+                .hasStatusOk()
+                .bodyText()
+                // theo route, không theo URL thật: mỗi sản phẩm một URL thì số chuỗi đo không có
+                // giới hạn
+                .containsPattern(
+                        "http_server_requests_seconds_bucket\\{.*uri=\"/api/v1/categories/tree\",le=\"0.3\"")
+                .contains("hikaricp_connections_active")
+                .contains("jvm_memory_used_bytes");
     }
 
     @Test

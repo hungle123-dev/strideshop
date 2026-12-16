@@ -6,7 +6,7 @@
 | **Lịch** | **4 sprint** × 2 tuần (Sprint 17–20, ~25 giờ/sprint). Roadmap ghi 2 sprint; xem Q-1 |
 | **Velocity dùng để lập kế hoạch** | 15–16 SP/sprint. M4 làm 69 SP trong 4 sprint (17 SP/sprint), nhưng M5 nhiều việc hạ tầng lần đầu làm, khó ước lượng hơn |
 | **Phiên bản** | backend `0.6.0-SNAPSHOT`, frontend `0.6.0` → tag `v0.6.0` khi xong M5 |
-| **Trạng thái** | 🚧 **Đang Sprint 19** (2026-12-16): còn INF-11. Sprint 17 xong; Sprint 18 còn phần INF-10 cần VPS (kế hoạch chốt 2026-12-15, §2.1 chủ dự án đã chọn). Đầu vào: [review M4](../reviews/2026-12-15-m4.md), [retro M4](m4-plan.md#9-retro-m4), nợ kỹ thuật hẹn M5 ở [13 §5](../13-roadmap-backlog.md#5-nợ-kỹ-thuật-tech-debt-register), [10 DevOps](../10-devops.md) |
+| **Trạng thái** | 🚧 **Đang Sprint 19** (2026-12-16): Sprint 17 xong; Sprint 18, 19 chỉ còn phần của INF-10, INF-11 cần VPS (kế hoạch chốt 2026-12-15, §2.1 chủ dự án đã chọn). Đầu vào: [review M4](../reviews/2026-12-15-m4.md), [retro M4](m4-plan.md#9-retro-m4), nợ kỹ thuật hẹn M5 ở [13 §5](../13-roadmap-backlog.md#5-nợ-kỹ-thuật-tech-debt-register), [10 DevOps](../10-devops.md) |
 
 ## 1. Tiêu chí hoàn thành M5 (Exit criteria)
 
@@ -53,7 +53,7 @@ Chủ dự án đã chốt cả năm câu ngày 2026-12-15 (✅ = phương án �
 | D-8 ✅ | Tạo `ADMIN` đầu tiên thế nào? (R-1) | Thêm `BOOTSTRAP_STAFF_ROLE` (`STAFF` hoặc `ADMIN`, mặc định `STAFF`). Như bây giờ: email đã có tài khoản thì không đụng tới, không nâng quyền | 08, 10, REV-05 |
 | D-9 | Admin sửa catalog thì PLP đổi thế nào? | Read model `search` đọc thẳng bảng catalog (ADR-0008) nên API đổi ngay. Web xóa cache bằng `revalidateTag` sau khi lưu thành công (Q-4) | 07, ADM-01, WEB-15 |
 | D-10 | Điều chỉnh tồn kho cùng lúc với đặt đơn | Không bao giờ ghi đè cả dòng `stock_item` ([perf/reserve-spike.md](../perf/reserve-spike.md)). Nhập hàng là `on_hand = on_hand + :n`; giảm là `UPDATE … WHERE on_hand - reserved >= :n`, không đủ thì 409. Mỗi lần ghi một dòng `inventory_movement` trong cùng transaction | 03, 05, ADM-03 |
-| D-11 | Metrics | `micrometer-registry-prometheus`, `/actuator/prometheus` **không** đi qua cổng công khai (nginx chặn, hoặc cổng quản trị riêng). Dashboard Grafana để M8; M5 chỉ cần số đo có sẵn khi cần điều tra (retro M3) | 10, INF-11 |
+| D-11 ✅ | Metrics | `micrometer-registry-prometheus`, `/actuator/prometheus` **không** đi qua cổng công khai: **nginx không chuyển**. Không dùng cổng quản trị riêng: health ở cổng khác vẫn báo tốt khi cổng phục vụ khách đã nghẽn. Dashboard Grafana để M8; M5 chỉ cần số đo có sẵn khi cần điều tra (retro M3) | 10, INF-11 |
 | D-12 | k6 chạy từ đâu? | Từ máy dev vào staging, chạy tay, kết quả ghi `docs/perf/`. Không chạy trong CI: tốn phút chạy và làm bẩn dữ liệu staging. Tài khoản cho đơn thành viên tạo trước khi đo, không tính giờ | 09, PERF-04 |
 
 ## 3. Tổng quan
@@ -175,10 +175,17 @@ Khác với roadmap và SRS:
 
 **Sprint goal**: admin gắn ảnh và điều chỉnh kho qua API; staff xử lý đơn trên web; staging được theo dõi.
 
-### INF-11 — Metrics, kiểm tra còn sống (3 SP)
+### INF-11 — Metrics, kiểm tra còn sống (3 SP) 🚧
 
 - Chốt D-11. `/actuator/prometheus`, log dạng JSON có `requestId` ở profile staging, `server.shutdown=graceful`.
 - Một dịch vụ uptime miễn phí gọi `/actuator/health/readiness` qua basic auth, báo khi sập; bắt đầu đếm NFR-AVAIL-01.
+- Đã làm (phần không cần VPS): `/actuator/prometheus` có mốc thời gian theo route; log JSON bật bằng biến môi trường ở compose staging (không thêm profile, [11 §1](../11-observability.md#1-logging)); readiness ra internet sau basic auth; [runbook §7](../runbooks/staging.md#7-theo-dõi). `backup.sh` gọi `BACKUP_PING_URL` khi xong, để bên ngoài báo khi backup hỏng.
+- Sửa ba chỗ chỉ lộ ra khi thử:
+  - **Readiness không hỏi DB** (mặc định của Spring Boot): mất DB vẫn báo 200. Thêm `db` vào nhóm readiness.
+  - **`graceful` có sẵn nhưng chưa đủ**: Docker giết sau 10 giây còn app được phép chờ 30, và việc `@Async` (email quên mật khẩu, xóa hàng đã mua khỏi giỏ) bị bỏ dở. Đặt `stop_grace_period: 40s`, chờ request 20 giây, việc nền 10 giây.
+  - **nginx chờ 60 giây** khi backend vừa tắt: `proxy_connect_timeout 3s`.
+- Đã thử ở máy dev (2026-12-16), bản sao compose staging với chứng chỉ tự ký: tắt DB → readiness 503; request kéo dài 12 giây vẫn trả 200 dù app nhận lệnh tắt giữa chừng; email quên mật khẩu vẫn gửi khi tắt app ngay sau đó (bỏ cấu hình chờ thì mất thư).
+- Còn lại, cần VPS: đăng ký dịch vụ uptime và check backup, thử cảnh báo, bắt đầu đếm NFR-AVAIL-01.
 
 ### ADM-02 — Ảnh sản phẩm (5 SP) ✅
 

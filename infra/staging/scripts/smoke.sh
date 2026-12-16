@@ -44,6 +44,9 @@ check "http goes to https"            '^location: https://' "$(request none "htt
 check "products API, no basic auth"   '^HTTP/[0-9.]+ 200' "$(request none "$BASE_URL/api/v1/products?size=1")"
 check "API ignores basic auth"        '^HTTP/[0-9.]+ 200' "$(request basic "$BASE_URL/api/v1/products?size=1")"
 check "actuator is not public"        '^HTTP/[0-9.]+ 404' "$(request basic "$BASE_URL/actuator/health")"
+check "metrics are not public"        '^HTTP/[0-9.]+ 404' "$(request basic "$BASE_URL/actuator/prometheus")"
+check "readiness needs basic auth"    '^HTTP/[0-9.]+ 401' "$(request none "$BASE_URL/actuator/health/readiness")"
+check "readiness, signed in"          '^HTTP/[0-9.]+ 200' "$(request basic "$BASE_URL/actuator/health/readiness")"
 # đăng xuất khi chưa đăng nhập: không đổi gì, nhưng trả về đúng cookie phiên
 check "session cookie is Secure"      '^set-cookie: refresh_token=.*; *secure' \
   "$(request none -X POST -H "Origin: $BASE_URL" "$BASE_URL/api/v1/auth/logout")"

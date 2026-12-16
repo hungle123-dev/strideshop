@@ -8,6 +8,7 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ### Added
 
+- Theo dõi hệ thống (INF-11): `/actuator/prometheus` (số request, thời gian trả lời theo route, kết nối DB, JVM; nginx không chuyển ra internet), log JSON có `requestId` ở staging, `/actuator/health/readiness` sau basic auth cho dịch vụ uptime, `backup.sh` báo ra ngoài khi xong (`BACKUP_PING_URL`). Chưa đăng ký dịch vụ uptime vì chưa có máy chủ.
 - **Màn hình xử lý đơn cho nhân viên** (WEB-16): `/admin/orders` lọc theo trạng thái, ngày đặt; trang chi tiết có nút chuẩn bị hàng, giao vận chuyển (mã vận đơn), xác nhận đã giao, hủy (lý do). Chỉ `STAFF`, `ADMIN`. API mới `GET /admin/orders/{orderNumber}` trả thêm mã vận đơn, ghi chú nội bộ và các bước tiếp theo được phép.
 - Nhập hàng, chỉnh kho cho admin (ADM-03): `POST /admin/skus/{id}/stock-adjustments`, ghi sổ ai, bao nhiêu, vì sao. Không bớt được vào hàng đang giữ cho khách (409); gửi lại cùng `Idempotency-Key` không cộng hai lần. Migration V27.
 - Ảnh sản phẩm (ADM-02): admin xin địa chỉ rồi tải JPEG, PNG, WebP tối đa 5 MB thẳng lên kho ảnh S3, sau đó gắn, bỏ, xếp lại ảnh của phối màu. Web hiển thị ảnh qua `/media/products/…`. SeaweedFS trong Docker Compose làm kho ở máy dev; staging dùng Cloudflare R2 (biến `IMAGE_S3_*`, `IMAGE_ORIGIN_URL`).
@@ -21,6 +22,7 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ### Changed
 
+- Tắt app không còn làm mất việc dở (INF-11): chờ request đang chạy tối đa 20 giây và việc nền (email, dọn giỏ sau khi mua) tối đa 10 giây. `readiness` báo 503 khi mất DB, trước đây vẫn báo 200.
 - Publish chặt hơn (ADM-01): mọi phối màu đang hiện phải có ảnh và size, trước đây chỉ cần một (409 `COLORWAY_NOT_READY`).
 - **Mã đơn đếm lại từ 1 mỗi năm** (ORD-12, TD-11): `SS-2027-000001` là đơn đầu tiên của 2027 theo giờ Việt Nam; tối đa 999.999 đơn một năm thay vì 999.999 đơn cho mọi năm. Số trong năm liền nhau (đơn đặt hỏng không làm mất số). Migration V24 tiếp tục từ số lớn nhất đã dùng của từng năm.
 - **Đổi tên biến**: publishable key Stripe của web là `STRIPE_PUBLISHABLE_KEY` (trước là `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`), đọc ở server lúc chạy thay vì ghi vào bundle lúc build, nên một image dùng cho mọi môi trường (INF-08, M5 plan D-2). Đổi tên trong `frontend/.env.local`.

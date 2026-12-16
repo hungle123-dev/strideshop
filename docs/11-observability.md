@@ -6,17 +6,19 @@
 
 ## 1. Logging
 
-- Định dạng **JSON** (logstash-logback-encoder hoặc structured logging có sẵn của Spring Boot 3.4+) ở staging/prod; dạng đọc được ở local.
-- Mỗi dòng log có: `timestamp`, `level`, `logger`, `message`, `traceId`, `spanId`, `requestId`, `userId` (nếu có, **không** email).
+- Định dạng **JSON** ở staging/prod, dạng đọc được ở local. Dùng structured logging có sẵn của Spring Boot, bật bằng biến `LOGGING_STRUCTURED_FORMAT_CONSOLE=logstash` (INF-11): cùng một image, không cần profile riêng hay thư viện thêm.
+- Mỗi dòng log có: `@timestamp`, `level`, `logger_name`, `message`, `requestId` (log trong một request và việc nền của nó). Chưa có: `traceId`, `spanId` (§3), `userId` (nếu có, **không** email).
 - Filter gán `requestId` vào MDC, trả về header `X-Request-Id` (NFR-OBS-01).
 - Mức log: `INFO` cho sự kiện nghiệp vụ (`order.placed orderNumber=… total=…`), `WARN` cho lỗi nghiệp vụ có thể xảy ra (hết hàng), `ERROR` chỉ cho lỗi cần người xử lý.
 - **Không log**: mật khẩu, token, số thẻ, địa chỉ đầy đủ, body request checkout.
 
 ## 2. Metrics (Micrometer → Prometheus → Grafana)
 
+Đã có từ INF-11: `/actuator/prometheus` với mọi dòng ghi "có sẵn" trong bảng (trừ Redis). Chưa có: các số đo nghiệp vụ còn lại, và Prometheus, Grafana để lưu và vẽ (M8). Cách xem ở staging: [runbook §7.3](runbooks/staging.md#73-tìm-nguyên-nhân).
+
 | Metric | Loại | Dùng cho |
 |---|---|---|
-| `http_server_requests_seconds` (có sẵn) | Histogram | Latency p95/p99 theo route, tỉ lệ lỗi |
+| `http_server_requests_seconds` (có sẵn) | Histogram, 8 mốc từ 50 ms tới 5 s, có mốc 300 ms của §5 (`application.yml`) | Latency p95/p99 theo route, tỉ lệ lỗi |
 | `orders_placed_total{payment_method}` | Counter | Doanh số, phát hiện tụt đột ngột |
 | `orders_paid_total`, `orders_expired_total` | Counter | Tỉ lệ chuyển đổi thanh toán |
 | `inventory_reserve_failures_total{reason}` | Counter | Hết hàng / xung đột |
@@ -37,8 +39,10 @@ OpenTelemetry (Micrometer Tracing bridge) → Jaeger/Tempo ở local; trên clou
 | Endpoint | Ý nghĩa | Gồm |
 |---|---|---|
 | `/actuator/health/liveness` | Process còn sống | Không kiểm tra phụ thuộc ngoài |
-| `/actuator/health/readiness` | Nhận traffic được chưa | DB, Redis |
-| `/actuator/prometheus` | Metrics | Chỉ mở trong mạng nội bộ |
+| `/actuator/health/readiness` | Nhận traffic được chưa | DB (Redis khi có, M7). Ra internet sau basic auth cho dịch vụ uptime |
+| `/actuator/prometheus` | Metrics | Chỉ mở trong mạng nội bộ: app không đòi đăng nhập, nginx không chuyển đường này |
+
+Docker chỉ hỏi liveness: mất DB thì khởi động lại app không sửa được gì. **Tắt êm** (INF-11): nhận SIGTERM thì app ngừng nhận request mới, làm nốt request đang chạy (tối đa 20 giây), rồi việc `@Async` (tối đa 10 giây); Docker chờ 40 giây trước khi giết.
 
 ## 5. SLO
 

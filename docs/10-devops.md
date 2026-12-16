@@ -20,7 +20,7 @@
 |---|---|---|---|
 | `local` | Phát triển | App chạy trực tiếp (`spring-boot:run`, `pnpm dev`), PostgreSQL và Mailpit trong Docker Compose. Thử từ image: `docker-compose.stack.yml` (§3) | Seed giả |
 | `test` (CI) | Test tự động | GitHub Actions + Testcontainers | Tạo/xóa mỗi lần chạy |
-| `staging` (M5, INF-10) | Demo, E2E, load test nhẹ. Trang web đặt sau basic auth tới khi M7 có khóa đăng nhập và rate limit; `/api/v1/**` không qua basic auth (M5 plan D-7) | Một VPS nhỏ chạy Docker Compose: nginx (HTTPS bằng certbot), backend và frontend kéo từ GHCR theo digest, PostgreSQL, Mailpit ở `/mail`. Ảnh ở Cloudflare R2 (ADM-02). Chưa có Redis (M7, M8). Cách dựng và vận hành: [runbook staging](runbooks/staging.md) | Seed giả |
+| `staging` (M5, INF-10) | Demo, E2E, load test nhẹ. Trang web đặt sau basic auth tới khi M7 có khóa đăng nhập và rate limit; `/api/v1/**` không qua basic auth (M5 plan D-7) | Một VPS nhỏ chạy Docker Compose, log JSON: nginx (HTTPS bằng certbot), backend và frontend kéo từ GHCR theo digest, PostgreSQL, Mailpit ở `/mail`. Ảnh ở Cloudflare R2 (ADM-02). Chưa có Redis (M7, M8). Cách dựng và vận hành: [runbook staging](runbooks/staging.md) | Seed giả |
 | `prod` (tùy chọn, chưa làm ở M5) | Portfolio công khai | Như staging; deploy **cùng digest đã chạy ở staging**, cần người bấm duyệt (GitHub Environment) | Seed giả |
 
 Cấu hình theo **12-factor**: mọi khác biệt giữa môi trường nằm trong biến môi trường (`SPRING_DATASOURCE_URL`, `STRIPE_SECRET_KEY`, `JWT_PRIVATE_KEY`, `STRIPE_PUBLISHABLE_KEY`…), cùng một image chạy mọi nơi.

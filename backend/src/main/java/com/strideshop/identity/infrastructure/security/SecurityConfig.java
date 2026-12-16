@@ -62,10 +62,13 @@ public class SecurityConfig {
                                 // Stripe gọi vào: tự kiểm chữ ký riêng (ORD-06)
                                 .requestMatchers("/api/v1/webhooks/**")
                                 .permitAll()
-                                // vận hành và tài liệu API
+                                // vận hành và tài liệu API. Số đo (prometheus) không có dữ liệu của
+                                // khách, nhưng không dành cho internet: nginx không chuyển
+                                // /actuator
                                 .requestMatchers(
                                         "/actuator/health/**",
                                         "/actuator/info",
+                                        "/actuator/prometheus",
                                         "/v3/api-docs/**",
                                         "/swagger-ui.html",
                                         "/swagger-ui/**")
