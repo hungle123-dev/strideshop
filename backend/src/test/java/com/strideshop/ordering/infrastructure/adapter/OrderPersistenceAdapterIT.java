@@ -40,7 +40,7 @@ class OrderPersistenceAdapterIT {
     private static final AtomicLong NEXT_VERSION = new AtomicLong(1_000);
 
     @Autowired OrderPersistenceAdapter orders;
-    @Autowired OrderNumberSequenceAdapter orderNumbers;
+    @Autowired OrderNumberCounterAdapter orderNumbers;
     @Autowired EntityManager entityManager;
 
     @Test

@@ -142,7 +142,8 @@ class OrderPlacerTest {
         assertThat(held.getValue().orderId()).isEqualTo(order.getId());
         assertThat(held.getValue().lines()).containsExactly(new ReserveStockCommand.Line(SKU, 2));
         verify(commitReservation).commit(order.getId());
-        verifyNoInteractions(openPayment, lockStock);
+        verify(lockStock).lock(List.of(SKU));
+        verifyNoInteractions(openPayment);
         // The cart is emptied after commit by OrderEventsListener (TD-10), not in this transaction.
         assertThat(published())
                 .singleElement()
@@ -287,6 +288,21 @@ class OrderPlacerTest {
         assertThatThrownBy(() -> service.place(command(PaymentMethod.COD), List.of()))
                 .isInstanceOf(CartEmptyException.class);
         verifyNoInteractions(reserveStock, commitReservation, orders, closer, openPayment, events);
+    }
+
+    /**
+     * ORD-12: the order number locks the year's counter row until commit. Taking it before the
+     * stock rows would let two checkouts wait for each other (one holds the counter and wants a
+     * stock row, the other holds that stock row and wants the counter).
+     */
+    @Test
+    void stockRowsAreLocked_beforeTheOrderNumberIsTaken() {
+        service.place(command(PaymentMethod.COD), List.of());
+
+        InOrder inOrder = inOrder(lockStock, orderNumbers, reserveStock);
+        inOrder.verify(lockStock).lock(List.of(SKU));
+        inOrder.verify(orderNumbers).next();
+        inOrder.verify(reserveStock).reserve(any());
     }
 
     @Test

@@ -124,6 +124,8 @@ class CheckoutConcurrencyIT {
         assertThat(outcomes).filteredOn(o -> o == Outcome.SHORT).hasSize(BUYERS - PAIRS);
         assertThat(count("SELECT count(*) FROM ordering.orders")).isEqualTo(PAIRS);
         assertThat(stock()).isEqualTo("0|0");
+        // ORD-12: the 15 who found no stock rolled their number back with their order
+        assertOrderNumbersAreConsecutive();
         // the audit trail explains every unit: 5 held, 5 sold, nothing else
         assertThat(
                         count(
@@ -211,8 +213,21 @@ class CheckoutConcurrencyIT {
 
         assertThat(outcomes).hasSize(buyers).containsOnly(Outcome.PLACED);
         assertThat(stock()).isEqualTo("0|0");
+        assertOrderNumbersAreConsecutive();
         asyncTasks.awaitIdle();
         assertThat(count("SELECT count(*) FROM cart.cart_line")).isZero();
+    }
+
+    /** ORD-12: the numbers of the orders placed are distinct and leave no gap between them. */
+    private void assertOrderNumbersAreConsecutive() {
+        List<Long> numbers =
+                jdbc.sql(
+                                "SELECT substring(order_number FROM 9)::bigint FROM ordering.orders"
+                                        + " ORDER BY 1")
+                        .query(Long.class)
+                        .list();
+        assertThat(numbers).doesNotHaveDuplicates();
+        assertThat(numbers.getLast() - numbers.getFirst() + 1).isEqualTo(numbers.size());
     }
 
     private enum Outcome {

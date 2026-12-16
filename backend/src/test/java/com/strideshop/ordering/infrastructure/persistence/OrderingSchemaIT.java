@@ -11,6 +11,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -76,15 +77,38 @@ class OrderingSchemaIT {
     }
 
     @Test
-    void orderNumberSequence_startsAtOneAndStopsAtTheLastSixDigitNumber() {
-        var bounds =
-                jdbc.sql(
-                                "SELECT start_value || '..' || max_value FROM pg_sequences WHERE"
-                                        + " schemaname = 'ordering' AND sequencename ="
-                                        + " 'order_number_seq'")
-                        .query(String.class)
-                        .single();
-        assertThat(bounds).isEqualTo("1..999999");
+    void orderNumberCounter_hasOneRowPerYear() {
+        jdbc.sql("INSERT INTO ordering.order_number_counter VALUES (2095, 1)").update();
+
+        assertThatThrownBy(
+                        () ->
+                                jdbc.sql(
+                                                "INSERT INTO ordering.order_number_counter VALUES"
+                                                        + " (2095, 2)")
+                                        .update())
+                .isInstanceOf(DuplicateKeyException.class);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"2096, 0", "1999, 1", "10000, 1"})
+    void orderNumberCounter_refusesNumbersBelowOne_andYearsOutsideTheFormat(int year, long last) {
+        assertThatThrownBy(
+                        () ->
+                                jdbc.sql("INSERT INTO ordering.order_number_counter VALUES (?, ?)")
+                                        .params(year, last)
+                                        .update())
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void theSingleOrderNumberSequence_isGone() {
+        assertThat(
+                        jdbc.sql(
+                                        "SELECT count(*) FROM pg_sequences WHERE schemaname ="
+                                            + " 'ordering' AND sequencename = 'order_number_seq'")
+                                .query(Long.class)
+                                .single())
+                .isZero();
     }
 
     @Test

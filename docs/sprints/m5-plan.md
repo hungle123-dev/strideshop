@@ -120,9 +120,13 @@ Khác với roadmap và SRS:
 - Job `image` ở PR #90 bắt được lỗi thật của INF-08: `frontend/public/` trống nên git không giữ, bản checkout sạch không có, `COPY /app/public` hỏng. Trên máy dev thư mục có sẵn nên mọi lần thử ở INF-08 đều qua. Sửa: Dockerfile tạo `public/` trước khi build. Từ nay thử image trên máy thì build từ `git archive` (bản sạch), không từ thư mục làm việc.
 - Chưa kiểm được trên máy: đẩy GHCR, smoke và scan thật chỉ chạy sau khi gộp vào `main`. Đã chạy trên máy: actionlint (cả shellcheck) sạch; smoke bằng tay trên hai image vừa build (backend `UP` sau ~14 s, 23 migration, `/api/v1/products` 200, uid 101; frontend 200, uid 1000, không còn npm); Trivy 0 lỗi.
 
-### ORD-12 — Mã đơn đếm theo năm (3 SP)
+### ORD-12 — Mã đơn đếm theo năm (3 SP) ✅
 
 - TD-11, phải xong trước khi chạy thật: bảng `order_number_counter(year, last)`, tăng bằng `UPDATE … RETURNING` trong transaction đặt đơn. Test đua: N đơn cùng lúc → N số liên tiếp, không trùng; sang năm mới bắt đầu lại từ 1.
+- Đã làm: `V24__order_number_per_year.sql` tạo `ordering.order_number_counter(year, last_number)`, khởi tạo từ số lớn nhất đã có của từng năm, bỏ `order_number_seq`. `OrderNumberCounterAdapter` (thay `OrderNumberSequenceAdapter`) lấy số bằng một câu `INSERT … ON CONFLICT (year) DO UPDATE … RETURNING`: năm mới tự có dòng với số 1, không cần job đầu năm. `@Transactional(MANDATORY)`: gọi ngoài transaction đặt đơn thì lỗi, vì số commit riêng sẽ để lại lỗ khi đơn hỏng.
+- **Thứ tự khóa** (phát hiện lúc làm): `next()` khóa dòng của năm tới hết transaction. `OrderPlacer` cũ lấy số ở bước 4, sau khi đã khóa tồn kho cho đơn cũ (BD-09, chỉ khi thay đơn) nhưng trước khi giữ hàng. Hai checkout có thể chờ nhau: một bên giữ bộ đếm chờ dòng tồn kho, bên kia giữ dòng tồn kho đó chờ bộ đếm. Sửa: bước 2 **luôn** khóa dòng tồn kho của mọi SKU sẽ đụng (giỏ + đơn cũ) rồi mới lấy số; mọi checkout khóa theo thứ tự tồn kho → bộ đếm. Đổi lại, từ lúc lấy số tới commit các checkout xếp hàng ở bộ đếm (phần đó chỉ còn giữ hàng trên dòng đã khóa, lưu đơn, trừ kho / mở thanh toán). Với một instance tới M8 là chấp nhận được; Drop ở M8 cần đo lại.
+- Test: `OrderNumberCounterAdapterIT` (18:00 UTC ngày 31/12 là `SS-<năm sau>-000001`; đếm lại từ 1 khi sang năm; rollback trả lại số; 20 luồng cùng lúc ra đúng 1..20; số thứ 1.000.000 lỗi và bộ đếm không đổi; gọi ngoài transaction lỗi). `CheckoutConcurrencyIT` thêm kiểm số liên tiếp qua checkout thật: 20 người tranh 5 đôi, 15 người hết hàng rollback mà 5 đơn vẫn liền số; 50 người cùng đặt. `OrderPlacerTest`: khóa tồn kho trước khi lấy số. `OrderingSchemaIT`: ràng buộc của bảng, sequence cũ đã bỏ.
+- Kiểm tay (2026-12-16): chạy câu khởi tạo của V24 trên DB dev trong transaction rồi rollback: 47 đơn, cao nhất `SS-2026-000047` → bộ đếm 2026 = 47. `./mvnw verify`: 978 unit, 366 IT xanh.
 
 ### CART-06 — Dọn giỏ vãng lai và phiên cũ (3 SP)
 

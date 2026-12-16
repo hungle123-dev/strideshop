@@ -15,6 +15,7 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ### Changed
 
+- **Mã đơn đếm lại từ 1 mỗi năm** (ORD-12, TD-11): `SS-2027-000001` là đơn đầu tiên của 2027 theo giờ Việt Nam; tối đa 999.999 đơn một năm thay vì 999.999 đơn cho mọi năm. Số trong năm liền nhau (đơn đặt hỏng không làm mất số). Migration V24 tiếp tục từ số lớn nhất đã dùng của từng năm.
 - **Đổi tên biến**: publishable key Stripe của web là `STRIPE_PUBLISHABLE_KEY` (trước là `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`), đọc ở server lúc chạy thay vì ghi vào bundle lúc build, nên một image dùng cho mọi môi trường (INF-08, M5 plan D-2). Đổi tên trong `frontend/.env.local`.
 - Cookie mặc định có cờ `Secure` (`strideshop.web.cookie-secure` mặc định `true`); chỉ profile `local`, test và E2E tắt vì chạy `http://localhost` (REV-05, review M4 R-2).
 - Backend đọc `X-Forwarded-Proto`/`X-Forwarded-For` từ proxy nội bộ (`server.forward-headers-strategy: native`), chuẩn bị chạy sau nginx ở staging (REV-05).
