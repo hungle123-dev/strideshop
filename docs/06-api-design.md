@@ -240,10 +240,11 @@ Danh mục mã lỗi nghiệp vụ (ổn định, frontend dựa vào đây đ�
 **Staff xử lý đơn** (ORD-10, FR-ORD-07, FR-ORD-09). Chỉ `STAFF`, `ADMIN`; member 403, chưa đăng nhập 401.
 
 - `GET /admin/orders?status=PAID&from=2026-12-16&to=2026-12-16&page=1&pageSize=20` → `UIPageResponse`, mới nhất trước: `content: [ { "orderNumber", "status", "paymentMethod", "placedAt", "total", "email", "recipientName", "totalQuantity" } ]`. Mọi tham số lọc đều tùy chọn. `from`, `to` là ngày `yyyy-MM-dd` **theo giờ cửa hàng** (`Asia/Ho_Chi_Minh`), tính cả hai đầu. Trạng thái hay ngày sai định dạng: 400.
-- `POST /admin/orders/{orderNumber}/transitions` body `{ "to": "PROCESSING" | "SHIPPED" | "DELIVERED" | "CANCELLED", "trackingNo": "…", "reason": "…" }` → `200` cùng body chi tiết đơn như `GET /orders/{n}`. `SHIPPED` cần `trackingNo`, `CANCELLED` cần `reason` (thiếu: 400 `VALIDATION_FAILED`). Hủy thì hàng về kho, đơn đã trả thẻ thì hoàn tiền như ORD-09 (`refundStatus`). Hủy đơn `SHIPPED` nghĩa là staff xác nhận hàng **đã về tới kho** (BD-17). Không gửi `Idempotency-Key`: gọi lại thì trạng thái đơn chặn. Lỗi:
+- `GET /admin/orders/{orderNumber}` (WEB-16) → `{ "order": { …như GET /orders/{n} }, "trackingNo": "", "history": [ { "status", "at", "byStaff", "note" } ], "nextSteps": ["SHIPPED", "CANCELLED"] }`. `note` là ghi chú nội bộ (lý do hủy, mã thanh toán), không có ở API của khách. `nextSteps` là đúng những giá trị `to` mà `transitions` nhận từ trạng thái hiện tại; rỗng khi đơn chờ tiền hoặc đã kết thúc. Không có đơn, mã sai định dạng: 404 `ORDER_NOT_FOUND`.
+- `POST /admin/orders/{orderNumber}/transitions` body `{ "to": "PROCESSING" | "SHIPPED" | "DELIVERED" | "CANCELLED", "from": "PROCESSING", "trackingNo": "…", "reason": "…" }` → `200` cùng body chi tiết đơn như `GET /orders/{n}`. `SHIPPED` cần `trackingNo`, `CANCELLED` cần `reason` và `from` (thiếu: 400 `VALIDATION_FAILED`). `from` là trạng thái đang hiện trên màn hình (WEB-16): đơn đã đi tiếp thì 409 `CONCURRENT_MODIFICATION`, không hủy nhầm đơn vừa gửi đi; các bước khác gửi hay không cũng được. Hủy thì hàng về kho, đơn đã trả thẻ thì hoàn tiền như ORD-09 (`refundStatus`). Hủy đơn `SHIPPED` nghĩa là staff xác nhận hàng **đã về tới kho** (BD-17). Không gửi `Idempotency-Key`: gọi lại thì trạng thái đơn chặn. Lỗi:
   - 404 `ORDER_NOT_FOUND`.
   - 409 `ORDER_INVALID_TRANSITION`: không đi được từ trạng thái hiện tại (bỏ bước, đơn đã kết thúc), hoặc hủy đơn còn chờ tiền: đơn đó tự hết hạn hoặc khách hủy, sau khi hỏi cổng thanh toán.
-  - 409 `CONCURRENT_MODIFICATION`: staff khác hoặc khách đổi đơn đúng lúc đó.
+  - 409 `CONCURRENT_MODIFICATION`: staff khác hoặc khách đổi đơn đúng lúc đó, hoặc đơn không còn ở `from`.
 - Đặt đơn khi đã đăng nhập: đơn thuộc tài khoản, `shippingFee` bằng 0 (FR-CHK-10), **không** có cookie `order_access`. Đăng xuất trên máy chung thì người sau không mở được đơn.
 
 **Tính thử tổng tiền** (ORD-02)
@@ -446,7 +447,8 @@ Số điện thoại lưu ở dạng đã chuẩn hoá (`+84 90…` → `090…`
 | PUT | `/admin/colorways/{id}/images` | ADMIN — thay cả danh sách ảnh của phối màu (ADM-02) |
 | POST | `/admin/skus/{id}/stock-adjustments` | ADMIN — nhập hàng, chỉnh kho; **Idempotency-Key bắt buộc** (ADM-03) |
 | GET | `/admin/orders?status=&from=&to=&page=&pageSize=` | STAFF, ADMIN (ORD-10) |
-| POST | `/admin/orders/{orderNumber}/transitions` | STAFF, ADMIN — `{ "to": "SHIPPED", "trackingNo": "…" }` (ORD-10) |
+| GET | `/admin/orders/{orderNumber}` | STAFF, ADMIN (WEB-16) |
+| POST | `/admin/orders/{orderNumber}/transitions` | STAFF, ADMIN — `{ "to": "SHIPPED", "trackingNo": "…" }`; hủy cần thêm `from`, `reason` (ORD-10, WEB-16) |
 | CRUD | `/admin/promotions` | ADMIN |
 | GET | `/admin/reports/sales?from=&to=` | ADMIN |
 

@@ -27,6 +27,8 @@ import org.springframework.dao.OptimisticLockingFailureException;
 import com.strideshop.common.domain.event.DomainEvent;
 import com.strideshop.common.domain.event.DomainEventPublisher;
 import com.strideshop.inventory.application.port.driving.RestockReservationUseCase;
+import com.strideshop.ordering.application.dto.StaffTransition;
+import com.strideshop.ordering.application.dto.TransitionOrderCommand;
 import com.strideshop.ordering.application.port.driven.OrderRepositoryPort;
 import com.strideshop.ordering.domain.event.OrderCancelledEvent;
 import com.strideshop.ordering.domain.exception.InvalidOrderTransitionException;
@@ -143,7 +145,7 @@ class OrderCancellerTest {
         Order order = givenOrder(status, PaymentMethod.CARD);
         UUID staff = UUID.randomUUID();
 
-        assertThat(canceller.cancelForStaff(ORDER, "parcel back", staff, NOW)).isTrue();
+        assertThat(canceller.cancelForStaff(ORDER, staffCancel(status, staff), NOW)).isTrue();
 
         assertThat(order.getStatus()).isEqualTo(OrderStatus.CANCELLED);
         assertThat(order.getHistory().getLast().note()).isEqualTo("parcel back");
@@ -155,11 +157,32 @@ class OrderCancellerTest {
         steps.verify(events).publishAll(any());
     }
 
+    /** WEB-16: seen while packing, shipped since: the units are on a truck, not back in stock. */
+    @Test
+    void orderMovedOnSinceStaffLooked_isRefused_andNothingIsWritten() {
+        givenOrder(OrderStatus.SHIPPED, PaymentMethod.CARD);
+        TransitionOrderCommand outdated = staffCancel(OrderStatus.PROCESSING, UUID.randomUUID());
+
+        assertThatThrownBy(() -> canceller.cancelForStaff(ORDER, outdated, NOW))
+                .isInstanceOf(OptimisticLockingFailureException.class);
+        assertNothingWritten();
+    }
+
+    private static TransitionOrderCommand staffCancel(OrderStatus seen, UUID staff) {
+        return new TransitionOrderCommand(
+                "SS-2026-000001", seen, StaffTransition.CANCELLED, null, "parcel back", staff);
+    }
+
     @Test
     void staffCannotCancelADeliveredOrder() {
         givenOrder(OrderStatus.DELIVERED, PaymentMethod.CARD);
 
-        assertThatThrownBy(() -> canceller.cancelForStaff(ORDER, "x", UUID.randomUUID(), NOW))
+        assertThatThrownBy(
+                        () ->
+                                canceller.cancelForStaff(
+                                        ORDER,
+                                        staffCancel(OrderStatus.DELIVERED, UUID.randomUUID()),
+                                        NOW))
                 .isInstanceOf(InvalidOrderTransitionException.class);
         assertNothingWritten();
     }

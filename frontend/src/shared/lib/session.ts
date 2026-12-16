@@ -48,6 +48,9 @@ export function accountId(of: SessionState = state): string | null {
   return of.status === 'signed-in' ? of.account.id : null;
 }
 
+/** Vào được khu vực `/admin`. Chỉ để vẽ giao diện: quyền thật do API kiểm. */
+export const isStaff = (account: Account): boolean => account.role !== 'CUSTOMER';
+
 export function subscribeSession(listener: () => void): () => void {
   listeners.add(listener);
   return () => {

@@ -69,6 +69,7 @@ class AccessControlIT {
                             Map.entry("GET /api/v1/orders/{orderNumber}", SIGNED_IN),
                             Map.entry("POST /api/v1/orders/{orderNumber}/cancel", SIGNED_IN),
                             Map.entry("GET /api/v1/admin/orders", STAFF),
+                            Map.entry("GET /api/v1/admin/orders/{orderNumber}", STAFF),
                             Map.entry("POST /api/v1/admin/orders/{orderNumber}/transitions", STAFF),
                             Map.entry("GET /api/v1/admin/categories", ADMIN),
                             Map.entry("POST /api/v1/admin/categories", ADMIN),

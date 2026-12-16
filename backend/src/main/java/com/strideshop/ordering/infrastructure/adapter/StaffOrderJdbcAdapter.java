@@ -31,18 +31,26 @@ import com.strideshop.ordering.domain.model.PaymentMethod;
 @Component
 public class StaffOrderJdbcAdapter implements StaffOrderReadPort {
 
-    private static final String SELECT =
-            """
-            SELECT o.order_number, o.status, o.payment_method, o.placed_at, o.total, o.currency,
-                   o.email, o.ship_full_name,
-                   (SELECT sum(l.quantity) FROM ordering.order_line l
-                     WHERE l.order_id = o.id) AS total_quantity
-            FROM ordering.orders o
-            """;
-
-    /** {@code order_number} chỉ để hai đơn cùng thời điểm luôn ra cùng thứ tự giữa các trang. */
+    /**
+     * Chọn đơn của trang trước ({@code p}), rồi mới cộng số lượng cho riêng các đơn đó. Để {@code
+     * sum} cùng cấp với {@code OFFSET} thì PostgreSQL cộng cả những đơn bị bỏ qua: trang cuối của
+     * 50.000 đơn mất gần một giây (docs/perf/staff-orders.md).
+     *
+     * <p>{@code order_number} chỉ để hai đơn cùng thời điểm luôn ra cùng thứ tự giữa các trang.
+     */
     private static final String PAGE =
-            " ORDER BY o.placed_at DESC, o.order_number DESC LIMIT :limit OFFSET :offset";
+            """
+            SELECT p.*,
+                   (SELECT sum(l.quantity) FROM ordering.order_line l
+                     WHERE l.order_id = p.id) AS total_quantity
+            FROM (
+                SELECT o.id, o.order_number, o.status, o.payment_method, o.placed_at, o.total,
+                       o.currency, o.email, o.ship_full_name
+                FROM ordering.orders o%s
+                ORDER BY o.placed_at DESC, o.order_number DESC LIMIT :limit OFFSET :offset
+            ) p
+            ORDER BY p.placed_at DESC, p.order_number DESC
+            """;
 
     private final JdbcClient jdbc;
     private final ZoneId businessZone;
@@ -60,7 +68,7 @@ public class StaffOrderJdbcAdapter implements StaffOrderReadPort {
         String where = where(filter, params);
         params.put("limit", limit);
         params.put("offset", offset);
-        return jdbc.sql(SELECT + where + PAGE)
+        return jdbc.sql(PAGE.formatted(where))
                 .params(params)
                 .query(StaffOrderJdbcAdapter::toSummary)
                 .list();

@@ -139,7 +139,7 @@ return new PageImpl<>(content, PageRequest.of(criteria.page(), criteria.pageSize
 
 ### Bước 2 — Ghép điều kiện lọc
 
-📄 [ProductListingJdbcAdapter.java:103](../backend/src/main/java/com/strideshop/search/infrastructure/adapter/ProductListingJdbcAdapter.java#L103)
+📄 [ProductListingJdbcAdapter.java:105](../backend/src/main/java/com/strideshop/search/infrastructure/adapter/ProductListingJdbcAdapter.java#L105)
 
 ```java
 conditions.add("p.status = 'PUBLISHED'");                                  // ①
@@ -159,7 +159,7 @@ Lọc size có thêm điều kiện còn hàng (`on_hand - reserved > 0`): khác
 
 ### Bước 3 — Câu SQL hai tầng
 
-📄 [ProductListingJdbcAdapter.java:72](../backend/src/main/java/com/strideshop/search/infrastructure/adapter/ProductListingJdbcAdapter.java#L72)
+📄 [ProductListingJdbcAdapter.java:74](../backend/src/main/java/com/strideshop/search/infrastructure/adapter/ProductListingJdbcAdapter.java#L74)
 
 ```sql
 WITH page AS (SELECT c.id FROM … WHERE … ORDER BY giá, c.id LIMIT 24 OFFSET 0)  -- ① chọn id của trang
@@ -271,7 +271,7 @@ public void addItem(UUID skuId, int quantity, Instant now) {
 
 ### Bước 4 — Adapter lưu
 
-📄 [CartPersistenceAdapter.java:33](../backend/src/main/java/com/strideshop/cart/infrastructure/adapter/CartPersistenceAdapter.java#L33)
+📄 [CartPersistenceAdapter.java:35](../backend/src/main/java/com/strideshop/cart/infrastructure/adapter/CartPersistenceAdapter.java#L35)
 
 ```java
 CartJpaEntity entity = carts.findById(cart.getId()).orElseGet(CartJpaEntity::new);  // ①
@@ -448,13 +448,13 @@ IdempotencyFilter (mục 7)
 
 **Vì sao tách `PlaceOrderService` và `OrderPlacer`?** Lo đơn cũ có thể phải gọi Stripe, mà gọi Stripe thì không được nằm trong transaction. `@Transactional` của Spring chỉ có tác dụng khi gọi **từ bean khác** vào, nên phần có transaction phải là một class riêng.
 
-An không có đơn cũ nên đi thẳng vào 📄 [OrderPlacer.java:89](../backend/src/main/java/com/strideshop/ordering/application/service/OrderPlacer.java#L89).
+An không có đơn cũ nên đi thẳng vào 📄 [OrderPlacer.java:95](../backend/src/main/java/com/strideshop/ordering/application/service/OrderPlacer.java#L95).
 
 ### Bước 1–3 — Tính lại tiền và chụp lại
 
 ```java
 CheckoutQuoteView quote =
-        quoteCheckout.quote(new QuoteCheckoutCommand(command.cartId(), command.shippingMethod()));
+        quoteCheckout.quote(new QuoteCheckoutCommand(command.customerId(), command.cartId(), command.shippingMethod()));
 List<OrderLine> lines = quote.lines().stream().map(line -> toOrderLine(line, currency)).toList();
 ```
 
@@ -462,7 +462,7 @@ List<OrderLine> lines = quote.lines().stream().map(line -> toOrderLine(line, cur
 
 ### Bước 4 — Tạo đơn
 
-📄 [Order.java:123](../backend/src/main/java/com/strideshop/ordering/domain/model/Order.java#L123)
+📄 [Order.java:143](../backend/src/main/java/com/strideshop/ordering/domain/model/Order.java#L143)
 
 ```java
 if (!linesTotal.equals(charges.subtotal())) throw new OrderTotalMismatchException(…);  // ①
@@ -477,7 +477,7 @@ if (paymentMethod == PaymentMethod.COD)
 - ③ Ghi vào sổ của đơn: "đã có chuyện đặt đơn". **Chưa ai biết**, đây chỉ là một danh sách trong bộ nhớ.
 - ④ COD chuyển tiếp ngay sang "đã xác nhận".
 
-`transitionTo` là cửa duy nhất để đổi trạng thái (📄 [Order.java:268](../backend/src/main/java/com/strideshop/ordering/domain/model/Order.java#L268), bảng được phép ở [OrderStatus.java:23](../backend/src/main/java/com/strideshop/ordering/domain/model/OrderStatus.java#L23)):
+`transitionTo` là cửa duy nhất để đổi trạng thái (📄 [Order.java:311](../backend/src/main/java/com/strideshop/ordering/domain/model/Order.java#L311), bảng được phép ở [OrderStatus.java:23](../backend/src/main/java/com/strideshop/ordering/domain/model/OrderStatus.java#L23)):
 
 ```java
 if (!status.canTransitionTo(target)) throw new InvalidOrderTransitionException(status, target);
@@ -577,7 +577,7 @@ public void onPlaced(OrderPlacedEvent event) {
                 → không ai trả, vì ai cũng đang chờ → đứng 30 giây rồi lỗi
 ```
 
-Có `@Async`, thread của đơn trả kết nối ngay; thread kia chỉ cần đúng một kết nối. Test 50 người đặt cùng lúc (📄 [CheckoutConcurrencyIT.java:172](../backend/src/test/java/com/strideshop/ordering/infrastructure/restapi/CheckoutConcurrencyIT.java#L172)): code cũ đỏ, code mới xanh.
+Có `@Async`, thread của đơn trả kết nối ngay; thread kia chỉ cần đúng một kết nối. Test 50 người đặt cùng lúc (📄 [CheckoutConcurrencyIT.java:200](../backend/src/test/java/com/strideshop/ordering/infrastructure/restapi/CheckoutConcurrencyIT.java#L200)): code cũ đỏ, code mới xanh.
 
 **Database sau khi An đặt COD**
 
@@ -750,7 +750,7 @@ String token = SecretTokens.newToken();                // 32 byte ngẫu nhiên 
 order.grantGuestAccess(SecretTokens.hash(token));      // DB chỉ lưu bản băm SHA-256
 ```
 
-Lúc xem: 📄 [OrderAccess.java:37](../backend/src/main/java/com/strideshop/ordering/application/service/OrderAccess.java#L37) · [Order.java:252](../backend/src/main/java/com/strideshop/ordering/domain/model/Order.java#L252)
+Lúc xem: 📄 [OrderAccess.java:38](../backend/src/main/java/com/strideshop/ordering/application/service/OrderAccess.java#L38) · [Order.java:295](../backend/src/main/java/com/strideshop/ordering/domain/model/Order.java#L295)
 
 ```java
 return parse(orderNumber)
@@ -866,7 +866,7 @@ superseded.forEach(orderId -> closer.supersede(orderId, now));  // ② đơn cũ
 
 Đơn đã `EXPIRED`, hàng có thể đã bán cho người khác, rồi Stripe mới báo thu được tiền. Hiếm, vì mục 13 đã hủy PaymentIntent trước, nhưng vẫn phải có đường xử lý.
 
-📄 [Payment.java:158](../backend/src/main/java/com/strideshop/payment/domain/model/Payment.java#L158)
+📄 [Payment.java:168](../backend/src/main/java/com/strideshop/payment/domain/model/Payment.java#L168)
 
 ```java
 if (status != PaymentStatus.AWAITING) return PaymentConfirmation.REFUND_REQUIRED;
@@ -1170,7 +1170,7 @@ Cách làm: **ghi nợ hoàn tiền** trong transaction hủy, gọi Stripe **sa
 
 ### Bước 1 — Ai được hủy, hủy lúc nào
 
-`POST /api/v1/orders/SS-2026-000123/cancel` · 📄 [Order.java:205](../backend/src/main/java/com/strideshop/ordering/domain/model/Order.java#L205)
+`POST /api/v1/orders/SS-2026-000123/cancel` · 📄 [Order.java:225](../backend/src/main/java/com/strideshop/ordering/domain/model/Order.java#L225)
 
 ```java
 public void cancelByCustomer(Instant now) {
@@ -1218,7 +1218,7 @@ Service **không có `@Transactional`** vì có tới hai lần gọi mạng (�
 
 ### Bước 3 — Một transaction: đơn → kho → nợ hoàn
 
-📄 [OrderCanceller.java:75](../backend/src/main/java/com/strideshop/ordering/application/service/OrderCanceller.java#L75)
+📄 [OrderCanceller.java:82](../backend/src/main/java/com/strideshop/ordering/application/service/OrderCanceller.java#L82)
 
 ```java
 Order order = orders.findById(orderId)…;          // ① đọc lại, trong transaction này
@@ -1360,6 +1360,8 @@ Bảng chung cho cả khách lẫn nhân viên, nên "khách chỉ hủy trướ
 
 Mọi đơn, mới nhất trước, lọc theo trạng thái và ngày đặt. Ngày tính theo **giờ cửa hàng** (`Asia/Ho_Chi_Minh`) và **cả hai đầu**: Bình hỏi "đơn hôm nay" thì đơn đặt lúc 6:30 sáng giờ Việt Nam (tức 23:30 hôm trước theo UTC) vẫn phải có mặt.
 
+Trên web là trang `/admin/orders`, bấm vào đơn thì sang `/admin/orders/{mã}` (WEB-16). Trang đó gọi `GET /api/v1/admin/orders/{mã}`, nhận thêm mã vận đơn, ghi chú nội bộ và `nextSteps`: web vẽ đúng các nút này, không tự suy ra từ trạng thái.
+
 ### Bước 3 — Đưa đơn đi tiếp
 
 `POST /api/v1/admin/orders/SS-2026-000123/transitions` · 📄 [TransitionOrderService.java:54](../backend/src/main/java/com/strideshop/ordering/application/service/TransitionOrderService.java#L54)
@@ -1368,7 +1370,7 @@ Mọi đơn, mới nhất trước, lọc theo trạng thái và ngày đặt. N
 { "to": "PROCESSING" }
 { "to": "SHIPPED", "trackingNo": "GHN123456" }
 { "to": "DELIVERED" }
-{ "to": "CANCELLED", "reason": "Khách từ chối nhận, hàng đã về kho" }
+{ "from": "SHIPPED", "to": "CANCELLED", "reason": "Khách từ chối nhận, hàng đã về kho" }
 ```
 
 ```java
@@ -1398,6 +1400,7 @@ Hủy đơn `SHIPPED` là **một** bước: lần bấm hủy chính là Bình 
 
 - Khách vãng lai gọi `/admin/orders/**` → 401, khách có tài khoản → 403, `STAFF` và `ADMIN` → được (bảng "Người gác cổng" ở mục 17).
 - Bình và một đồng nghiệp cùng bấm "giao" một đơn: cả hai đọc cùng `version`, người ghi sau chờ ở khóa dòng rồi lỗi optimistic lock → 409. Đọc lại đơn rồi mới quyết.
+- Bình bấm hủy trên **màn hình đã cũ**: đơn hiện "Đang chuẩn bị hàng" nhưng đồng nghiệp đã gửi đi từ trước. `version` không bắt được vì hai lần ghi không chồng nhau, mà `SHIPPED → CANCELLED` lại hợp lệ. Vì vậy hủy phải gửi `from`, trạng thái Bình đang thấy; khác trạng thái thật thì 409, kho không cộng lại hàng đang trên đường (`TransitionOrderCommand.requireStillAt`).
 
 📄 [AdminOrderIT](../backend/src/test/java/com/strideshop/ordering/infrastructure/restapi/AdminOrderIT.java): đơn COD đi hết tới `DELIVERED` và mỗi bước ghi tên nhân viên; hủy đơn đang đóng gói thì hàng và tiền về; hủy đơn COD đã gửi mà giao thất bại thì hàng về, không có gì để hoàn; đơn còn chờ tiền là 409; nhảy cóc là 409; hai nhân viên cùng lúc thì một 409; lọc ngày theo giờ cửa hàng, tính cả hai đầu.
 
@@ -1587,7 +1590,7 @@ where c.id = ?
 
 ### Bước 2 — So con số An đã đồng ý
 
-📄 [OrderPlacer.java:100](../backend/src/main/java/com/strideshop/ordering/application/service/OrderPlacer.java#L100), trong transaction đặt đơn, ngay sau khi tính tiền:
+📄 [OrderPlacer.java:107](../backend/src/main/java/com/strideshop/ordering/application/service/OrderPlacer.java#L107), trong transaction đặt đơn, ngay sau khi tính tiền:
 
 ```java
 Money total = money(quote.total(), currency);                  // ①

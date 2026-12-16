@@ -9,7 +9,16 @@ const o = t.orders;
  * Khung mã đơn, trạng thái, cách thanh toán, và tình trạng hoàn tiền nếu đơn đã hủy sau khi trả
  * (WEB-14). Chưa đọc được đơn thì vẫn hiện mã đơn.
  */
-export function OrderFacts({ orderNumber, order }: { orderNumber: string; order?: OrderDetail }) {
+export function OrderFacts({
+  orderNumber,
+  order,
+  extra = [],
+}: {
+  orderNumber: string;
+  order?: OrderDetail;
+  /** Dòng thêm cho staff (WEB-16). */
+  extra?: [string, string][];
+}) {
   const facts: [string, string][] = order
     ? [
         [o.status, o.statuses[order.status]],
@@ -18,6 +27,7 @@ export function OrderFacts({ orderNumber, order }: { orderNumber: string; order?
         ...(order.refundStatus === 'NONE'
           ? []
           : [[o.refund, o.refundStatuses[order.refundStatus]] as [string, string]]),
+        ...extra,
       ]
     : [];
   return (
@@ -29,7 +39,7 @@ export function OrderFacts({ orderNumber, order }: { orderNumber: string; order?
       {facts.map(([label, value]) => (
         <div key={label} className="flex justify-between gap-4">
           <dt>{label}</dt>
-          <dd className="text-right">{value}</dd>
+          <dd className="min-w-0 text-right break-words">{value}</dd>
         </div>
       ))}
     </dl>

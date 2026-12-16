@@ -126,7 +126,7 @@ class OrderAdvancerTest {
     }
 
     private static TransitionOrderCommand command(StaffTransition to, String trackingNo) {
-        return new TransitionOrderCommand(NUMBER.value(), to, trackingNo, null, STAFF);
+        return new TransitionOrderCommand(NUMBER.value(), null, to, trackingNo, null, STAFF);
     }
 
     private Order givenOrder(OrderStatus status) {
