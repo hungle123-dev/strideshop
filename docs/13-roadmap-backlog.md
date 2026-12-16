@@ -150,6 +150,8 @@ Ghi lại khi cố tình đi tắt, để không quên trả.
 | TD-22 | Khách vãng lai **chưa có giỏ** bấm "Thêm vào giỏ" hai lần thật nhanh: cả hai request đi khi chưa có cookie `cart_id`, server tạo hai giỏ, trình duyệt giữ giỏ của response về sau nên mất một món | Có từ CART-01/CART-02, lộ ra khi viết E2E cho CART-05. Cần bấm lại trong khoảng 0,1 giây; số trên mini-cart tự về đúng số server đang giữ | Chưa xếp lịch. Cách sửa gọn: web gửi lần lượt các lượt thêm vào giỏ |
 | TD-24 | Swagger UI và `/v3/api-docs` mở ở mọi profile, không cần đăng nhập ([review M4](reviews/2026-12-15-m4.md) R-5) | Tiện thử API; staging M5 nằm sau basic auth | Khi có production: tắt, hoặc chỉ cho `ADMIN` |
 | TD-25 | Danh sách đơn cho staff (`GET /admin/orders`) sắp theo `placed_at` trên cả bảng `orders`, lọc `status` không có index, mỗi trang thêm một câu `count(*)` ([review M4](reviews/2026-12-15-m4.md) R-4) | Ít đơn nên chưa chậm, và thêm index phải có số đo `EXPLAIN` | M5, WEB-16: đo với dữ liệu seed, thêm index nếu cần |
+| TD-26 | Image trên GHCR không bao giờ bị xóa: mỗi lần gộp có đổi `backend/` hoặc `frontend/` thêm một phiên bản `sha-<commit>` (INF-09). Repo private gói Free có hạn mức lưu trữ package | Mỗi bản mới chủ yếu chỉ thêm lớp code vài MB (lớp JRE, thư viện dùng chung); bản cũ còn cần để rollback | Trước khi gần hạn mức, hoặc ở M6: job dọn theo lịch như `cleanup.yml` của A1A, giữ N bản mới nhất và mọi bản đang chạy hoặc có tag `vX.Y.Z` |
+| TD-27 | Lighthouse CI chưa chặn PR: [perf/web-vitals.md](perf/web-vitals.md) hẹn ở M5 nhưng kế hoạch M5 không có story nào làm | Đã có số đo tay làm mốc; M5 dồn sức cho staging và trang quản trị | Chọn mốc khi soạn kế hoạch M6; cần staging (INF-10) để đo trên máy giống thật |
 
 ## 6. Dùng AI coding tools có kiểm soát
 
