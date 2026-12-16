@@ -50,10 +50,12 @@ import lombok.extern.slf4j.Slf4j;
  * <ol>
  *   <li>Tính lại tiền ở server từ giỏ hiện tại (FR-CHK-09) — client không gửi giá. Tổng khác tổng
  *       khách đã thấy → {@link PriceChangedException} (BD-12), trước khi đụng tới đơn cũ hay kho.
- *   <li>Đóng các đơn cũ của giỏ (BD-09): {@code CANCELLED}, nhả hàng. Làm trước khi giữ hàng để số
- *       hàng đơn cũ đang giữ được tính lại cho đơn mới.
+ *   <li>Khóa dòng tồn kho của mọi SKU sẽ đụng tới, rồi đóng các đơn cũ của giỏ (BD-09): {@code
+ *       CANCELLED}, nhả hàng. Đóng trước khi giữ hàng để số hàng đơn cũ đang giữ được tính lại cho
+ *       đơn mới.
  *   <li>Chụp lại dòng hàng và tiền thành {@link OrderLine}, {@link OrderCharges} (FR-ORD-02).
- *   <li>{@link Order#place}: COD tự sang {@code CONFIRMED_COD}, thẻ ở {@code PENDING_PAYMENT}.
+ *   <li>Lấy mã đơn (ORD-12) rồi {@link Order#place}: COD tự sang {@code CONFIRMED_COD}, thẻ ở
+ *       {@code PENDING_PAYMENT}.
  *   <li>Giữ hàng tất cả hoặc không cho id của đơn (FR-CHK-02/03). Thiếu hàng → {@code
  *       StockShortageException}, để nó bay ra cho transaction rollback.
  *   <li>Lưu đơn. Giữ hàng trước lưu đơn để lúc hết hàng khỏi tốn một lần ghi vô ích. Đơn mang phiên
@@ -105,13 +107,15 @@ public class OrderPlacer {
             throw new PriceChangedException(command.expectedTotal(), total);
         }
 
-        // 2. Đơn cũ nhả hàng trước, để đơn mới giữ được cả phần đó (BD-09). Nhả rồi giữ là hai lượt
-        // khóa, mỗi lượt theo thứ tự SKU, nhưng nối lại thì không: khóa trước cả hai tập SKU theo
-        // một thứ tự, để không deadlock với một lần giữ / trừ kho khác đang chạy.
-        if (!superseded.isEmpty()) {
-            lockStock.lock(skusOf(quote, superseded));
-            superseded.forEach(orderId -> closer.supersede(orderId, now));
-        }
+        // 2. Khóa trước mọi dòng tồn kho transaction này sẽ đụng, theo một thứ tự SKU, rồi mới lấy
+        // mã đơn ở bước 4. Mã đơn khóa dòng bộ đếm của năm tới hết transaction (ORD-12); nếu một
+        // checkout giữ bộ đếm rồi chờ dòng tồn kho mà checkout khác đang giữ trong lúc chờ bộ đếm,
+        // hai bên chờ nhau mãi (deadlock). Luôn "tồn kho trước, bộ đếm sau" thì không có vòng chờ.
+        // Cũng nhờ khóa trước cả hai tập SKU mà nhả hàng đơn cũ (BD-09) rồi giữ hàng đơn mới không
+        // deadlock với một lần giữ / trừ kho khác đang chạy.
+        lockStock.lock(skusOf(quote, superseded));
+        // Đơn cũ nhả hàng trước, để đơn mới giữ được cả phần đó (BD-09).
+        superseded.forEach(orderId -> closer.supersede(orderId, now));
 
         // 3. Ảnh chụp lúc mua: giá catalog đổi sau này không ảnh hưởng đơn.
         List<OrderLine> lines =
@@ -123,7 +127,9 @@ public class OrderPlacer {
                         money(quote.shippingFee(), currency),
                         total);
 
-        // 4. Đơn mới; domain tự kiểm tổng tiền khớp các dòng và đặt trạng thái theo cách trả.
+        // 4. Đơn mới; domain tự kiểm tổng tiền khớp các dòng và đặt trạng thái theo cách trả. Từ
+        // orderNumbers.next() tới commit, mọi checkout khác xếp hàng ở bộ đếm: phần sau nó chỉ còn
+        // giữ hàng (dòng tồn kho đã khóa sẵn), lưu đơn và trừ kho / mở thanh toán, đều trong DB.
         Order order =
                 Order.place(
                         orderNumbers.next(),

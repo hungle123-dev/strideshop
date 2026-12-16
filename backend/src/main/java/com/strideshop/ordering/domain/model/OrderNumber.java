@@ -8,7 +8,7 @@ import com.strideshop.common.domain.util.Preconditions;
 
 /**
  * Mã đơn dễ đọc {@code SS-YYYY-NNNNNN} cho khách và nhân viên (FR-ORD-01), tách khỏi id kỹ thuật;
- * số thứ tự lấy từ sequence DB theo năm (M3).
+ * số thứ tự đếm lại từ 1 mỗi năm, tối đa {@link #MAX_SEQUENCE} đơn một năm (ORD-12).
  */
 public record OrderNumber(String value) {
 

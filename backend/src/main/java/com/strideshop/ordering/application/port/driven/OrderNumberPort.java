@@ -6,8 +6,9 @@ import com.strideshop.ordering.domain.model.OrderNumber;
 public interface OrderNumberPort {
 
     /**
-     * Năm là năm hiện tại theo giờ cửa hàng (mặc định giờ Việt Nam); số lấy từ sequence, không quay
-     * vòng.
+     * Năm là năm hiện tại theo giờ cửa hàng (mặc định giờ Việt Nam); số đếm lại từ 1 mỗi năm
+     * (ORD-12). Chạy trong transaction đặt đơn và giữ khóa bộ đếm của năm tới khi transaction đó
+     * kết thúc: gọi sau khi đã khóa tồn kho, để mọi checkout khóa theo cùng một thứ tự.
      */
     OrderNumber next();
 }

@@ -244,7 +244,7 @@ ORD-05 (`V8__card_payment.sql`; `ordering.payment` bị bỏ ở V14, xem [Schem
 
 Không lưu `client_secret`: trình duyệt nhận nó từ `POST /checkout/orders/{n}/payment`, server đọc lại từ Stripe khi cần (REV-01); nó cũng không nằm trong response đặt đơn được lưu ở `common.idempotency_key`. Hai ràng buộc `UNIQUE` là luật dữ liệu (như `uk_orders_order_number`), không phải index thêm cho hiệu năng.
 
-Mã đơn (M3 plan D-2): `SEQUENCE ordering.order_number_seq` 1..999999, `NO CYCLE` (hết số thì lỗi, không quay lại số cũ); năm lấy từ `Clock` theo giờ Việt Nam (`strideshop.ordering.business-zone`), số không reset theo năm — giới hạn ghi ở TD-11.
+Mã đơn (ORD-12, `V24__order_number_per_year.sql`, thay sequence của M3 plan D-2): bảng `ordering.order_number_counter(year, last_number)`, mỗi năm một dòng; năm lấy từ `Clock` theo giờ Việt Nam (`strideshop.ordering.business-zone`). Số tiếp theo lấy bằng `INSERT … ON CONFLICT (year) DO UPDATE SET last_number = last_number + 1 RETURNING last_number` **trong transaction đặt đơn**: dòng của năm bị khóa tới khi transaction kết thúc, nên hai checkout không bao giờ cùng số; đơn hỏng rollback cả lần tăng, nên số trong năm liền nhau, không lỗ. Mỗi năm đếm lại từ 1, tối đa 999.999 đơn một năm (`OrderNumber.MAX_SEQUENCE`; vượt thì đặt đơn lỗi và bộ đếm không đổi). `OrderPlacer` khóa dòng tồn kho **trước** khi lấy số: mọi checkout khóa theo thứ tự tồn kho → bộ đếm, nên không deadlock. Đổi lại, từ lúc lấy số tới commit các checkout xếp hàng một-một ở bộ đếm (phần đó chỉ còn ghi đơn, trừ kho / mở thanh toán). Migration khởi tạo bộ đếm từ số lớn nhất đã có trong từng năm, rồi bỏ `order_number_seq`.
 
 REV-01 (`V9__single_currency.sql`, `V10__neutral_catalog_names.sql`):
 
