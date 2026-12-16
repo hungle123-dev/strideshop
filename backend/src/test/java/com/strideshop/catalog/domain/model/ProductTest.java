@@ -15,7 +15,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
+import com.strideshop.catalog.domain.exception.CatalogSkuNotFoundException;
+import com.strideshop.catalog.domain.exception.ColorwayNotFoundException;
+import com.strideshop.catalog.domain.exception.ColorwayNotReadyException;
 import com.strideshop.catalog.domain.exception.DuplicateColorwayException;
+import com.strideshop.catalog.domain.exception.DuplicateSizeException;
 import com.strideshop.catalog.domain.exception.InvalidProductException;
 import com.strideshop.catalog.domain.exception.ProductNotPublishableException;
 import com.strideshop.common.domain.model.Money;
@@ -300,5 +304,179 @@ class ProductTest {
         assertThat(product).isNotEqualTo(other).isNotEqualTo(null).isNotEqualTo("x");
         assertThat(Product.builder().build()).isNotEqualTo(Product.builder().build());
         assertThat(Product.builder().build().hashCode()).isZero();
+    }
+
+    /** ADM-01: what an admin changes after the product exists. */
+    @Nested
+    class AdminEdits {
+
+        private static ColorwayDetails details(String name, Badge... badges) {
+            return new ColorwayDetails(name, Set.of("red"), usd(20000), usd(15000), Set.of(badges));
+        }
+
+        private static ProductDetails info(String name, Map<String, String> attributes) {
+            return new ProductDetails(
+                    name,
+                    " Light. ",
+                    ProductLine.SPORTSWEAR,
+                    Gender.KIDS,
+                    UUID.randomUUID(),
+                    attributes,
+                    true);
+        }
+
+        @Test
+        void draftFromDetails_takesThemAll() {
+            ProductDetails info = info("Nova Dash", Map.of("sport", "running"));
+
+            Product nova = Product.draft(info);
+
+            assertThat(nova.getSlug()).isEqualTo("nova-dash");
+            assertThat(nova.getStatus()).isEqualTo(ProductStatus.DRAFT);
+            assertThat(nova.getDescription()).isEqualTo("Light.");
+            assertThat(nova.getLine()).isEqualTo(ProductLine.SPORTSWEAR);
+            assertThat(nova.getGender()).isEqualTo(Gender.KIDS);
+            assertThat(nova.getCategoryId()).isEqualTo(info.categoryId());
+            assertThat(nova.getAttributes()).containsExactly(Map.entry("sport", "running"));
+            assertThat(nova.isPromotionExcluded()).isTrue();
+        }
+
+        @Test
+        void edit_replacesEverything_butKeepsTheSlug() {
+            product.setAttribute("bestFor", "road");
+            String slug = product.getSlug();
+            ProductDetails info = info(" Evo Runner 3 ", Map.of("sport", "trail"));
+
+            product.edit(info);
+
+            assertThat(product.getName()).isEqualTo("Evo Runner 3");
+            assertThat(product.getSlug()).isEqualTo(slug);
+            assertThat(product.getAttributes()).containsExactly(Map.entry("sport", "trail"));
+            assertThat(product.getLine()).isEqualTo(ProductLine.SPORTSWEAR);
+            assertThat(product.getGender()).isEqualTo(Gender.KIDS);
+            assertThat(product.getCategoryId()).isEqualTo(info.categoryId());
+        }
+
+        @Test
+        void newColorway_isVisibleInADraft_hiddenWhileTheProductIsOnSale() {
+            Colorway first = product.addColorway("TC0001", details("Red", Badge.TRENDING));
+            assertThat(first.isHidden()).isFalse();
+            assertThat(first.getSalePrice()).isEqualTo(usd(15000));
+            assertThat(first.getBadges()).containsExactly(Badge.TRENDING);
+            first.addImage("https://cdn.example/1.webp");
+            first.addSku(new Size("42", 420));
+            product.publish(NOW);
+
+            assertThat(product.addColorway("TC0002", details("Blue")).isHidden()).isTrue();
+        }
+
+        @Test
+        void editColorway_replacesColorPriceBadges() {
+            Colorway colorway = addPublishableColorway("TC3189");
+            colorway.addBadge(Badge.BEST_SELLER);
+
+            product.editColorway(colorway.getId(), details(" Red ", Badge.TRENDING), true);
+
+            assertThat(colorway.getCode()).isEqualTo("TC3189");
+            assertThat(colorway.getColorName()).isEqualTo("Red");
+            assertThat(colorway.getColorFamilies()).containsExactly("red");
+            assertThat(colorway.getListPrice()).isEqualTo(usd(20000));
+            assertThat(colorway.getSalePrice()).isEqualTo(usd(15000));
+            assertThat(colorway.getBadges()).containsExactly(Badge.TRENDING);
+            assertThat(colorway.isHidden()).isTrue();
+        }
+
+        @Test
+        void showingAColorwayOnSale_needsImageAndVisibleSize() {
+            addPublishableColorway("TC3189");
+            product.publish(NOW);
+            Colorway late = product.addColorway("TC0002", details("Blue"));
+
+            assertNotReady(late);
+            late.addImage("https://cdn.example/2.webp");
+            assertNotReady(late);
+            Sku size = product.addSku(late.getId(), new Size("42", 420));
+            product.changeSkuVisibility(size.getId(), true);
+            assertNotReady(late);
+            product.changeSkuVisibility(size.getId(), false);
+
+            product.editColorway(late.getId(), details("Blue"), false);
+
+            assertThat(late.isHidden()).isFalse();
+        }
+
+        private void assertNotReady(Colorway colorway) {
+            assertThatThrownBy(() -> product.editColorway(colorway.getId(), details("Blue"), false))
+                    .isInstanceOf(ColorwayNotReadyException.class)
+                    .hasFieldOrPropertyWithValue("code", "COLORWAY_NOT_READY");
+            assertThat(colorway.isHidden()).isTrue();
+        }
+
+        @Test
+        void showingAnIncompleteColorway_isFineWhileDrafting() {
+            Colorway colorway = product.addColorway("TC0001", details("Red"));
+            product.editColorway(colorway.getId(), details("Red"), true);
+
+            product.editColorway(colorway.getId(), details("Red"), false);
+
+            assertThat(colorway.isHidden()).isFalse();
+        }
+
+        /** A price can be corrected on a colorway already shown, whatever it lacks. */
+        @Test
+        void editingAVisibleColorway_doesNotAskForSizesAgain() {
+            Colorway colorway = addPublishableColorway("TC3189");
+            product.publish(NOW);
+            product.changeSkuVisibility(colorway.getSkus().getFirst().getId(), true);
+
+            product.editColorway(colorway.getId(), details("Red"), false);
+
+            assertThat(colorway.getListPrice()).isEqualTo(usd(20000));
+        }
+
+        @Test
+        void publish_refusesAVisibleIncompleteColorway_butNotAHiddenOne() {
+            addPublishableColorway("TC3189");
+            Colorway empty = product.addColorway("TC0001", details("Red"));
+
+            assertThatThrownBy(() -> product.publish(NOW))
+                    .isInstanceOf(ColorwayNotReadyException.class)
+                    .hasMessageContaining("TC0001");
+            assertThat(product.getStatus()).isEqualTo(ProductStatus.DRAFT);
+
+            product.editColorway(empty.getId(), details("Red"), true);
+            product.publish(NOW);
+            assertThat(product.getStatus()).isEqualTo(ProductStatus.PUBLISHED);
+        }
+
+        @Test
+        void publish_doesNotCountHiddenColorways() {
+            Colorway only = addPublishableColorway("TC3189");
+            product.editColorway(only.getId(), details("Red"), true);
+
+            assertThatThrownBy(() -> product.publish(NOW))
+                    .isInstanceOf(ProductNotPublishableException.class);
+        }
+
+        @Test
+        void sizesWithTheSameSkuCode_areDuplicates() {
+            Colorway colorway = product.addColorway("TC0001", details("Red"));
+            product.addSku(colorway.getId(), new Size("40 2/3", 407));
+
+            assertThatThrownBy(() -> product.addSku(colorway.getId(), new Size("40_2_3", 407)))
+                    .isInstanceOf(DuplicateSizeException.class);
+        }
+
+        @Test
+        void unknownColorwayOrSku_isNotFound() {
+            UUID unknown = UUID.randomUUID();
+
+            assertThatThrownBy(() -> product.editColorway(unknown, details("Red"), false))
+                    .isInstanceOf(ColorwayNotFoundException.class)
+                    .hasFieldOrPropertyWithValue("code", "COLORWAY_NOT_FOUND");
+            assertThatThrownBy(() -> product.changeSkuVisibility(unknown, true))
+                    .isInstanceOf(CatalogSkuNotFoundException.class)
+                    .hasFieldOrPropertyWithValue("code", "SKU_NOT_FOUND");
+        }
     }
 }

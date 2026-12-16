@@ -50,6 +50,9 @@ public class Colorway {
     private Set<Badge> badges = EnumSet.noneOf(Badge.class);
     private List<Sku> skus = new ArrayList<>();
 
+    /** Ẩn khỏi cửa hàng cùng mọi SKU của nó. */
+    private boolean hidden;
+
     @Builder
     private static Colorway rehydrate(
             UUID id,
@@ -60,7 +63,8 @@ public class Colorway {
             Money salePrice,
             List<String> images,
             Set<Badge> badges,
-            List<Sku> skus) {
+            List<Sku> skus,
+            boolean hidden) {
         Colorway colorway = new Colorway();
         colorway.id = id;
         colorway.code = code;
@@ -74,6 +78,7 @@ public class Colorway {
                         ? EnumSet.noneOf(Badge.class)
                         : EnumSet.copyOf(badges);
         colorway.skus = skus == null ? new ArrayList<>() : new ArrayList<>(skus);
+        colorway.hidden = hidden;
         return colorway;
     }
 
@@ -83,20 +88,32 @@ public class Colorway {
         if (!CODE_FORMAT.matcher(code).matches()) {
             throw new InvalidProductException("Article code must be 4-12 chars [A-Z0-9]: " + code);
         }
-        Preconditions.requireNotBlank(colorName, "colorName");
-        if (colorFamilies == null || colorFamilies.isEmpty()) {
+        Colorway colorway = Colorway.builder().id(UUID.randomUUID()).code(code).build();
+        colorway.changeColor(colorName, colorFamilies);
+        colorway.changePrice(listPrice, null);
+        return colorway;
+    }
+
+    /** Thay mọi thông tin admin sửa được. Mã giữ nguyên: nó nằm trong URL và trong mã SKU. */
+    void edit(ColorwayDetails details) {
+        changeColor(details.colorName(), details.colorFamilies());
+        changePrice(details.listPrice(), details.salePrice());
+        badges.clear();
+        details.badges().forEach(this::addBadge);
+    }
+
+    private void changeColor(String newColorName, Set<String> newColorFamilies) {
+        Preconditions.requireNotBlank(newColorName, "colorName");
+        if (newColorFamilies == null || newColorFamilies.isEmpty()) {
             throw new InvalidProductException(
                     "Colorway needs at least one color family for filtering");
         }
-        Colorway colorway =
-                Colorway.builder()
-                        .id(UUID.randomUUID())
-                        .code(code)
-                        .colorName(colorName.strip())
-                        .colorFamilies(colorFamilies)
-                        .build();
-        colorway.changePrice(listPrice, null);
-        return colorway;
+        colorName = newColorName.strip();
+        colorFamilies = Set.copyOf(newColorFamilies);
+    }
+
+    void changeVisibility(boolean newHidden) {
+        hidden = newHidden;
     }
 
     /** Đặt giá gốc và giá sale ({@code null} = không sale). */
@@ -119,10 +136,11 @@ public class Colorway {
 
     public Sku addSku(Size size) {
         Preconditions.requireNonNull(size, "size");
-        if (findSku(size.label()).isPresent()) {
+        Sku sku = Sku.create(code, size);
+        // So theo mã: "40 2/3" và "40_2_3" là hai nhãn nhưng ra cùng một mã SKU
+        if (skus.stream().anyMatch(s -> s.getCode().equals(sku.getCode()))) {
             throw new DuplicateSizeException(code, size.label());
         }
-        Sku sku = Sku.create(code, size);
         skus.add(sku);
         skus.sort(Comparator.comparing(Sku::getSize));
         return sku;
@@ -144,8 +162,9 @@ public class Colorway {
         badges.remove(badge);
     }
 
+    /** Đủ để khách xem và mua: có ảnh và có ít nhất một size đang hiện. */
     boolean isPublishable() {
-        return !images.isEmpty() && !skus.isEmpty();
+        return !images.isEmpty() && skus.stream().anyMatch(sku -> !sku.isHidden());
     }
 
     public OptionalInt discountPercent() {

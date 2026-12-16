@@ -12,6 +12,9 @@ public interface CategoryRepositoryPort {
 
     Optional<Category> findById(UUID id);
 
+    /** Như {@link ProductRepositoryPort#claimForEdit}, cho danh mục. */
+    Optional<Category> claimForEdit(UUID id, long version);
+
     Optional<Category> findBySlug(String slug);
 
     List<Category> findAll();

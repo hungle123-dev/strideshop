@@ -18,7 +18,7 @@
 | Giỏ hàng | Khách vãng lai: cookie HttpOnly `cart_id`. Đã đăng nhập: theo tài khoản trong access token, bỏ qua cookie |
 | Tracing | Request có thể gửi `X-Request-Id`; response luôn trả `X-Request-Id` |
 | Idempotency | Header `Idempotency-Key` (UUID) bắt buộc cho `POST /checkout/orders`. Hủy đơn (ORD-09) không cần header này: gọi lại thì trạng thái đơn chặn (409), và hoàn tiền dùng idempotency key của Stripe `refund-<PaymentIntent>` ([ADR-0013](adr/0013-refund-on-cancel.md)) |
-| Concurrency | Tài nguyên admin trả `ETag`; cập nhật gửi `If-Match` → 412 nếu đã bị người khác sửa |
+| Concurrency | Tài nguyên admin trả `version`; cập nhật gửi lại `version` trong body → 409 `CONCURRENT_MODIFICATION` nếu đã bị người khác sửa (ADM-01, thay `ETag`/`If-Match`: cùng một cách báo với mọi xung đột khác) |
 
 ### Mã HTTP
 
@@ -29,7 +29,6 @@
 | 401 / 403 | Chưa đăng nhập / Không có quyền |
 | 404 | Không tìm thấy (hoặc không có quyền xem — tránh lộ tồn tại) |
 | 409 | Xung đột nghiệp vụ: hết hàng, chuyển trạng thái sai |
-| 412 | `If-Match` không khớp |
 | 422 | Idempotency key dùng lại với body khác |
 | 429 | Vượt rate limit (kèm `Retry-After`) |
 | 5xx | Lỗi hệ thống — không lộ stack trace |
@@ -122,9 +121,9 @@ HTTP status suy từ loại exception, không khai báo từng mã:
 | `ValidationException` | 400 | `VALIDATION_FAILED`, `INVALID_PRICE`, `ORDER_TOTAL_MISMATCH`, `PROMO_CODE_INVALID`, `PROMO_CODE_EXPIRED`, `PASSWORD_TOO_COMMON`, `RESET_TOKEN_INVALID` |
 | `UnauthenticatedException` | 401 | `UNAUTHENTICATED`, `INVALID_CREDENTIALS`, `SESSION_ENDED` |
 | `ForbiddenException` | 403 | `FORBIDDEN`, `ORIGIN_NOT_ALLOWED` |
-| `ResourceNotFoundException` | 404 | `PRODUCT_NOT_FOUND`, `CART_ITEM_NOT_FOUND`, `ORDER_NOT_FOUND`, `ADDRESS_NOT_FOUND` |
+| `ResourceNotFoundException` | 404 | `PRODUCT_NOT_FOUND`, `CATEGORY_NOT_FOUND`, `COLORWAY_NOT_FOUND`, `SKU_NOT_FOUND`, `CART_ITEM_NOT_FOUND`, `ORDER_NOT_FOUND`, `ADDRESS_NOT_FOUND` |
 | `UnprocessableException` | 422 | `IDEMPOTENCY_KEY_REUSED` |
-| `ResourceConflictException` | 409 | `REQUEST_IN_PROGRESS`, `PRODUCT_SLUG_TAKEN`, `DUPLICATE_COLORWAY`, `DUPLICATE_SIZE`, `PRODUCT_NOT_PUBLISHABLE`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK`, `RESERVATION_NOT_ACTIVE`, `PROMO_CODE_EXHAUSTED`, `ORDER_INVALID_TRANSITION`, `ORDER_NOT_PAYABLE`, `PREVIOUS_ORDER_PAID`, `CHECKOUT_IN_PROGRESS`, `CART_ALREADY_ORDERED`, `PRICE_CHANGED`, `PAYMENT_CLOSED`, `RETURN_WINDOW_EXPIRED`, `CART_LINE_LIMIT_EXCEEDED`, `EMAIL_TAKEN`, `REFRESH_RACED`, `ADDRESS_BOOK_FULL` |
+| `ResourceConflictException` | 409 | `REQUEST_IN_PROGRESS`, `PRODUCT_SLUG_TAKEN`, `CATEGORY_SLUG_TAKEN`, `DUPLICATE_COLORWAY`, `DUPLICATE_SIZE`, `PRODUCT_NOT_PUBLISHABLE`, `COLORWAY_NOT_READY`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK`, `RESERVATION_NOT_ACTIVE`, `PROMO_CODE_EXHAUSTED`, `ORDER_INVALID_TRANSITION`, `ORDER_NOT_PAYABLE`, `PREVIOUS_ORDER_PAID`, `CHECKOUT_IN_PROGRESS`, `CART_ALREADY_ORDERED`, `PRICE_CHANGED`, `PAYMENT_CLOSED`, `RETURN_WINDOW_EXPIRED`, `CART_LINE_LIMIT_EXCEEDED`, `EMAIL_TAKEN`, `REFRESH_RACED`, `ADDRESS_BOOK_FULL` |
 | `ServiceUnavailableException` | 503 | `PAYMENT_PROVIDER_UNAVAILABLE` (cổng thanh toán lỗi/quá giờ; gọi lại sau), `PREVIOUS_ORDER_PAYMENT_PENDING` (chưa chắc đơn cũ của giỏ còn nhận tiền hay không; gọi lại sau) |
 
 Hai request cùng sửa một bản ghi (cột `version` không khớp, optimistic lock) → 409 `CONCURRENT_MODIFICATION`: client tải lại rồi thử lại (TD-08).
@@ -134,7 +133,7 @@ Lỗi kỹ thuật (không có exception nghiệp vụ) lấy mã theo status: J
 Lỗi nghiệp vụ có thể mang thêm dữ liệu cùng cấp với `code` (`DomainException.details()`), ví dụ `shortages` của `INSUFFICIENT_STOCK`, `skuIds` của `CART_ITEM_UNAVAILABLE`, `expectedTotal` và `total` của `PRICE_CHANGED`.
 
 Danh mục mã lỗi nghiệp vụ (ổn định, frontend dựa vào đây để hiển thị):
-`VALIDATION_FAILED`, `PRODUCT_NOT_FOUND`, `PRODUCT_SLUG_TAKEN`, `INVALID_PRICE`, `DUPLICATE_COLORWAY`, `DUPLICATE_SIZE`, `PRODUCT_NOT_PUBLISHABLE`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK`, `CART_LINE_LIMIT_EXCEEDED`, `CART_ITEM_NOT_FOUND`, `CART_EMPTY`, `CART_ITEM_UNAVAILABLE`, `CONCURRENT_MODIFICATION`, `RESERVATION_NOT_ACTIVE`, `PROMO_CODE_INVALID`, `PROMO_CODE_EXPIRED`, `PROMO_CODE_EXHAUSTED`, `ORDER_INVALID_TRANSITION`, `ORDER_TOTAL_MISMATCH`, `ORDER_NOT_PAYABLE`, `PREVIOUS_ORDER_PAID`, `CHECKOUT_IN_PROGRESS`, `CART_ALREADY_ORDERED`, `PRICE_CHANGED`, `PREVIOUS_ORDER_PAYMENT_PENDING`, `PAYMENT_CLOSED`, `PAYMENT_PROVIDER_UNAVAILABLE`, `RETURN_WINDOW_EXPIRED`, `IDEMPOTENCY_KEY_REQUIRED`, `IDEMPOTENCY_KEY_REUSED`, `REQUEST_IN_PROGRESS`, `EMAIL_ALREADY_REGISTERED`, `INVALID_CREDENTIALS`, `ACCOUNT_LOCKED`, `RATE_LIMITED`, `DROP_NOT_STARTED`, `DROP_LIMIT_REACHED`, `ADDRESS_BOOK_FULL`, `ADDRESS_NOT_FOUND`.
+`VALIDATION_FAILED`, `PRODUCT_NOT_FOUND`, `CATEGORY_NOT_FOUND`, `COLORWAY_NOT_FOUND`, `SKU_NOT_FOUND`, `PRODUCT_SLUG_TAKEN`, `CATEGORY_SLUG_TAKEN`, `INVALID_PRICE`, `DUPLICATE_COLORWAY`, `DUPLICATE_SIZE`, `PRODUCT_NOT_PUBLISHABLE`, `COLORWAY_NOT_READY`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK`, `CART_LINE_LIMIT_EXCEEDED`, `CART_ITEM_NOT_FOUND`, `CART_EMPTY`, `CART_ITEM_UNAVAILABLE`, `CONCURRENT_MODIFICATION`, `RESERVATION_NOT_ACTIVE`, `PROMO_CODE_INVALID`, `PROMO_CODE_EXPIRED`, `PROMO_CODE_EXHAUSTED`, `ORDER_INVALID_TRANSITION`, `ORDER_TOTAL_MISMATCH`, `ORDER_NOT_PAYABLE`, `PREVIOUS_ORDER_PAID`, `CHECKOUT_IN_PROGRESS`, `CART_ALREADY_ORDERED`, `PRICE_CHANGED`, `PREVIOUS_ORDER_PAYMENT_PENDING`, `PAYMENT_CLOSED`, `PAYMENT_PROVIDER_UNAVAILABLE`, `RETURN_WINDOW_EXPIRED`, `IDEMPOTENCY_KEY_REQUIRED`, `IDEMPOTENCY_KEY_REUSED`, `REQUEST_IN_PROGRESS`, `EMAIL_ALREADY_REGISTERED`, `INVALID_CREDENTIALS`, `ACCOUNT_LOCKED`, `RATE_LIMITED`, `DROP_NOT_STARTED`, `DROP_LIMIT_REACHED`, `ADDRESS_BOOK_FULL`, `ADDRESS_NOT_FOUND`.
 
 ## 4. Danh mục endpoint
 
@@ -433,15 +432,29 @@ Số điện thoại lưu ở dạng đã chuẩn hoá (`+84 90…` → `090…`
 
 | Method | Path | Role |
 |---|---|---|
-| GET/POST/PUT/DELETE | `/admin/categories[/{id}]` | ADMIN |
-| GET/POST/PUT | `/admin/products[/{id}]`, `/admin/products/{id}/publish` | ADMIN |
-| POST | `/admin/products/{id}/colorways`, `/admin/colorways/{id}/skus` | ADMIN |
+| GET, POST | `/admin/categories` | ADMIN (ADM-01) |
+| PUT | `/admin/categories/{id}` | ADMIN — tên, thứ tự, ẩn/hiện |
+| GET | `/admin/products?q=&status=&page=&pageSize=` | ADMIN — sửa gần nhất trước |
+| POST | `/admin/products` | ADMIN — tạo bản nháp |
+| GET, PUT | `/admin/products/{id}` | ADMIN |
+| POST | `/admin/products/{id}/publish`, `/admin/products/{id}/archive` | ADMIN |
+| POST | `/admin/products/{id}/colorways` | ADMIN |
+| PUT | `/admin/colorways/{id}` | ADMIN — màu, giá, badge, ẩn/hiện |
+| POST | `/admin/colorways/{id}/skus` | ADMIN — thêm size, tồn kho bắt đầu ở 0 |
+| PUT | `/admin/skus/{id}` | ADMIN — ẩn/hiện |
 | POST | `/admin/media/presigned-upload` | ADMIN — trả URL upload thẳng lên S3 |
 | POST | `/admin/inventory/{sku}/adjustments` | ADMIN |
 | GET | `/admin/orders?status=&from=&to=&page=&pageSize=` | STAFF, ADMIN (ORD-10) |
 | POST | `/admin/orders/{orderNumber}/transitions` | STAFF, ADMIN — `{ "to": "SHIPPED", "trackingNo": "…" }` (ORD-10) |
 | CRUD | `/admin/promotions` | ADMIN |
 | GET | `/admin/reports/sales?from=&to=` | ADMIN |
+
+Quản trị catalog (ADM-01):
+- **Không có `DELETE`**: đơn cũ, giỏ, tồn kho còn trỏ tới SKU. Sản phẩm thì `archive` (bán lại bằng `publish`, giữ ngày phát hành đầu tiên); danh mục, phối màu, size có `hidden`. Thứ bị ẩn không còn ở PLP, PDP và không thêm vào giỏ hay đặt hàng được. Ẩn danh mục chỉ bỏ nó và các nhánh con khỏi menu, sản phẩm trong đó vẫn bán.
+- **`version`**: mọi lần sửa sản phẩm, phối màu, size đều gửi `version` của **sản phẩm** đọc được gần nhất. Không khớp → 409 `CONCURRENT_MODIFICATION`, không lưu gì. Trả lời thành công là cả sản phẩm với `version` mới, dùng ngay cho lần sửa sau.
+- `PUT` thay toàn bộ các trường sửa được; thiếu `hidden` hay `promotionExcluded` → 400, không ngầm hiểu là `false`.
+- `slug`, mã phối màu, nhãn size không đổi được sau khi tạo, vì URL, đơn hàng và mã SKU dựa vào chúng.
+- `publish`: không có phối màu nào đủ ảnh và size → 409 `PRODUCT_NOT_PUBLISHABLE`; có phối màu đang hiện mà thiếu → 409 `COLORWAY_NOT_READY` (bổ sung hoặc ẩn nó). Phối màu thêm vào sản phẩm đang bán bắt đầu ở trạng thái ẩn.
 
 ## 5. Ví dụ Controller (Spring Boot)
 

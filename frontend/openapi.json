@@ -9,6 +9,181 @@
     "url" : "http://localhost"
   } ],
   "paths" : {
+    "/api/v1/admin/categories" : {
+      "get" : {
+        "operationId" : "listCategories",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UIApiResponseListAdminCategoryResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Mọi danh mục, kể cả đang ẩn; cha đứng trước con",
+        "tags" : [ "Admin catalog" ]
+      },
+      "post" : {
+        "operationId" : "createCategory",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateCategoryRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UIApiResponseAdminCategoryResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Tạo danh mục; slug ghép từ slug của cha và tên. Trùng slug: 409 CATEGORY_SLUG_TAKEN",
+        "tags" : [ "Admin catalog" ]
+      }
+    },
+    "/api/v1/admin/categories/{categoryId}" : {
+      "put" : {
+        "operationId" : "editCategory",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "categoryId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EditCategoryRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UIApiResponseAdminCategoryResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Sửa tên, thứ tự, ẩn/hiện; slug giữ nguyên. Ẩn thì cả cây con rời khỏi menu. Người khác đã sửa sau version này: 409 CONCURRENT_MODIFICATION",
+        "tags" : [ "Admin catalog" ]
+      }
+    },
+    "/api/v1/admin/colorways/{colorwayId}" : {
+      "put" : {
+        "operationId" : "editColorway",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "colorwayId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EditColorwayRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UIApiResponseAdminProductResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Sửa màu, giá, badge, ẩn/hiện colorway; mã giữ nguyên. Hiện ra khi đang bán mà chưa có ảnh hay size: 409 COLORWAY_NOT_READY",
+        "tags" : [ "Admin catalog" ]
+      }
+    },
+    "/api/v1/admin/colorways/{colorwayId}/skus" : {
+      "post" : {
+        "operationId" : "addSku",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "colorwayId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AddSkuRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UIApiResponseAdminProductResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Thêm size cho colorway, tồn kho bắt đầu từ 0. Trùng size: 409 DUPLICATE_SIZE",
+        "tags" : [ "Admin catalog" ]
+      }
+    },
     "/api/v1/admin/orders" : {
       "get" : {
         "operationId" : "list_1",
@@ -112,6 +287,328 @@
         } ],
         "summary" : "Chuyển đơn sang PROCESSING, SHIPPED (cần trackingNo), DELIVERED, hoặc CANCELLED (cần reason; đơn SHIPPED chỉ huỷ khi hàng đã về kho). Huỷ thì hàng về kho, đơn đã trả thì hoàn tiền. Không đi được từ trạng thái hiện tại hoặc người khác vừa đổi đơn: 409",
         "tags" : [ "Admin orders" ]
+      }
+    },
+    "/api/v1/admin/products" : {
+      "get" : {
+        "operationId" : "listProducts",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "DRAFT", "PUBLISHED", "ARCHIVED" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 1
+          }
+        }, {
+          "in" : "query",
+          "name" : "pageSize",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UIPageResponseAdminProductSummaryResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Sản phẩm ở mọi trạng thái, sửa gần đây nhất trước; q tìm theo một phần tên hoặc phần đầu mã colorway",
+        "tags" : [ "Admin catalog" ]
+      },
+      "post" : {
+        "operationId" : "createProduct",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateProductRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UIApiResponseAdminProductResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Tạo sản phẩm ở trạng thái DRAFT. Tên ra slug đã có: 409 PRODUCT_SLUG_TAKEN",
+        "tags" : [ "Admin catalog" ]
+      }
+    },
+    "/api/v1/admin/products/{productId}" : {
+      "get" : {
+        "operationId" : "getProduct",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "productId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UIApiResponseAdminProductResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Cả sản phẩm, gồm colorway và SKU đang ẩn",
+        "tags" : [ "Admin catalog" ]
+      },
+      "put" : {
+        "operationId" : "editProduct",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "productId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EditProductRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UIApiResponseAdminProductResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Thay thông tin chung; slug giữ nguyên. Người khác đã sửa sản phẩm (kể cả colorway, SKU) sau version này: 409 CONCURRENT_MODIFICATION",
+        "tags" : [ "Admin catalog" ]
+      }
+    },
+    "/api/v1/admin/products/{productId}/archive" : {
+      "post" : {
+        "operationId" : "archiveProduct",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "productId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ChangeProductStatusRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UIApiResponseAdminProductResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Ngừng bán: ẩn khỏi cửa hàng, đơn đã đặt không đổi. Publish lại được",
+        "tags" : [ "Admin catalog" ]
+      }
+    },
+    "/api/v1/admin/products/{productId}/colorways" : {
+      "post" : {
+        "operationId" : "addColorway",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "productId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AddColorwayRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UIApiResponseAdminProductResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Thêm colorway; sản phẩm đang bán thì colorway mới bị ẩn. Mã đã dùng: 409 DUPLICATE_COLORWAY",
+        "tags" : [ "Admin catalog" ]
+      }
+    },
+    "/api/v1/admin/products/{productId}/publish" : {
+      "post" : {
+        "operationId" : "publishProduct",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "productId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ChangeProductStatusRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UIApiResponseAdminProductResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Đưa ra bán, từ DRAFT hoặc ARCHIVED. Chưa có colorway nào đủ ảnh và size: 409 PRODUCT_NOT_PUBLISHABLE; có colorway đang hiện mà thiếu: 409 COLORWAY_NOT_READY",
+        "tags" : [ "Admin catalog" ]
+      }
+    },
+    "/api/v1/admin/skus/{skuId}" : {
+      "put" : {
+        "operationId" : "editSku",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "skuId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EditSkuRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UIApiResponseAdminProductResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Ẩn/hiện một SKU; đơn và tồn kho của nó không đổi",
+        "tags" : [ "Admin catalog" ]
       }
     },
     "/api/v1/auth/login" : {
@@ -1065,6 +1562,68 @@
         },
         "required" : [ "quantity", "skuId" ]
       },
+      "AddColorwayRequest" : {
+        "type" : "object",
+        "properties" : {
+          "badges" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "NEW", "BEST_SELLER", "AWARD_WINNING", "BEST_SELLING_GIFT", "TRENDING" ]
+            },
+            "uniqueItems" : true
+          },
+          "code" : {
+            "type" : "string",
+            "pattern" : "[A-Z0-9]{4,12}"
+          },
+          "colorFamilies" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "pattern" : "[a-z]{2,20}"
+            },
+            "maxItems" : 5,
+            "minItems" : 0,
+            "uniqueItems" : true
+          },
+          "colorName" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "listPrice" : {
+            "$ref" : "#/components/schemas/MoneyRequest"
+          },
+          "salePrice" : {
+            "$ref" : "#/components/schemas/MoneyRequest"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "code", "colorFamilies", "colorName", "listPrice", "version" ]
+      },
+      "AddSkuRequest" : {
+        "type" : "object",
+        "properties" : {
+          "sizeLabel" : {
+            "type" : "string",
+            "maxLength" : 20,
+            "minLength" : 0
+          },
+          "sizeOrder" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "sizeLabel", "sizeOrder", "version" ]
+      },
       "Address" : {
         "type" : "object",
         "properties" : {
@@ -1198,6 +1757,209 @@
           }
         }
       },
+      "AdminCategoryResponse" : {
+        "type" : "object",
+        "properties" : {
+          "hidden" : {
+            "type" : "boolean"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "parentId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "path" : {
+            "type" : "string"
+          },
+          "slug" : {
+            "type" : "string"
+          },
+          "sortOrder" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "AdminColorway" : {
+        "type" : "object",
+        "properties" : {
+          "badges" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "NEW", "BEST_SELLER", "AWARD_WINNING", "BEST_SELLING_GIFT", "TRENDING" ]
+            }
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "colorFamilies" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "colorName" : {
+            "type" : "string"
+          },
+          "hidden" : {
+            "type" : "boolean"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "images" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "listPrice" : {
+            "$ref" : "#/components/schemas/MoneyView"
+          },
+          "salePrice" : {
+            "$ref" : "#/components/schemas/MoneyView"
+          },
+          "skus" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminSku"
+            }
+          }
+        }
+      },
+      "AdminProductResponse" : {
+        "type" : "object",
+        "properties" : {
+          "attributes" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            }
+          },
+          "categoryId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "colorways" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminColorway"
+            }
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "gender" : {
+            "type" : "string",
+            "enum" : [ "MEN", "WOMEN", "KIDS", "UNISEX" ]
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "line" : {
+            "type" : "string",
+            "enum" : [ "HERITAGE", "PERFORMANCE", "SPORTSWEAR", "OTHER" ]
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "promotionExcluded" : {
+            "type" : "boolean"
+          },
+          "releasedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "slug" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "DRAFT", "PUBLISHED", "ARCHIVED" ]
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "AdminProductSummaryResponse" : {
+        "type" : "object",
+        "properties" : {
+          "categoryId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "colorwayCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "gender" : {
+            "type" : "string",
+            "enum" : [ "MEN", "WOMEN", "KIDS", "UNISEX" ]
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "imageUrl" : {
+            "type" : "string"
+          },
+          "line" : {
+            "type" : "string",
+            "enum" : [ "HERITAGE", "PERFORMANCE", "SPORTSWEAR", "OTHER" ]
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "slug" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "DRAFT", "PUBLISHED", "ARCHIVED" ]
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "AdminSku" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "hidden" : {
+            "type" : "boolean"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "sizeLabel" : {
+            "type" : "string"
+          },
+          "sizeOrder" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
       "CartCountResponse" : {
         "type" : "object",
         "properties" : {
@@ -1316,6 +2078,16 @@
         },
         "required" : [ "quantity" ]
       },
+      "ChangeProductStatusRequest" : {
+        "type" : "object",
+        "properties" : {
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "version" ]
+      },
       "CheckoutLineResponse" : {
         "type" : "object",
         "properties" : {
@@ -1420,6 +2192,180 @@
           }
         }
       },
+      "CreateCategoryRequest" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "parentId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "sortOrder" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "name" ]
+      },
+      "CreateProductRequest" : {
+        "type" : "object",
+        "properties" : {
+          "attributes" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            }
+          },
+          "categoryId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "description" : {
+            "type" : "string",
+            "maxLength" : 5000,
+            "minLength" : 0
+          },
+          "gender" : {
+            "type" : "string",
+            "enum" : [ "MEN", "WOMEN", "KIDS", "UNISEX" ]
+          },
+          "line" : {
+            "type" : "string",
+            "enum" : [ "HERITAGE", "PERFORMANCE", "SPORTSWEAR", "OTHER" ]
+          },
+          "name" : {
+            "type" : "string",
+            "maxLength" : 150,
+            "minLength" : 0
+          },
+          "promotionExcluded" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "categoryId", "gender", "line", "name" ]
+      },
+      "EditCategoryRequest" : {
+        "type" : "object",
+        "properties" : {
+          "hidden" : {
+            "type" : "boolean"
+          },
+          "name" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "sortOrder" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "hidden", "name", "sortOrder", "version" ]
+      },
+      "EditColorwayRequest" : {
+        "type" : "object",
+        "properties" : {
+          "badges" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "NEW", "BEST_SELLER", "AWARD_WINNING", "BEST_SELLING_GIFT", "TRENDING" ]
+            },
+            "uniqueItems" : true
+          },
+          "colorFamilies" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "pattern" : "[a-z]{2,20}"
+            },
+            "maxItems" : 5,
+            "minItems" : 0,
+            "uniqueItems" : true
+          },
+          "colorName" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "hidden" : {
+            "type" : "boolean"
+          },
+          "listPrice" : {
+            "$ref" : "#/components/schemas/MoneyRequest"
+          },
+          "salePrice" : {
+            "$ref" : "#/components/schemas/MoneyRequest"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "colorFamilies", "colorName", "hidden", "listPrice", "version" ]
+      },
+      "EditProductRequest" : {
+        "type" : "object",
+        "properties" : {
+          "attributes" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            }
+          },
+          "categoryId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "description" : {
+            "type" : "string",
+            "maxLength" : 5000,
+            "minLength" : 0
+          },
+          "gender" : {
+            "type" : "string",
+            "enum" : [ "MEN", "WOMEN", "KIDS", "UNISEX" ]
+          },
+          "line" : {
+            "type" : "string",
+            "enum" : [ "HERITAGE", "PERFORMANCE", "SPORTSWEAR", "OTHER" ]
+          },
+          "name" : {
+            "type" : "string",
+            "maxLength" : 150,
+            "minLength" : 0
+          },
+          "promotionExcluded" : {
+            "type" : "boolean"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "categoryId", "gender", "line", "name", "version" ]
+      },
+      "EditSkuRequest" : {
+        "type" : "object",
+        "properties" : {
+          "hidden" : {
+            "type" : "boolean"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "hidden", "version" ]
+      },
       "ExpectedTotal" : {
         "type" : "object",
         "properties" : {
@@ -1477,6 +2423,22 @@
             "$ref" : "#/components/schemas/CartResponse"
           }
         }
+      },
+      "MoneyRequest" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "integer",
+            "format" : "int64",
+            "exclusiveMinimum" : 0,
+            "maximum" : 1000000000
+          },
+          "currency" : {
+            "type" : "string",
+            "pattern" : "VND"
+          }
+        },
+        "required" : [ "amount", "currency" ]
       },
       "MoneyView" : {
         "type" : "object",
@@ -1955,6 +2917,22 @@
           }
         }
       },
+      "UIApiResponseAdminCategoryResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/AdminCategoryResponse"
+          }
+        }
+      },
+      "UIApiResponseAdminProductResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/AdminProductResponse"
+          }
+        }
+      },
       "UIApiResponseCartCountResponse" : {
         "type" : "object",
         "properties" : {
@@ -1976,6 +2954,17 @@
         "properties" : {
           "data" : {
             "$ref" : "#/components/schemas/CheckoutQuoteResponse"
+          }
+        }
+      },
+      "UIApiResponseListAdminCategoryResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminCategoryResponse"
+            }
           }
         }
       },
@@ -2035,6 +3024,37 @@
         "properties" : {
           "data" : {
             "$ref" : "#/components/schemas/SignedInResponse"
+          }
+        }
+      },
+      "UIPageResponseAdminProductSummaryResponse" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminProductSummaryResponse"
+            }
+          },
+          "number" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "numberOfElements" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         }
       },

@@ -73,6 +73,9 @@ public class ColorwayJpaEntity extends AuditEntity {
     @Column(name = "sort_order", nullable = false)
     private int sortOrder;
 
+    @Column(name = "hidden", nullable = false)
+    private boolean hidden;
+
     @ElementCollection
     @CollectionTable(
             name = "colorway_image",

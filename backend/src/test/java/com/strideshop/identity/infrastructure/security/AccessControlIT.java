@@ -42,6 +42,7 @@ class AccessControlIT {
     private static final Set<String> EVERYBODY = Set.of("ANONYMOUS", "CUSTOMER", "STAFF", "ADMIN");
     private static final Set<String> SIGNED_IN = Set.of("CUSTOMER", "STAFF", "ADMIN");
     private static final Set<String> STAFF = Set.of("STAFF", "ADMIN");
+    private static final Set<String> ADMIN = Set.of("ADMIN");
 
     /**
      * The access table. A new endpoint fails {@link #tableCoversEveryEndpoint} until it is here.
@@ -69,6 +70,19 @@ class AccessControlIT {
                             Map.entry("POST /api/v1/orders/{orderNumber}/cancel", SIGNED_IN),
                             Map.entry("GET /api/v1/admin/orders", STAFF),
                             Map.entry("POST /api/v1/admin/orders/{orderNumber}/transitions", STAFF),
+                            Map.entry("GET /api/v1/admin/categories", ADMIN),
+                            Map.entry("POST /api/v1/admin/categories", ADMIN),
+                            Map.entry("PUT /api/v1/admin/categories/{categoryId}", ADMIN),
+                            Map.entry("GET /api/v1/admin/products", ADMIN),
+                            Map.entry("POST /api/v1/admin/products", ADMIN),
+                            Map.entry("GET /api/v1/admin/products/{productId}", ADMIN),
+                            Map.entry("PUT /api/v1/admin/products/{productId}", ADMIN),
+                            Map.entry("POST /api/v1/admin/products/{productId}/publish", ADMIN),
+                            Map.entry("POST /api/v1/admin/products/{productId}/archive", ADMIN),
+                            Map.entry("POST /api/v1/admin/products/{productId}/colorways", ADMIN),
+                            Map.entry("PUT /api/v1/admin/colorways/{colorwayId}", ADMIN),
+                            Map.entry("POST /api/v1/admin/colorways/{colorwayId}/skus", ADMIN),
+                            Map.entry("PUT /api/v1/admin/skus/{skuId}", ADMIN),
                             Map.entry("POST /api/v1/webhooks/stripe", EVERYBODY),
                             Map.entry("POST /api/v1/auth/register", EVERYBODY),
                             Map.entry("POST /api/v1/auth/login", EVERYBODY),
@@ -145,7 +159,9 @@ class AccessControlIT {
         "/api/v1/admin/products, ANONYMOUS, 401",
         "/api/v1/admin/products, CUSTOMER, 403",
         "/api/v1/admin/products, STAFF, 403",
-        "/api/v1/admin/products, ADMIN, 404",
+        "/api/v1/admin/products, ADMIN, 200",
+        "/api/v1/admin/promotions, STAFF, 403",
+        "/api/v1/admin/promotions, ADMIN, 404",
         "/api/v1/forgotten-in-the-table, ANONYMOUS, 401"
     })
     void adminUrls(String url, String role, int status) {
@@ -268,6 +284,9 @@ class AccessControlIT {
                 parts[1].replace("{skuId}", UUID.randomUUID().toString())
                         .replace("{orderNumber}", "SS-2026-000001")
                         .replace("{colorwayCode}", "NOPE99")
+                        .replace("{categoryId}", UUID.randomUUID().toString())
+                        .replace("{productId}", UUID.randomUUID().toString())
+                        .replace("{colorwayId}", UUID.randomUUID().toString())
                         .replace("{addressId}", UUID.randomUUID().toString());
         MvcTestResult result = call(HttpMethod.valueOf(parts[0]), url, role);
         int status = result.getResponse().getStatus();
