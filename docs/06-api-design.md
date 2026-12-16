@@ -17,7 +17,7 @@
 | Xác thực | `Authorization: Bearer <accessToken>`; refresh token trong cookie HttpOnly `/api/v1/auth/refresh` |
 | Giỏ hàng | Khách vãng lai: cookie HttpOnly `cart_id`. Đã đăng nhập: theo tài khoản trong access token, bỏ qua cookie |
 | Tracing | Request có thể gửi `X-Request-Id`; response luôn trả `X-Request-Id` |
-| Idempotency | Header `Idempotency-Key` (UUID) bắt buộc cho `POST /checkout/orders`. Hủy đơn (ORD-09) không cần header này: gọi lại thì trạng thái đơn chặn (409), và hoàn tiền dùng idempotency key của Stripe `refund-<PaymentIntent>` ([ADR-0013](adr/0013-refund-on-cancel.md)) |
+| Idempotency | Header `Idempotency-Key` (UUID) bắt buộc cho `POST /checkout/orders` và `POST /admin/skus/{id}/stock-adjustments`. Hủy đơn (ORD-09) không cần header này: gọi lại thì trạng thái đơn chặn (409), và hoàn tiền dùng idempotency key của Stripe `refund-<PaymentIntent>` ([ADR-0013](adr/0013-refund-on-cancel.md)) |
 | Concurrency | Tài nguyên admin trả `version`; cập nhật gửi lại `version` trong body → 409 `CONCURRENT_MODIFICATION` nếu đã bị người khác sửa (ADM-01, thay `ETag`/`If-Match`: cùng một cách báo với mọi xung đột khác) |
 
 ### Mã HTTP
@@ -118,7 +118,7 @@ HTTP status suy từ loại exception, không khai báo từng mã:
 
 | Exception nghiệp vụ kế thừa | Status | Ví dụ mã |
 |---|---|---|
-| `ValidationException` | 400 | `VALIDATION_FAILED`, `INVALID_IMAGE`, `INVALID_PRICE`, `ORDER_TOTAL_MISMATCH`, `PROMO_CODE_INVALID`, `PROMO_CODE_EXPIRED`, `PASSWORD_TOO_COMMON`, `RESET_TOKEN_INVALID` |
+| `ValidationException` | 400 | `VALIDATION_FAILED`, `INVALID_IMAGE`, `INVALID_STOCK_ADJUSTMENT`, `INVALID_PRICE`, `ORDER_TOTAL_MISMATCH`, `PROMO_CODE_INVALID`, `PROMO_CODE_EXPIRED`, `PASSWORD_TOO_COMMON`, `RESET_TOKEN_INVALID` |
 | `UnauthenticatedException` | 401 | `UNAUTHENTICATED`, `INVALID_CREDENTIALS`, `SESSION_ENDED` |
 | `ForbiddenException` | 403 | `FORBIDDEN`, `ORIGIN_NOT_ALLOWED` |
 | `ResourceNotFoundException` | 404 | `PRODUCT_NOT_FOUND`, `CATEGORY_NOT_FOUND`, `COLORWAY_NOT_FOUND`, `SKU_NOT_FOUND`, `CART_ITEM_NOT_FOUND`, `ORDER_NOT_FOUND`, `ADDRESS_NOT_FOUND` |
@@ -133,7 +133,7 @@ Lỗi kỹ thuật (không có exception nghiệp vụ) lấy mã theo status: J
 Lỗi nghiệp vụ có thể mang thêm dữ liệu cùng cấp với `code` (`DomainException.details()`), ví dụ `shortages` của `INSUFFICIENT_STOCK`, `skuIds` của `CART_ITEM_UNAVAILABLE`, `expectedTotal` và `total` của `PRICE_CHANGED`.
 
 Danh mục mã lỗi nghiệp vụ (ổn định, frontend dựa vào đây để hiển thị):
-`VALIDATION_FAILED`, `PRODUCT_NOT_FOUND`, `CATEGORY_NOT_FOUND`, `COLORWAY_NOT_FOUND`, `SKU_NOT_FOUND`, `PRODUCT_SLUG_TAKEN`, `CATEGORY_SLUG_TAKEN`, `INVALID_PRICE`, `DUPLICATE_COLORWAY`, `DUPLICATE_SIZE`, `PRODUCT_NOT_PUBLISHABLE`, `COLORWAY_NOT_READY`, `INVALID_IMAGE`, `IMAGE_NOT_UPLOADED`, `IMAGE_STORAGE_UNAVAILABLE`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK`, `CART_LINE_LIMIT_EXCEEDED`, `CART_ITEM_NOT_FOUND`, `CART_EMPTY`, `CART_ITEM_UNAVAILABLE`, `CONCURRENT_MODIFICATION`, `RESERVATION_NOT_ACTIVE`, `PROMO_CODE_INVALID`, `PROMO_CODE_EXPIRED`, `PROMO_CODE_EXHAUSTED`, `ORDER_INVALID_TRANSITION`, `ORDER_TOTAL_MISMATCH`, `ORDER_NOT_PAYABLE`, `PREVIOUS_ORDER_PAID`, `CHECKOUT_IN_PROGRESS`, `CART_ALREADY_ORDERED`, `PRICE_CHANGED`, `PREVIOUS_ORDER_PAYMENT_PENDING`, `PAYMENT_CLOSED`, `PAYMENT_PROVIDER_UNAVAILABLE`, `RETURN_WINDOW_EXPIRED`, `IDEMPOTENCY_KEY_REQUIRED`, `IDEMPOTENCY_KEY_REUSED`, `REQUEST_IN_PROGRESS`, `EMAIL_ALREADY_REGISTERED`, `INVALID_CREDENTIALS`, `ACCOUNT_LOCKED`, `RATE_LIMITED`, `DROP_NOT_STARTED`, `DROP_LIMIT_REACHED`, `ADDRESS_BOOK_FULL`, `ADDRESS_NOT_FOUND`.
+`VALIDATION_FAILED`, `PRODUCT_NOT_FOUND`, `CATEGORY_NOT_FOUND`, `COLORWAY_NOT_FOUND`, `SKU_NOT_FOUND`, `PRODUCT_SLUG_TAKEN`, `CATEGORY_SLUG_TAKEN`, `INVALID_PRICE`, `DUPLICATE_COLORWAY`, `DUPLICATE_SIZE`, `PRODUCT_NOT_PUBLISHABLE`, `COLORWAY_NOT_READY`, `INVALID_IMAGE`, `IMAGE_NOT_UPLOADED`, `IMAGE_STORAGE_UNAVAILABLE`, `INVALID_STOCK_ADJUSTMENT`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK`, `CART_LINE_LIMIT_EXCEEDED`, `CART_ITEM_NOT_FOUND`, `CART_EMPTY`, `CART_ITEM_UNAVAILABLE`, `CONCURRENT_MODIFICATION`, `RESERVATION_NOT_ACTIVE`, `PROMO_CODE_INVALID`, `PROMO_CODE_EXPIRED`, `PROMO_CODE_EXHAUSTED`, `ORDER_INVALID_TRANSITION`, `ORDER_TOTAL_MISMATCH`, `ORDER_NOT_PAYABLE`, `PREVIOUS_ORDER_PAID`, `CHECKOUT_IN_PROGRESS`, `CART_ALREADY_ORDERED`, `PRICE_CHANGED`, `PREVIOUS_ORDER_PAYMENT_PENDING`, `PAYMENT_CLOSED`, `PAYMENT_PROVIDER_UNAVAILABLE`, `RETURN_WINDOW_EXPIRED`, `IDEMPOTENCY_KEY_REQUIRED`, `IDEMPOTENCY_KEY_REUSED`, `REQUEST_IN_PROGRESS`, `EMAIL_ALREADY_REGISTERED`, `INVALID_CREDENTIALS`, `ACCOUNT_LOCKED`, `RATE_LIMITED`, `DROP_NOT_STARTED`, `DROP_LIMIT_REACHED`, `ADDRESS_BOOK_FULL`, `ADDRESS_NOT_FOUND`.
 
 ## 4. Danh mục endpoint
 
@@ -359,7 +359,7 @@ Lỗi của `POST /checkout/orders`:
 5. Có, khác hash → 422 `IDEMPOTENCY_KEY_REUSED`.
 6. Xóa key cũ hơn 24 h bằng job.
 
-Bản đang chạy (ORD-04, `common/web/idempotency/IdempotencyFilter`): module có endpoint tự đăng ký theo URL, ví dụ `ordering/infrastructure/config/CheckoutIdempotencyConfig` (hiện chỉ `POST /api/v1/checkout/orders`). Thiếu key hoặc key không phải UUID → 400 `IDEMPOTENCY_KEY_REQUIRED`. Khóa là (`Idempotency-Key`, method + path), hash là SHA-256 của body. Mỗi thao tác trên bảng `common.idempotency_key` tự commit ngay, ngoài transaction đặt đơn, để request trùng chạy song song thấy khóa liền. Response 2xx **và 4xx** được lưu và trả lại nguyên văn (status, `Content-Type`, `Location`, `Set-Cookie` từ ORD-05, body) kèm header `Idempotent-Replayed: true`; 5xx hoặc exception thì xóa khóa để gửi lại được xử lý lại. Vì 4xx cũng được lưu và body không chứa giỏ, client phải **sinh key mới** sau khi sửa giỏ (ví dụ sau `INSUFFICIENT_STOCK`); frontend làm việc này bằng `cartRevision` (REV-03). Không lưu được response (DB lỗi đúng lúc đó) thì client vẫn nhận response thật, khóa ở lại `IN_PROGRESS` và lần gửi lại nhận 409 (TD-14). Key cũ hơn 24 giờ bị xóa khi có request mới cùng key; job dọn định kỳ ở ORD-07.
+Bản đang chạy (ORD-04, `common/web/idempotency/IdempotencyFilter`): module có endpoint tự đăng ký theo URL, ví dụ `ordering/infrastructure/config/CheckoutIdempotencyConfig` (`POST /api/v1/checkout/orders`) và `inventory/infrastructure/config/StockAdjustmentIdempotencyConfig` (`POST /api/v1/admin/skus/*`). Thiếu key hoặc key không phải UUID → 400 `IDEMPOTENCY_KEY_REQUIRED`. Khóa là (`Idempotency-Key`, method + path), hash là SHA-256 của body. Mỗi thao tác trên bảng `common.idempotency_key` tự commit ngay, ngoài transaction đặt đơn, để request trùng chạy song song thấy khóa liền. Response 2xx **và 4xx** được lưu và trả lại nguyên văn (status, `Content-Type`, `Location`, `Set-Cookie` từ ORD-05, body) kèm header `Idempotent-Replayed: true`; 5xx hoặc exception thì xóa khóa để gửi lại được xử lý lại. Vì 4xx cũng được lưu và body không chứa giỏ, client phải **sinh key mới** sau khi sửa giỏ (ví dụ sau `INSUFFICIENT_STOCK`); frontend làm việc này bằng `cartRevision` (REV-03). Không lưu được response (DB lỗi đúng lúc đó) thì client vẫn nhận response thật, khóa ở lại `IN_PROGRESS` và lần gửi lại nhận 409 (TD-14). Key cũ hơn 24 giờ bị xóa khi có request mới cùng key; job dọn định kỳ ở ORD-07.
 
 ### 4.4. Auth & Account
 
@@ -444,7 +444,7 @@ Số điện thoại lưu ở dạng đã chuẩn hoá (`+84 90…` → `090…`
 | PUT | `/admin/skus/{id}` | ADMIN — ẩn/hiện |
 | POST | `/admin/media/presigned-upload` | ADMIN — xin địa chỉ tải ảnh thẳng lên kho (ADM-02) |
 | PUT | `/admin/colorways/{id}/images` | ADMIN — thay cả danh sách ảnh của phối màu (ADM-02) |
-| POST | `/admin/inventory/{sku}/adjustments` | ADMIN |
+| POST | `/admin/skus/{id}/stock-adjustments` | ADMIN — nhập hàng, chỉnh kho; **Idempotency-Key bắt buộc** (ADM-03) |
 | GET | `/admin/orders?status=&from=&to=&page=&pageSize=` | STAFF, ADMIN (ORD-10) |
 | POST | `/admin/orders/{orderNumber}/transitions` | STAFF, ADMIN — `{ "to": "SHIPPED", "trackingNo": "…" }` (ORD-10) |
 | CRUD | `/admin/promotions` | ADMIN |
@@ -463,6 +463,12 @@ Quản trị catalog (ADM-01):
 3. `PUT /admin/colorways/{id}/images` body `{ "version": 7, "images": ["/media/products/….webp", …] }`: cả danh sách mới, đúng thứ tự, ảnh đầu là ảnh chính. Thêm, bỏ, đổi thứ tự đều là lệnh này.
    - 409 `IMAGE_NOT_UPLOADED`: chưa có file trong kho. 400 `INVALID_IMAGE`: nội dung không phải loại ảnh đã khai, địa chỉ không phải của kho, hoặc trùng. 400 `VALIDATION_FAILED`: quá 10 ảnh. 409 `COLORWAY_NOT_READY`: bỏ hết ảnh của phối màu đang bán.
 - Kho không trả lời hoặc chưa cấu hình: 503 `IMAGE_STORAGE_UNAVAILABLE`.
+
+Tồn kho (ADM-03): `POST /admin/skus/{id}/stock-adjustments` body `{ "reason": "RECEIVE" | "ADJUST", "delta": 50, "note": "Lô tháng 12" }` → `{ "skuId", "onHand", "reserved", "available" }` sau khi chỉnh.
+- `delta` là **thay đổi**, không phải số tồn mới: trong lúc admin đếm hàng vẫn có người mua. `RECEIVE` chỉ tăng, `ADJUST` tăng hoặc giảm; sai thì 400 `INVALID_STOCK_ADJUSTMENT`.
+- Bớt quá số chưa giữ cho khách → 409 `INSUFFICIENT_STOCK` kèm `shortages[0].available`, không đổi gì. Khách đang giữ hàng không bị ảnh hưởng.
+- Gửi lại cùng `Idempotency-Key` thì nhận lại response cũ, kho không cộng hai lần. Bị 409 rồi muốn thử lại thì dùng key mới.
+- Mỗi lần chỉnh là một dòng `inventory_movement`: ai (`actor`), khi nào, bao nhiêu, vì sao (`note`).
 
 ## 5. Ví dụ Controller (Spring Boot)
 

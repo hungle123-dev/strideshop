@@ -192,11 +192,16 @@ Khác với roadmap và SRS:
   - File gỡ khỏi phối màu vẫn ở trong kho vì đơn cũ còn trỏ tới (TD-28).
 - Kiểm tay (2026-12-16) bằng `docker-compose.stack.yml`: tải PNG 132 KB từ "trình duyệt" lên SeaweedFS, gắn, publish; trang sản phẩm có ảnh, `next/image` trả WebP 3,4 KB. Chưa thử với R2 thật: cần tài khoản ở INF-10.
 
-### ADM-03 — Tồn kho cho admin (5 SP)
+### ADM-03 — Tồn kho cho admin (5 SP) ✅
 
 - FR-ADM-02, chốt D-10. `POST /admin/skus/{id}/stock-adjustments` (`delta`, `note`). Sổ `inventory_movement` đã có `actor` (ghi id admin) và `reason` (mã loại: thêm `RECEIVE`, `ADJUST`); thêm cột `note` cho lý do admin gõ.
 - Acceptance: 50 lần đặt đơn và 50 lần giảm kho cùng lúc trên một SKU (vượt cỡ pool) → bất biến `on_hand − reserved ≥ 0` luôn đúng, sổ kho cộng lại khớp `on_hand`.
-- *Cốt lõi*: câu `UPDATE` có điều kiện và test đua, chủ dự án tự viết.
+- *Cốt lõi*: câu `UPDATE` có điều kiện và test đua, chủ dự án tự viết. → Chủ dự án giao lại, tự review (2026-12-16).
+- Đã làm: một câu `UPDATE … SET on_hand = on_hand + :delta WHERE on_hand + :delta >= reserved RETURNING …` cho cả tăng và giảm (`StockAdjustmentJdbcAdapter`), dòng sổ ghi trong cùng transaction; V27 (`note`, mã `RECEIVE`, ràng buộc: chỉnh tay phải có `actor` và `note`).
+  - Thêm ngoài mô tả ban đầu: **bắt buộc `Idempotency-Key`**, dùng lại filter của đặt đơn. "+50" gửi hai lần là thừa 50 đôi không có thật, và API này không có `version` để chặn.
+  - Bỏ `StockItem.adjust()`, `restock()`, `InsufficientStockException` (M1): đọc rồi ghi đè, đúng cách D-10 cấm, không code nào chạy thật dùng tới.
+- Test đua: 60 đôi, 50 khách giữ và 50 lần giảm cùng lúc → đúng 60 bên được, hàng trống về 0, cộng sổ ra đúng `on_hand` và `reserved`; 50 lần tăng và 50 lần giảm → không mất lần nào.
+- Để lại cho WEB-15: chưa có API **đọc** tồn kho từng SKU của một sản phẩm, màn hình admin cần.
 
 ### WEB-16 — Màn hình đơn cho staff (5 SP)
 

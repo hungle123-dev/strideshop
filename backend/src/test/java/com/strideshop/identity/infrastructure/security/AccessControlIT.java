@@ -83,6 +83,7 @@ class AccessControlIT {
                             Map.entry("PUT /api/v1/admin/colorways/{colorwayId}", ADMIN),
                             Map.entry("POST /api/v1/admin/colorways/{colorwayId}/skus", ADMIN),
                             Map.entry("PUT /api/v1/admin/skus/{skuId}", ADMIN),
+                            Map.entry("POST /api/v1/admin/skus/{skuId}/stock-adjustments", ADMIN),
                             Map.entry("POST /api/v1/admin/media/presigned-upload", ADMIN),
                             Map.entry("PUT /api/v1/admin/colorways/{colorwayId}/images", ADMIN),
                             Map.entry("POST /api/v1/webhooks/stripe", EVERYBODY),

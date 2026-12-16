@@ -39,9 +39,7 @@ class StockItemPersistenceAdapterIT {
         UUID sku = UUID.randomUUID();
         adapter.save(StockItem.of(sku, 3));
 
-        StockItem stored = adapter.findBySkuId(sku).orElseThrow();
-        stored.restock(5);
-        adapter.save(stored);
+        adapter.save(StockItem.of(sku, 8));
 
         assertThat(adapter.findBySkuId(sku)).get().extracting(StockItem::getOnHand).isEqualTo(8);
     }

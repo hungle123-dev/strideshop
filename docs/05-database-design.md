@@ -186,6 +186,7 @@ CREATE TABLE stock_item (
   CONSTRAINT available_non_negative CHECK (on_hand - reserved >= 0)   -- bất biến NFR-CONS-01 ở mức DB
 );
 
+-- bản thật: V27 (ADM-03) thêm cột note, mã RECEIVE; RECEIVE và ADJUST bắt buộc có actor và note
 CREATE TABLE inventory_movement (
   id         bigserial PRIMARY KEY,
   sku_id     uuid NOT NULL,

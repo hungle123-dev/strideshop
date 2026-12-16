@@ -11,8 +11,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import com.strideshop.inventory.domain.exception.InsufficientStockException;
-
 /** Core invariant (NFR-CONS-01): 0 <= reserved <= onHand, i.e. available >= 0. */
 class StockItemTest {
 
@@ -47,52 +45,6 @@ class StockItemTest {
             assertThatThrownBy(() -> StockItem.of(sku, -1))
                     .isInstanceOf(IllegalArgumentException.class);
         }
-    }
-
-    @Nested
-    class RestockAndAdjust {
-        @Test
-        void restock_increasesOnHand() {
-            StockItem s = StockItem.of(sku, 0);
-
-            s.restock(4);
-
-            assertState(s, 4, 0);
-        }
-
-        @Test
-        void adjust_canIncreaseOrDecrease() {
-            StockItem s = StockItem.of(sku, 10);
-
-            s.adjust(-3);
-            assertState(s, 7, 0);
-
-            s.adjust(+5);
-            assertState(s, 12, 0);
-        }
-
-        @Test
-        void adjust_cannotGoBelowReserved() {
-            StockItem s = StockItem.builder().skuId(sku).onHand(5).reserved(4).build();
-
-            assertThatThrownBy(() -> s.adjust(-2)).isInstanceOf(InsufficientStockException.class);
-            assertState(s, 5, 4);
-        }
-
-        @Test
-        void adjust_byZero_isRejected() {
-            assertThatThrownBy(() -> StockItem.of(sku, 5).adjust(0))
-                    .isInstanceOf(IllegalArgumentException.class);
-        }
-    }
-
-    @ParameterizedTest
-    @ValueSource(ints = {0, -1})
-    void restock_mustBePositive(int qty) {
-        StockItem s = StockItem.of(sku, 5);
-
-        assertThatThrownBy(() -> s.restock(qty)).isInstanceOf(IllegalArgumentException.class);
-        assertState(s, 5, 0);
     }
 
     // Public API exposes only a level, never the exact count (docs/06 §4.1)
@@ -140,26 +92,6 @@ class StockItemTest {
     @Nested
     class Boundaries {
         private final UUID id = UUID.randomUUID();
-
-        @Test
-        void adjust_downToExactlyAvailable_isAllowed_oneMoreIsNot() {
-            StockItem s = StockItem.builder().skuId(id).onHand(10).reserved(4).build();
-
-            s.adjust(-6);
-
-            assertThat(s.getOnHand()).isEqualTo(4);
-            assertThat(s.available()).isZero();
-            assertThatThrownBy(() -> s.adjust(-1))
-                    .isInstanceOfSatisfying(
-                            InsufficientStockException.class,
-                            e -> {
-                                assertThat(e.getCode()).isEqualTo("INSUFFICIENT_STOCK");
-                                assertThat(e.getSkuId()).isEqualTo(id);
-                                assertThat(e.getRequested()).isEqualTo(1);
-                                assertThat(e.getAvailable()).isZero();
-                            });
-            assertThat(s.getOnHand()).isEqualTo(4);
-        }
 
         @Test
         void level_atThreshold_isLow() {
