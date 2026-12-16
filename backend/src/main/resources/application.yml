@@ -124,6 +124,18 @@ strideshop:
       # card orders unpaid after the 15-minute hold are closed by ReservationExpiryJob
       interval: PT1M
       batch-size: 50
+  # CART-06: nightly cleanup of guest carts untouched for 30 days and of sessions ended 30 days ago.
+  # Cron in UTC: 20:23 / 20:43 UTC is 03:23 / 03:43 in Vietnam, the quietest hour.
+  cart:
+    cleanup:
+      cron: "0 23 20 * * *"
+      batch-size: 500
+      max-batches: 200     # 100,000 carts a night at most; the rest waits for the next night
+  identity:
+    session-cleanup:
+      cron: "0 43 20 * * *"
+      batch-size: 500
+      max-batches: 200
   idempotency:
     # hourly: delete Idempotency-Key rows older than 24 h (M3 plan D-3)
     cleanup-cron: "0 17 * * * *"
