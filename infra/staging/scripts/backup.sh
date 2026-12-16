@@ -23,3 +23,8 @@ rclone_sh "rclone delete --min-age $KEEP_REMOTE --include 'strideshop-*.dump' \"
 find backups -name 'strideshop-*.dump' -mtime +"$KEEP_LOCAL_DAYS" -delete
 
 echo "$(date -u +%FT%TZ) backup ok $name $(wc -c <"backups/$name") bytes"
+
+# Báo "đã xong" ra ngoài (INF-11). Chỉ gọi khi mọi bước trên đã qua: script hỏng, cron không chạy hay máy
+# chủ chết đều là "không ai gọi", và bên ngoài báo. Không gọi được thì backup vẫn tính là xong.
+rclone_sh '[ -z "$BACKUP_PING_URL" ] || wget -q -T 10 -O /dev/null "$BACKUP_PING_URL"' \
+  || echo "$(date -u +%FT%TZ) backup ping failed" >&2

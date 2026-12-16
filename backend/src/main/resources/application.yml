@@ -6,6 +6,16 @@ spring:
   threads:
     virtual:
       enabled: true
+  # INF-11, stopping on SIGTERM (a deploy): no new requests, the ones running get up to 20 s, then
+  # @Async work (emptying the cart, order email) up to 10 s. Docker must wait longer than the sum
+  # before it kills the process: stop_grace_period in infra/staging/docker-compose.yml.
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  task:
+    execution:
+      shutdown:
+        await-termination: true
+        await-termination-period: 10s
   datasource:
     hikari:
       # docs/12: 10-20 per instance. Virtual threads do not limit how many requests run at once, so
@@ -69,11 +79,23 @@ management:
   endpoints:
     web:
       exposure:
-        include: health, info
+        # prometheus answers without a login, so nginx must never forward it (M5 plan D-11)
+        include: health, info, prometheus
   endpoint:
     health:
       probes:
         enabled: true
+      group:
+        # "can it serve customers?": without the database it cannot. Liveness leaves the database out:
+        # restarting the app does not repair PostgreSQL.
+        readiness:
+          include: readinessState, db
+  metrics:
+    distribution:
+      slo:
+        # buckets for p95/p99 per route; 300ms is the catalog target (docs/11 §5). A short list, since
+        # every bucket is one more time series per route and status.
+        http.server.requests: 50ms, 100ms, 200ms, 300ms, 500ms, 1s, 2s, 5s
   health:
     # The shop sells without email; a mail server being down must not take the instance out of service.
     mail:

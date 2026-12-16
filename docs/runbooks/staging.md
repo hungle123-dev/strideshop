@@ -1,6 +1,6 @@
 # Runbook staging
 
-Dựng, deploy, rollback, backup và khôi phục staging (INF-10). Làm từ trên xuống thì có một staging mới từ VPS trống. Mọi file nằm ở [`infra/staging/`](../../infra/staging/), trên máy chủ là `/opt/strideshop`.
+Dựng, deploy, rollback, backup, khôi phục (INF-10) và theo dõi (INF-11) staging. Làm từ trên xuống thì có một staging mới từ VPS trống. Mọi file nằm ở [`infra/staging/`](../../infra/staging/), trên máy chủ là `/opt/strideshop`.
 
 ```
 Internet ──80/443──► nginx ─┬─ /api/v1/* ──► backend ──► postgres
@@ -97,7 +97,7 @@ Kiểm từ **máy dev**, qua internet:
 BASE_URL=https://staging.<domain> BASIC_AUTH='demo:<mật khẩu>' bash infra/staging/scripts/smoke.sh
 ```
 
-Đủ 11 dòng `ok` là xong. Bật backup ở §6.
+Đủ 14 dòng `ok` là xong. Bật backup ở §6, theo dõi ở §7.
 
 ## 4. Deploy và rollback bằng tay
 
@@ -121,6 +121,7 @@ dc up -d --wait --wait-timeout 180
 - Image cũ còn trên máy nên rollback không phải tải. Đo ở máy dev (2026-12-16): 17 giây tới khi healthy, 19 giây kể cả smoke.
 - **Rollback không quay ngược migration.** Migration phải tương thích với bản code trước đó ([10 §6](../10-devops.md#6-chiến-lược-deploy--rollback)).
 - Một instance nên API gián đoạn trong lúc backend khởi động lại (khoảng 15 giây ở máy dev).
+- Container cũ được tắt êm: làm nốt request đang chạy (tối đa 20 giây) và việc nền như gửi email (tối đa 10 giây), nên `dc up` có thể đứng chờ một lúc. `stop_grace_period` phải dài hơn tổng đó, nếu không Docker giết app giữa chừng.
 - Sửa file trong `nginx/` thì phải `dc up -d --force-recreate nginx`: compose không nhận ra nội dung file mount đã đổi.
 
 ## 5. Job `deploy-staging`
@@ -148,7 +149,7 @@ echo '17 19 * * * deploy bash /opt/strideshop/scripts/backup.sh >> /opt/stridesh
   | sudo tee /etc/cron.d/strideshop-backup
 ```
 
-Chạy dòng trên bằng `root` (user `deploy` không có sudo), và chạy tay `bash scripts/backup.sh` một lần trước để thư mục `backups/` có sẵn. Giữ 14 ngày trên R2, 3 ngày trên máy. Chưa có cảnh báo khi backup hỏng (INF-11); tới lúc đó thì xem `backups/backup.log`.
+Chạy dòng trên bằng `root` (user `deploy` không có sudo), và chạy tay `bash scripts/backup.sh` một lần trước để thư mục `backups/` có sẵn. Giữ 14 ngày trên R2, 3 ngày trên máy. Cảnh báo khi backup hỏng: §7. Chi tiết lỗi ở `backups/backup.log`.
 
 **Thử khôi phục**, mỗi tháng một lần. Không đụng tới DB đang chạy:
 
@@ -173,7 +174,57 @@ DB hỏng vẫn còn tên `strideshop_broken` để tìm nguyên nhân, xong th�
 | 2026-12-16 | Máy dev, kho S3 giả (SeaweedFS) | 1.500 sản phẩm, 2,4 MB, khôi phục 4 giây |
 | ⬜ | Staging, R2 | |
 
-## 7. Khi có sự cố
+## 7. Theo dõi
+
+### 7.1. Kiểm tra còn sống, từ bên ngoài
+
+⬜ Làm khi có máy chủ. Dịch vụ kiểm tra phải nằm **ngoài** VPS: VPS chết thì thứ chạy trên nó cũng chết theo.
+
+1. Tạo tài khoản basic auth riêng cho dịch vụ này, để đổi hay thu lại mà không đụng tới tài khoản `demo`. nginx nhận ngay, không cần khởi động lại:
+
+   ```bash
+   printf 'uptime:%s\n' "$(openssl passwd -apr1)" >> nginx/htpasswd
+   ```
+
+2. Ở một dịch vụ uptime miễn phí cho phép basic auth, tạo hai kiểm tra, 5 phút một lần, timeout ít nhất 10 giây, báo qua email:
+
+   | URL | Trả lời câu hỏi |
+   |---|---|
+   | `https://staging.<domain>/actuator/health/readiness` | Backend và DB có phục vụ được không |
+   | `https://staging.<domain>/` | Trang web có mở được không. Kiểm tra trên không thấy lỗi của frontend |
+
+3. Thử cảnh báo một lần: `dc stop backend`, chờ thư báo, rồi `dc start backend`. Ghi ngày bắt đầu đếm NFR-AVAIL-01 (≥ 99,5% trong 30 ngày, tức ngừng tối đa 3,6 giờ): ⬜.
+
+Readiness trả 200 là phục vụ được; 503 là app đang chạy nhưng mất DB, hoặc đang tắt; 502, 504 là app không chạy.
+
+### 7.2. Backup có chạy không
+
+Backup hỏng thì không ai thấy, vì cửa hàng vẫn chạy. Nên làm ngược lại: `backup.sh` gọi một địa chỉ **sau khi thành công**, và dịch vụ bên kia báo khi quá hạn mà chưa ai gọi. Cách này bắt được cả trường hợp cron không chạy hoặc máy chủ chết.
+
+Tạo một check chu kỳ 1 ngày, trễ cho phép 2 giờ ở một dịch vụ kiểu "cron monitoring", điền địa chỉ vào `BACKUP_PING_URL` trong `.env`, chạy tay `bash scripts/backup.sh` và xem check đổi sang xanh.
+
+### 7.3. Tìm nguyên nhân
+
+Log của backend mỗi dòng là một JSON. Mã request nằm ở header `X-Request-Id` của mọi response API và ở `requestId` trong body lỗi; lọc theo mã đó ra mọi dòng log của request, kể cả việc nền nó gọi:
+
+```bash
+dc logs --no-log-prefix --since 24h backend | grep '<requestId>'
+dc logs --no-log-prefix --since 1h backend | grep '"level":"ERROR"'
+```
+
+Request chạy bình thường mà không có sự kiện nghiệp vụ nào (xem sản phẩm) thì không có dòng log.
+
+Số đo chỉ xem được từ trong máy chủ, nginx không chuyển `/actuator/prometheus`:
+
+```bash
+dc exec -T backend wget -qO- http://127.0.0.1:8080/actuator/prometheus > metrics.txt
+grep hikaricp_connections metrics.txt                 # active bằng max và pending > 0: thiếu kết nối DB
+grep 'http_server_requests_seconds_count' metrics.txt # số request theo route và mã trả lời
+```
+
+Đây là số cộng dồn từ lúc app khởi động; chưa có gì lưu lại theo thời gian (Prometheus, Grafana ở M8). Muốn biết một khoảng thời gian thì lấy hai lần rồi trừ.
+
+## 8. Khi có sự cố
 
 | Thấy gì | Xem gì |
 |---|---|
