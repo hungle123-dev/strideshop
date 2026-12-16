@@ -1,0 +1,132 @@
+# Staging: một VPS chạy cả cửa hàng (INF-10, M5 plan Q-2). Thư mục này nằm ở /opt/strideshop trên máy chủ;
+# cách dựng từ đầu, deploy, rollback, khôi phục: docs/runbooks/staging.md.
+#
+# Hai file biến nằm cạnh đây trên máy chủ, không nằm trong git:
+#   .env         secret và tên miền (mẫu: .env.example)
+#   images.env   image nào đang chạy, theo digest. Deploy và rollback chỉ sửa file này.
+#
+#   docker compose --env-file .env --env-file images.env up -d --wait
+# khác tên compose dev (strideshop), để chạy thử trên máy dev không đụng vào nhau
+name: strideshop-staging
+
+x-service: &service
+  restart: unless-stopped
+  # không giới hạn thì log của Docker lớn dần tới khi đầy đĩa
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "5" }
+
+services:
+  postgres:
+    <<: *service
+    image: postgres:16-alpine
+    mem_limit: 768m
+    environment:
+      POSTGRES_DB: strideshop
+      POSTGRES_USER: app
+      # chỉ có tác dụng lúc tạo volume; đổi về sau phải ALTER ROLE trong DB
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set in .env}
+    # không mở cổng ra máy chủ: cổng Docker mở đi vòng qua ufw
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d strideshop"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    <<: *service
+    image: ${BACKEND_IMAGE:?set in images.env}
+    # JVM lấy 75% giới hạn này làm heap (backend/Dockerfile); không có giới hạn thì lấy 75% cả máy
+    mem_limit: 1g
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      # DB trống thì sinh 1.500 sản phẩm giả; đã có sản phẩm thì không làm gì
+      SPRING_PROFILES_ACTIVE: seed
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/strideshop
+      SPRING_DATASOURCE_USERNAME: app
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+      JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY:?set in .env}
+      AUTH_ALLOWED_ORIGINS: https://${DOMAIN:?set in .env}
+      WEB_BASE_URL: https://${DOMAIN}
+      MAIL_HOST: mailpit
+      MAIL_PORT: "1025"
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      BOOTSTRAP_STAFF_EMAIL: ${BOOTSTRAP_STAFF_EMAIL:-}
+      BOOTSTRAP_STAFF_PASSWORD: ${BOOTSTRAP_STAFF_PASSWORD:-}
+      BOOTSTRAP_STAFF_ROLE: ${BOOTSTRAP_STAFF_ROLE:-ADMIN}
+
+  frontend:
+    <<: *service
+    image: ${FRONTEND_IMAGE:?set in images.env}
+    mem_limit: 512m
+    depends_on: [backend]
+    environment:
+      # Server Component gọi backend thẳng trong mạng compose, không qua nginx và basic auth
+      API_INTERNAL_URL: http://backend:8080
+      SITE_URL: https://${DOMAIN}
+      STRIPE_PUBLISHABLE_KEY: ${STRIPE_PUBLISHABLE_KEY:-}
+
+  nginx:
+    <<: *service
+    image: nginx:1.28-alpine
+    mem_limit: 128m
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMAIN: ${DOMAIN}
+      # template chỉ thay ${DOMAIN}; $host, $scheme… là biến của nginx, để nguyên
+      NGINX_ENVSUBST_FILTER: ^DOMAIN$$
+    volumes:
+      - ./nginx/templates:/etc/nginx/templates:ro
+      - ./nginx/proxy.conf:/etc/nginx/snippets/proxy.conf:ro
+      - ./nginx/htpasswd:/etc/nginx/htpasswd:ro
+      - letsencrypt:/etc/letsencrypt:ro
+      - acme:/var/www/certbot:ro
+    # nginx chỉ đọc chứng chỉ lúc nạp cấu hình: nạp lại mỗi 6 giờ để dùng bản certbot vừa gia hạn
+    command:
+      - sh
+      - -c
+      - (while sleep 6h; do nginx -s reload; done) & exec /docker-entrypoint.sh nginx -g 'daemon off;'
+
+  # Chứng chỉ Let's Encrypt sống 90 ngày, certbot tự gia hạn khi gần hết. Lần đầu: scripts/init-cert.sh.
+  certbot:
+    <<: *service
+    image: certbot/certbot:v5.12.0
+    mem_limit: 256m
+    volumes:
+      - letsencrypt:/etc/letsencrypt
+      - acme:/var/www/certbot
+    entrypoint: ["sh", "-c"]
+    command:
+      - trap exit TERM; while :; do certbot renew --webroot -w /var/www/certbot --quiet; sleep 12h & wait $$!; done
+
+  # Thư gửi đi dừng ở đây, xem ở https://<DOMAIN>/mail sau basic auth (M5 plan Q-5)
+  mailpit:
+    <<: *service
+    image: axllent/mailpit:v1.27
+    mem_limit: 128m
+    environment:
+      MP_WEBROOT: mail
+
+  # Chỉ chạy khi backup.sh, restore.sh gọi. Bất kỳ kho S3 nào cũng được; staging dùng Cloudflare R2.
+  rclone:
+    image: rclone/rclone:1.76.1
+    profiles: [tools]
+    volumes: ["./backups:/backups"]
+    environment:
+      BACKUP_BUCKET: ${BACKUP_S3_BUCKET:-}
+      RCLONE_CONFIG_BACKUP_TYPE: s3
+      RCLONE_CONFIG_BACKUP_PROVIDER: ${BACKUP_S3_PROVIDER:-Cloudflare}
+      RCLONE_CONFIG_BACKUP_ENDPOINT: ${BACKUP_S3_ENDPOINT:-}
+      RCLONE_CONFIG_BACKUP_ACCESS_KEY_ID: ${BACKUP_S3_ACCESS_KEY_ID:-}
+      RCLONE_CONFIG_BACKUP_SECRET_ACCESS_KEY: ${BACKUP_S3_SECRET_ACCESS_KEY:-}
+      # key chỉ có quyền đọc ghi file, không có quyền tạo hay xem bucket
+      RCLONE_CONFIG_BACKUP_NO_CHECK_BUCKET: "true"
+    entrypoint: ["sh", "-c"]
+
+volumes:
+  pgdata:
+  letsencrypt:
+  acme:

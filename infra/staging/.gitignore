@@ -1,0 +1,4 @@
+# Chỉ có trên máy chủ
+images.env
+backups/
+nginx/htpasswd

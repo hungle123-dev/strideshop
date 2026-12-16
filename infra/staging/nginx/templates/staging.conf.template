@@ -1,0 +1,104 @@
+# Cửa duy nhất từ internet vào (M5 plan D-3, D-7). /api/v1/* tới backend, /mail tới Mailpit, còn lại
+# tới web. Image nginx thay ${DOMAIN} lúc khởi động.
+
+# Trình duyệt đã nhập basic auth thì gửi kèm "Authorization: Basic" cả khi gọi API. Đó là mật khẩu của
+# cửa ngoài, không phải của app: chỉ chuyển Bearer vào trong.
+map $http_authorization $bearer_only {
+    default       "";
+    "~*^Bearer "  $http_authorization;
+}
+
+map $http_upgrade $connection_upgrade {
+    default  upgrade;
+    ""       "";
+}
+
+# `resolve`: container tạo lại lúc deploy thì có IP mới. Không có nó, nginx nhớ IP cũ từ lúc khởi động
+# và trả 502 cho tới khi nạp lại.
+upstream backend {
+    zone backend 64k;
+    resolver 127.0.0.11 valid=5s;
+    server backend:8080 resolve;
+}
+upstream frontend {
+    zone frontend 64k;
+    resolver 127.0.0.11 valid=5s;
+    server frontend:3000 resolve;
+}
+upstream mailpit {
+    zone mailpit 64k;
+    resolver 127.0.0.11 valid=5s;
+    server mailpit:8025 resolve;
+}
+
+server_tokens off;
+
+# Gọi bằng IP hay tên miền lạ (máy quét trên internet): đóng kết nối.
+server {
+    listen 80 default_server;
+    listen 443 ssl default_server;
+    ssl_reject_handshake on;
+    return 444;
+}
+
+server {
+    listen 80;
+    server_name ${DOMAIN};
+
+    # Let's Encrypt kiểm tra mình giữ tên miền này, lúc gia hạn
+    location /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+    }
+
+    location / {
+        return 301 https://${DOMAIN}$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name ${DOMAIN};
+
+    ssl_certificate     /etc/letsencrypt/live/strideshop/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/strideshop/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:tls:5m;
+    ssl_session_timeout 1d;
+
+    add_header Strict-Transport-Security "max-age=2592000" always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+    # bản thử, không cho lên Google
+    add_header X-Robots-Tag "noindex, nofollow" always;
+
+    # ảnh admin tải lên đi thẳng tới object storage, không qua đây
+    client_max_body_size 1m;
+
+    auth_basic "StrideShop staging";
+    auth_basic_user_file /etc/nginx/htpasswd;
+
+    # Không basic auth (D-7): header Authorization đã dành cho Bearer, và Stripe không biết mật khẩu.
+    # Chỉ /api/v1/: /actuator và Swagger không ra được internet.
+    location /api/v1/ {
+        auth_basic off;
+        include /etc/nginx/snippets/proxy.conf;
+        proxy_set_header Authorization $bearer_only;
+        proxy_pass http://backend;
+    }
+
+    location /mail {
+        include /etc/nginx/snippets/proxy.conf;
+        proxy_set_header Authorization "";
+        # Mailpit báo thư mới qua WebSocket
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_pass http://mailpit;
+    }
+
+    location / {
+        include /etc/nginx/snippets/proxy.conf;
+        proxy_set_header Authorization "";
+        proxy_pass http://frontend;
+    }
+}
