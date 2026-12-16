@@ -14,7 +14,9 @@ permissions:
 
 concurrency:
   group: backend-${{ github.ref }}
-  cancel-in-progress: true
+  # PR: only the newest commit matters, cancel the old run. main: never cancel a run halfway through
+  # pushing an image (and, from INF-10, deploying it); the newer run waits instead.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   verify:
@@ -61,3 +63,137 @@ jobs:
         with:
           name: mutation-report
           path: backend/target/pit-reports/
+
+  # INF-09 (M5 plan D-1, D-4): the image is built ONCE, after the tests passed on this same tree.
+  # PR: build only, so a broken Dockerfile is red before it merges. main: push to GHCR, tagged with the
+  # commit SHA; everything after this (smoke, scan, deploy) uses the digest, never a tag.
+  image:
+    needs: [verify, mutation]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    env:
+      PUSH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    outputs:
+      image: ${{ steps.name.outputs.image }}
+      digest: ${{ steps.build.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: name
+        # GHCR wants lower case; the owner may have capitals
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/strideshop-backend" >> "$GITHUB_OUTPUT"
+      - id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ steps.name.outputs.image }}
+          # sha-<full commit SHA> only: no `latest`, no moving tag (D-4)
+          tags: type=sha,format=long
+      - uses: docker/setup-buildx-action@v4
+      - if: env.PUSH == 'true'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: build
+        uses: docker/build-push-action@v7
+        with:
+          context: backend
+          push: ${{ env.PUSH == 'true' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          # org.opencontainers.image.source links the GHCR package to this repository
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,scope=backend,mode=max
+          # one manifest per image, no attestation manifests next to it in GHCR
+          provenance: false
+      - name: Summary
+        env:
+          IMAGE: ${{ steps.name.outputs.image }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          if [ "$PUSH" = "true" ]; then
+            echo "Pushed \`$IMAGE@$DIGEST\` (tag \`sha-$GITHUB_SHA\`)" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Image built, not pushed (pull request)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  # Runs the pushed image, by digest, against an empty database: Flyway migrates, the app starts and
+  # answers. Catches what the tests cannot see: a missing layer, a wrong entrypoint, a root user.
+  smoke:
+    needs: image
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: read
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: strideshop
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: ci-only
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U app -d strideshop"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      IMAGE_REF: ${{ needs.image.outputs.image }}@${{ needs.image.outputs.digest }}
+    steps:
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Start the image
+        run: |
+          docker run -d --name app --network host \
+            -e SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/strideshop \
+            -e SPRING_DATASOURCE_USERNAME=app \
+            -e SPRING_DATASOURCE_PASSWORD=ci-only \
+            -e STRIDESHOP_AUTH_GENERATEMISSINGKEY=true \
+            "$IMAGE_REF"
+      - name: Health, database and one API call
+        run: |
+          for i in $(seq 1 45); do
+            if curl -fsS http://localhost:8080/actuator/health | grep -q '"status":"UP"'; then break; fi
+            if [ "$i" = 45 ]; then echo "backend never became healthy"; docker logs app; exit 1; fi
+            sleep 2
+          done
+          curl -fsS -o /dev/null -w "GET /api/v1/products -> %{http_code}\n" http://localhost:8080/api/v1/products
+          uid=$(docker exec app id -u)
+          if [ "$uid" = 0 ]; then echo "the image runs as root"; exit 1; fi
+      - if: failure()
+        run: docker logs app
+
+  # Fixable High/Critical vulnerabilities block; exceptions go to .trivyignore with a reason.
+  scan:
+    needs: image
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .trivyignore
+          sparse-checkout-cone-mode: false
+      # pinned to a commit, not a tag: a tag can be moved to other code, and this step holds a token
+      # that reads our packages
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ needs.image.outputs.image }}@${{ needs.image.outputs.digest }}
+          version: v0.70.0
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          trivyignores: .trivyignore
+          exit-code: "1"
+        env:
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
