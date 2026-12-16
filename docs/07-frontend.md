@@ -23,7 +23,8 @@ Nguyên tắc: **trang càng công khai, càng cần SEO và càng ít thay đ�
 | `/account/*` | Tài khoản | CSR, chặn bằng `src/proxy.ts` (middleware của Next 16) và `AccountGate` | Riêng tư |
 | `/order-tracking` | Tra đơn | CSR | — |
 | `/help/*`, `/size-guide` | Nội dung | **SSG** | Gần như không đổi |
-| `/admin/*` | Admin | CSR (có thể tách app riêng) | Nội bộ |
+| `/admin/orders`, `/admin/orders/[orderNumber]` | Staff xử lý đơn (WEB-16) | CSR, `noindex`, chặn bằng `src/proxy.ts` và `StaffGate` | Nội bộ |
+| `/admin/*` còn lại | Admin catalog (WEB-15) | CSR | Nội bộ |
 
 ## 2. Cấu trúc thư mục
 
@@ -41,10 +42,11 @@ frontend/
 │   │   │   ├── products/[slug]/[code]/page.tsx  PDP
 │   │   │   ├── cart/page.tsx
 │   │   │   └── account/                         layout (AccountGate), orders/, orders/[orderNumber]/
+│   │   ├── admin/                               khung riêng (StaffGate), orders/, orders/[orderNumber]/ (WEB-16)
 │   │   ├── seed-img/…/route.ts                  ảnh giữ chỗ cho dữ liệu seed (devseed)
 │   │   ├── media/products/[file]/route.ts       ảnh sản phẩm từ kho ảnh (ADM-02)
 │   │   └── sitemap.ts, robots.ts
-│   ├── proxy.ts                                 chặn `/account/*` khi không có cookie `signed_in` (WEB-13)
+│   ├── proxy.ts                                 chặn `/account/*`, `/admin/*` khi không có cookie `signed_in` (WEB-13, WEB-16)
 │   ├── features/
 │   │   ├── catalog/   danh mục (menu, banner, lối vào), PDP (gallery, màu, size, JSON-LD Product)
 │   │   ├── search/    PLP: bộ lọc ↔ URL, sắp xếp, phân trang, thẻ sản phẩm, "Hàng mới"
@@ -88,6 +90,12 @@ Thêm vào giỏ dùng **optimistic update**: tăng số ở mini-cart ngay, rol
 **Quên mật khẩu** (AUTH-03): form đăng nhập có link "Quên mật khẩu?" sang `/forgot-password`. Gửi email xong luôn hiện cùng một câu "nếu email có tài khoản…" (API cũng không nói). Link trong email là `/reset-password#token=…`: `ResetPasswordForm` đọc token sau `#` một lần rồi xóa khỏi thanh địa chỉ (`history.replaceState`). Đổi xong thì **tải lại** trang `/login?reset=1` (không chỉ chuyển trang): nếu tab này đang đăng nhập thì phiên đó vừa bị hủy, phải quên access token trong bộ nhớ; form đăng nhập thấy `reset=1` thì báo đã đổi mật khẩu. Link hỏng (`RESET_TOKEN_INVALID`) hay thiếu token thì thay form bằng nút "Xin link mới"; `PASSWORD_TOO_COMMON` hiện dưới ô mật khẩu. `request()` trả `undefined` cho mọi response 2xx không có body (202 của `/password/forgot`).
 
 **Tài khoản** (WEB-13): `/account/orders` (lịch sử, `?page=`) và `/account/orders/[orderNumber]` gọi `GET /orders`, `GET /orders/{n}`, luôn tải lại khi mở trang (`staleTime: 0`): đơn đổi trạng thái ở nơi khác. Chặn hai lớp: `proxy.ts` xem cookie `signed_in` trước khi tải trang; `AccountGate` thấy phiên là `guest` (cookie còn mà phiên đã hết, hoặc hết phiên lúc đang xem) thì ẩn trang và về `/login?next=`. Lúc chưa biết là ai vẫn vẽ trang, vì request tự chờ phiên. Checkout điền sẵn email tài khoản, trừ khi khách đã tự gõ email khác.
+
+**Staff xử lý đơn** (WEB-16): `/admin/orders?status=&from=&to=&page=` và `/admin/orders/[orderNumber]`, trong cùng app Next (M5 plan Q-4).
+- **Chặn ba lớp**: `proxy.ts` đưa người chưa đăng nhập sang `/login`; `StaffGate` báo không có quyền cho tài khoản khách; API trả 403. Chỉ lớp API là bảo vệ thật. Server Next không chặn theo vai trò được vì không thấy access token (chỉ nằm trong bộ nhớ trình duyệt).
+- **Bộ lọc nằm trên URL** (`staff-filter.ts`), giá trị lạ thì coi như không lọc.
+- **Nút vẽ theo `nextSteps` của API**, không chép bảng chuyển trạng thái sang web. Sau mỗi lần bấm, đúng hay lỗi, đều tải lại đơn rồi mới mở khóa nút; 409 thì nói đơn đang ở trạng thái nào. Mỗi lần chuyển gửi kèm `from`, trạng thái lúc nhân viên bấm nút hoặc mở hộp thoại, để server từ chối màn hình đã cũ.
+- Danh sách không hiện email khách; email, điện thoại chỉ ở trang chi tiết ([08](08-security.md)).
 
 **Hủy đơn** (WEB-14): trang chi tiết đơn có nút "Hủy đơn hàng" khi đơn còn `PENDING_PAYMENT`, `PAID`, `CONFIRMED_COD`; bấm thì hỏi lại bằng `AlertDialog` (`shared/ui/alert-dialog.tsx`, bấm ra ngoài không đóng). Gọi `POST /orders/{n}/cancel`, xong thì ghi đơn trả về vào cache. 409 thì tải lại đơn rồi nói theo trạng thái mới: tab khác đã hủy → báo đã hủy; nhân viên đã xử lý → "đơn vừa chuyển sang …"; còn hủy được → mời thử lại. 503 `PAYMENT_NOT_SETTLED` → mời thử lại sau. Khung thông tin đơn có dòng "Hoàn tiền" (`Đang hoàn tiền`, `Đã hoàn tiền`) khi `refundStatus` khác `NONE`. Nút chỉ là gợi ý: server vẫn quyết định đơn có hủy được không.
 

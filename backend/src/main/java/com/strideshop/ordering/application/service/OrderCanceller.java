@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.strideshop.common.domain.event.DomainEventPublisher;
 import com.strideshop.inventory.application.port.driving.RestockReservationUseCase;
+import com.strideshop.ordering.application.dto.TransitionOrderCommand;
 import com.strideshop.ordering.application.port.driven.OrderRepositoryPort;
 import com.strideshop.ordering.domain.exception.PaymentNotSettledException;
 import com.strideshop.ordering.domain.model.Order;
@@ -63,12 +64,18 @@ class OrderCanceller {
     /**
      * Staff huỷ đơn, kể cả đơn đang xử lý hay đã về lại kho sau khi giao thất bại (ORD-10).
      *
-     * @param reason ghi vào lịch sử đơn, cùng tài khoản staff
+     * @param command lý do và tài khoản staff ghi vào lịch sử đơn; đơn không còn ở {@code from} thì
+     *     409, chưa ghi gì
      * @return {@code true} nếu đơn đã trả tiền: bên gọi phải nhờ payment hoàn tiền sau commit
      */
     @Transactional
-    public boolean cancelForStaff(UUID orderId, String reason, UUID staffId, Instant now) {
-        return cancel(orderId, order -> order.cancel(reason, staffId, now));
+    public boolean cancelForStaff(UUID orderId, TransitionOrderCommand command, Instant now) {
+        return cancel(
+                orderId,
+                order -> {
+                    command.requireStillAt(order.getStatus());
+                    order.cancel(command.reason(), command.staffId(), now);
+                });
     }
 
     /** Chạy trong transaction của method public gọi nó. */

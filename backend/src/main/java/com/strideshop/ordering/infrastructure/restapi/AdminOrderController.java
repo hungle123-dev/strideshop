@@ -23,11 +23,13 @@ import com.strideshop.common.web.response.UIApiResponse;
 import com.strideshop.common.web.response.UIPageResponse;
 import com.strideshop.ordering.application.dto.StaffOrderFilter;
 import com.strideshop.ordering.application.dto.StaffOrderSummaryView;
+import com.strideshop.ordering.application.port.driving.GetStaffOrderUseCase;
 import com.strideshop.ordering.application.port.driving.ListStaffOrdersUseCase;
 import com.strideshop.ordering.application.port.driving.TransitionOrderUseCase;
 import com.strideshop.ordering.domain.model.OrderStatus;
 import com.strideshop.ordering.infrastructure.restapi.uidto.TransitionOrderRequest;
 import com.strideshop.ordering.infrastructure.restapi.uidto.response.OrderDetailResponse;
+import com.strideshop.ordering.infrastructure.restapi.uidto.response.StaffOrderDetailResponse;
 import com.strideshop.ordering.infrastructure.restapi.uidto.response.StaffOrderSummaryResponse;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -47,6 +49,7 @@ import lombok.RequiredArgsConstructor;
 public class AdminOrderController {
 
     private final ListStaffOrdersUseCase listOrders;
+    private final GetStaffOrderUseCase getOrder;
     private final TransitionOrderUseCase transitionOrder;
 
     @Operation(
@@ -77,10 +80,22 @@ public class AdminOrderController {
 
     @Operation(
             summary =
+                    "Chi tiết một đơn bất kỳ: những gì khách thấy, mã vận đơn, lịch sử kèm ghi chú"
+                            + " nội bộ, và các bước tiếp theo được phép (nextSteps)")
+    @GetMapping("/{orderNumber}")
+    public ResponseEntity<UIApiResponse<StaffOrderDetailResponse>> get(
+            @PathVariable String orderNumber) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(UIApiResponse.of(StaffOrderDetailResponse.from(getOrder.get(orderNumber))));
+    }
+
+    @Operation(
+            summary =
                     "Chuyển đơn sang PROCESSING, SHIPPED (cần trackingNo), DELIVERED, hoặc"
-                            + " CANCELLED (cần reason; đơn SHIPPED chỉ huỷ khi hàng đã về kho). Huỷ"
-                            + " thì hàng về kho, đơn đã trả thì hoàn tiền. Không đi được từ trạng"
-                            + " thái hiện tại hoặc người khác vừa đổi đơn: 409")
+                        + " CANCELLED (cần reason và from; đơn SHIPPED chỉ huỷ khi hàng đã về kho)."
+                        + " Huỷ thì hàng về kho, đơn đã trả thì hoàn tiền. Không đi được từ trạng"
+                        + " thái hiện tại hoặc người khác vừa đổi đơn: 409")
     @PostMapping("/{orderNumber}/transitions")
     public ResponseEntity<UIApiResponse<OrderDetailResponse>> transition(
             Principal caller,

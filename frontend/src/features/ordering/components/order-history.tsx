@@ -7,6 +7,7 @@ import { Pagination } from '@/shared/components/pagination';
 import { t } from '@/shared/i18n';
 import { formatDateTime } from '@/shared/lib/date';
 import { formatMoney } from '@/shared/lib/money';
+import { parsePage } from '@/shared/lib/pagination';
 import { routes, withQuery } from '@/shared/lib/routes';
 import { Button } from '@/shared/ui/button';
 import { useOrders } from '../hooks/use-orders';
@@ -15,12 +16,6 @@ import type { OrderSummary } from '../lib/types';
 const o = t.orders;
 
 const hrefFor = (page: number) => withQuery(routes.orders, page === 1 ? '' : `page=${page}`);
-
-/** `?page=` là chữ trên URL; không phải số nguyên dương thì coi như trang đầu. */
-function parsePage(raw: string | null): number {
-  const page = Number(raw);
-  return Number.isSafeInteger(page) && page > 0 ? page : 1;
-}
 
 /** Danh sách đơn của tài khoản, mới nhất trước (WEB-13, FR-ORD-04). */
 export function OrderHistory() {

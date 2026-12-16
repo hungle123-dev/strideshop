@@ -6,7 +6,7 @@
 | **Lịch** | **4 sprint** × 2 tuần (Sprint 17–20, ~25 giờ/sprint). Roadmap ghi 2 sprint; xem Q-1 |
 | **Velocity dùng để lập kế hoạch** | 15–16 SP/sprint. M4 làm 69 SP trong 4 sprint (17 SP/sprint), nhưng M5 nhiều việc hạ tầng lần đầu làm, khó ước lượng hơn |
 | **Phiên bản** | backend `0.6.0-SNAPSHOT`, frontend `0.6.0` → tag `v0.6.0` khi xong M5 |
-| **Trạng thái** | 🚧 **Sprint 17 xong (16/16 SP), tiếp Sprint 18** (kế hoạch chốt 2026-12-15, §2.1 chủ dự án đã chọn). Đầu vào: [review M4](../reviews/2026-12-15-m4.md), [retro M4](m4-plan.md#9-retro-m4), nợ kỹ thuật hẹn M5 ở [13 §5](../13-roadmap-backlog.md#5-nợ-kỹ-thuật-tech-debt-register), [10 DevOps](../10-devops.md) |
+| **Trạng thái** | 🚧 **Đang Sprint 19** (2026-12-16): còn INF-11. Sprint 17 xong; Sprint 18 còn phần INF-10 cần VPS (kế hoạch chốt 2026-12-15, §2.1 chủ dự án đã chọn). Đầu vào: [review M4](../reviews/2026-12-15-m4.md), [retro M4](m4-plan.md#9-retro-m4), nợ kỹ thuật hẹn M5 ở [13 §5](../13-roadmap-backlog.md#5-nợ-kỹ-thuật-tech-debt-register), [10 DevOps](../10-devops.md) |
 
 ## 1. Tiêu chí hoàn thành M5 (Exit criteria)
 
@@ -15,10 +15,10 @@
 - [ ] Rollback về bản trước trong ≤ 5 phút, đã diễn tập và ghi lại (NFR-OPS-01, phần staging).
 - [ ] Không còn lỗ hổng High/Critical trong image, hoặc có ghi rõ vì sao chấp nhận (NFR-SEC-02, phần image).
 - [ ] Admin tạo, sửa, ẩn được danh mục, sản phẩm, phối màu, SKU, ảnh (FR-ADM-01). Sản phẩm vừa publish hiện ở danh sách sản phẩm mà không cần deploy (E2E-06).
-- [ ] Admin nhập, điều chỉnh tồn kho; mỗi thay đổi ghi vào sổ kho kèm ai, khi nào, bao nhiêu, lý do (FR-ADM-02). Điều chỉnh cùng lúc với đặt đơn **không bao giờ** làm `on_hand − reserved < 0`, có test vượt cỡ pool.
-- [ ] Staff xem, lọc, chuyển trạng thái và hủy đơn trên web (Q-2 của M4).
+- [x] Admin nhập, điều chỉnh tồn kho; mỗi thay đổi ghi vào sổ kho kèm ai, khi nào, bao nhiêu, lý do (FR-ADM-02). Điều chỉnh cùng lúc với đặt đơn **không bao giờ** làm `on_hand − reserved < 0`, có test vượt cỡ pool.
+- [x] Staff xem, lọc, chuyển trạng thái và hủy đơn trên web (Q-2 của M4).
 - [x] Tài khoản `ADMIN` đầu tiên tạo được mà không phải sửa DB tay (R-1).
-- [ ] Giỏ vãng lai quá 30 ngày và phiên đăng nhập đã kết thúc được dọn bằng job (DISC-01, TD-20).
+- [x] Giỏ vãng lai quá 30 ngày và phiên đăng nhập đã kết thúc được dọn bằng job (DISC-01, TD-20).
 - [ ] k6 trên staging: NFR-PERF-01 (danh sách, chi tiết sản phẩm) và NFR-PERF-02 (đặt đơn, có cả đơn của thành viên), ghi ở `docs/perf/`.
 - [ ] Có metrics và một kiểm tra còn sống từ bên ngoài cho staging (retro M3, NFR-AVAIL-01 bắt đầu đếm).
 - [ ] E2E-01..06 xanh trong CI; CI xanh, JaCoCo ≥ 80%, PIT domain ≥ 80%; tag `v0.6.0`, CHANGELOG, retro M5.
@@ -74,7 +74,7 @@ REV-05 ────────────────────────�
 INF-08 (image) ─► INF-09 (pipeline) ──┴► INF-10 (staging) ─► INF-11 (theo dõi) ─► PERF-04 (k6) ─┐
 ADM-01 (catalog API) ─┬─► ADM-02 (ảnh) ─┬─► WEB-15 (admin web) ─┐                               ├─► REL-06
                       └─► ADM-03 (kho) ──┘                       ├─► QA-04 (E2E-06) ─────────────┘
-WEB-16 (staff web; API có từ ORD-10) ────────────────────────────┘
+WEB-16 (staff web; API từ ORD-10, thêm chi tiết đơn) ────────────┘
 ORD-12, CART-06 (độc lập)
 ```
 
@@ -203,10 +203,15 @@ Khác với roadmap và SRS:
 - Test đua: 60 đôi, 50 khách giữ và 50 lần giảm cùng lúc → đúng 60 bên được, hàng trống về 0, cộng sổ ra đúng `on_hand` và `reserved`; 50 lần tăng và 50 lần giảm → không mất lần nào.
 - Để lại cho WEB-15: chưa có API **đọc** tồn kho từng SKU của một sản phẩm, màn hình admin cần.
 
-### WEB-16 — Màn hình đơn cho staff (5 SP)
+### WEB-16 — Màn hình đơn cho staff (5 SP) ✅
 
 - `/admin/orders`: lọc trạng thái, ngày; chi tiết đơn; nút chuyển trạng thái (mã vận đơn khi giao), hủy kèm lý do. API có từ ORD-10.
 - TD-25: đo `EXPLAIN (ANALYZE, BUFFERS)` câu danh sách với vài chục nghìn đơn seed, thêm index nếu cần, ghi `docs/perf/`.
+- Đã làm: hai trang `/admin/orders`, `/admin/orders/[orderNumber]` ([07](../07-frontend.md)); link "Quản lý đơn hàng" trong menu tài khoản của `STAFF`, `ADMIN`.
+  - **Bổ sung API**: ORD-10 chưa có API đọc chi tiết đơn cho staff, thêm `GET /admin/orders/{n}` ([06](../06-api-design.md)). API trả `nextSteps` để web không chép lại bảng chuyển trạng thái.
+  - **Hủy từ màn hình cũ**: nhân viên đang nhìn "Đang chuẩn bị hàng" bấm hủy đúng lúc đồng nghiệp vừa gửi hàng đi thì server từng chấp nhận, và kho cộng lại hàng đang trên đường. Nay hủy phải gửi `from` là trạng thái đang nhìn thấy, khác thì 409.
+  - **Khác Q-4 một chỗ**: server Next chỉ chặn được người chưa đăng nhập, không chặn được theo vai trò vì access token chỉ ở trình duyệt. Vai trò do `StaffGate` (giao diện) và API (403) kiểm.
+  - **TD-25**: không thêm index. Trang đầu ~20 ms với 50.000 đơn. Trang cuối mất 0,7–0,9 s, viết lại câu SQL còn 36–75 ms ([perf](../perf/staff-orders.md)).
 
 ---
 

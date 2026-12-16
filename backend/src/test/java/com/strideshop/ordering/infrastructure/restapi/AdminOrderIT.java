@@ -185,7 +185,8 @@ class AdminOrderIT {
                     transition(
                             staff,
                             order.number(),
-                            "{\"to\":\"CANCELLED\",\"reason\":\"damaged in stock\"}");
+                            "{\"from\":\"PROCESSING\",\"to\":\"CANCELLED\",\"reason\":\"damaged in"
+                                    + " stock\"}");
 
             assertThat(cancelled).hasStatusOk();
             var json = assertThat(cancelled).bodyJson();
@@ -216,7 +217,8 @@ class AdminOrderIT {
                     transition(
                             staff,
                             number,
-                            "{\"to\":\"CANCELLED\",\"reason\":\"nobody home, parcel back\"}");
+                            "{\"from\":\"SHIPPED\",\"to\":\"CANCELLED\",\"reason\":\"nobody home,"
+                                    + " parcel back\"}");
 
             assertThat(cancelled).hasStatusOk();
             assertThat(cancelled)
@@ -232,7 +234,10 @@ class AdminOrderIT {
             CardOrder order = cardOrder(lan);
 
             MvcTestResult refused =
-                    transition(staff, order.number(), "{\"to\":\"CANCELLED\",\"reason\":\"x\"}");
+                    transition(
+                            staff,
+                            order.number(),
+                            "{\"from\":\"PENDING_PAYMENT\",\"to\":\"CANCELLED\",\"reason\":\"x\"}");
 
             assertThat(refused).hasStatus(HttpStatus.CONFLICT);
             assertThat(refused)
@@ -263,7 +268,8 @@ class AdminOrderIT {
                 strings = {
                     "{\"to\":\"SHIPPED\"}",
                     "{\"to\":\"SHIPPED\",\"trackingNo\":\"  \"}",
-                    "{\"to\":\"CANCELLED\"}",
+                    "{\"to\":\"CANCELLED\",\"from\":\"PROCESSING\"}",
+                    "{\"to\":\"CANCELLED\",\"reason\":\"x\"}",
                     "{\"to\":\"PAID\"}",
                     "{}"
                 })
@@ -276,6 +282,32 @@ class AdminOrderIT {
             assertThat(refused).hasStatus(HttpStatus.BAD_REQUEST);
             assertThat(refused).bodyJson().extractingPath("$.code").isEqualTo("VALIDATION_FAILED");
             assertThat(orderStatus(number)).isEqualTo("PROCESSING");
+        }
+
+        /**
+         * The screen still says PROCESSING ("the units go back to stock") while a colleague has
+         * just handed the parcel over: cancelling now would put units on the shelf that are on a
+         * truck (BD-17).
+         */
+        @Test
+        void cancellingFromAnOutdatedScreen_isA409_andStockStaysPut() {
+            String number = codOrder(lan, 1);
+            transition(staff, number, "{\"to\":\"PROCESSING\"}");
+            transition(otherStaff, number, "{\"to\":\"SHIPPED\",\"trackingNo\":\"VN1\"}");
+
+            MvcTestResult refused =
+                    transition(
+                            staff,
+                            number,
+                            "{\"from\":\"PROCESSING\",\"to\":\"CANCELLED\",\"reason\":\"x\"}");
+
+            assertThat(refused).hasStatus(HttpStatus.CONFLICT);
+            assertThat(refused)
+                    .bodyJson()
+                    .extractingPath("$.code")
+                    .isEqualTo("CONCURRENT_MODIFICATION");
+            assertThat(orderStatus(number)).isEqualTo("SHIPPED");
+            assertThat(stock()).isEqualTo((STOCK - 1) + "|0");
         }
 
         @Test
@@ -364,7 +396,7 @@ class AdminOrderIT {
                                         transition(
                                                 otherStaff,
                                                 number,
-                                                "{\"to\":\"CANCELLED\",\"reason\":\"x\"}"));
+                                                "{\"from\":\"CONFIRMED_COD\",\"to\":\"CANCELLED\",\"reason\":\"x\"}"));
                 waitUntilSomebodyWaitsOnALock();
                 secondWaiting.countDown();
 
@@ -379,6 +411,72 @@ class AdminOrderIT {
             assertThat(orderStatus(number)).isEqualTo("PROCESSING");
             assertThat(stock()).isEqualTo((STOCK - 1) + "|0");
             assertThat(movements("RESTOCK")).isZero();
+        }
+    }
+
+    @Nested
+    class Detail {
+
+        @Test
+        void showsWhatTheCustomerSees_plusTrackingNotesAndNextSteps() {
+            String number = codOrder(lan, 2);
+            transition(staff, number, "{\"to\":\"PROCESSING\"}");
+            transition(staff, number, "{\"to\":\"SHIPPED\",\"trackingNo\":\"VN42\"}");
+
+            MvcTestResult opened = detail(staff, "STAFF", number);
+
+            assertThat(opened).hasStatusOk();
+            assertThat(opened).headers().hasValue("Cache-Control", "no-store");
+            var json = assertThat(opened).bodyJson();
+            json.extractingPath("$.data.order.orderNumber").isEqualTo(number);
+            json.extractingPath("$.data.order.shippingAddress.phone").isEqualTo("0900000000");
+            json.extractingPath("$.data.trackingNo").isEqualTo("VN42");
+            json.extractingPath("$.data.nextSteps")
+                    .asArray()
+                    .containsExactly("DELIVERED", "CANCELLED");
+            json.extractingPath("$.data.history[*].byStaff")
+                    .asArray()
+                    .containsExactly(false, false, true, true);
+        }
+
+        @Test
+        void cancelledOrder_tellsWhy_andThatTheMoneyWentBack() {
+            CardOrder order = paidOrder(lan);
+            transition(
+                    staff,
+                    order.number(),
+                    "{\"from\":\"PAID\",\"to\":\"CANCELLED\",\"reason\":\"damaged in stock\"}");
+
+            var json = assertThat(detail(staff, "ADMIN", order.number())).bodyJson();
+
+            json.extractingPath("$.data.order.refundStatus").isEqualTo("REFUNDED");
+            json.extractingPath("$.data.history[2].note").isEqualTo("damaged in stock");
+            json.extractingPath("$.data.history[2].byStaff").isEqualTo(true);
+            json.extractingPath("$.data.trackingNo").isEqualTo("");
+            json.extractingPath("$.data.nextSteps").asArray().isEmpty();
+        }
+
+        @Test
+        void unknownOrMalformedNumber_isA404_andCustomersAreKeptOut() {
+            String number = codOrder(lan, 1);
+
+            for (String missing : List.of("SS-2026-999999", "nonsense")) {
+                MvcTestResult refused = detail(staff, "STAFF", missing);
+                assertThat(refused).hasStatus(HttpStatus.NOT_FOUND);
+                assertThat(refused)
+                        .bodyJson()
+                        .extractingPath("$.code")
+                        .isEqualTo("ORDER_NOT_FOUND");
+            }
+            // even their own order: the notes are internal
+            assertThat(detail(lan, "CUSTOMER", number)).hasStatus(HttpStatus.FORBIDDEN);
+        }
+
+        private MvcTestResult detail(UUID account, String role, String number) {
+            return mvc.get()
+                    .uri(ADMIN_ORDERS + "/" + number)
+                    .header("Authorization", "Bearer " + token(account, role))
+                    .exchange();
         }
     }
 

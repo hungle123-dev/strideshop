@@ -1,4 +1,5 @@
 import { apiData, apiFetch, type PageResponse } from '@/shared/lib/api-client';
+import { withQuery } from '@/shared/lib/routes';
 import type {
   CardPayment,
   CheckoutQuote,
@@ -6,6 +7,9 @@ import type {
   OrderSummary,
   PlacedOrder,
   ShippingMethod,
+  StaffOrderDetail,
+  StaffOrderSummary,
+  TransitionRequest,
 } from '../lib/types';
 
 /**
@@ -54,6 +58,22 @@ export const orderingApi = {
       method: 'POST',
       cache: 'no-store',
     }),
+  /** Đơn của mọi khách (WEB-16): chỉ STAFF, ADMIN. `query` do `staffFilterQuery` dựng. */
+  staffOrders: (query: string) =>
+    apiFetch<PageResponse<StaffOrderSummary>>(withQuery('/admin/orders', query), {
+      cache: 'no-store',
+    }),
+  staffOrder: (orderNumber: string) =>
+    apiData<StaffOrderDetail>(`/admin/orders/${encodeURIComponent(orderNumber)}`, {
+      cache: 'no-store',
+    }),
+  /** 409: đơn không còn ở trạng thái đang nhìn thấy, hoặc người khác đổi cùng lúc. */
+  transitionOrder: (orderNumber: string, request: TransitionRequest) =>
+    apiData<OrderDetail>(`/admin/orders/${encodeURIComponent(orderNumber)}/transitions`, {
+      method: 'POST',
+      cache: 'no-store',
+      body: JSON.stringify(request),
+    }),
 };
 
 export const orderingKeys = {
@@ -66,4 +86,8 @@ export const orderingKeys = {
   /** Mọi trang của danh sách đơn. */
   allAccountOrders: ['orders', 'list'] as const,
   accountOrder: (orderNumber: string) => ['orders', 'detail', orderNumber] as const,
+  staffOrders: (query: string) => ['staff-orders', 'list', query] as const,
+  /** Mọi bộ lọc, mọi trang. */
+  allStaffOrders: ['staff-orders', 'list'] as const,
+  staffOrder: (orderNumber: string) => ['staff-orders', 'detail', orderNumber] as const,
 };

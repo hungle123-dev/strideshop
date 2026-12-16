@@ -322,6 +322,36 @@
         "tags" : [ "Admin orders" ]
       }
     },
+    "/api/v1/admin/orders/{orderNumber}" : {
+      "get" : {
+        "operationId" : "get_2",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "orderNumber",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UIApiResponseStaffOrderDetailResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Chi tiết một đơn bất kỳ: những gì khách thấy, mã vận đơn, lịch sử kèm ghi chú nội bộ, và các bước tiếp theo được phép (nextSteps)",
+        "tags" : [ "Admin orders" ]
+      }
+    },
     "/api/v1/admin/orders/{orderNumber}/transitions" : {
       "post" : {
         "operationId" : "transition",
@@ -358,7 +388,7 @@
         "security" : [ {
           "accessToken" : [ ]
         } ],
-        "summary" : "Chuyển đơn sang PROCESSING, SHIPPED (cần trackingNo), DELIVERED, hoặc CANCELLED (cần reason; đơn SHIPPED chỉ huỷ khi hàng đã về kho). Huỷ thì hàng về kho, đơn đã trả thì hoàn tiền. Không đi được từ trạng thái hiện tại hoặc người khác vừa đổi đơn: 409",
+        "summary" : "Chuyển đơn sang PROCESSING, SHIPPED (cần trackingNo), DELIVERED, hoặc CANCELLED (cần reason và from; đơn SHIPPED chỉ huỷ khi hàng đã về kho). Huỷ thì hàng về kho, đơn đã trả thì hoàn tiền. Không đi được từ trạng thái hiện tại hoặc người khác vừa đổi đơn: 409",
         "tags" : [ "Admin orders" ]
       }
     },
@@ -3034,6 +3064,30 @@
           }
         }
       },
+      "StaffOrderDetailResponse" : {
+        "type" : "object",
+        "properties" : {
+          "history" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StaffStatusChangeResponse"
+            }
+          },
+          "nextSteps" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "PROCESSING", "SHIPPED", "DELIVERED", "CANCELLED" ]
+            }
+          },
+          "order" : {
+            "$ref" : "#/components/schemas/OrderDetailResponse"
+          },
+          "trackingNo" : {
+            "type" : "string"
+          }
+        }
+      },
       "StaffOrderSummaryResponse" : {
         "type" : "object",
         "properties" : {
@@ -3064,6 +3118,25 @@
           "totalQuantity" : {
             "type" : "integer",
             "format" : "int32"
+          }
+        }
+      },
+      "StaffStatusChangeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "byStaff" : {
+            "type" : "boolean"
+          },
+          "note" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PENDING_PAYMENT", "CONFIRMED_COD", "PAID", "PROCESSING", "SHIPPED", "DELIVERED", "RETURN_REQUESTED", "RETURNED", "CANCELLED", "EXPIRED" ]
           }
         }
       },
@@ -3104,6 +3177,10 @@
       "TransitionOrderRequest" : {
         "type" : "object",
         "properties" : {
+          "from" : {
+            "type" : "string",
+            "enum" : [ "PENDING_PAYMENT", "CONFIRMED_COD", "PAID", "PROCESSING", "SHIPPED", "DELIVERED", "RETURN_REQUESTED", "RETURNED", "CANCELLED", "EXPIRED" ]
+          },
           "reason" : {
             "type" : "string",
             "maxLength" : 500,
@@ -3252,6 +3329,14 @@
         "properties" : {
           "data" : {
             "$ref" : "#/components/schemas/SignedInResponse"
+          }
+        }
+      },
+      "UIApiResponseStaffOrderDetailResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/StaffOrderDetailResponse"
           }
         }
       },

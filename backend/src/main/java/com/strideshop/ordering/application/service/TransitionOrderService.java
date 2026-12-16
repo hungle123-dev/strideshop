@@ -68,8 +68,7 @@ public class TransitionOrderService implements TransitionOrderUseCase {
             throw new InvalidOrderTransitionException(
                     OrderStatus.PENDING_PAYMENT, OrderStatus.CANCELLED);
         }
-        boolean paid =
-                canceller.cancelForStaff(order.getId(), command.reason(), command.staffId(), now);
+        boolean paid = canceller.cancelForStaff(order.getId(), command, now);
         if (paid) {
             refundAfterCommit(order);
         }

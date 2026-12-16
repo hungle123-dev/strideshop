@@ -22,6 +22,7 @@ import lombok.RequiredArgsConstructor;
  *   <li>Đơn của tài khoản: chỉ chính tài khoản đó (ORD-08).
  *   <li>Đơn guest: token trong cookie {@code order_access}, trong {@link Order#GUEST_ACCESS_WINDOW}
  *       (M3 plan D-10).
+ *   <li>Staff mở được mọi đơn ({@link #openForStaff}); ai là staff thì {@code SecurityConfig} kiểm.
  * </ul>
  *
  * Mã sai định dạng, không có đơn, đơn của người khác, sai token hay quá hạn đều là cùng một 404:
@@ -38,6 +39,13 @@ class OrderAccess {
         return parse(orderNumber)
                 .flatMap(orders::findByNumber)
                 .filter(order -> mayOpen(order, viewer))
+                .orElseThrow(() -> new OrderNotFoundException(orderNumber));
+    }
+
+    /** Chỉ gọi từ use case nằm sau {@code /api/v1/admin/orders/**}. */
+    Order openForStaff(String orderNumber) {
+        return parse(orderNumber)
+                .flatMap(orders::findByNumber)
                 .orElseThrow(() -> new OrderNotFoundException(orderNumber));
     }
 

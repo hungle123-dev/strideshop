@@ -8,6 +8,7 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ### Added
 
+- **Màn hình xử lý đơn cho nhân viên** (WEB-16): `/admin/orders` lọc theo trạng thái, ngày đặt; trang chi tiết có nút chuẩn bị hàng, giao vận chuyển (mã vận đơn), xác nhận đã giao, hủy (lý do). Chỉ `STAFF`, `ADMIN`. API mới `GET /admin/orders/{orderNumber}` trả thêm mã vận đơn, ghi chú nội bộ và các bước tiếp theo được phép.
 - Nhập hàng, chỉnh kho cho admin (ADM-03): `POST /admin/skus/{id}/stock-adjustments`, ghi sổ ai, bao nhiêu, vì sao. Không bớt được vào hàng đang giữ cho khách (409); gửi lại cùng `Idempotency-Key` không cộng hai lần. Migration V27.
 - Ảnh sản phẩm (ADM-02): admin xin địa chỉ rồi tải JPEG, PNG, WebP tối đa 5 MB thẳng lên kho ảnh S3, sau đó gắn, bỏ, xếp lại ảnh của phối màu. Web hiển thị ảnh qua `/media/products/…`. SeaweedFS trong Docker Compose làm kho ở máy dev; staging dùng Cloudflare R2 (biến `IMAGE_S3_*`, `IMAGE_ORIGIN_URL`).
 - API quản trị catalog (ADM-01, chỉ `ADMIN`): tạo, sửa, ẩn/hiện danh mục, sản phẩm, phối màu, size; publish và archive; danh sách sản phẩm tìm theo tên, mã phối màu, lọc theo trạng thái. Không xóa cứng. Hai admin cùng sửa một sản phẩm thì người lưu sau nhận 409 `CONCURRENT_MODIFICATION`. Size mới có ngay dòng tồn kho bằng 0. Migration V26.
@@ -29,6 +30,8 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ### Fixed
 
+- Staff hủy đơn từ màn hình đã cũ có thể hủy nhầm đơn vừa được gửi đi và cộng lại hàng chưa về kho. `POST /admin/orders/{n}/transitions` giờ bắt buộc `from` khi hủy; đơn không còn ở trạng thái đó → 409 (WEB-16, lỗi có từ ORD-10).
+- Trang cuối của danh sách đơn cho staff chậm khi có nhiều đơn: với 50.000 đơn từ gần 1 giây còn dưới 0,1 giây (WEB-16, TD-25).
 - Image frontend build được từ bản checkout sạch: `frontend/public/` trống nên git không lưu, Dockerfile giờ tự tạo thư mục này. Lỗi có từ INF-08, job `image` ở PR của INF-09 phát hiện.
 
 ## [0.5.0] - 2026-12-15

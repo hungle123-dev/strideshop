@@ -104,7 +104,8 @@ class TransitionOrderServiceTest {
         OrderDetailView view = service.transition(command(StaffTransition.CANCELLED));
 
         InOrder steps = inOrder(canceller, refundPayment);
-        steps.verify(canceller).cancelForStaff(order.getId(), "damaged", STAFF, NOW);
+        steps.verify(canceller)
+                .cancelForStaff(order.getId(), command(StaffTransition.CANCELLED), NOW);
         steps.verify(refundPayment).refund(order.getId());
         verifyNoInteractions(advancer);
         assertThat(view.status()).isEqualTo(OrderStatus.CANCELLED);
@@ -162,6 +163,7 @@ class TransitionOrderServiceTest {
                                 service.transition(
                                         new TransitionOrderCommand(
                                                 number,
+                                                null,
                                                 StaffTransition.PROCESSING,
                                                 null,
                                                 null,
@@ -179,12 +181,12 @@ class TransitionOrderServiceTest {
     }
 
     private static TransitionOrderCommand command(StaffTransition to) {
-        return new TransitionOrderCommand(NUMBER.value(), to, "VN123", "damaged", STAFF);
+        return new TransitionOrderCommand(NUMBER.value(), null, to, "VN123", "damaged", STAFF);
     }
 
     /** The mocked canceller does what the real one does to the order: cancel it. */
     private void whenCancelled(Order order, boolean paid) {
-        when(canceller.cancelForStaff(order.getId(), "damaged", STAFF, NOW))
+        when(canceller.cancelForStaff(order.getId(), command(StaffTransition.CANCELLED), NOW))
                 .thenAnswer(
                         invocation -> {
                             order.cancel("damaged", STAFF, NOW);

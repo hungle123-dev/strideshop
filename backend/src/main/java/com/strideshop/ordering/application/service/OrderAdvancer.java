@@ -34,6 +34,7 @@ class OrderAdvancer {
         Order order =
                 orders.findById(orderId)
                         .orElseThrow(() -> new IllegalStateException("No order " + orderId));
+        command.requireStillAt(order.getStatus());
         UUID staff = command.staffId();
         switch (command.to()) {
             case PROCESSING -> order.startProcessing(staff, now);

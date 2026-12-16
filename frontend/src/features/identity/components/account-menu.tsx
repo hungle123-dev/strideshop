@@ -1,10 +1,11 @@
 'use client';
 
-import { LogOut, MapPin, Package, User } from 'lucide-react';
+import { ClipboardList, LogOut, MapPin, Package, User } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { t } from '@/shared/i18n';
 import { routes, withQuery } from '@/shared/lib/routes';
+import { isStaff, type Account } from '@/shared/lib/session';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -26,7 +27,7 @@ export function AccountMenu() {
   // Chưa biết là ai (cả lúc render ở server): chừa chỗ, không nháy "Đăng nhập" rồi đổi.
   if (session.status === 'unknown') return <span aria-hidden className="size-10" />;
   if (session.status === 'guest') return <SignInLink />;
-  return <SignedInMenu email={session.account.email} />;
+  return <SignedInMenu account={session.account} />;
 }
 
 /** Chỉ vẽ ở trình duyệt (server luôn là `unknown`) nên đọc URL ở đây không cần `<Suspense>`. */
@@ -42,7 +43,7 @@ function SignInLink() {
   );
 }
 
-function SignedInMenu({ email }: { email: string }) {
+function SignedInMenu({ account }: { account: Account }) {
   const signOut = useSignOut();
   return (
     <DropdownMenu>
@@ -50,8 +51,16 @@ function SignedInMenu({ email }: { email: string }) {
         <User className="size-5 fill-current" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuLabel className="max-w-64 truncate">{email}</DropdownMenuLabel>
+        <DropdownMenuLabel className="max-w-64 truncate">{account.email}</DropdownMenuLabel>
         <DropdownMenuSeparator />
+        {isStaff(account) && (
+          <DropdownMenuItem asChild>
+            <Link href={routes.staffOrders}>
+              <ClipboardList />
+              {t.staff.orders.title}
+            </Link>
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem asChild>
           <Link href={routes.orders}>
             <Package />
