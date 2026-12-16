@@ -180,11 +180,17 @@ Khác với roadmap và SRS:
 - Chốt D-11. `/actuator/prometheus`, log dạng JSON có `requestId` ở profile staging, `server.shutdown=graceful`.
 - Một dịch vụ uptime miễn phí gọi `/actuator/health/readiness` qua basic auth, báo khi sập; bắt đầu đếm NFR-AVAIL-01.
 
-### ADM-02 — Ảnh sản phẩm (5 SP)
+### ADM-02 — Ảnh sản phẩm (5 SP) ✅
 
 - Chốt Q-3. `ImageStoragePort` (driven) ở `catalog`; adapter S3-compatible (SeaweedFS ở dev, IT bằng Testcontainers chạy image SeaweedFS; R2 ở staging/prod). Thêm SeaweedFS vào `docker-compose.yml` và `docker-compose.stack.yml` (dời từ INF-08).
 - Trình duyệt xin presigned URL, tải thẳng lên kho ảnh, rồi báo backend gắn ảnh vào phối màu. Kiểm loại file (JPEG, PNG, WebP), cỡ tối đa, thứ tự ảnh.
-- Web thêm host ảnh vào `images.remotePatterns`.
+- Web thêm host ảnh vào `images.remotePatterns`. → Đổi lúc làm, xem dưới.
+- Đã làm: `POST /admin/media/presigned-upload`, `PUT /admin/colorways/{id}/images` ([06 §4.5](../06-api-design.md#45-admin-apiv1admin-role-admin-hoặc-staff)); `S3ImageStorageAdapter` (AWS SDK v2); SeaweedFS 4.58 trong hai compose và trong IT.
+  - **Gắn, bỏ, xếp lại ảnh là một lệnh**: gửi cả danh sách mới kèm `version`. Không cần ba endpoint, và hai admin không trộn thứ tự của nhau.
+  - **Không tin lời khai của trình duyệt**: loại file và số byte nằm trong chữ ký nên kho từ chối file khác; lúc gắn, backend đọc 12 byte đầu để chắc là ảnh thật. Kiểm trong kho xong mới mở transaction, không giữ kết nối DB lúc chờ mạng.
+  - **Không dùng `images.remotePatterns`**: Next ghi cứng host lúc build, trái D-2 (một image cho mọi môi trường). DB lưu `/media/products/<uuid>.webp`, route handler của web lấy file theo `IMAGE_ORIGIN_URL` lúc chạy. Đổi kho hay domain không phải sửa DB.
+  - File gỡ khỏi phối màu vẫn ở trong kho vì đơn cũ còn trỏ tới (TD-28).
+- Kiểm tay (2026-12-16) bằng `docker-compose.stack.yml`: tải PNG 132 KB từ "trình duyệt" lên SeaweedFS, gắn, publish; trang sản phẩm có ảnh, `next/image` trả WebP 3,4 KB. Chưa thử với R2 thật: cần tài khoản ở INF-10.
 
 ### ADM-03 — Tồn kho cho admin (5 SP)
 

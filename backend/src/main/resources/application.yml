@@ -100,6 +100,17 @@ strideshop:
     password-reset:
       link-base: ${WEB_BASE_URL:http://localhost:3000}
       mail-from: ${MAIL_FROM:StrideShop <no-reply@strideshop.local>}
+  catalog:
+    # ADM-02: S3 bucket for product images. Anything but region and upload-endpoint left
+    # empty → the shop runs, uploads answer 503.
+    images:
+      endpoint: ${IMAGE_S3_ENDPOINT:}
+      # what the browser calls, when that differs from the line above (docker-compose.stack.yml)
+      upload-endpoint: ${IMAGE_S3_UPLOAD_ENDPOINT:}
+      region: ${IMAGE_S3_REGION:auto}
+      bucket: ${IMAGE_S3_BUCKET:}
+      access-key-id: ${IMAGE_S3_ACCESS_KEY_ID:}
+      secret-access-key: ${IMAGE_S3_SECRET_ACCESS_KEY:}
   pricing:
     # FR-CHK-10, M3 plan D-5: amounts in the smallest unit of the currency (BD-05)
     shipping:

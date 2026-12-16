@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -20,6 +21,7 @@ import com.strideshop.catalog.domain.exception.ColorwayNotFoundException;
 import com.strideshop.catalog.domain.exception.ColorwayNotReadyException;
 import com.strideshop.catalog.domain.exception.DuplicateColorwayException;
 import com.strideshop.catalog.domain.exception.DuplicateSizeException;
+import com.strideshop.catalog.domain.exception.InvalidImageException;
 import com.strideshop.catalog.domain.exception.InvalidProductException;
 import com.strideshop.catalog.domain.exception.ProductNotPublishableException;
 import com.strideshop.common.domain.model.Money;
@@ -456,6 +458,54 @@ class ProductTest {
 
             assertThatThrownBy(() -> product.publish(NOW))
                     .isInstanceOf(ProductNotPublishableException.class);
+        }
+
+        @Test
+        void changeImages_replacesTheWholeListInOrder() {
+            Colorway colorway = addPublishableColorway("TC3189");
+
+            product.changeColorwayImages(colorway.getId(), List.of("/b", "/a"));
+
+            assertThat(colorway.getImages()).containsExactly("/b", "/a");
+        }
+
+        @Test
+        void changeImages_takesTenAtMost_eachOnce() {
+            Colorway colorway = addPublishableColorway("TC3189");
+            List<String> before = List.copyOf(colorway.getImages());
+            List<String> ten = IntStream.range(0, 10).mapToObj(n -> "/" + n).toList();
+            List<String> eleven = IntStream.range(0, 11).mapToObj(n -> "/" + n).toList();
+
+            for (List<String> refused : List.of(eleven, List.of("/a", "/b", "/a"))) {
+                assertThatThrownBy(() -> product.changeColorwayImages(colorway.getId(), refused))
+                        .isInstanceOf(InvalidImageException.class);
+                assertThat(colorway.getImages()).isEqualTo(before);
+            }
+            product.changeColorwayImages(colorway.getId(), ten);
+            assertThat(colorway.getImages()).hasSize(10);
+        }
+
+        @Test
+        void lastImageStays_whileCustomersSeeTheColorway() {
+            Colorway colorway = addPublishableColorway("TC3189");
+            product.publish(NOW);
+
+            assertThatThrownBy(() -> product.changeColorwayImages(colorway.getId(), List.of()))
+                    .isInstanceOf(ColorwayNotReadyException.class);
+            assertThat(colorway.getImages()).isNotEmpty();
+
+            product.editColorway(colorway.getId(), details("Red"), true);
+            product.changeColorwayImages(colorway.getId(), List.of());
+            assertThat(colorway.getImages()).isEmpty();
+        }
+
+        @Test
+        void draft_mayLoseAllItsImages() {
+            Colorway colorway = addPublishableColorway("TC3189");
+
+            product.changeColorwayImages(colorway.getId(), List.of());
+
+            assertThat(colorway.getImages()).isEmpty();
         }
 
         @Test

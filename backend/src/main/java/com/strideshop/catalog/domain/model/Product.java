@@ -159,6 +159,17 @@ public class Product extends AggregateRoot<UUID> {
         colorway.changeVisibility(hidden);
     }
 
+    /**
+     * Thêm, bỏ, đổi thứ tự ảnh: gửi cả danh sách mới. Colorway đang bán phải còn ít nhất một ảnh.
+     */
+    public void changeColorwayImages(UUID colorwayId, List<String> urls) {
+        Colorway colorway = colorwayById(colorwayId);
+        if (urls.isEmpty() && status == ProductStatus.PUBLISHED && !colorway.isHidden()) {
+            throw new ColorwayNotReadyException(colorway.getCode());
+        }
+        colorway.changeImages(urls);
+    }
+
     public Sku addSku(UUID colorwayId, Size size) {
         return colorwayById(colorwayId).addSku(size);
     }

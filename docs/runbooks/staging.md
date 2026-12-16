@@ -25,7 +25,15 @@ alias dc='docker compose --env-file .env --env-file images.env'    # chạy tron
 
 1. **VPS** Ubuntu 24.04, 2 vCPU, 4 GB RAM, 40 GB đĩa, có IPv4. Lúc rảnh cả hệ thống dùng khoảng 530 MB, tổng giới hạn các container là 2,7 GB.
 2. **Domain**, DNS ở Cloudflare: bản ghi `A` `staging` trỏ về IP của VPS, để **DNS only** (mây xám). Bật proxy thì Cloudflare đứng trước nginx: backend thấy IP của Cloudflare thay vì IP khách.
-3. **R2**: bucket riêng tư, API token *Object Read & Write* chỉ trên bucket đó.
+3. **R2**, hai bucket, mỗi bucket một API token *Object Read & Write* chỉ trên bucket đó:
+   - Backup: riêng tư.
+   - Ảnh sản phẩm (ADM-02): bật đọc công khai (custom domain, hoặc địa chỉ `r2.dev` cho bản thử) và điền vào `IMAGE_ORIGIN_URL`. Đặt CORS policy, thiếu nó thì trình duyệt không tải ảnh lên được:
+
+     ```json
+     [{ "AllowedOrigins": ["https://staging.<domain>"], "AllowedMethods": ["PUT"], "AllowedHeaders": ["content-type"], "MaxAgeSeconds": 3600 }]
+     ```
+
+     Dựng xong thì thử tải một ảnh thật lên: test tự động chạy với SeaweedFS, chưa chạy với R2.
 4. **Stripe** (chế độ test): endpoint `https://staging.<domain>/api/v1/webhooks/stripe`, sự kiện `payment_intent.succeeded`, `payment_intent.payment_failed`. Lấy `whsec_…` của endpoint này, khác với cái của `stripe listen`.
 
 ## 2. Dựng máy chủ

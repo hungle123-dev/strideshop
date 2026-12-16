@@ -8,6 +8,7 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ### Added
 
+- Ảnh sản phẩm (ADM-02): admin xin địa chỉ rồi tải JPEG, PNG, WebP tối đa 5 MB thẳng lên kho ảnh S3, sau đó gắn, bỏ, xếp lại ảnh của phối màu. Web hiển thị ảnh qua `/media/products/…`. SeaweedFS trong Docker Compose làm kho ở máy dev; staging dùng Cloudflare R2 (biến `IMAGE_S3_*`, `IMAGE_ORIGIN_URL`).
 - API quản trị catalog (ADM-01, chỉ `ADMIN`): tạo, sửa, ẩn/hiện danh mục, sản phẩm, phối màu, size; publish và archive; danh sách sản phẩm tìm theo tên, mã phối màu, lọc theo trạng thái. Không xóa cứng. Hai admin cùng sửa một sản phẩm thì người lưu sau nhận 409 `CONCURRENT_MODIFICATION`. Size mới có ngay dòng tồn kho bằng 0. Migration V26.
 - Cấu hình staging (INF-10, chưa có máy chủ thật): `infra/staging/` chạy cửa hàng trên một VPS sau nginx với HTTPS tự gia hạn, basic auth cho trang web, hộp thư thử ở `/mail`; script backup DB hằng ngày lên object storage, khôi phục, smoke test. Hướng dẫn ở `docs/runbooks/staging.md`.
 - Job đêm dọn dữ liệu cũ (CART-06): giỏ vãng lai không đổi gì quá 30 ngày (trừ giỏ đang trả bằng thẻ), phiên đăng nhập đã kết thúc quá 30 ngày cùng refresh token của nó. Giỏ của tài khoản và phiên còn sống không bị đụng tới. Migration V25 thêm index `refresh_token(session_id)`.

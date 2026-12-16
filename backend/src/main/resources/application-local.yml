@@ -33,3 +33,10 @@ strideshop:
   # http://localhost has no HTTPS; every other environment keeps the default (Secure cookies)
   web:
     cookie-secure: false
+  # SeaweedFS from infra/docker/docker-compose.yml; the keys are in infra/docker/seaweedfs/s3.json
+  catalog:
+    images:
+      endpoint: http://localhost:${SEAWEEDFS_PORT:8333}
+      bucket: strideshop-images
+      access-key-id: strideshop-dev
+      secret-access-key: strideshop-dev-secret
