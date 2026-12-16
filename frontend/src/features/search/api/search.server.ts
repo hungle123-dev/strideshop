@@ -1,5 +1,6 @@
-import { cacheLife } from 'next/cache';
+import { cacheLife, cacheTag } from 'next/cache';
 import { apiFetch, type PageResponse } from '@/shared/lib/api-client';
+import { PRODUCT_LISTS_TAG } from '@/shared/lib/cache-tags';
 import { routes } from '@/shared/lib/routes';
 import { MAX_PAGE_SIZE, NEW_ARRIVALS_COUNT } from '../lib/search-config';
 import type { ProductCardData } from '../lib/types';
@@ -11,6 +12,7 @@ import type { ProductCardData } from '../lib/types';
 export async function searchProducts(query: string): Promise<PageResponse<ProductCardData>> {
   'use cache';
   cacheLife({ stale: 30, revalidate: 60, expire: 600 });
+  cacheTag(PRODUCT_LISTS_TAG);
   return apiFetch<PageResponse<ProductCardData>>(`/products?${query}`);
 }
 
@@ -18,6 +20,7 @@ export async function searchProducts(query: string): Promise<PageResponse<Produc
 export async function getNewArrivals(): Promise<ProductCardData[]> {
   'use cache';
   cacheLife({ stale: 60, revalidate: 300, expire: 3600 });
+  cacheTag(PRODUCT_LISTS_TAG);
   const page = await apiFetch<PageResponse<ProductCardData>>(
     `/products?sort=newest&pageSize=${NEW_ARRIVALS_COUNT}`,
   );

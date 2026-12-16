@@ -31,7 +31,7 @@ class ProductEditor {
     public AdminProductView edit(
             UUID productId, long version, UUID adminId, String action, Consumer<Product> change) {
         Product product =
-                products.claimForEdit(productId, version)
+                products.claimForEdit(productId, version, adminId)
                         .orElseThrow(() -> new ProductNotFoundException(productId));
         change.accept(product);
         Product saved = products.save(product);

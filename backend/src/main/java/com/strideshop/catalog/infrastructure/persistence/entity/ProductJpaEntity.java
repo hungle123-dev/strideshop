@@ -77,6 +77,12 @@ public class ProductJpaEntity extends AuditEntity {
     @Column(name = "released_at")
     private Instant releasedAt;
 
+    /**
+     * Admin sửa gần nhất; chỉ {@code ProductJpaRepository.claim} ghi. {@code null}: chưa ai sửa.
+     */
+    @Column(name = "updated_by")
+    private UUID updatedBy;
+
     @OneToMany(mappedBy = "product", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("sortOrder")
     private List<ColorwayJpaEntity> colorways = new ArrayList<>();

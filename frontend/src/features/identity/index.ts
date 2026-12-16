@@ -4,5 +4,6 @@ export { AccountMenu } from './components/account-menu';
 export { LoginForm, RegisterForm } from './components/auth-form';
 export { ForgotPasswordForm, ResetPasswordForm } from './components/password-reset-forms';
 export { SessionWatcher } from './components/session-watcher';
-export { StaffGate } from './components/staff-gate';
+export { AdminGate, StaffGate } from './components/staff-gate';
+export { StaffNav } from './components/staff-nav';
 export { useSession } from './hooks/use-session';

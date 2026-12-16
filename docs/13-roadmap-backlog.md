@@ -153,6 +153,7 @@ Ghi lại khi cố tình đi tắt, để không quên trả.
 | TD-26 | Image trên GHCR không bao giờ bị xóa: mỗi lần gộp có đổi `backend/` hoặc `frontend/` thêm một phiên bản `sha-<commit>` (INF-09). Repo private gói Free có hạn mức lưu trữ package | Mỗi bản mới chủ yếu chỉ thêm lớp code vài MB (lớp JRE, thư viện dùng chung); bản cũ còn cần để rollback | Trước khi gần hạn mức, hoặc ở M6: job dọn theo lịch như `cleanup.yml` của A1A, giữ N bản mới nhất và mọi bản đang chạy hoặc có tag `vX.Y.Z` |
 | TD-27 | Lighthouse CI chưa chặn PR: [perf/web-vitals.md](perf/web-vitals.md) hẹn ở M5 nhưng kế hoạch M5 không có story nào làm | Đã có số đo tay làm mốc; M5 dồn sức cho staging và trang quản trị | Chọn mốc khi soạn kế hoạch M6; cần staging (INF-10) để đo trên máy giống thật |
 | TD-28 | File trong kho ảnh không bao giờ bị xóa (ADM-02): ảnh đã gỡ khỏi phối màu, và ảnh tải lên rồi không gắn vào đâu | Đơn cũ chụp lại URL ảnh nên không xóa ngay lúc gỡ được; ảnh tối đa 5 MB và chỉ `ADMIN` tải lên nên tăng chậm | Khi kho gần hết hạn mức miễn phí (R2: 10 GB): job xóa file không còn ở `colorway_image` lẫn `order_line` |
+| TD-29 | Chưa có màn hình quản lý danh mục (WEB-15): tạo, sửa, ẩn danh mục phải gọi API `/admin/categories` qua Swagger | Kế hoạch WEB-15 chỉ gồm sản phẩm; cây danh mục hiếm khi đổi | Khi shop cần đổi menu thường xuyên, hoặc chọn làm trong kế hoạch M6 |
 
 ## 6. Dùng AI coding tools có kiểm soát
 

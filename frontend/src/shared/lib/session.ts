@@ -51,6 +51,9 @@ export function accountId(of: SessionState = state): string | null {
 /** Vào được khu vực `/admin`. Chỉ để vẽ giao diện: quyền thật do API kiểm. */
 export const isStaff = (account: Account): boolean => account.role !== 'CUSTOMER';
 
+/** Vào được phần catalog của `/admin` (WEB-15). Cũng chỉ để vẽ giao diện. */
+export const isAdmin = (account: Account): boolean => account.role === 'ADMIN';
+
 export function subscribeSession(listener: () => void): () => void {
   listeners.add(listener);
   return () => {

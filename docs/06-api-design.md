@@ -438,6 +438,8 @@ Số điện thoại lưu ở dạng đã chuẩn hoá (`+84 90…` → `090…`
 | GET | `/admin/products?q=&status=&page=&pageSize=` | ADMIN — sửa gần nhất trước |
 | POST | `/admin/products` | ADMIN — tạo bản nháp |
 | GET, PUT | `/admin/products/{id}` | ADMIN |
+| GET | `/admin/products/{id}/last-edit` | ADMIN — ai sửa gần nhất, lúc nào (WEB-15) |
+| GET | `/admin/products/{id}/stock` | ADMIN — tồn kho từng SKU, gồm SKU ẩn (WEB-15) |
 | POST | `/admin/products/{id}/publish`, `/admin/products/{id}/archive` | ADMIN |
 | POST | `/admin/products/{id}/colorways` | ADMIN |
 | PUT | `/admin/colorways/{id}` | ADMIN — màu, giá, badge, ẩn/hiện |
@@ -455,6 +457,7 @@ Số điện thoại lưu ở dạng đã chuẩn hoá (`+84 90…` → `090…`
 Quản trị catalog (ADM-01):
 - **Không có `DELETE`**: đơn cũ, giỏ, tồn kho còn trỏ tới SKU. Sản phẩm thì `archive` (bán lại bằng `publish`, giữ ngày phát hành đầu tiên); danh mục, phối màu, size có `hidden`. Thứ bị ẩn không còn ở PLP, PDP và không thêm vào giỏ hay đặt hàng được. Ẩn danh mục chỉ bỏ nó và các nhánh con khỏi menu, sản phẩm trong đó vẫn bán.
 - **`version`**: mọi lần sửa sản phẩm, phối màu, size đều gửi `version` của **sản phẩm** đọc được gần nhất. Không khớp → 409 `CONCURRENT_MODIFICATION`, không lưu gì. Trả lời thành công là cả sản phẩm với `version` mới, dùng ngay cho lần sửa sau.
+- Gặp 409 đó thì hỏi `GET /admin/products/{id}/last-edit` → `{ "email", "at" }` để nói ai vừa sửa. `email` là `null` khi chưa ai sửa từ lúc tạo. Chỉnh kho không tính là sửa sản phẩm.
 - `PUT` thay toàn bộ các trường sửa được; thiếu `hidden` hay `promotionExcluded` → 400, không ngầm hiểu là `false`.
 - `slug`, mã phối màu, nhãn size không đổi được sau khi tạo, vì URL, đơn hàng và mã SKU dựa vào chúng.
 - `publish`: không có phối màu nào đủ ảnh và size → 409 `PRODUCT_NOT_PUBLISHABLE`; có phối màu đang hiện mà thiếu → 409 `COLORWAY_NOT_READY` (bổ sung hoặc ẩn nó). Phối màu thêm vào sản phẩm đang bán bắt đầu ở trạng thái ẩn.

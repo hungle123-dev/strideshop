@@ -24,7 +24,7 @@ Nguyên tắc: **trang càng công khai, càng cần SEO và càng ít thay đ�
 | `/order-tracking` | Tra đơn | CSR | — |
 | `/help/*`, `/size-guide` | Nội dung | **SSG** | Gần như không đổi |
 | `/admin/orders`, `/admin/orders/[orderNumber]` | Staff xử lý đơn (WEB-16) | CSR, `noindex`, chặn bằng `src/proxy.ts` và `StaffGate` | Nội bộ |
-| `/admin/*` còn lại | Admin catalog (WEB-15) | CSR | Nội bộ |
+| `/admin/products`, `/admin/products/new`, `/admin/products/[productId]` | Admin quản lý sản phẩm (WEB-15) | CSR, `noindex`, như trên và thêm `AdminGate` | Nội bộ |
 
 ## 2. Cấu trúc thư mục
 
@@ -42,7 +42,7 @@ frontend/
 │   │   │   ├── products/[slug]/[code]/page.tsx  PDP
 │   │   │   ├── cart/page.tsx
 │   │   │   └── account/                         layout (AccountGate), orders/, orders/[orderNumber]/
-│   │   ├── admin/                               khung riêng (StaffGate), orders/, orders/[orderNumber]/ (WEB-16)
+│   │   ├── admin/                               khung riêng (StaffGate), orders/, orders/[orderNumber]/ (WEB-16), products/ (WEB-15)
 │   │   ├── seed-img/…/route.ts                  ảnh giữ chỗ cho dữ liệu seed (devseed)
 │   │   ├── media/products/[file]/route.ts       ảnh sản phẩm từ kho ảnh (ADM-02)
 │   │   └── sitemap.ts, robots.ts
@@ -66,7 +66,7 @@ frontend/
 
 Luật (ESLint `no-restricted-imports`, chạy trong `pnpm lint`):
 - `app → features → shared`; `shared` không import `features`/`app`.
-- Feature dùng feature khác chỉ qua `index.ts` (dùng được ở client) hoặc `server.ts` (fetch có `'use cache'`, Server Component, metadata).
+- Feature dùng feature khác chỉ qua `index.ts` (dùng được ở client) hoặc `server.ts` (fetch có `'use cache'`, Server Component, metadata). Riêng `app` dùng thêm `admin.ts`: màn hình quản trị, tách khỏi `index.ts` để trang của khách không phải tải theo (WEB-15).
 - Tên file kebab-case; hậu tố chỉ `.server.ts`, `.client.ts`, `.test.ts(x)`.
 - URL dựng qua `shared/lib/routes.ts`; câu chữ ở `shared/i18n`; cấu hình lọc ở `search/lib/search-config.ts`.
 
@@ -96,6 +96,14 @@ Thêm vào giỏ dùng **optimistic update**: tăng số ở mini-cart ngay, rol
 - **Bộ lọc nằm trên URL** (`staff-filter.ts`), giá trị lạ thì coi như không lọc.
 - **Nút vẽ theo `nextSteps` của API**, không chép bảng chuyển trạng thái sang web. Sau mỗi lần bấm, đúng hay lỗi, đều tải lại đơn rồi mới mở khóa nút; 409 thì nói đơn đang ở trạng thái nào. Mỗi lần chuyển gửi kèm `from`, trạng thái lúc nhân viên bấm nút hoặc mở hộp thoại, để server từ chối màn hình đã cũ.
 - Danh sách không hiện email khách; email, điện thoại chỉ ở trang chi tiết ([08](08-security.md)).
+
+**Admin quản lý sản phẩm** (WEB-15): `/admin/products?q=&status=&page=`, `/admin/products/new`, `/admin/products/[productId]`; code ở `features/catalog/components/admin`. Chỉ `ADMIN`: `STAFF` không thấy link, gõ thẳng URL thì `AdminGate` báo không có quyền, API trả 403.
+- **Mỗi phần tự lưu** (thông tin chung, từng màu, ảnh, size, kho, đưa ra bán), mỗi lúc một thao tác.
+- **Không đè lên người khác** (`use-product-editor.ts`): trang giữ một bản sản phẩm đang nhìn, mọi ô và `version` gửi đi đều từ bản đó. Bản này chỉ đổi khi chính admin lưu xong hoặc bấm "Tải lại bản mới". Trang vẫn tải lại ngầm nhưng chỉ để phát hiện có bản mới hơn. Gặp 409 hoặc thấy bản mới thì khóa các nút lưu, hỏi `GET /admin/products/{id}/last-edit` và nói ai sửa, lúc nào; chữ đang gõ vẫn còn để chép ra.
+- **Ảnh**: trình duyệt tải thẳng lên kho ảnh, không gửi kèm access token, rồi mới gắn vào màu. Kéo thả để đổi thứ tự; bàn phím và điện thoại dùng nút mũi tên.
+- **Chỉnh kho**: bấm lại cùng nội dung sau khi mất mạng thì dùng lại `Idempotency-Key` cũ nên không cộng hai lần. Đổi nội dung hoặc mở lại hộp thoại là lần chỉnh mới.
+- **Cửa hàng đổi ngay** (M5 plan D-9): lưu xong trang gọi `POST /admin/products/{id}/refresh-shop` của Next (không phải backend). Route này dùng token của admin để đọc sản phẩm từ backend, nên chỉ `ADMIN` xóa được cache, rồi `revalidateTag` từng `product:<mã màu>` và `product-lists` (PLP, "Hàng mới"). Không gọi được thì trang báo khách có thể thấy bản cũ tối đa 10 phút.
+- Chưa có màn hình danh mục (TD-29).
 
 **Hủy đơn** (WEB-14): trang chi tiết đơn có nút "Hủy đơn hàng" khi đơn còn `PENDING_PAYMENT`, `PAID`, `CONFIRMED_COD`; bấm thì hỏi lại bằng `AlertDialog` (`shared/ui/alert-dialog.tsx`, bấm ra ngoài không đóng). Gọi `POST /orders/{n}/cancel`, xong thì ghi đơn trả về vào cache. 409 thì tải lại đơn rồi nói theo trạng thái mới: tab khác đã hủy → báo đã hủy; nhân viên đã xử lý → "đơn vừa chuyển sang …"; còn hủy được → mời thử lại. 503 `PAYMENT_NOT_SETTLED` → mời thử lại sau. Khung thông tin đơn có dòng "Hoàn tiền" (`Đang hoàn tiền`, `Đã hoàn tiền`) khi `refundStatus` khác `NONE`. Nút chỉ là gợi ý: server vẫn quyết định đơn có hủy được không.
 

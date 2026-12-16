@@ -51,7 +51,7 @@ Chủ dự án đã chốt cả năm câu ngày 2026-12-15 (✅ = phương án �
 | D-6 ✅ | Secret ở đâu? | **Chốt ở INF-10, khác đề xuất**: secret của app chỉ nằm ở `.env` trên máy chủ (quyền 600), GitHub chỉ giữ SSH key và basic auth cho job deploy, ở repository secrets. Lý do: gói Free không cho repo private dùng Environment, và job deploy không cần biết secret của app. Đề xuất ban đầu: GitHub Environment `staging` giữ secret, deploy ghi ra file env trên máy chủ (quyền 600). Không có secret trong image, repo hay log của Actions | 08, 10, INF-10 |
 | D-7 ✅ | Basic auth đặt ở đâu? | Ở nginx, **chỉ cho các trang web**, không cho `/api/v1/**`. Lý do: trình duyệt gửi `Authorization: Bearer` khi gọi API (`api-client.ts`), một header không thể vừa Basic vừa Bearer, nên basic auth trên `/api` sẽ chặn mọi request đã đăng nhập. API vẫn được bảo vệ bằng JWT và quyền như hiện tại; webhook Stripe tự kiểm chữ ký. Request từ server Next.js tới backend đi đường nội bộ, không qua basic auth | 08, INF-10 |
 | D-8 ✅ | Tạo `ADMIN` đầu tiên thế nào? (R-1) | Thêm `BOOTSTRAP_STAFF_ROLE` (`STAFF` hoặc `ADMIN`, mặc định `STAFF`). Như bây giờ: email đã có tài khoản thì không đụng tới, không nâng quyền | 08, 10, REV-05 |
-| D-9 | Admin sửa catalog thì PLP đổi thế nào? | Read model `search` đọc thẳng bảng catalog (ADR-0008) nên API đổi ngay. Web xóa cache bằng `revalidateTag` sau khi lưu thành công (Q-4) | 07, ADM-01, WEB-15 |
+| D-9 ✅ | Admin sửa catalog thì PLP đổi thế nào? | Read model `search` đọc thẳng bảng catalog (ADR-0008) nên API đổi ngay. Web xóa cache bằng `revalidateTag` sau khi lưu thành công (Q-4) | 07, ADM-01, WEB-15 |
 | D-10 | Điều chỉnh tồn kho cùng lúc với đặt đơn | Không bao giờ ghi đè cả dòng `stock_item` ([perf/reserve-spike.md](../perf/reserve-spike.md)). Nhập hàng là `on_hand = on_hand + :n`; giảm là `UPDATE … WHERE on_hand - reserved >= :n`, không đủ thì 409. Mỗi lần ghi một dòng `inventory_movement` trong cùng transaction | 03, 05, ADM-03 |
 | D-11 ✅ | Metrics | `micrometer-registry-prometheus`, `/actuator/prometheus` **không** đi qua cổng công khai: **nginx không chuyển**. Không dùng cổng quản trị riêng: health ở cổng khác vẫn báo tốt khi cổng phục vụ khách đã nghẽn. Dashboard Grafana để M8; M5 chỉ cần số đo có sẵn khi cần điều tra (retro M3) | 10, INF-11 |
 | D-12 | k6 chạy từ đâu? | Từ máy dev vào staging, chạy tay, kết quả ghi `docs/perf/`. Không chạy trong CI: tốn phút chạy và làm bẩn dữ liệu staging. Tài khoản cho đơn thành viên tạo trước khi đo, không tính giờ | 09, PERF-04 |
@@ -226,10 +226,15 @@ Khác với roadmap và SRS:
 
 **Sprint goal**: admin làm mọi việc trên web, không cần Swagger; có số đo k6 trên staging; phát hành `v0.6.0`.
 
-### WEB-15 — Admin catalog trên web (8 SP)
+### WEB-15 — Admin catalog trên web (8 SP) ✅
 
 - Chốt Q-4. Nhóm route `/admin`, server chặn không phải `ADMIN`. Danh sách sản phẩm (tìm, lọc trạng thái), form sản phẩm → phối màu → SKU → ảnh (kéo thả thứ tự), tồn kho từng SKU, publish.
 - Lưu xong gọi `revalidateTag` (D-9). Form theo RHF + Zod như checkout; lỗi 409 thì tải lại và nói rõ ai vừa sửa.
+- Đã làm: ba trang dưới `/admin/products` ([07](../07-frontend.md)), chỉ `ADMIN`; link "Quản lý sản phẩm" trong menu.
+  - **Bổ sung API**: `GET /admin/products/{id}/last-edit` và `/stock` ([06](../06-api-design.md)); V28 lưu id admin sửa gần nhất.
+  - **409 không tự tải lại**: tự tải thì mất chữ admin đang gõ. Trang báo ai vừa sửa, khóa các nút lưu và để admin bấm "Tải lại bản mới".
+  - **D-9**: xóa cache qua một Route Handler của Next. Route hỏi backend bằng token của người gọi, nên chỉ `ADMIN` xóa được cache.
+  - **Chưa có màn hình danh mục**: kế hoạch không ghi, API có từ ADM-01. Ghi TD-29.
 
 ### QA-04 — E2E cho admin và staff (3 SP)
 
