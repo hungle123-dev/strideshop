@@ -50,12 +50,16 @@ it('hiện sản phẩm chưa có ảnh, gọi API theo bộ lọc trên URL', a
   expect(fetch.mock.calls[0][0]).toBe('/api/v1/admin/products?q=evo&status=DRAFT');
 });
 
-it('lọc lại thì ghi lên URL và về trang 1', async () => {
-  search = 'page=4';
+it('tìm lại thì giữ trạng thái đang lọc và về trang 1; bấm trạng thái thì giữ chữ đang tìm', async () => {
+  search = 'q=old&status=PUBLISHED&page=4';
   answer([]);
   renderWithQueryClient(<AdminProductList />);
+  expect(screen.getByRole('link', { name: 'Bản nháp' })).toHaveAttribute(
+    'href',
+    '/admin/products?q=old&status=DRAFT',
+  );
+  await userEvent.clear(screen.getByLabelText('Tên hoặc mã sản phẩm'));
   await userEvent.type(screen.getByLabelText('Tên hoặc mã sản phẩm'), 'evo');
-  await userEvent.selectOptions(screen.getByLabelText('Trạng thái'), 'Đang bán');
-  await userEvent.click(screen.getByRole('button', { name: 'Lọc' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Tìm' }));
   expect(push).toHaveBeenCalledWith('/admin/products?q=evo&status=PUBLISHED');
 });

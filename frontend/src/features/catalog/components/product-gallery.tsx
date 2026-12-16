@@ -1,5 +1,6 @@
 'use client';
 
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import Image from 'next/image';
 import { useState } from 'react';
 import { t } from '@/shared/i18n';
@@ -11,7 +12,7 @@ import { cn } from '@/shared/lib/utils';
  */
 export function ProductGallery({ images, alt }: { images: string[]; alt: string }) {
   const [index, setIndex] = useState(0);
-  if (images.length === 0) return <div className="aspect-square bg-muted" />;
+  if (images.length === 0) return <div className="aspect-square rounded-3xl bg-muted" />;
   const go = (step: number) => setIndex((i) => (i + step + images.length) % images.length);
 
   return (
@@ -25,7 +26,7 @@ export function ProductGallery({ images, alt }: { images: string[]; alt: string 
           if (e.key === 'ArrowRight') go(1);
           if (e.key === 'ArrowLeft') go(-1);
         }}
-        className="relative aspect-square overflow-hidden bg-muted outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="relative aspect-square overflow-hidden rounded-3xl bg-muted outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <Image
           src={images[index]}
@@ -41,23 +42,23 @@ export function ProductGallery({ images, alt }: { images: string[]; alt: string 
               type="button"
               onClick={() => go(-1)}
               aria-label={t.productDetail.previousImage}
-              className="absolute top-1/2 left-2 size-10 -translate-y-1/2 rounded-full bg-background/80 hover:bg-background"
+              className="absolute top-1/2 left-3 size-11 -translate-y-1/2 rounded-full bg-background/80 hover:bg-background"
             >
-              ‹
+              <ChevronLeft className="mx-auto size-5" />
             </button>
             <button
               type="button"
               onClick={() => go(1)}
               aria-label={t.productDetail.nextImage}
-              className="absolute top-1/2 right-2 size-10 -translate-y-1/2 rounded-full bg-background/80 hover:bg-background"
+              className="absolute top-1/2 right-3 size-11 -translate-y-1/2 rounded-full bg-background/80 hover:bg-background"
             >
-              ›
+              <ChevronRight className="mx-auto size-5" />
             </button>
           </>
         )}
       </div>
       {images.length > 1 && (
-        <ul className="mt-2 grid grid-cols-5 gap-2">
+        <ul className="mt-3 grid grid-cols-5 gap-3">
           {images.map((src, i) => (
             <li key={src}>
               <button
@@ -66,7 +67,7 @@ export function ProductGallery({ images, alt }: { images: string[]; alt: string 
                 aria-label={t.productDetail.viewImage(i + 1)}
                 aria-current={i === index || undefined}
                 className={cn(
-                  'relative block aspect-square w-full overflow-hidden bg-muted',
+                  'relative block aspect-square w-full overflow-hidden rounded-xl bg-muted',
                   i === index && 'ring-2 ring-foreground',
                 )}
               >

@@ -39,6 +39,9 @@ export function SizeSelector({
 
   return (
     <div>
+      <p aria-hidden className="mb-2 text-sm font-semibold">
+        {t.productDetail.chooseSize}
+      </p>
       <div
         role="radiogroup"
         aria-label={t.productDetail.chooseSize}
@@ -72,7 +75,7 @@ export function SizeSelector({
                 }
               }}
               className={cn(
-                'h-11 border text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                'h-12 rounded-lg border border-input text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 out && 'cursor-not-allowed bg-muted text-muted-foreground line-through',
                 !out && !selected && 'hover:border-foreground',
                 selected && 'border-foreground bg-foreground text-background',

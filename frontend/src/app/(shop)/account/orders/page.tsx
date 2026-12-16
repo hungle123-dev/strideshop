@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: t.orders.title };
 export default function OrdersPage() {
   return (
     <>
-      <h1 className="mb-6 font-heading text-3xl font-bold uppercase">{t.orders.title}</h1>
+      <h1 className="mb-6 page-title">{t.orders.title}</h1>
       <Suspense fallback={null}>
         <OrderHistory />
       </Suspense>

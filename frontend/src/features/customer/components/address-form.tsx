@@ -61,7 +61,7 @@ export function AddressForm({
         noValidate
         onSubmit={(e) => void submit(e)}
         aria-label={id ? a.editTitle : a.newTitle}
-        className="space-y-4 rounded-lg border p-4"
+        className="space-y-4 panel"
       >
         <h2 className="font-semibold">{id ? a.editTitle : a.newTitle}</h2>
         <div className="grid gap-4 sm:grid-cols-2">

@@ -29,7 +29,7 @@ export function MobileMenu({ tree }: { tree: CategoryNode[] }) {
           {tree.map((root) => (
             <li key={root.id} className="border-b">
               <details className="group">
-                <summary className="flex cursor-pointer list-none items-center justify-between py-3 font-heading text-lg font-semibold uppercase">
+                <summary className="flex cursor-pointer list-none items-center justify-between py-3 text-lg font-medium">
                   {root.name}
                   <ChevronDown className="size-4 transition group-open:rotate-180" />
                 </summary>
@@ -55,7 +55,7 @@ export function MobileMenu({ tree }: { tree: CategoryNode[] }) {
                           <Link
                             href={routes.category(leaf.slug)}
                             onClick={close}
-                            className="block py-1 text-muted-foreground"
+                            className="block py-2 text-muted-foreground"
                           >
                             {leaf.name}
                           </Link>

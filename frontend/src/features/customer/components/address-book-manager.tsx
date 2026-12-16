@@ -90,7 +90,7 @@ export function AddressBookManager() {
               />
             </li>
           ) : (
-            <li key={address.id} className="space-y-3 rounded-lg border p-4">
+            <li key={address.id} className="space-y-3 panel">
               <AddressCard address={address} />
               <div className="flex flex-wrap gap-2">
                 <Button

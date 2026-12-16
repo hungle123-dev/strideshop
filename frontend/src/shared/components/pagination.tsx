@@ -15,7 +15,7 @@ export function Pagination({
   hrefFor: (page: number) => string;
 }) {
   if (total <= 1) return null;
-  const item = 'inline-flex size-10 items-center justify-center rounded-md';
+  const item = 'inline-flex size-11 items-center justify-center rounded-full text-sm font-medium';
   return (
     <nav aria-label={t.pagination.label} className="mt-10 flex items-center justify-center gap-1">
       {current > 1 ? (

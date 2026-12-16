@@ -76,7 +76,7 @@ export function ColorwayImages({ colorway }: { colorway: AdminColorway }) {
                   dragged === i && 'opacity-40',
                 )}
               >
-                <div className="relative aspect-square bg-muted">
+                <div className="relative aspect-square overflow-hidden rounded-lg bg-muted">
                   <Image
                     src={src}
                     alt={p.imageNumber(i + 1)}

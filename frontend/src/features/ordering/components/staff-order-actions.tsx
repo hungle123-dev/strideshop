@@ -16,6 +16,7 @@ import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { useTransitionOrder } from '../hooks/use-staff-orders';
+import { OrderProgress } from './order-progress';
 import type { OrderDetail, StaffOrderDetail, StaffStep, TransitionRequest } from '../lib/types';
 
 const o = t.orders;
@@ -46,13 +47,21 @@ export function StaffOrderActions({
   const outcome = outcomeOf(transition, order);
 
   return (
-    <div className="space-y-3">
+    <section className="space-y-4 panel" aria-label={s.next}>
+      <OrderProgress status={order.status} />
       {outcome && (
         <p role={outcome.ok ? 'status' : 'alert'} className={outcome.ok ? '' : 'text-destructive'}>
           {outcome.text}
         </p>
       )}
-      {order.status === 'PENDING_PAYMENT' && <p className="text-sm">{s.awaitingPayment}</p>}
+      <div>
+        <h2 className="font-semibold">{s.next}</h2>
+        <p className="mt-1 text-sm">
+          {order.status === 'PENDING_PAYMENT'
+            ? s.awaitingPayment
+            : (s.nextHints[order.status] ?? s.closedHint)}
+        </p>
+      </div>
       {nextSteps.length > 0 && (
         <div className="flex flex-wrap gap-3">
           {nextSteps.map((to) =>
@@ -76,7 +85,7 @@ export function StaffOrderActions({
           )}
         </div>
       )}
-    </div>
+    </section>
   );
 }
 

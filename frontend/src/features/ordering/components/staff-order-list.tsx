@@ -3,22 +3,18 @@
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
+import { FilterTabs } from '@/shared/components/filter-tabs';
 import { Pagination } from '@/shared/components/pagination';
 import { t } from '@/shared/i18n';
-import { formatDateTime } from '@/shared/lib/date';
-import { formatMoney } from '@/shared/lib/money';
 import { routes, withQuery } from '@/shared/lib/routes';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { useStaffOrders } from '../hooks/use-staff-orders';
-import {
-  ORDER_STATUSES,
-  parseStaffFilter,
-  staffFilterQuery,
-  type StaffOrderFilter,
-} from '../lib/staff-filter';
-import type { StaffOrderSummary } from '../lib/types';
+import { parseStaffFilter, staffFilterQuery, type StaffOrderFilter } from '../lib/staff-filter';
+import type { OrderStatus } from '../lib/types';
+import { STAFF_STATUSES } from './order-status-badge';
+import { StaffOrderTable } from './staff-order-table';
 
 const o = t.orders;
 const s = t.staff.orders;
@@ -33,7 +29,8 @@ export function StaffOrderList() {
   const orders = useStaffOrders(query);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      <StatusTabs filter={filter} />
       {/* key: URL đổi (Back, xóa lọc) thì các ô lấy lại giá trị theo URL */}
       <Filters key={query} filter={filter} />
       {orders.isPending && <p className="text-muted-foreground">{o.loading}</p>}
@@ -58,7 +55,7 @@ export function StaffOrderList() {
       {orders.isSuccess && orders.data.content.length > 0 && (
         <>
           <p className="text-sm text-muted-foreground">{s.found(orders.data.totalElements)}</p>
-          <OrderTable orders={orders.data.content} />
+          <StaffOrderTable orders={orders.data.content} />
           <Pagination
             current={filter.page}
             total={orders.data.totalPages}
@@ -67,6 +64,34 @@ export function StaffOrderList() {
         </>
       )}
     </div>
+  );
+}
+
+/** Theo thứ tự việc phải làm, rồi tới đơn đã xong. */
+const TABS: OrderStatus[] = [
+  'CONFIRMED_COD',
+  'PAID',
+  'PROCESSING',
+  'SHIPPED',
+  'DELIVERED',
+  'CANCELLED',
+  'PENDING_PAYMENT',
+  'EXPIRED',
+];
+
+function StatusTabs({ filter }: { filter: StaffOrderFilter }) {
+  const { status: chosen } = filter;
+  // trạng thái hiếm chỉ có trên URL thì vẫn phải thấy mình đang lọc theo nó
+  const statuses = !chosen || TABS.includes(chosen) ? TABS : [...TABS, chosen];
+  return (
+    <FilterTabs
+      label={s.statusTabs}
+      tabs={(['', ...statuses] as const).map((status) => ({
+        label: status ? STAFF_STATUSES[status] : s.allStatuses,
+        href: hrefFor({ ...filter, status, page: 1 }),
+        active: status === chosen,
+      }))}
+    />
   );
 }
 
@@ -88,25 +113,13 @@ function Filters({ filter }: { filter: StaffOrderFilter }) {
   return (
     <form noValidate onSubmit={apply} className="space-y-2">
       <div className="flex flex-wrap items-end gap-3">
-        <div className="space-y-1.5">
-          <Label htmlFor="staff-status">{o.status}</Label>
-          <select
-            id="staff-status"
-            name="status"
-            defaultValue={filter.status}
-            className="h-9 rounded-lg border border-input bg-background px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm"
-          >
-            <option value="">{s.allStatuses}</option>
-            {ORDER_STATUSES.map((status) => (
-              <option key={status} value={status}>
-                {o.statuses[status]}
-              </option>
-            ))}
-          </select>
-        </div>
+        {/* đổi ngày thì vẫn ở tab đang xem */}
+        <input type="hidden" name="status" value={filter.status} />
         <DayField name="from" label={s.from} value={filter.from} invalid={wrongOrder} />
         <DayField name="to" label={s.to} value={filter.to} invalid={wrongOrder} />
-        <Button type="submit">{s.apply}</Button>
+        <Button type="submit" variant="outline" className="admin:h-10">
+          {s.apply}
+        </Button>
         {filtering && (
           <Button asChild variant="ghost">
             <Link href={routes.staffOrders}>{s.clear}</Link>
@@ -143,55 +156,6 @@ function DayField({
         defaultValue={value}
         aria-invalid={invalid || undefined}
       />
-    </div>
-  );
-}
-
-const HEADINGS = [
-  o.orderNumber,
-  o.placedAt,
-  s.recipient,
-  s.quantity,
-  s.total,
-  o.paymentMethod,
-  o.status,
-];
-
-/** Không có email: danh sách chỉ cần đủ để nhận ra đơn, thông tin liên hệ nằm ở chi tiết (docs/08). */
-function OrderTable({ orders }: { orders: StaffOrderSummary[] }) {
-  return (
-    <div className="overflow-x-auto rounded-lg border">
-      <table className="w-full min-w-3xl text-left text-sm">
-        <thead className="bg-muted">
-          <tr>
-            {HEADINGS.map((heading) => (
-              <th key={heading} scope="col" className="px-4 py-2 font-medium">
-                {heading}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {orders.map((order) => (
-            <tr key={order.orderNumber} className="border-t hover:bg-muted/50">
-              <td className="px-4 py-3 whitespace-nowrap">
-                <Link
-                  href={routes.staffOrder(order.orderNumber)}
-                  className="font-mono font-semibold underline underline-offset-4"
-                >
-                  {order.orderNumber}
-                </Link>
-              </td>
-              <td className="px-4 py-3 whitespace-nowrap">{formatDateTime(order.placedAt)}</td>
-              <td className="px-4 py-3">{order.recipientName}</td>
-              <td className="px-4 py-3">{order.totalQuantity}</td>
-              <td className="px-4 py-3 whitespace-nowrap">{formatMoney(order.total)}</td>
-              <td className="px-4 py-3">{s.paymentMethods[order.paymentMethod]}</td>
-              <td className="px-4 py-3">{o.statuses[order.status]}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
     </div>
   );
 }

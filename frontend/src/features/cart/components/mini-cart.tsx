@@ -14,14 +14,15 @@ export function MiniCart() {
     <Link
       href={routes.cart}
       aria-label={t.cart.label(count)}
-      className="relative inline-flex size-10 items-center justify-center rounded-full hover:bg-muted"
+      className="relative inline-flex h-10 min-w-10 items-center justify-center gap-2 rounded-full px-2 text-sm font-medium hover:bg-muted lg:px-3"
     >
       <ShoppingBag className="size-5" />
+      <span className="hidden lg:inline">{t.cart.title}</span>
       {count > 0 && (
         <span
           aria-hidden
           data-testid="cart-count"
-          className="absolute -top-0.5 -right-0.5 flex min-w-5 items-center justify-center rounded-full bg-brand px-1 text-xs font-bold text-brand-foreground"
+          className="absolute -top-0.5 left-5 flex min-w-5 items-center justify-center rounded-full bg-foreground px-1 text-xs font-semibold text-background"
         >
           {count > 99 ? '99+' : count}
         </span>

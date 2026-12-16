@@ -22,10 +22,7 @@ test('E2E-08: staff đưa đơn COD tới "Đã giao hàng" trên web, khách th
 
   await test.step('Nhân viên đăng nhập, lọc đơn đã xác nhận, mở đúng đơn', async () => {
     await signInAs('STAFF', staff, '/admin/orders');
-    await staff
-      .getByRole('combobox', { name: 'Trạng thái' })
-      .selectOption({ label: 'Đã xác nhận, thanh toán khi nhận hàng' });
-    await staff.getByRole('button', { name: 'Lọc' }).click();
+    await staff.getByRole('link', { name: 'Mới, trả khi nhận' }).click();
     await expect(staff).toHaveURL(/status=CONFIRMED_COD/);
     await staff.getByRole('link', { name: orderNumber }).click();
     await expect(staff.getByRole('main')).toContainText('khach-cod@example.com');

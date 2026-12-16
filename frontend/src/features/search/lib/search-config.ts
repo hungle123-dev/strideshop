@@ -7,8 +7,11 @@
 /** Số thẻ mỗi trang PLP (bội của 2, 3, 4 cột). */
 export const PAGE_SIZE = 24;
 
-/** Số thẻ ở dải "Hàng mới" trên Home. */
-export const NEW_ARRIVALS_COUNT = 8;
+/** Số thẻ ở một dải sản phẩm (Home, gợi ý ở trang chi tiết). */
+export const RAIL_COUNT = 4;
+
+/** Số colorway lấy về cho một dải: mẫu nào cũng có vài màu, lấy dư để gộp lại vẫn đủ thẻ. */
+export const RAIL_FETCH_SIZE = 24;
 
 /** Cỡ trang lớn nhất API chấp nhận (UIPageRequestInput kẹp ở 96), dùng khi duyệt hết cho sitemap. */
 export const MAX_PAGE_SIZE = 96;

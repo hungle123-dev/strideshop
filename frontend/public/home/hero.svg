@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="800" height="800">
+  <defs>
+    <radialGradient id="shadow"><stop offset="0" stop-color="#171717" stop-opacity=".38"/><stop offset="1" stop-color="#171717" stop-opacity="0"/></radialGradient>
+    <linearGradient id="body" x1="0" y1="0" x2=".25" y2="1"><stop offset="0" stop-color="#db5a5a"/><stop offset=".5" stop-color="#d12b2b"/><stop offset="1" stop-color="#961f1f"/></linearGradient>
+    <linearGradient id="foam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d9d9d9"/></linearGradient>
+    <linearGradient id="shine" x1=".1" y1="0" x2=".5" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".26"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".16"/></linearGradient>
+    <pattern id="mesh" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><circle cx="2" cy="2" r=".9" fill="#000" fill-opacity=".1"/></pattern>
+  </defs>
+  <g transform="rotate(-16 200 220)">
+  <ellipse cx="205" cy="297" rx="160" ry="11" fill="url(#shadow)"/>
+  <path d="M76 150C92 138 108 150 120 160C138 170 152 158 166 132C174 120 192 120 198 132L214 168L120 196L80 182Z" fill="#5e1212"/>
+  <path d="M70 254C58 226 60 186 72 154C76 144 86 146 92 156C104 176 132 184 152 168C164 158 170 146 178 138C196 164 226 184 262 196C304 208 342 220 350 254Z" fill="url(#body)"/>
+  <path d="M70 254C58 226 60 186 72 154C76 144 86 146 92 156C104 176 132 184 152 168C164 158 170 146 178 138C196 164 226 184 262 196C304 208 342 220 350 254Z" fill="url(#mesh)"/>
+  <path d="M284 202C322 212 344 226 350 254L276 256C286 238 290 220 284 202Z" fill="#b02424"/>
+  <path d="M70 254C58 226 60 186 72 154C76 144 86 146 92 156C96 186 106 222 128 252Z" fill="#b02424"/>
+  <path d="M134 250C160 230 184 206 196 176L250 203C242 224 228 242 212 252Z" fill="#f4f4f4"/>
+  <path d="M170 148C174 142 176 140 178 138C196 164 226 184 262 196L250 210C214 200 184 178 170 148Z" fill="#f4f4f4"/>
+  <path d="M184 162l20-14M200 176l20-14M217 187l19-14M235 196l17-13" stroke="#f5f5f5" stroke-width="6.5" stroke-linecap="round" fill="none"/>
+  <path d="M70 254C58 226 60 186 72 154C76 144 86 146 92 156C104 176 132 184 152 168C164 158 170 146 178 138C196 164 226 184 262 196C304 208 342 220 350 254Z" fill="url(#shine)"/>
+  <path d="M54 244C96 254 140 244 186 250C240 258 300 258 354 240C368 244 366 266 350 274C326 284 290 286 250 286L96 286C66 286 48 276 46 262C46 252 48 246 54 244Z" fill="url(#foam)"/>
+  <path d="M52 274C64 284 80 286 98 286L250 286C290 286 326 284 352 272C346 288 318 294 280 294L92 294C70 294 56 288 52 274Z" fill="#1c1c1c"/></g>
+</svg>

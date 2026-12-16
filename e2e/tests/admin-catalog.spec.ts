@@ -26,7 +26,7 @@ test('E2E-06: admin tạo sản phẩm, nhập kho, đưa ra bán; khách thấy
 
   await test.step('Khách mở danh sách trước: chưa có, và trang này vào cache', async () => {
     await shopper.goto(list);
-    await expect(shopper.getByRole('heading', { level: 1 })).toContainText('Shoes');
+    await expect(shopper.getByRole('heading', { level: 1 })).toContainText('Giày nam');
     await expect(shopper.getByRole('link', { name })).toHaveCount(0);
   });
 
@@ -36,19 +36,19 @@ test('E2E-06: admin tạo sản phẩm, nhập kho, đưa ra bán; khách thấy
     await admin.getByRole('textbox', { name: 'Tên sản phẩm' }).fill(name);
     await admin
       .getByRole('combobox', { name: 'Danh mục' })
-      .selectOption({ label: 'Men › Shoes › Running' });
-    await admin.getByRole('button', { name: 'Lưu' }).click();
+      .selectOption({ label: 'Nam › Giày › Giày chạy bộ' });
+    await admin.getByRole('button', { name: 'Tạo và tiếp tục' }).click();
     await expect(admin.getByRole('heading', { level: 1 })).toHaveText(name);
     await expect(status('Bản nháp')).toBeVisible();
   });
 
   await test.step('Thêm màu, ảnh, size', async () => {
-    await admin.getByRole('button', { name: 'Thêm màu' }).click();
+    // chưa có màu nào nên form thêm màu mở sẵn
     const form = admin.getByRole('form', { name: 'Màu mới' });
     await form.getByRole('textbox', { name: 'Mã sản phẩm' }).fill(code);
     await form.getByRole('textbox', { name: 'Tên màu' }).fill('Ember Red');
     await form.getByRole('checkbox', { name: 'Đỏ' }).check();
-    await form.getByRole('textbox', { name: 'Giá niêm yết' }).fill('1.250.000');
+    await form.getByRole('textbox', { name: 'Giá bán' }).fill('1.250.000');
     await form.getByRole('button', { name: 'Thêm màu' }).click();
     await expect(card).toContainText(code);
 
@@ -57,15 +57,15 @@ test('E2E-06: admin tạo sản phẩm, nhập kho, đưa ra bán; khách thấy
       .setInputFiles({ name: 'ember.png', mimeType: 'image/png', buffer: png([200, 40, 30]) });
     await expect(card.getByRole('img', { name: 'Ảnh 1' })).toBeVisible();
 
-    await card.getByRole('textbox', { name: 'Size' }).fill('42');
-    await card.getByRole('button', { name: 'Thêm size' }).click();
+    await card.getByRole('button', { name: 'Thêm size 42' }).click();
     await expect(card.getByRole('rowheader', { name: '42' })).toBeVisible();
   });
 
   await test.step('Nhập kho 7 đôi', async () => {
-    await card.getByRole('button', { name: 'Chỉnh kho size 42' }).click();
+    await card.getByRole('button', { name: 'Nhập / sửa kho size 42' }).click();
     const dialog = admin.getByRole('alertdialog');
-    await dialog.getByRole('textbox', { name: 'Số lượng thay đổi' }).fill('7');
+    await dialog.getByRole('textbox', { name: 'Số lượng' }).fill('7');
+    await expect(dialog).toContainText('Trong kho: 0 → 7');
     await dialog.getByRole('textbox', { name: 'Ghi chú' }).fill('Lô đầu tiên');
     await dialog.getByRole('button', { name: 'Cập nhật kho' }).click();
     await expect(dialog).toBeHidden();

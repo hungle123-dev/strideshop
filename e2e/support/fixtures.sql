@@ -12,11 +12,11 @@ TRUNCATE common.idempotency_key, payment.payment, payment.processed_provider_eve
   cart.cart, customer.address_book, identity.account, catalog.product, catalog.category CASCADE;
 
 INSERT INTO catalog.category (id, parent_id, slug, name, path, sort_order) VALUES
-  ('c0000000-0000-4000-8000-000000000001', NULL, 'men', 'Men', 'men', 0),
+  ('c0000000-0000-4000-8000-000000000001', NULL, 'men', 'Nam', 'men', 0),
   ('c0000000-0000-4000-8000-000000000002', 'c0000000-0000-4000-8000-000000000001',
-   'men-shoes', 'Shoes', 'men/shoes', 1),
+   'men-shoes', 'Giày', 'men/shoes', 1),
   ('c0000000-0000-4000-8000-000000000003', 'c0000000-0000-4000-8000-000000000002',
-   'men-shoes-running', 'Running', 'men/shoes/running', 0);
+   'men-shoes-running', 'Giày chạy bộ', 'men/shoes/running', 0);
 
 INSERT INTO catalog.product (id, slug, name, description, line, gender, category_id, attributes,
                              status, released_at)

@@ -5,10 +5,10 @@ import { stockOf } from '../support/db.ts';
 test('E2E-01: khách vãng lai tìm giày, lọc, thêm vào giỏ và đặt đơn COD', async ({ page }) => {
   const before = await stockOf('AERO1-420');
 
-  await test.step('Trang chủ → menu Men → Shoes', async () => {
+  await test.step('Trang chủ → menu Nam → Giày', async () => {
     await page.goto('/');
-    await page.getByRole('button', { name: 'Men', exact: true }).click();
-    await page.getByRole('link', { name: 'Shoes', exact: true }).click();
+    await page.getByRole('button', { name: 'Nam', exact: true }).click();
+    await page.getByRole('link', { name: 'Giày', exact: true }).click();
     await expect(page).toHaveURL(/\/categories\/men-shoes$/);
     await expect(page.getByRole('link', { name: 'Swift Glide' })).toBeVisible();
   });
@@ -60,7 +60,7 @@ test('E2E-01: khách vãng lai tìm giày, lọc, thêm vào giỏ và đặt đ
   await test.step('Trang xác nhận: mã đơn, trạng thái, tiền; giỏ về trống', async () => {
     await expect(page).toHaveURL(/\/checkout\/confirmation\/SS-\d{4}-\d{6}$/);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cảm ơn bạn đã đặt hàng');
-    await expect(page.getByText('Đã xác nhận, thanh toán khi nhận hàng')).toBeVisible();
+    await expect(page.getByText('Đã xác nhận', { exact: true })).toBeVisible();
     // 900.000 tiền hàng + 30.000 phí giao (đơn dưới 2 triệu)
     // Tìm theo vai trò: Next giữ trang checkout cũ (ẩn) trong DOM, tìm theo chữ sẽ trúng cả hai
     await expect(page.getByRole('complementary', { name: 'Đơn hàng' })).toContainText(

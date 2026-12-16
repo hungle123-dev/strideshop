@@ -29,6 +29,7 @@ export function ProductForm({
   categories,
   disabled,
   saving,
+  submitLabel,
   onSave,
   children,
 }: {
@@ -36,6 +37,7 @@ export function ProductForm({
   categories: AdminCategory[];
   disabled: boolean;
   saving: boolean;
+  submitLabel: string;
   /** `keep`: gọi khi đã lưu, để các ô nhận đúng giá trị server trả về. */
   onSave: (request: ProductRequest, keep: (saved: AdminProduct) => void) => void;
   children?: React.ReactNode;
@@ -59,6 +61,7 @@ export function ProductForm({
             form={FORM}
             name="line"
             label={p.line}
+            hint={p.lineHint}
             options={LINES.map((value) => ({ value, label: p.lines[value] }))}
           />
           <SelectField
@@ -76,7 +79,7 @@ export function ProductForm({
         </label>
         <div className="flex flex-wrap items-center gap-3">
           <Button type="submit" disabled={disabled}>
-            {saving ? p.saving : p.save}
+            {saving ? p.saving : submitLabel}
           </Button>
           {children}
         </div>
@@ -91,6 +94,7 @@ function Attributes() {
   return (
     <fieldset className="space-y-2">
       <legend className="text-sm font-medium">{p.attributes}</legend>
+      <p className="text-xs text-muted-foreground">{p.attributesHint}</p>
       {fields.map((field, i) => {
         const problems = formState.errors.attributes?.[i];
         const error = problems?.key?.message ?? problems?.value?.message;

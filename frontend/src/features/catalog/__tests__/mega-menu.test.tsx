@@ -13,7 +13,7 @@ const node = (slug: string, name: string, children: CategoryNode[] = []): Catego
 });
 
 const tree = [
-  node('men', 'Men', [
+  node('men', 'Nam', [
     node('men-shoes', 'Shoes', [node('men-shoes-running', 'Running')]),
     node('men-clothing', 'Clothing', [node('men-clothing-tops', 'Tops')]),
   ]),
@@ -24,7 +24,7 @@ describe('MegaMenu', () => {
   it('mở và đóng bằng bàn phím, aria-expanded đúng', async () => {
     const user = userEvent.setup();
     render(<MegaMenu tree={tree} />);
-    const men = screen.getByRole('button', { name: 'Men' });
+    const men = screen.getByRole('button', { name: 'Nam' });
     expect(men).toHaveAttribute('aria-expanded', 'false');
 
     await user.tab();
@@ -36,7 +36,7 @@ describe('MegaMenu', () => {
       'href',
       '/categories/men-shoes-running',
     );
-    expect(screen.getByRole('link', { name: 'Tất cả Men' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Tất cả đồ nam' })).toHaveAttribute(
       'href',
       '/categories/men',
     );

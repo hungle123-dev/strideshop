@@ -1,27 +1,50 @@
+import { ExternalLink } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { Suspense } from 'react';
 import { AccountMenu, StaffGate, StaffNav } from '@/features/identity';
+import { Logo } from '@/shared/components/logo';
+import { t } from '@/shared/i18n';
 import { routes } from '@/shared/lib/routes';
 
-export const metadata: Metadata = { robots: { index: false, follow: false } };
+export const metadata: Metadata = {
+  title: { default: t.staff.area, template: `%s | ${t.staff.area} StrideShop` },
+  robots: { index: false, follow: false },
+};
 
-/** Khu vực nhân viên (WEB-16): khung riêng, không có menu danh mục và giỏ hàng của shop. */
+/**
+ * Khu vực quản trị (WEB-16), tách hẳn khỏi shop: thanh đen trên cùng, menu bên trái, nội dung trên nền
+ * xám; không menu danh mục, không giỏ. Màn hình nhỏ thì menu thành một hàng dưới thanh trên.
+ * `data-area` đổi cỡ chữ và góc bo (globals.css).
+ */
 export default function AdminLayout({ children }: LayoutProps<'/admin'>) {
   return (
-    <>
-      <header className="sticky top-0 z-40 border-b bg-background">
-        <div className="mx-auto flex h-16 max-w-7xl items-center gap-6 px-4">
-          <Link href={routes.home} className="font-heading text-2xl font-bold uppercase">
-            Stride<span className="text-brand">Shop</span>
-          </Link>
-          <StaffNav />
-          <div className="flex-1" />
-          <AccountMenu />
-        </div>
+    <div data-area="admin" className="flex min-h-dvh flex-col bg-canvas">
+      <header className="sticky top-0 z-40 flex h-14 items-center gap-3 bg-ink px-4 text-ink-foreground sm:px-6 lg:px-5 [&_a:hover]:bg-white/10 [&_button:hover]:bg-white/10">
+        <Logo href={routes.admin} className="text-lg hover:bg-transparent!" />
+        <span className="hidden rounded-md bg-white/10 px-2 py-0.5 text-xs font-medium sm:inline">
+          {t.staff.area}
+        </span>
+        <Link
+          href={routes.home}
+          className="ml-auto inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium"
+        >
+          <ExternalLink aria-hidden className="size-4" />
+          {t.staff.viewShop}
+        </Link>
+        <AccountMenu />
       </header>
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8">
-        <StaffGate>{children}</StaffGate>
-      </main>
-    </>
+      <div className="flex flex-1 flex-col lg:flex-row">
+        <aside className="shrink-0 bg-chrome lg:sticky lg:top-14 lg:h-[calc(100dvh-3.5rem)] lg:w-60">
+          {/* đọc đường dẫn để tô trang đang mở: cần `<Suspense>` ở route có tham số */}
+          <Suspense fallback={<div className="h-14" />}>
+            <StaffNav />
+          </Suspense>
+        </aside>
+        <main className="mx-auto w-full max-w-6xl min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">
+          <StaffGate>{children}</StaffGate>
+        </main>
+      </div>
+    </div>
   );
 }

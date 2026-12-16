@@ -1,6 +1,7 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
+import { Check } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -10,6 +11,7 @@ import { ApiError } from '@/shared/lib/api-client';
 import { t } from '@/shared/i18n';
 import { formatMoney } from '@/shared/lib/money';
 import { routes, withQuery } from '@/shared/lib/routes';
+import { cn } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
 import { useCheckoutQuote, usePlaceOrder } from '../hooks/use-checkout';
 import {
@@ -105,7 +107,7 @@ export function CheckoutFlow({ stripeKey }: { stripeKey: string | null }) {
   }
 
   return (
-    <div className="grid gap-8 md:grid-cols-[1fr_20rem]">
+    <div className="grid gap-8 lg:grid-cols-[1fr_24rem] lg:gap-12">
       <FormProvider {...form}>
         <form
           noValidate
@@ -114,24 +116,32 @@ export function CheckoutFlow({ stripeKey }: { stripeKey: string | null }) {
             if (step === LAST_STEP) void submit(e);
             else void next();
           }}
-          className="space-y-6"
+          className="space-y-8"
         >
           <ol className="flex gap-2 text-sm" aria-label={t.checkout.progress}>
             {CHECKOUT_STEPS.map((n) => (
               <li
                 key={n}
                 aria-current={n === step ? 'step' : undefined}
-                className={
-                  n === step
-                    ? 'flex-1 border-b-2 border-primary pb-2 font-medium'
-                    : 'flex-1 border-b-2 pb-2 text-muted-foreground'
-                }
+                className={cn(
+                  'flex flex-1 items-center gap-2 border-t-2 pt-3 font-medium',
+                  n <= step ? 'border-foreground' : 'text-muted-foreground',
+                )}
               >
+                <span
+                  aria-hidden
+                  className={cn(
+                    'hidden size-6 shrink-0 items-center justify-center rounded-full text-xs sm:flex',
+                    n <= step ? 'bg-foreground text-background' : 'bg-muted',
+                  )}
+                >
+                  {n < step ? <Check className="size-3.5" /> : n}
+                </span>
                 {t.checkout.steps[n]}
               </li>
             ))}
           </ol>
-          <h2 className="text-lg font-semibold">
+          <h2 className="text-2xl font-semibold">
             <span className="sr-only">{t.checkout.stepOf(step, LAST_STEP)}: </span>
             {t.checkout.steps[step]}
           </h2>

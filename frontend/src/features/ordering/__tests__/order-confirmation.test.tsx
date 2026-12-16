@@ -34,7 +34,7 @@ describe('OrderConfirmation (WEB-11)', () => {
     const { client } = renderWithQueryClient(<OrderConfirmation orderNumber={ORDER_NUMBER} />);
     const invalidate = vi.spyOn(client, 'invalidateQueries');
 
-    expect(await screen.findByText('Đã xác nhận, thanh toán khi nhận hàng')).toBeInTheDocument();
+    expect(await screen.findByText('Đã xác nhận')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Cảm ơn bạn đã đặt hàng');
     expect(screen.getByText('Khi nhận hàng (COD)')).toBeInTheDocument();
     expect(screen.getByText('Evo Runner')).toBeInTheDocument();

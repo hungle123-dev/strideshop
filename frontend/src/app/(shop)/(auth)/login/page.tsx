@@ -11,11 +11,11 @@ export const metadata: Metadata = {
 /** Form đọc `?next=` bằng `useSearchParams` nên phải nằm trong `<Suspense>` (Cache Components). */
 export default function LoginPage() {
   return (
-    <div className="mx-auto max-w-sm px-4 py-12">
-      <h1 className="mb-6 font-heading text-3xl font-bold uppercase">{t.account.signIn}</h1>
+    <>
+      <h1 className="mb-6 page-title">{t.account.signIn}</h1>
       <Suspense fallback={null}>
         <LoginForm />
       </Suspense>
-    </div>
+    </>
   );
 }

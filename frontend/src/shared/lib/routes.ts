@@ -15,6 +15,7 @@ export const routes = {
   orders: '/account/orders',
   addresses: '/account/addresses',
   order: (orderNumber: string) => `/account/orders/${orderNumber}`,
+  admin: '/admin',
   staffOrders: '/admin/orders',
   staffOrder: (orderNumber: string) => `/admin/orders/${orderNumber}`,
   adminProducts: '/admin/products',

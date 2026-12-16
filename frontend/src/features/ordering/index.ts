@@ -6,3 +6,4 @@ export { OrderConfirmation } from './components/order-confirmation';
 export { OrderHistory } from './components/order-history';
 export { StaffOrder } from './components/staff-order';
 export { StaffOrderList } from './components/staff-order-list';
+export { StaffOverview } from './components/staff-overview';

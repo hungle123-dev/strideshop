@@ -1,6 +1,7 @@
 import { t } from '@/shared/i18n';
 import { formatDateTime } from '@/shared/lib/date';
 import type { OrderDetail } from '../lib/types';
+import { OrderStatusBadge } from './order-status-badge';
 import { OrderSummary } from './order-summary';
 
 const o = t.orders;
@@ -13,15 +14,18 @@ export function OrderFacts({
   orderNumber,
   order,
   extra = [],
+  badge,
 }: {
   orderNumber: string;
   order?: OrderDetail;
   /** Dòng thêm cho staff (WEB-16). */
   extra?: [string, string][];
+  /** Tên trạng thái riêng cho staff; mặc định là tên khách thấy. */
+  badge?: React.ReactNode;
 }) {
-  const facts: [string, string][] = order
+  const facts: [string, React.ReactNode][] = order
     ? [
-        [o.status, o.statuses[order.status]],
+        [o.status, badge ?? <OrderStatusBadge key="status" status={order.status} />],
         [o.paymentMethod, o.paymentMethods[order.paymentMethod]],
         [o.placedAt, formatDateTime(order.placedAt)],
         ...(order.refundStatus === 'NONE'
@@ -31,14 +35,14 @@ export function OrderFacts({
       ]
     : [];
   return (
-    <dl className="space-y-2 rounded-lg bg-muted p-5">
+    <dl className="space-y-3 panel">
       <div className="flex justify-between gap-4">
-        <dt>{o.orderNumber}</dt>
+        <dt className="shrink-0 text-muted-foreground">{o.orderNumber}</dt>
         <dd className="font-mono font-semibold">{orderNumber}</dd>
       </div>
       {facts.map(([label, value]) => (
-        <div key={label} className="flex justify-between gap-4">
-          <dt>{label}</dt>
+        <div key={label} className="flex items-center justify-between gap-4">
+          <dt className="shrink-0 text-muted-foreground">{label}</dt>
           <dd className="min-w-0 text-right break-words">{value}</dd>
         </div>
       ))}
@@ -54,8 +58,8 @@ export function OrderDetails({ order }: { order: OrderDetail }) {
     .join(', ');
   return (
     <>
-      <section className="rounded-lg border p-4 text-sm" aria-label={o.deliverTo}>
-        <h2 className="mb-1 font-medium">{o.deliverTo}</h2>
+      <section className="panel text-sm" aria-label={o.deliverTo}>
+        <h2 className="mb-2 text-base font-semibold">{o.deliverTo}</h2>
         <p>
           {address.fullName} · {address.phone}
         </p>

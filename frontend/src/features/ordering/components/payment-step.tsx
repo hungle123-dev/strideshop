@@ -37,14 +37,14 @@ export function PaymentStep({
           name="paymentMethod"
           render={({ field }) => (
             <RadioGroup value={field.value} onValueChange={field.onChange}>
-              <div className="flex items-start gap-3 rounded-lg border p-4">
+              <div className="flex items-start gap-3 rounded-2xl border p-5 transition-colors has-data-[state=checked]:border-foreground has-data-[state=checked]:ring-1 has-data-[state=checked]:ring-foreground">
                 <RadioGroupItem id="payment-COD" value="COD" className="mt-0.5" />
                 <Label htmlFor="payment-COD" className="flex-col items-start gap-1">
                   <span>{p.COD}</span>
                   <span className="text-xs font-normal text-muted-foreground">{p.codHint}</span>
                 </Label>
               </div>
-              <div className="flex items-start gap-3 rounded-lg border p-4">
+              <div className="flex items-start gap-3 rounded-2xl border p-5 transition-colors has-data-[state=checked]:border-foreground has-data-[state=checked]:ring-1 has-data-[state=checked]:ring-foreground">
                 <RadioGroupItem
                   id="payment-CARD"
                   value="CARD"
@@ -62,7 +62,7 @@ export function PaymentStep({
           )}
         />
       </fieldset>
-      <section className="rounded-lg bg-muted p-4 text-sm" aria-label={p.deliverTo}>
+      <section className="rounded-2xl bg-muted p-5 text-sm" aria-label={p.deliverTo}>
         <div className="mb-1 flex justify-between gap-4">
           <h3 className="font-medium">{p.deliverTo}</h3>
           <button type="button" className="underline" onClick={onEditAddress}>

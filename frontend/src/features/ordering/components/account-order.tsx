@@ -10,6 +10,7 @@ import { useAccountOrder } from '../hooks/use-orders';
 import type { OrderDetail } from '../lib/types';
 import { CancelOrder } from './cancel-order';
 import { OrderDetails, OrderFacts } from './order-details';
+import { OrderProgress } from './order-progress';
 
 const o = t.orders;
 
@@ -20,10 +21,10 @@ export function AccountOrder({ orderNumber }: { orderNumber: string }) {
 
   return (
     <div className="space-y-6">
-      <Link href={routes.orders} className="text-sm underline underline-offset-4">
+      <Link href={routes.orders} className="inline-block text-sm underline underline-offset-4">
         {o.backToList}
       </Link>
-      <h1 className="font-heading text-3xl font-bold uppercase">{o.detailTitle}</h1>
+      <h1 className="page-title">{o.detailTitle}</h1>
       {order.isPending && <p className="text-muted-foreground">{o.loading}</p>}
       {notFound && <p>{o.notFound}</p>}
       {order.isError && !notFound && (
@@ -36,6 +37,7 @@ export function AccountOrder({ orderNumber }: { orderNumber: string }) {
       )}
       {order.isSuccess && (
         <>
+          <OrderProgress status={order.data.status} />
           <OrderFacts orderNumber={orderNumber} order={order.data} />
           {order.data.refundStatus === 'PENDING' && <p>{o.refundPendingNote}</p>}
           {order.data.status === 'PENDING_PAYMENT' && (
@@ -61,8 +63,8 @@ export function AccountOrder({ orderNumber }: { orderNumber: string }) {
  */
 function StatusHistory({ steps }: { steps: OrderDetail['statusHistory'] }) {
   return (
-    <section className="rounded-lg border p-4 text-sm" aria-label={o.history}>
-      <h2 className="mb-2 font-medium">{o.history}</h2>
+    <section className="panel text-sm" aria-label={o.history}>
+      <h2 className="mb-3 text-base font-semibold">{o.history}</h2>
       <ol className="space-y-1">
         {steps.map((step, i) => (
           <li key={i} className="flex flex-wrap justify-between gap-x-4">

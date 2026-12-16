@@ -125,10 +125,7 @@ describe('AccountOrder (WEB-13)', () => {
       within(history)
         .getAllByRole('listitem')
         .map((li) => spaces(li.textContent ?? '')),
-    ).toEqual([
-      'Đã đặt hàng12/12/2026 17:00',
-      'Đã xác nhận, thanh toán khi nhận hàng12/12/2026 17:01',
-    ]);
+    ).toEqual(['Đã đặt hàng12/12/2026 17:00', 'Đã xác nhận12/12/2026 17:01']);
     expect(screen.queryByText('Chờ thanh toán')).not.toBeInTheDocument();
     expect(screen.getByText('1 Duong ABC, Phuong 1, Ha Noi')).toBeInTheDocument();
     expect(screen.getByText('Evo Runner')).toBeInTheDocument();

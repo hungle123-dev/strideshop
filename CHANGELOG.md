@@ -25,6 +25,9 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ### Changed
 
+- **Làm lại giao diện web** theo lối tối giản đen trắng: hệ màu, chữ, nút, khối dùng chung cho mọi trang; trang chủ, danh sách, chi tiết sản phẩm, giỏ, thanh toán, đăng nhập, tài khoản có bố cục mới; ảnh minh họa seed vẽ lại với nhiều dáng giày. Khu `/admin` có khung riêng với menu bên trái và trang **Tổng quan** (docs/07 §9).
+- **Quản trị dễ dùng hơn**: lọc đơn và sản phẩm bằng một cú bấm; trang đơn chỉ ra bước tiếp theo; sản phẩm chưa bán có danh sách việc còn thiếu; mỗi màu thu gọn một dòng; thêm size bằng một cú bấm; chỉnh kho xem trước kết quả.
+- **Danh mục mẫu đổi sang tiếng Việt** ("Giày chạy bộ nam" thay cho "Men Shoes Running"), URL không đổi; khách thấy đơn đang ở bước nào.
 - Tắt app không còn làm mất việc dở (INF-11): chờ request đang chạy tối đa 20 giây và việc nền (email, dọn giỏ sau khi mua) tối đa 10 giây. `readiness` báo 503 khi mất DB, trước đây vẫn báo 200.
 - Publish chặt hơn (ADM-01): mọi phối màu đang hiện phải có ảnh và size, trước đây chỉ cần một (409 `COLORWAY_NOT_READY`).
 - **Mã đơn đếm lại từ 1 mỗi năm** (ORD-12, TD-11): `SS-2027-000001` là đơn đầu tiên của 2027 theo giờ Việt Nam; tối đa 999.999 đơn một năm thay vì 999.999 đơn cho mọi năm. Số trong năm liền nhau (đơn đặt hỏng không làm mất số). Migration V24 tiếp tục từ số lớn nhất đã dùng của từng năm.

@@ -1,6 +1,7 @@
 'use client';
 
 import { t } from '@/shared/i18n';
+import { Select } from '@/shared/ui/select';
 import { SORTS } from '../lib/search-config';
 import { useFilters } from './filter-context';
 import { sortLabel } from '../lib/filter-labels';
@@ -12,17 +13,17 @@ export function SortSelect() {
   return (
     <label className="flex shrink-0 items-center gap-2 text-sm">
       <span className="text-muted-foreground">{t.listing.sort}</span>
-      <select
+      <Select
         value={filters.sort}
         onChange={(e) => apply(updateFilters(filters, { sort: e.target.value as Sort }))}
-        className="h-9 rounded-md border bg-background px-2"
+        className="w-44"
       >
         {SORTS.map((sort) => (
           <option key={sort} value={sort}>
             {sortLabel(sort)}
           </option>
         ))}
-      </select>
+      </Select>
     </label>
   );
 }

@@ -2,7 +2,7 @@ import { cn } from '@/shared/lib/utils';
 import type { ProductCardData } from '../lib/types';
 import { ProductCard } from './product-card';
 
-const GRID = 'grid grid-cols-2 gap-x-3 gap-y-8';
+const GRID = 'grid grid-cols-2 gap-x-4 gap-y-10 lg:gap-x-6';
 
 /** Lưới thẻ sản phẩm dùng chung cho PLP và Home; `preloadFirst` cho ảnh LCP ở đầu trang. */
 export function ProductGrid({
@@ -15,7 +15,7 @@ export function ProductGrid({
   preloadFirst?: boolean;
 }) {
   return (
-    <ul className={cn('mt-4', GRID, className)}>
+    <ul className={cn('mt-6', GRID, className)}>
       {cards.map((card, i) => (
         <li key={card.colorwayCode}>
           <ProductCard card={card} preload={preloadFirst && i === 0} />
@@ -33,9 +33,9 @@ export function ProductGridSkeleton({
   className?: string;
 }) {
   return (
-    <ul className={cn('mt-4', GRID, className)} aria-busy="true">
+    <ul className={cn('mt-6', GRID, className)} aria-busy="true">
       {Array.from({ length: count }, (_, i) => (
-        <li key={i} className="aspect-square animate-pulse bg-muted" />
+        <li key={i} className="aspect-square animate-pulse rounded-2xl bg-muted" />
       ))}
     </ul>
   );

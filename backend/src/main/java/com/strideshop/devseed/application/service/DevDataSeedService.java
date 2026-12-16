@@ -134,6 +134,23 @@ public class DevDataSeedService implements SeedDevDataUseCase {
     /** Danh mục lá sản phẩm được gắn vào, kèm thông tin để chọn size và sport. */
     private record Leaf(Category category, Gender gender, boolean shoes, String sport) {}
 
+    /** Tên hiển thị. Slug vẫn sinh từ tên tiếng Anh, nên URL và liên kết trên web không đổi. */
+    private static final Map<String, String> CATEGORY_LABELS =
+            Map.ofEntries(
+                    Map.entry("Men", "Nam"),
+                    Map.entry("Women", "Nữ"),
+                    Map.entry("Kids", "Trẻ em"),
+                    Map.entry("Shoes", "Giày"),
+                    Map.entry("Clothing", "Quần áo"),
+                    Map.entry("Running", "Giày chạy bộ"),
+                    Map.entry("Lifestyle", "Giày hằng ngày"),
+                    Map.entry("Football", "Giày bóng đá"),
+                    Map.entry("Basketball", "Giày bóng rổ"),
+                    Map.entry("Training", "Giày tập luyện"),
+                    Map.entry("Tops", "Áo"),
+                    Map.entry("Pants", "Quần"),
+                    Map.entry("Jackets", "Áo khoác"));
+
     /** Men/Women/Kids › Shoes (5 môn) và Clothing (3 loại): 33 danh mục, 24 lá. */
     private static List<Leaf> buildCategories(List<Category> all) {
         List<Leaf> leaves = new ArrayList<>();
@@ -159,6 +176,7 @@ public class DevDataSeedService implements SeedDevDataUseCase {
                 leaves.add(new Leaf(leaf, roots.get(rootName), false, null));
             }
         }
+        all.forEach(c -> c.edit(CATEGORY_LABELS.get(c.getName()), c.getSortOrder(), false));
         return leaves;
     }
 

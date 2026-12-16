@@ -104,7 +104,7 @@ const nameBox = () => screen.getByLabelText('Tên sản phẩm');
 const rename = async (name: string) => {
   await userEvent.clear(nameBox());
   await userEvent.type(nameBox(), name);
-  await userEvent.click(screen.getAllByRole('button', { name: 'Lưu' })[0]);
+  await userEvent.click(screen.getByRole('button', { name: 'Lưu thông tin chung' }));
 };
 
 beforeEach(() => {
@@ -149,7 +149,7 @@ describe('Sửa sản phẩm không đè lên người khác (WEB-15)', () => {
       await screen.findByText('lan@example.com vừa sửa sản phẩm này lúc 16/12/2026 10:00.'),
     ).toBeInTheDocument();
     expect(nameBox()).toHaveValue('Tên của tôi');
-    screen.getAllByRole('button', { name: 'Lưu' }).forEach((b) => expect(b).toBeDisabled());
+    screen.getAllByRole('button', { name: /^Lưu/ }).forEach((b) => expect(b).toBeDisabled());
 
     await userEvent.click(button('Tải lại bản mới'));
     await waitFor(() => expect(nameBox()).toHaveValue('Tên của Lan'));
@@ -163,7 +163,7 @@ describe('Sửa sản phẩm không đè lên người khác (WEB-15)', () => {
     await act(() => client.invalidateQueries({ queryKey: adminCatalogKeys.product('p1') }));
     expect(await screen.findByText(/lan@example.com vừa sửa/)).toBeInTheDocument();
     expect(nameBox()).toHaveValue('Evo Runner');
-    expect(screen.getAllByRole('button', { name: 'Lưu' })[0]).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Lưu thông tin chung' })).toBeDisabled();
   });
 
   it('người vừa sửa là chính mình (tab khác) thì nói vậy', async () => {
@@ -202,6 +202,30 @@ describe('Sửa sản phẩm không đè lên người khác (WEB-15)', () => {
     await userEvent.click(button('Đưa ra bán'));
     expect(await screen.findByText(/Chưa bán được/)).toBeInTheDocument();
     expect(button('Đưa ra bán')).toBeEnabled();
+  });
+});
+
+describe('Việc còn lại trước khi bán', () => {
+  it('màu thiếu ảnh: nút bán khóa, chỉ ra đúng mục còn thiếu', async () => {
+    const api = backend();
+    const [colorway] = api.state.product.colorways;
+    api.state.product = product({ colorways: [{ ...colorway, images: [] }] });
+    await open();
+    expect(button('Đưa ra bán')).toBeDisabled();
+    expect(screen.getByText('Mỗi màu đang hiện đều có ảnh').parentElement).toHaveTextContent(
+      'Chưa xong:',
+    );
+    expect(screen.getByText('Mỗi màu đang hiện đều có size').parentElement).toHaveTextContent(
+      'Xong:',
+    );
+  });
+
+  it('chưa có màu nào: form thêm màu mở sẵn', async () => {
+    const api = backend();
+    api.state.product = product({ colorways: [] });
+    await open();
+    expect(screen.getByRole('form', { name: 'Màu mới' })).toBeInTheDocument();
+    expect(button('Đưa ra bán')).toBeDisabled();
   });
 });
 
@@ -250,7 +274,7 @@ describe('Phối màu, ảnh, size (WEB-15)', () => {
     const { sent } = backend();
     await open();
     expect(screen.getByRole('checkbox', { name: 'teal' })).toBeChecked();
-    await userEvent.click(screen.getAllByRole('button', { name: 'Lưu' })[1]);
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu màu này' }));
     await waitFor(() =>
       expect(sent(PUT_COLORWAY)[0].body).toMatchObject({
         hidden: false,
@@ -315,14 +339,45 @@ describe('Phối màu, ảnh, size (WEB-15)', () => {
   it('thêm size tự điền thứ tự', async () => {
     const { sent } = backend();
     await open();
-    await userEvent.type(screen.getByLabelText('Size'), '40 2/3');
-    expect(screen.getByLabelText('Thứ tự')).toHaveValue('407');
+    await userEvent.type(screen.getByLabelText('Size khác'), '40 2/3');
+    expect(screen.queryByLabelText('Thứ tự')).not.toBeInTheDocument();
     await userEvent.click(button('Thêm size'));
     await waitFor(() =>
       expect(sent('POST /api/v1/admin/colorways/cw1/skus')[0]?.body).toEqual({
         version: 5,
         sizeLabel: '40 2/3',
         sizeOrder: 407,
+      }),
+    );
+  });
+
+  it('bấm size hay dùng là thêm ngay; size đã có và size chữ thì không gợi ý cho giày', async () => {
+    const { sent } = backend();
+    await open();
+    expect(screen.queryByRole('button', { name: 'Thêm size 42' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Thêm size XL' })).not.toBeInTheDocument();
+    await userEvent.click(button('Thêm size 43'));
+    await waitFor(() =>
+      expect(sent('POST /api/v1/admin/colorways/cw1/skus')[0]?.body).toEqual({
+        version: 5,
+        sizeLabel: '43',
+        sizeOrder: 430,
+      }),
+    );
+  });
+
+  it('size lạ thì hỏi thứ tự, chưa nhập thì không gửi', async () => {
+    const { sent } = backend();
+    await open();
+    await userEvent.type(screen.getByLabelText('Size khác'), 'Free');
+    await userEvent.click(button('Thêm size'));
+    expect(await screen.findByText('Nhập số nguyên.')).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('Thứ tự'), '5');
+    await userEvent.click(button('Thêm size'));
+    await waitFor(() =>
+      expect(sent('POST /api/v1/admin/colorways/cw1/skus')[0]?.body).toMatchObject({
+        sizeLabel: 'Free',
+        sizeOrder: 5,
       }),
     );
   });
@@ -335,7 +390,7 @@ describe('Phối màu, ảnh, size (WEB-15)', () => {
     await userEvent.type(form.getByLabelText('Mã sản phẩm'), 'evo2');
     await userEvent.type(form.getByLabelText('Tên màu'), 'Trắng');
     await userEvent.click(form.getByRole('checkbox', { name: 'Trắng' }));
-    await userEvent.type(form.getByLabelText('Giá niêm yết (₫)'), '2000000');
+    await userEvent.type(form.getByLabelText('Giá bán (₫)'), '2000000');
     await userEvent.click(form.getByRole('button', { name: 'Thêm màu' }));
     await waitFor(() =>
       expect(sent('POST /api/v1/admin/products/p1/colorways')[0]?.body).toEqual({
@@ -354,9 +409,9 @@ describe('Phối màu, ảnh, size (WEB-15)', () => {
 describe('Chỉnh kho (WEB-15)', () => {
   const start = async (delta: string, reason?: string) => {
     await open();
-    await userEvent.click(button('Chỉnh kho size 42'));
-    if (reason) await userEvent.selectOptions(screen.getByLabelText('Loại'), reason);
-    await userEvent.type(screen.getByLabelText('Số lượng thay đổi'), delta);
+    await userEvent.click(button('Nhập / sửa kho size 42'));
+    if (reason) await userEvent.click(screen.getByRole('radio', { name: reason }));
+    await userEvent.type(screen.getByLabelText('Số lượng'), delta);
     await userEvent.type(screen.getByLabelText('Ghi chú'), 'kiểm kho');
     await userEvent.click(button('Cập nhật kho'));
   };
@@ -385,7 +440,7 @@ describe('Chỉnh kho (WEB-15)', () => {
     const { sent } = backend({ [ADJUST]: () => 'network' });
     await start('50');
     await screen.findByText(/không bị cộng hai lần/);
-    await userEvent.type(screen.getByLabelText('Số lượng thay đổi'), '0');
+    await userEvent.type(screen.getByLabelText('Số lượng'), '0');
     await userEvent.click(button('Cập nhật kho'));
     await waitFor(() => expect(sent(ADJUST)).toHaveLength(2));
     const [first, second] = keys(sent(ADJUST));
@@ -399,7 +454,8 @@ describe('Chỉnh kho (WEB-15)', () => {
         problem: { code: 'INSUFFICIENT_STOCK', shortages: [{ available: 7 }] },
       }),
     });
-    await start('-8', 'Điều chỉnh');
+    await start('-8', 'Sửa số bị lệch');
+    expect(screen.getByText('Trong kho: 10 → 2')).toBeInTheDocument();
     expect(await screen.findByText(/tối đa 7/)).toBeInTheDocument();
   });
 
@@ -417,10 +473,10 @@ it('tạo sản phẩm xong thì sang trang sửa (WEB-15)', async () => {
   });
   renderWithQueryClient(<NewProduct />);
   await userEvent.type(await screen.findByLabelText('Tên sản phẩm'), 'Evo Runner');
-  await userEvent.click(button('Lưu'));
+  await userEvent.click(button('Tạo và tiếp tục'));
   expect(await screen.findByText('Vui lòng chọn danh mục.')).toBeInTheDocument();
   await userEvent.selectOptions(screen.getByLabelText('Danh mục'), 'Men');
-  await userEvent.click(button('Lưu'));
+  await userEvent.click(button('Tạo và tiếp tục'));
   await waitFor(() => expect(push).toHaveBeenCalledWith('/admin/products/p9'));
   expect(sent('POST /api/v1/admin/products')).toHaveLength(1);
 });

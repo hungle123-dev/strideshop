@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CategoryNode } from '../lib/types';
-import { findCategory } from '../lib/category-tree';
+import { findCategory, trailTitle } from '../lib/category-tree';
 
 const n = (slug: string, children: CategoryNode[] = []): CategoryNode => ({
   id: slug,
@@ -23,5 +23,16 @@ describe('findCategory', () => {
 
   it('slug không có thì null', () => {
     expect(findCategory(tree, 'nope')).toBeNull();
+  });
+});
+
+describe('trailTitle', () => {
+  const named = (name: string) => ({ ...n(name), name });
+
+  it('đọc xuôi tiếng Việt, không ghép lần lượt tên từng cấp', () => {
+    const trail = [named('Nam'), named('Giày'), named('Giày chạy bộ')];
+    expect(trailTitle(trail)).toBe('Giày chạy bộ nam');
+    expect(trailTitle(trail.slice(0, 2))).toBe('Giày nam');
+    expect(trailTitle([named('Trẻ em')])).toBe('Đồ trẻ em');
   });
 });

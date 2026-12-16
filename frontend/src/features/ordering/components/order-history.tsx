@@ -12,6 +12,7 @@ import { routes, withQuery } from '@/shared/lib/routes';
 import { Button } from '@/shared/ui/button';
 import { useOrders } from '../hooks/use-orders';
 import type { OrderSummary } from '../lib/types';
+import { OrderStatusBadge } from './order-status-badge';
 
 const o = t.orders;
 
@@ -37,7 +38,7 @@ export function OrderHistory() {
   if (content.length === 0) {
     const pastTheEnd = totalElements > 0; // sửa tay ?page=99
     return (
-      <div className="space-y-4 py-12 text-center">
+      <div className="space-y-5 rounded-3xl bg-muted px-6 py-16 text-center">
         <p className="text-lg">{pastTheEnd ? o.emptyPage : o.empty}</p>
         <Button asChild>
           <Link href={pastTheEnd ? routes.orders : routes.home}>
@@ -64,11 +65,11 @@ function OrderRow({ order }: { order: OrderSummary }) {
     <li>
       <Link
         href={routes.order(order.orderNumber)}
-        className="flex gap-4 rounded-lg border p-4 text-sm hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+        className="flex gap-4 rounded-2xl border p-4 text-sm transition-colors hover:border-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none sm:gap-5 sm:p-5"
       >
-        <div className="relative size-16 shrink-0 overflow-hidden rounded bg-muted">
+        <div className="relative size-20 shrink-0 overflow-hidden rounded-xl bg-muted">
           {order.imageUrl && (
-            <Image src={order.imageUrl} alt="" fill sizes="64px" className="object-cover" />
+            <Image src={order.imageUrl} alt="" fill sizes="80px" className="object-cover" />
           )}
         </div>
         <div className="min-w-0 flex-1 space-y-1">
@@ -78,8 +79,8 @@ function OrderRow({ order }: { order: OrderSummary }) {
           </div>
           <p className="truncate font-medium">{order.productName}</p>
           <div className="flex flex-wrap justify-between gap-x-4">
-            <span className="text-muted-foreground">
-              {o.itemCount(order.totalQuantity)} · {o.statuses[order.status]}
+            <span className="flex flex-wrap items-center gap-2 text-muted-foreground">
+              {o.itemCount(order.totalQuantity)} <OrderStatusBadge status={order.status} />
             </span>
             <span className="ml-auto font-semibold">{formatMoney(order.total)}</span>
           </div>
