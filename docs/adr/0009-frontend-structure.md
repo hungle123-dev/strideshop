@@ -41,7 +41,7 @@ frontend/
 ```
 
 - **Phân module như backend:** `catalog` gồm danh mục (menu, banner, lối vào) và PDP; `search` gồm PLP, bộ lọc ↔ URL, thẻ sản phẩm (read model ADR-0008), "Hàng mới"; `cart` là giỏ; `devseed` là ảnh giữ chỗ cho dữ liệu seed.
-- **Chiều phụ thuộc** `app → features → shared`. Feature dùng feature khác chỉ qua `index.ts`/`server.ts`. `shared` không import `features`/`app`. ESLint `no-restricted-imports` kiểm tra (vai trò như `ArchitectureTest`).
+- **Chiều phụ thuộc** `app → features → shared`. Feature dùng feature khác chỉ qua `index.ts`/`server.ts`; riêng `app` dùng thêm `admin.ts` (màn hình quản trị, WEB-15) để trang của khách không tải code admin. `shared` không import `features`/`app`. ESLint `no-restricted-imports` kiểm tra (vai trò như `ArchitectureTest`).
 - **Tên file kebab-case.** Hậu tố chỉ có `.server.ts`, `.client.ts`, `.test.ts(x)`. Test unit/component nằm trong `__tests__/` của module.
 - **Không viết cứng:**
   - mọi URL dựng qua `shared/lib/routes.ts` (`/categories/{slug}`, `/products/{slug}/{code}`, `/cart`);

@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -78,6 +79,7 @@ class AdminCatalogIT {
         jdbc.sql("DELETE FROM catalog.product").update();
         jdbc.sql("DELETE FROM catalog.category WHERE parent_id IS NOT NULL").update();
         jdbc.sql("DELETE FROM catalog.category").update();
+        jdbc.sql("DELETE FROM identity.account WHERE email LIKE '%-admin@example.com'").update();
     }
 
     @Nested
@@ -207,6 +209,8 @@ class AdminCatalogIT {
                     put("/categories/" + nobody, categoryBody(0, "X", false)),
                     "CATEGORY_NOT_FOUND");
             assertNotFound(get("/products/" + nobody), "PRODUCT_NOT_FOUND");
+            assertNotFound(get("/products/" + nobody + "/last-edit"), "PRODUCT_NOT_FOUND");
+            assertNotFound(get("/products/" + nobody + "/stock"), "PRODUCT_NOT_FOUND");
             assertNotFound(
                     post("/products/" + nobody + "/publish", "{\"version\":0}"),
                     "PRODUCT_NOT_FOUND");
@@ -291,6 +295,36 @@ class AdminCatalogIT {
         }
 
         @Test
+        void stock_listsEverySku_hiddenOnesToo_andWhatCustomersHold() {
+            String product = createProduct("Nova Dash");
+            String colorway = addColorway(product, "NOVA01");
+            String small = addSku(product, colorway, "41", 410);
+            String large = addSku(product, colorway, "42", 420);
+            stock(small);
+            jdbc.sql("UPDATE inventory.stock_item SET reserved = 2 WHERE sku_id = CAST(? AS uuid)")
+                    .param(small)
+                    .update();
+            assertThat(
+                            put(
+                                    "/skus/" + large,
+                                    "{\"version\":" + version(product) + ",\"hidden\":true}"))
+                    .hasStatusOk();
+
+            MvcTestResult result = get("/products/" + product + "/stock");
+
+            assertThat(result).hasStatusOk();
+            List<Object> bySku = read(result, "$.data[?(@.skuId == '" + small + "')]");
+            assertThat(bySku)
+                    .containsExactly(
+                            Map.of("skuId", small, "onHand", 5, "reserved", 2, "available", 3));
+            List<Integer> hidden = read(result, "$.data[?(@.skuId == '" + large + "')].onHand");
+            assertThat(hidden).containsExactly(0);
+            String other = createProduct("Terra Walk");
+            List<Object> none = read(get("/products/" + other + "/stock"), "$.data");
+            assertThat(none).isEmpty();
+        }
+
+        @Test
         void hiddenCategory_leavesTheMenuWithItsChildren_butAdminStillSeesIt() {
             String men = read(get("/categories"), "$.data[0].id");
 
@@ -327,6 +361,61 @@ class AdminCatalogIT {
             assertThat(retry).hasStatusOk();
             assertJson(retry, "$.data.name", "Nova Dash 2");
             assertJson(retry, "$.data.slug", "nova-dash");
+        }
+
+        /** What the refused admin is told (WEB-15): a colleague's email, not an id. */
+        @Test
+        void lastEdit_namesTheAdminWhoSavedLast_notTheOneRefused() {
+            String product = createProduct("Nova Dash");
+            assertThat((Object) read(get("/products/" + product + "/last-edit"), "$.data.email"))
+                    .isNull();
+            String an = registered("an-admin@example.com");
+            String binh = registered("binh-admin@example.com");
+
+            token = tokenOf(an);
+            String colorway = addColorway(product, "NOVA01");
+            long seenByBoth = version(product);
+            assertThat(put("/colorways/" + colorway, editColorwayBody(seenByBoth, false)))
+                    .hasStatusOk();
+            token = tokenOf(binh);
+            assertCode(
+                    put("/products/" + product, productBody("Nova Dash 2", seenByBoth)),
+                    HttpStatus.CONFLICT,
+                    "CONCURRENT_MODIFICATION");
+
+            MvcTestResult lastEdit = get("/products/" + product + "/last-edit");
+            assertJson(lastEdit, "$.data.email", "an-admin@example.com");
+            assertThat((Object) read(lastEdit, "$.data.at")).isNotNull();
+        }
+
+        /** Saving writes every mapped column: the editor must survive the flush after the claim. */
+        @Test
+        void editThatChangesNothing_stillCountsAsAnEdit() {
+            String product = createProduct("Nova Dash");
+            token = tokenOf(registered("an-admin@example.com"));
+
+            assertThat(put("/products/" + product, productBody("Nova Dash", 0L))).hasStatusOk();
+
+            assertJson(
+                    get("/products/" + product + "/last-edit"),
+                    "$.data.email",
+                    "an-admin@example.com");
+        }
+
+        private String registered(String email) {
+            assertThat(
+                            mvc.post()
+                                    .uri("/api/v1/auth/register")
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content(
+                                            "{\"email\":\"%s\",\"password\":\"long-enough-pass-9\"}"
+                                                    .formatted(email))
+                                    .exchange())
+                    .hasStatus(HttpStatus.CREATED);
+            return jdbc.sql("SELECT CAST(id AS text) FROM identity.account WHERE email = ?")
+                    .param(email)
+                    .query(String.class)
+                    .single();
         }
 
         @Test
@@ -561,12 +650,16 @@ class AdminCatalogIT {
     }
 
     private String adminToken() {
+        return tokenOf(UUID.randomUUID().toString());
+    }
+
+    private String tokenOf(String accountId) {
         Instant now = Instant.now();
         return encoder.encode(
                         JwtEncoderParameters.from(
                                 JwtClaimsSet.builder()
                                         .issuer("strideshop")
-                                        .subject(UUID.randomUUID().toString())
+                                        .subject(accountId)
                                         .claim("roles", List.of("ADMIN"))
                                         .issuedAt(now)
                                         .expiresAt(now.plusSeconds(900))

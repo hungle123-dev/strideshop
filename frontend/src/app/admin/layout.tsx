@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { AccountMenu, StaffGate } from '@/features/identity';
-import { t } from '@/shared/i18n';
+import { AccountMenu, StaffGate, StaffNav } from '@/features/identity';
 import { routes } from '@/shared/lib/routes';
 
 export const metadata: Metadata = { robots: { index: false, follow: false } };
@@ -15,11 +14,7 @@ export default function AdminLayout({ children }: LayoutProps<'/admin'>) {
           <Link href={routes.home} className="font-heading text-2xl font-bold uppercase">
             Stride<span className="text-brand">Shop</span>
           </Link>
-          <nav aria-label={t.staff.area}>
-            <Link href={routes.staffOrders} className="text-sm font-medium hover:underline">
-              {t.staff.orders.title}
-            </Link>
-          </nav>
+          <StaffNav />
           <div className="flex-1" />
           <AccountMenu />
         </div>

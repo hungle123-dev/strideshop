@@ -1,11 +1,11 @@
 'use client';
 
-import { ClipboardList, LogOut, MapPin, Package, User } from 'lucide-react';
+import { ClipboardList, LogOut, MapPin, Package, Tags, User } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { t } from '@/shared/i18n';
 import { routes, withQuery } from '@/shared/lib/routes';
-import { isStaff, type Account } from '@/shared/lib/session';
+import { isAdmin, isStaff, type Account } from '@/shared/lib/session';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -58,6 +58,14 @@ function SignedInMenu({ account }: { account: Account }) {
             <Link href={routes.staffOrders}>
               <ClipboardList />
               {t.staff.orders.title}
+            </Link>
+          </DropdownMenuItem>
+        )}
+        {isAdmin(account) && (
+          <DropdownMenuItem asChild>
+            <Link href={routes.adminProducts}>
+              <Tags />
+              {t.staff.products.title}
             </Link>
           </DropdownMenuItem>
         )}

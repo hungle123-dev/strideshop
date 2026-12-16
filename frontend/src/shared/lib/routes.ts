@@ -17,6 +17,10 @@ export const routes = {
   order: (orderNumber: string) => `/account/orders/${orderNumber}`,
   staffOrders: '/admin/orders',
   staffOrder: (orderNumber: string) => `/admin/orders/${orderNumber}`,
+  adminProducts: '/admin/products',
+  adminNewProduct: '/admin/products/new',
+  adminProduct: (id: string) => `/admin/products/${id}`,
+  refreshShop: (productId: string) => `/admin/products/${productId}/refresh-shop`,
   category: (slug: string) => `/categories/${slug}`,
   product: (slug: string, code: string) => `/products/${slug}/${code}`,
 } as const;

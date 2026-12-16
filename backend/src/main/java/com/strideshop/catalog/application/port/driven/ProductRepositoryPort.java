@@ -18,9 +18,10 @@ public interface ProductRepositoryPort {
      * version} thì ném {@code OptimisticLockingFailureException} (409 {@code
      * CONCURRENT_MODIFICATION}). Tính cả khi người kia chỉ sửa một colorway hay SKU.
      *
+     * @param editorId admin đang sửa, lưu lại để báo cho người bị từ chối biết ai sửa trước
      * @return rỗng khi không có sản phẩm này
      */
-    Optional<Product> claimForEdit(UUID id, long version);
+    Optional<Product> claimForEdit(UUID id, long version, UUID editorId);
 
     Optional<UUID> findIdByColorwayId(UUID colorwayId);
 

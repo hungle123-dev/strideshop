@@ -8,6 +8,7 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ### Added
 
+- **Màn hình quản lý sản phẩm cho admin** (WEB-15, chỉ `ADMIN`): `/admin/products` tìm theo tên hoặc mã, lọc trạng thái; tạo và sửa sản phẩm, phối màu, giá, ảnh (tải lên, kéo thả thứ tự), size, tồn kho; đưa ra bán, ngừng bán. Lưu xong thì cửa hàng đổi ngay. Hai admin cùng sửa thì người lưu sau được báo ai vừa sửa, không đè lên nhau. API mới `GET /admin/products/{id}/last-edit`, `GET /admin/products/{id}/stock`. Migration V28.
 - Theo dõi hệ thống (INF-11): `/actuator/prometheus` (số request, thời gian trả lời theo route, kết nối DB, JVM; nginx không chuyển ra internet), log JSON có `requestId` ở staging, `/actuator/health/readiness` sau basic auth cho dịch vụ uptime, `backup.sh` báo ra ngoài khi xong (`BACKUP_PING_URL`). Chưa đăng ký dịch vụ uptime vì chưa có máy chủ.
 - **Màn hình xử lý đơn cho nhân viên** (WEB-16): `/admin/orders` lọc theo trạng thái, ngày đặt; trang chi tiết có nút chuẩn bị hàng, giao vận chuyển (mã vận đơn), xác nhận đã giao, hủy (lý do). Chỉ `STAFF`, `ADMIN`. API mới `GET /admin/orders/{orderNumber}` trả thêm mã vận đơn, ghi chú nội bộ và các bước tiếp theo được phép.
 - Nhập hàng, chỉnh kho cho admin (ADM-03): `POST /admin/skus/{id}/stock-adjustments`, ghi sổ ai, bao nhiêu, vì sao. Không bớt được vào hàng đang giữ cho khách (409); gửi lại cùng `Idempotency-Key` không cộng hai lần. Migration V27.

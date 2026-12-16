@@ -7,7 +7,8 @@ import * as session from '@/shared/lib/session';
 import { config, proxy } from '@/proxy';
 import { renderWithQueryClient } from '@tests/render';
 import { AccountMenu } from '../components/account-menu';
-import { StaffGate } from '../components/staff-gate';
+import { AdminGate, StaffGate } from '../components/staff-gate';
+import { StaffNav } from '../components/staff-nav';
 
 const replace = vi.fn();
 const router = { replace };
@@ -51,6 +52,34 @@ describe('StaffGate (WEB-16)', () => {
     given({ status: 'guest' });
     renderWithQueryClient(<StaffGate>mọi đơn hàng</StaffGate>);
     expect(replace).toHaveBeenCalledWith('/login?next=%2Fadmin%2Forders%3Fstatus%3DPAID');
+  });
+});
+
+describe('Phần sản phẩm chỉ cho ADMIN (WEB-15)', () => {
+  const view = () =>
+    renderWithQueryClient(
+      <>
+        <StaffNav />
+        <AdminGate>bảng sản phẩm</AdminGate>
+      </>,
+    );
+
+  it('ADMIN thấy link và vào được', () => {
+    given(signedIn('ADMIN'));
+    view();
+    expect(screen.getByText('bảng sản phẩm')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Quản lý sản phẩm' })).toHaveAttribute(
+      'href',
+      '/admin/products',
+    );
+  });
+
+  it('STAFF không thấy link, gõ thẳng URL thì bị chặn', () => {
+    given(signedIn('STAFF'));
+    view();
+    expect(screen.queryByText('bảng sản phẩm')).not.toBeInTheDocument();
+    expect(screen.getByText(/Chỉ quản trị viên/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Quản lý sản phẩm' })).not.toBeInTheDocument();
   });
 });
 

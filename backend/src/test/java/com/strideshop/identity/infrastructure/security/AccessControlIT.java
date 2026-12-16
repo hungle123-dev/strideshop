@@ -78,6 +78,8 @@ class AccessControlIT {
                             Map.entry("POST /api/v1/admin/products", ADMIN),
                             Map.entry("GET /api/v1/admin/products/{productId}", ADMIN),
                             Map.entry("PUT /api/v1/admin/products/{productId}", ADMIN),
+                            Map.entry("GET /api/v1/admin/products/{productId}/last-edit", ADMIN),
+                            Map.entry("GET /api/v1/admin/products/{productId}/stock", ADMIN),
                             Map.entry("POST /api/v1/admin/products/{productId}/publish", ADMIN),
                             Map.entry("POST /api/v1/admin/products/{productId}/archive", ADMIN),
                             Map.entry("POST /api/v1/admin/products/{productId}/colorways", ADMIN),

@@ -632,6 +632,37 @@
         "tags" : [ "Admin catalog" ]
       }
     },
+    "/api/v1/admin/products/{productId}/last-edit" : {
+      "get" : {
+        "operationId" : "getLastEdit",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "productId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UIApiResponseProductLastEditResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Ai sửa sản phẩm gần nhất, lúc nào; hỏi khi một lần sửa bị 409 CONCURRENT_MODIFICATION. email trống: chưa ai sửa từ lúc tạo",
+        "tags" : [ "Admin catalog" ]
+      }
+    },
     "/api/v1/admin/products/{productId}/publish" : {
       "post" : {
         "operationId" : "publishProduct",
@@ -670,6 +701,37 @@
           "accessToken" : [ ]
         } ],
         "summary" : "Đưa ra bán, từ DRAFT hoặc ARCHIVED. Chưa có colorway nào đủ ảnh và size: 409 PRODUCT_NOT_PUBLISHABLE; có colorway đang hiện mà thiếu: 409 COLORWAY_NOT_READY",
+        "tags" : [ "Admin catalog" ]
+      }
+    },
+    "/api/v1/admin/products/{productId}/stock" : {
+      "get" : {
+        "operationId" : "getStock",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "productId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UIApiResponseListSkuStockResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Tồn kho từng SKU của sản phẩm, gồm SKU đang ẩn",
         "tags" : [ "Admin catalog" ]
       }
     },
@@ -2937,6 +2999,18 @@
           }
         }
       },
+      "ProductLastEditResponse" : {
+        "type" : "object",
+        "properties" : {
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "email" : {
+            "type" : "string"
+          }
+        }
+      },
       "QuoteCheckoutRequest" : {
         "type" : "object",
         "properties" : {
@@ -3057,6 +3131,27 @@
           },
           "label" : {
             "type" : "string"
+          },
+          "skuId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
+      "SkuStockResponse" : {
+        "type" : "object",
+        "properties" : {
+          "available" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "onHand" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "reserved" : {
+            "type" : "integer",
+            "format" : "int32"
           },
           "skuId" : {
             "type" : "string",
@@ -3284,6 +3379,17 @@
           }
         }
       },
+      "UIApiResponseListSkuStockResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SkuStockResponse"
+            }
+          }
+        }
+      },
       "UIApiResponseMergedCartResponse" : {
         "type" : "object",
         "properties" : {
@@ -3321,6 +3427,14 @@
         "properties" : {
           "data" : {
             "$ref" : "#/components/schemas/ProductDetailResponse"
+          }
+        }
+      },
+      "UIApiResponseProductLastEditResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ProductLastEditResponse"
           }
         }
       },

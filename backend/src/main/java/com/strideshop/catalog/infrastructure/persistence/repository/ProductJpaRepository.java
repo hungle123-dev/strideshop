@@ -28,7 +28,8 @@ public interface ProductJpaRepository extends JpaRepository<ProductJpaEntity, UU
      */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query(
-            "UPDATE ProductJpaEntity e SET e.version = e.version + 1, e.updatedAt = instant"
+            "UPDATE ProductJpaEntity e SET e.version = e.version + 1, e.updatedAt = instant,"
+                    + " e.updatedBy = :editorId"
                     + " WHERE e.id = :id AND e.version = :version")
-    int claim(UUID id, long version);
+    int claim(UUID id, long version, UUID editorId);
 }

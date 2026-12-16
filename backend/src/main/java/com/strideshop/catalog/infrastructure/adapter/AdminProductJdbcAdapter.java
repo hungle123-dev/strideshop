@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -13,6 +14,7 @@ import org.springframework.stereotype.Component;
 
 import com.strideshop.catalog.application.dto.AdminProductFilter;
 import com.strideshop.catalog.application.dto.AdminProductSummaryView;
+import com.strideshop.catalog.application.dto.ProductLastEdit;
 import com.strideshop.catalog.application.port.driven.AdminProductReadPort;
 import com.strideshop.catalog.domain.model.Gender;
 import com.strideshop.catalog.domain.model.ProductLine;
@@ -65,6 +67,31 @@ public class AdminProductJdbcAdapter implements AdminProductReadPort {
                 .params(params)
                 .query(Long.class)
                 .single();
+    }
+
+    @Override
+    public Optional<ProductLastEdit> findLastEdit(UUID productId) {
+        return jdbc.sql("SELECT updated_by, updated_at FROM catalog.product WHERE id = :id")
+                .param("id", productId)
+                .query(
+                        (rs, row) ->
+                                new ProductLastEdit(
+                                        rs.getObject("updated_by", UUID.class),
+                                        rs.getTimestamp("updated_at").toInstant()))
+                .optional();
+    }
+
+    @Override
+    public List<UUID> findSkuIds(UUID productId) {
+        return jdbc.sql(
+                        """
+                        SELECT s.id
+                        FROM catalog.sku s JOIN catalog.colorway c ON c.id = s.colorway_id
+                        WHERE c.product_id = :id
+                        """)
+                .param("id", productId)
+                .query(UUID.class)
+                .list();
     }
 
     private static String where(AdminProductFilter filter, Map<String, Object> params) {

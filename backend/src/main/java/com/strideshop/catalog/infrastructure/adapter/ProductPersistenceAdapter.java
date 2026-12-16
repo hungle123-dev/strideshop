@@ -70,8 +70,8 @@ public class ProductPersistenceAdapter implements ProductRepositoryPort {
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public Optional<Product> claimForEdit(UUID id, long version) {
-        boolean claimed = products.claim(id, version) == 1;
+    public Optional<Product> claimForEdit(UUID id, long version, UUID editorId) {
+        boolean claimed = products.claim(id, version, editorId) == 1;
         Optional<Product> stored = findById(id);
         if (!claimed && stored.isPresent()) {
             throw new OptimisticLockingFailureException(

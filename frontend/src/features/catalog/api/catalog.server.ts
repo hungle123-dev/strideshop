@@ -1,5 +1,6 @@
 import { cacheLife, cacheTag } from 'next/cache';
 import { ApiError, apiData } from '@/shared/lib/api-client';
+import { productTag } from '@/shared/lib/cache-tags';
 import type { CategoryNode, ProductDetail } from '../lib/types';
 
 /**
@@ -15,13 +16,13 @@ export async function getCategoryTree(): Promise<CategoryNode[]> {
 
 /**
  * Chi tiết sản phẩm theo mã colorway cho PDP; mã không có hoặc sản phẩm chưa publish → `null`.
- * Cache 600 s như ISR của PDP (docs/07 §1); tag `product:{code}` để làm mới ngay khi admin sửa (M5).
+ * Cache 600 s như ISR của PDP (docs/07 §1); tag `product:{code}` để làm mới ngay khi admin sửa (`refreshShop`).
  * Khối size/tồn kho được lấy lại ở client (`useProductStock`) nên không bị trễ theo cache này.
  */
 export async function getProduct(code: string): Promise<ProductDetail | null> {
   'use cache';
   cacheLife({ stale: 60, revalidate: 600, expire: 86_400 });
-  cacheTag(`product:${code}`);
+  cacheTag(productTag(code));
   try {
     return await apiData<ProductDetail>(`/products/${encodeURIComponent(code)}`);
   } catch (error) {

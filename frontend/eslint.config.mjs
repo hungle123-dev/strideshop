@@ -17,6 +17,7 @@ export default defineConfig([
   },
   // Ranh giới module (ADR-0009), giống ArchitectureTest bên backend:
   // app → features → shared; một feature dùng feature khác chỉ qua `index.ts` hoặc `server.ts`.
+  // `app` còn được dùng `admin.ts`: màn hình quản trị, tách ra để trang của khách không tải theo.
   {
     files: ['src/**/*.{ts,tsx}'],
     rules: {
@@ -25,7 +26,7 @@ export default defineConfig([
         {
           patterns: [
             {
-              group: ['@/features/*/*', '!@/features/*/server'],
+              group: ['@/features/*/*', '!@/features/*/server', '!@/features/*/admin'],
               message:
                 'Dùng feature khác qua index.ts (hoặc server.ts), không import sâu vào bên trong.',
             },

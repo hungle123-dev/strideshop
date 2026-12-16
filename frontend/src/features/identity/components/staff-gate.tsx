@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { t } from '@/shared/i18n';
 import { routes } from '@/shared/lib/routes';
-import { isStaff } from '@/shared/lib/session';
+import { isAdmin, isStaff } from '@/shared/lib/session';
 import { Button } from '@/shared/ui/button';
 import { useSession } from '../hooks/use-session';
 import { AccountGate } from './account-gate';
@@ -16,14 +16,33 @@ import { AccountGate } from './account-gate';
 export function StaffGate({ children }: { children: React.ReactNode }) {
   const session = useSession();
   if (session.status === 'signed-in' && !isStaff(session.account)) {
-    return (
-      <div className="space-y-4 py-12 text-center">
-        <p className="text-lg">{t.staff.forbidden}</p>
-        <Button asChild>
-          <Link href={routes.home}>{t.staff.backToShop}</Link>
-        </Button>
-      </div>
-    );
+    return <Forbidden reason={t.staff.forbidden} href={routes.home} back={t.staff.backToShop} />;
   }
   return <AccountGate>{children}</AccountGate>;
+}
+
+/** Phần chỉ `ADMIN` (catalog, WEB-15), nằm bên trong `StaffGate`. Cũng chỉ để vẽ; API tự kiểm vai trò. */
+export function AdminGate({ children }: { children: React.ReactNode }) {
+  const session = useSession();
+  if (session.status === 'signed-in' && !isAdmin(session.account)) {
+    return (
+      <Forbidden
+        reason={t.staff.products.forbidden}
+        href={routes.staffOrders}
+        back={t.staff.orders.title}
+      />
+    );
+  }
+  return children;
+}
+
+function Forbidden({ reason, href, back }: { reason: string; href: string; back: string }) {
+  return (
+    <div className="space-y-4 py-12 text-center">
+      <p className="text-lg">{reason}</p>
+      <Button asChild>
+        <Link href={href}>{back}</Link>
+      </Button>
+    </div>
+  );
 }

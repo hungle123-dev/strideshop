@@ -1,6 +1,7 @@
 package com.strideshop.catalog.infrastructure.restapi;
 
 import java.security.Principal;
+import java.util.List;
 import java.util.UUID;
 
 import jakarta.validation.Valid;
@@ -40,6 +41,8 @@ import com.strideshop.catalog.infrastructure.restapi.uidto.EditProductRequest;
 import com.strideshop.catalog.infrastructure.restapi.uidto.EditSkuRequest;
 import com.strideshop.catalog.infrastructure.restapi.uidto.response.AdminProductResponse;
 import com.strideshop.catalog.infrastructure.restapi.uidto.response.AdminProductSummaryResponse;
+import com.strideshop.catalog.infrastructure.restapi.uidto.response.ProductLastEditResponse;
+import com.strideshop.catalog.infrastructure.restapi.uidto.response.SkuStockResponse;
 import com.strideshop.common.web.SignedInAccount;
 import com.strideshop.common.web.request.UIPageRequestInput;
 import com.strideshop.common.web.response.UIApiResponse;
@@ -99,6 +102,31 @@ public class AdminProductController {
     public ResponseEntity<UIApiResponse<AdminProductResponse>> getProduct(
             @PathVariable UUID productId) {
         return respond(HttpStatus.OK, query.get(productId));
+    }
+
+    @Operation(
+            summary =
+                    "Ai sửa sản phẩm gần nhất, lúc nào; hỏi khi một lần sửa bị 409"
+                            + " CONCURRENT_MODIFICATION. email trống: chưa ai sửa từ lúc tạo")
+    @GetMapping("/products/{productId}/last-edit")
+    public ResponseEntity<UIApiResponse<ProductLastEditResponse>> getLastEdit(
+            @PathVariable UUID productId) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(UIApiResponse.of(ProductLastEditResponse.from(query.lastEdit(productId))));
+    }
+
+    @Operation(summary = "Tồn kho từng SKU của sản phẩm, gồm SKU đang ẩn")
+    @GetMapping("/products/{productId}/stock")
+    public ResponseEntity<UIApiResponse<List<SkuStockResponse>>> getStock(
+            @PathVariable UUID productId) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(
+                        UIApiResponse.of(
+                                query.stock(productId).stream()
+                                        .map(SkuStockResponse::from)
+                                        .toList()));
     }
 
     @Operation(
