@@ -20,6 +20,9 @@ out/
 coverage/
 *.tsbuildinfo
 
+# Claude Code notes for this machine only
+CLAUDE.local.md
+
 # Env & secrets — never commit
 .env
 .env.*

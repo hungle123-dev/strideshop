@@ -14,6 +14,7 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 ### Changed
 
 - Dọn code thừa và cập nhật toàn bộ tài liệu cho khớp code, phần chưa làm đánh dấu ⏳ kèm mốc (REV-06, `docs/reviews/2026-12-17-whole-project.md`). Không đổi API.
+- CI chạy đủ ở mọi PR, job có tên riêng (`backend-verify`, `frontend-verify`…) để làm check bắt buộc trên `main` (REPO-01).
 - Kế hoạch M6 và lộ trình tới M9 (`docs/sprints/m6-plan.md`, `docs/sprints/roadmap-m6b-m9.md`).
 
 ## [0.6.0] - 2026-12-17
@@ -184,10 +185,10 @@ Mốc **M1 — Catalog & PLP (backend)**: domain M0 chạy trong Spring Boot 4 +
 
 ### Changed
 
-- **Đồng bộ response với A1A**: API thành công bọc `{ "data": … }` (`UIApiResponse`), danh sách phân trang trả `UIPageResponse` phẳng (`number`, `size`, `totalElements`, `totalPages`, `numberOfElements`, `content`); controller đổi View sang `uidto/response/…Response`. Áp dụng cho cả `GET /categories/tree` và `GET /products/{colorwayCode}` đã có. Lỗi vẫn là `problem+json`.
-- **Phân trang theo A1A** (`UIPageRequestInput`): `page` đếm từ 1, `pageSize` vượt 96 thì kẹp về 96 thay vì báo lỗi. Tham số cỡ trang tên `pageSize`, không phải `size`, vì `size` là size giày/áo.
-- Seed tách theo khuôn `dataseed` của A1A: use case, port, adapter JDBC, runner.
-- **Backend theo khuôn A1A-T-Pro** (INF-07, [ADR-0007](docs/adr/0007-a1a-code-style.md)): package `domain/{model,event,exception,service}`, `common/` thay `shared/`; aggregate là class + Lombok (`@Getter`, `@Builder` trên `rehydrate` để dựng lại từ DB); id là `UUID` (bỏ `ProductId`, `OrderId`, `CartId`, `ReservationId`, `SkuId`); mỗi lỗi nghiệp vụ một exception class (mã lỗi giữ nguyên); domain event `…Event` qua `AggregateRoot.pullDomainEvents()`, chỉ mang kiểu thường để module khác nghe được; `Colorway` có `id`; format google-java-format AOSP. Không đổi nghiệp vụ.
+- **Vỏ response chung**: API thành công bọc `{ "data": … }` (`UIApiResponse`), danh sách phân trang trả `UIPageResponse` phẳng (`number`, `size`, `totalElements`, `totalPages`, `numberOfElements`, `content`); controller đổi View sang `uidto/response/…Response`. Áp dụng cho cả `GET /categories/tree` và `GET /products/{colorwayCode}` đã có. Lỗi vẫn là `problem+json`.
+- **Phân trang** (`UIPageRequestInput`): `page` đếm từ 1, `pageSize` vượt 96 thì kẹp về 96 thay vì báo lỗi. Tham số cỡ trang tên `pageSize`, không phải `size`, vì `size` là size giày/áo.
+- Seed tách thành use case, port, adapter JDBC, runner.
+- **Đổi cấu trúc và cách viết backend** (INF-07, [ADR-0007](docs/adr/0007-lean-hexagonal-style.md)): package `domain/{model,event,exception,service}`, `common/` thay `shared/`; aggregate là class + Lombok (`@Getter`, `@Builder` trên `rehydrate` để dựng lại từ DB); id là `UUID` (bỏ `ProductId`, `OrderId`, `CartId`, `ReservationId`, `SkuId`); mỗi lỗi nghiệp vụ một exception class (mã lỗi giữ nguyên); domain event `…Event` qua `AggregateRoot.pullDomainEvents()`, chỉ mang kiểu thường để module khác nghe được; `Colorway` có `id`; format google-java-format AOSP. Không đổi nghiệp vụ.
 - Docs khớp lại với code `v0.1.1`: điều kiện hủy đơn ở docs/01 (thêm `CONFIRMED_COD`), sơ đồ Catalog ở docs/03 (kiểu của `Sku`, `Colorway`, `Product`), JUnit 6, CHANGELOG viết tay, trạng thái M0 ở docs/13–14, comment workflow CI về branch protection.
 - docs/14 viết lại theo khuôn mới, thêm docs/15 (template mẫu cho từng loại file): cấu trúc module, quy ước đặt tên, kiểm tra đầu vào bằng `Preconditions` chỉ ở factory, JPA cho ghi và `JdbcClient` cho truy vấn đọc phức tạp.
 - Thêm nợ kỹ thuật TD-07: thanh toán tới muộn sau khi đơn đã `EXPIRED`.

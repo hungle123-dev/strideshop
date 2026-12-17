@@ -29,7 +29,7 @@ Mỗi quyết định khó đảo ngược thành một ADR trong story tương 
 | # | Câu hỏi | Đề xuất | Ghi ở |
 |---|---|---|---|
 | D-1 | Spring Boot 3.5 hay 4.x? Docs (04, README) đang ghi "3.x" | **4.x bản ổn định mới nhất** lúc bắt đầu: hỗ trợ JUnit 6 (đang dùng), Jakarta EE 11, Jackson 3; 3.5 sắp hết hỗ trợ OSS. Kiểm tra springdoc, Testcontainers, Flyway có bản tương thích trước khi chốt | ADR-0006 (INF-05) |
-| D-2 | Dựng lại aggregate từ DB thế nào (TD-06)? | ~~Factory `restore(...)` public trên từng aggregate~~ → **chốt ở INF-07**: `private static rehydrate(...)` có Lombok `@Builder`, adapter ở `infrastructure` gọi `X.builder()…build()`; không JPA annotation trong domain | [ADR-0007](../adr/0007-a1a-code-style.md) (INF-07) |
+| D-2 | Dựng lại aggregate từ DB thế nào (TD-06)? | ~~Factory `restore(...)` public trên từng aggregate~~ → **chốt ở INF-07**: `private static rehydrate(...)` có Lombok `@Builder`, adapter ở `infrastructure` gọi `X.builder()…build()`; không JPA annotation trong domain | [ADR-0007](../adr/0007-lean-hexagonal-style.md) (INF-07) |
 | D-3 | PLP cần lọc "size còn hàng" → phải đọc cả bảng catalog và inventory, trái với nguyên tắc "không JOIN chéo module" ([05 §1](../05-database-design.md#1-nguyên-tắc)) | Truy vấn PLP đặt trong module **`search`** như một read model (CQRS): được **đọc** bảng của `catalog` và `inventory`, không ghi. Đây là ngoại lệ có chủ đích, ghi thành TD-01 mở rộng; M6 thay bằng OpenSearch | ✅ [ADR-0008](../adr/0008-search-read-model.md) (CAT-05) |
 | D-4 | Một schema hay schema riêng mỗi module? | Schema PostgreSQL riêng: `catalog`, `inventory` — ranh giới module nhìn thấy được ở DB, quyền truy cập tách được sau này | ghi chú trong 05 (CAT-02) |
 | D-5 | Tiền tệ (BD-05) | **VND** (`currency char(3) DEFAULT 'VND'`), số nguyên đồng | 02 §7 |
@@ -94,12 +94,12 @@ INF-05 ─► CAT-01 ─► INF-06 ─► CAT-02 ─┬─► CAT-08 ─► CAT-
 - ArchUnit: luật phân tầng ([14 §7](../14-backend-structure-conventions.md#7-công-cụ-kiểm-tra-tự-động)); domain không phụ thuộc `application`/`infrastructure`.
 - Acceptance: một `FlywayMigrationIT` chạy migration trên container trong job `verify` của GitHub Actions.
 
-### INF-07 — Đổi cấu trúc backend theo khuôn A1A-T-Pro (3 SP) ✅
+### INF-07 — Đổi cấu trúc và cách viết backend (3 SP) ✅
 
-> Thêm giữa sprint. Bản CAT-02 đầu tiên (nhánh đã bỏ) sinh nhiều lớp phụ theo kiểu DDD "sách giáo khoa" (`restore` 12 tham số, mapper static, `ConstraintViolations`), khó đọc. Quyết định theo khuôn module `ems` + `common` của A1A-T-Pro ([ADR-0007](../adr/0007-a1a-code-style.md)).
+> Thêm giữa sprint. Bản CAT-02 đầu tiên (nhánh đã bỏ) sinh nhiều lớp phụ theo kiểu DDD "sách giáo khoa" (`restore` 12 tham số, mapper static, `ConstraintViolations`), khó đọc. Quyết định viết gọn lại ([ADR-0007](../adr/0007-lean-hexagonal-style.md)).
 
 - Package `domain/{model,event,exception,service}`; `common/` thay `shared/`; aggregate class + Lombok, `rehydrate` + `@Builder`; id `UUID`; exception riêng từng lỗi; event `…Event` qua `AggregateRoot`.
-- ArchUnit viết lại theo kiểu `EmsArchitectureTest` (6 luật), bỏ fixture test; Spotless AOSP.
+- ArchUnit viết lại còn 6 luật, bỏ fixture test; Spotless AOSP.
 - [14](../14-backend-structure-conventions.md) viết lại; docs 03, 04 khớp theo.
 - Acceptance: không đổi nghiệp vụ — 347 unit + 21 IT xanh, JaCoCo ≥ 80%, PIT 96%.
 
@@ -155,7 +155,7 @@ INF-05 ─► CAT-01 ─► INF-06 ─► CAT-02 ─┬─► CAT-08 ─► CAT-
 
 ### CAT-03 — `GET /api/v1/categories/tree` (2 SP) ✅
 
-> Xong: `CategoryQueryUseCase.getTree()` (đặt tên theo khuôn A1A thay cho `GetCategoryTreeQuery`) đọc mọi danh mục một lần rồi dựng cây trong bộ nhớ; anh em sắp theo `sort_order`, bằng nhau theo tên. Response mẫu ở [06 §4.1](../06-api-design.md#41-public--catalog--search). Cache Redis để M6.
+> Xong: `CategoryQueryUseCase.getTree()` (thay cho `GetCategoryTreeQuery`) đọc mọi danh mục một lần rồi dựng cây trong bộ nhớ; anh em sắp theo `sort_order`, bằng nhau theo tên. Response mẫu ở [06 §4.1](../06-api-design.md#41-public--catalog--search). Cache Redis để M6.
 
 - Use case trả cây lồng nhau theo `sort_order`.
 - Acceptance: cây 3 cấp (Gender › Category › Sub-category) đúng thứ tự; danh mục rỗng vẫn trả về; `Cache-Control: max-age=300`.
@@ -190,7 +190,7 @@ INF-05 ─► CAT-01 ─► INF-06 ─► CAT-02 ─┬─► CAT-08 ─► CAT-
 - Chạy `EXPLAIN (ANALYZE, BUFFERS)` cho 4–5 truy vấn PLP điển hình **trước** khi thêm index → thêm index ở [05 §4](../05-database-design.md#4-index-cho-truy-vấn-plp) bằng migration `V3__plp_indexes.sql` → đo lại.
 - Ghi `docs/perf/plp-query.md`. Có thể làm phần đo sau CAT-05 nếu query chưa xong.
 - NFR: NFR-PERF-01 (phần DB).
-- **Kết quả**: seed nằm ở `devseed/` theo khuôn `dataseed` của A1A (`DevDataSeedService` + `SeedDatabasePort` + `JdbcSeedDatabaseAdapter`, `DevSeedRunner` chạy ở profile `seed`, `strideshop.seed.products`, `strideshop.seed.random-seed`), sinh qua domain nên dữ liệu luôn hợp lệ; 1.500 product / 4.454 colorway / 35.632 SKU trong ~18 s. Đo 7 truy vấn: viết lại dạng CTE "lấy id trang trước" đưa Q1 từ 16,95 → 2,57 ms; `V3__plp_indexes.sql` chỉ thêm 1 index biểu thức giá hiệu lực (index `sold_count` và GIN `color_families` đã thử, planner không dùng → bỏ). pgbench p95: Q1 3,3 ms, Q4 7,6 ms — xa ngưỡng 100 ms. Chi tiết [plp-query.md](../perf/plp-query.md).
+- **Kết quả**: seed nằm ở `devseed/` (`DevDataSeedService` + `SeedDatabasePort` + `JdbcSeedDatabaseAdapter`, `DevSeedRunner` chạy ở profile `seed`, `strideshop.seed.products`, `strideshop.seed.random-seed`), sinh qua domain nên dữ liệu luôn hợp lệ; 1.500 product / 4.454 colorway / 35.632 SKU trong ~18 s. Đo 7 truy vấn: viết lại dạng CTE "lấy id trang trước" đưa Q1 từ 16,95 → 2,57 ms; `V3__plp_indexes.sql` chỉ thêm 1 index biểu thức giá hiệu lực (index `sold_count` và GIN `color_families` đã thử, planner không dùng → bỏ). pgbench p95: Q1 3,3 ms, Q4 7,6 ms — xa ngưỡng 100 ms. Chi tiết [plp-query.md](../perf/plp-query.md).
 
 ### CAT-05 — `GET /api/v1/products` — PLP (8 SP) ✅
 
@@ -199,9 +199,9 @@ INF-05 ─► CAT-01 ─► INF-06 ─► CAT-02 ─┬─► CAT-08 ─► CAT-
 - Sắp xếp `price_asc`, `price_desc`, `newest`, `top_sellers`; luôn thêm `id` làm khóa phụ để thứ tự ổn định giữa các trang.
 - Phân trang `page`/`size` (mặc định 48, tối đa 96); trả `totalElements`, `totalPages`; response đúng [06 §2](../06-api-design.md#2-phân-trang-lọc-sắp-xếp) (chưa có `facets`).
 - Chỉ trả product `PUBLISHED`.
-- Acceptance: bảng test tham số hóa cho từng filter và từng kiểu sort trên dữ liệu seed nhỏ cố định; tham số sai (`sort=abc`, `gender=ALIEN`) → 400 `VALIDATION_FAILED`. *(Đổi khi đồng bộ A1A: `page`/`pageSize` ngoài khoảng thì kẹp lại, không 400.)*
+- Acceptance: bảng test tham số hóa cho từng filter và từng kiểu sort trên dữ liệu seed nhỏ cố định; tham số sai (`sort=abc`, `gender=ALIEN`) → 400 `VALIDATION_FAILED`. *(Đổi sau đó: `page`/`pageSize` ngoài khoảng thì kẹp lại, không 400.)*
 - FR: FR-SRCH-01..03.
-- **Kết quả**: module `search` (read model) — `ProductSearchController` → `ProductSearchQueryService` → `ProductListingJdbcAdapter` (SQL viết tay bằng `JdbcClient`). Tham số trang đổi tên `size` → `pageSize` vì `size` đã là size giày/áo (CAT-06); đã sửa [06 §2](../06-api-design.md#2-phân-trang-lọc-sắp-xếp). Đồng bộ A1A trước khi merge: `page` đếm từ 1, `pageSize` vượt trần thì kẹp về 96 (`UIPageRequestInput`); response bọc `UIPageResponse` (PLP) / `UIApiResponse` (cây danh mục, PDP), controller đổi View sang `uidto/response/…Response`. Test: `ProductSearchCriteriaTest`, `ProductSearchQueryServiceTest`, `ProductSearchControllerTest`, `ProductSearchIT` (bảng 23 dòng filter + bảng sort).
+- **Kết quả**: module `search` (read model) — `ProductSearchController` → `ProductSearchQueryService` → `ProductListingJdbcAdapter` (SQL viết tay bằng `JdbcClient`). Tham số trang đổi tên `size` → `pageSize` vì `size` đã là size giày/áo (CAT-06); đã sửa [06 §2](../06-api-design.md#2-phân-trang-lọc-sắp-xếp). Chốt trước khi merge: `page` đếm từ 1, `pageSize` vượt trần thì kẹp về 96 (`UIPageRequestInput`); response bọc `UIPageResponse` (PLP) / `UIApiResponse` (cây danh mục, PDP), controller đổi View sang `uidto/response/…Response`. Test: `ProductSearchCriteriaTest`, `ProductSearchQueryServiceTest`, `ProductSearchControllerTest`, `ProductSearchIT` (bảng 23 dòng filter + bảng sort).
 
 ### CAT-06 — Lọc theo size còn hàng (3 SP) ✅
 

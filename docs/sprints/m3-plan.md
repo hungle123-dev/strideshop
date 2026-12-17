@@ -171,7 +171,7 @@ TD-08 (độc lập)                 └─► WEB-10 (COD) ─────► W
 Ngoài kế hoạch ban đầu; chủ dự án yêu cầu sửa hết, đối chiếu bộ bài [docs/16](../16-lesson-map.md).
 
 - **Stripe ra khỏi transaction** ([G4.06](file:///D:/LearningSE/Lessons/gd4-backend/06-transaction.md)): `PlaceOrderService` chỉ ghi DB; `StartCardPaymentService` (không `@Transactional`) sau `POST /checkout/orders/{n}/payment` (cookie `order_access`) tạo PaymentIntent lần đầu, đọc lại (`retrievePaymentIntent`) các lần sau; request song song gặp `uk_payment_order` thì bỏ qua (cùng PaymentIntent vì idempotency key = id đơn). `clientSecret` không còn nằm trong `common.idempotency_key.response_body`. `GuestOrderAccess` dùng chung cho xem đơn và thanh toán.
-- Lỗi cổng thanh toán → 503 `PAYMENT_PROVIDER_UNAVAILABLE` (nhánh mới `ServiceUnavailableException` trong `common`, như `ErrorCategory.UNAVAILABLE` của A1A) thay cho 500; đơn COD/không còn chờ → 409 `ORDER_NOT_PAYABLE`.
+- Lỗi cổng thanh toán → 503 `PAYMENT_PROVIDER_UNAVAILABLE` (nhánh mới `ServiceUnavailableException` trong `common`) thay cho 500; đơn COD/không còn chờ → 409 `ORDER_NOT_PAYABLE`.
 - Một tiền tệ (BD-05) có CHECK ở DB: `V9__single_currency.sql`. Tên thật của thương hiệu ra khỏi code/seed/test: `V10__neutral_catalog_names.sql` (`ORIGINALS` → `HERITAGE`, tên màu seed), mã mẫu `TC3189`.
 - Năm trong mã đơn theo giờ Việt Nam (`strideshop.ordering.business-zone`); giới hạn 999.999 đơn ghi TD-11.
 - Gom phần lặp: `SkuSummaryView.effectivePrice()`, `common/web/CookieValues` (`cart_id`, `strideshop.web.cookie-secure` thay `strideshop.cart.cookie-secure`).
@@ -278,7 +278,7 @@ Deep review trước khi merge ORD-07 và ARCH-01. Chi tiết từng case (kịc
 | Job hết hạn chạy trùng khi scale (M5 chạy 2 instance) | ShedLock ngay từ M3. Không dùng `SKIP LOCKED` vì sẽ giữ khóa trong lúc gọi Stripe; hai lần chạy chồng nhau vẫn an toàn nhờ `requireActive` và `@Version` |
 | Webhook tới trước khi đơn kịp commit | Không tìm thấy đơn → trả 500 để Stripe gửi lại (Stripe retry tới 3 ngày); không ghi `processed_provider_event` trong trường hợp này |
 | AI viết hộ phần cốt lõi ([13 §6](../13-roadmap-backlog.md#6-dùng-ai-coding-tools-có-kiểm-soát)) | M2 để AI viết cả `filters.ts` và optimistic cart, lệch quy tắc. M3 **chủ dự án tự viết**: điều phối `PlaceOrderService`, luồng khóa idempotency, dedupe + commit ở webhook. AI viết migration, adapter, controller, UI form, test boilerplate và giải thích |
-| Lệch khuôn | Backend đối chiếu A1A-T-Pro như M1–M2; frontend theo [ADR-0009](../adr/0009-frontend-structure.md) |
+| Lệch khuôn | Backend đối chiếu docs/14, 15 như M1–M2; frontend theo [ADR-0009](../adr/0009-frontend-structure.md) |
 
 ## 8. Retro M3
 

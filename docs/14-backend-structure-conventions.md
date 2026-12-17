@@ -4,8 +4,8 @@
 |---|---|
 | **Đọc trước** | [04 Kiến trúc](04-architecture.md), [G1.08 Clean code](file:///D:/LearningSE/Lessons/gd1-cong-cu/08-clean-code.md), [G3.07 Kiến trúc phân tầng](file:///D:/LearningSE/Lessons/gd3-thiet-ke/07-kien-truc-phan-tang.md), [G4.03 Spring Boot](file:///D:/LearningSE/Lessons/gd4-backend/03-spring-boot.md) |
 | **Áp dụng** | Mọi code trong `backend/`. Luật nào kiểm tra được bằng công cụ thì **phải** có công cụ kiểm tra (Spotless, ArchUnit, JaCoCo, CI). |
-| **Khuôn mẫu** | Cấu trúc và cách viết lấy theo dự án A1A-T-Pro (module `ems` và `common`) — [ADR-0007](adr/0007-a1a-code-style.md). |
-| **Template từng file** | [15 Template mẫu backend](15-backend-code-templates.md): mỗi loại file (aggregate, use case, adapter, controller, test…) một mẫu để chép. Những chỗ cố ý khác A1A ở [15 §6](15-backend-code-templates.md#6-những-chỗ-cố-ý-khác-a1a). |
+| **Khuôn mẫu** | Hexagonal bản gọn — [ADR-0007](adr/0007-lean-hexagonal-style.md). |
+| **Template từng file** | [15 Template mẫu backend](15-backend-code-templates.md): mỗi loại file (aggregate, use case, adapter, controller, test…) một mẫu để chép. Lựa chọn riêng và lý do ở [15 §6](15-backend-code-templates.md#6-lựa-chọn-riêng-và-lý-do). |
 
 Kiến trúc: **Modular Monolith**, chia module theo bounded context. Bên trong mỗi module chia ba tầng `domain` / `application` / `infrastructure` theo ý tưởng Hexagonal (port & adapter). DDD và Hexagonal là **ý tưởng để mượn**, không phải luật: chỉ giữ những gì giúp code dễ đọc và dễ test.
 
@@ -32,7 +32,7 @@ backend/
     │   │   ├── identity/                    Module: tài khoản, đăng nhập, phiên, quên mật khẩu (ADR-0011)
     │   │   ├── customer/                    Module: sổ địa chỉ (ADR-0011)
     │   │   ├── search/                      Module: PLP, read model đọc catalog + inventory (ADR-0008)
-    │   │   ├── devseed/                     Sinh dữ liệu giả (khuôn `dataseed` của A1A: use case + port + adapter JDBC, runner chỉ chạy ở profile `seed`); công cụ dev, không phải module nghiệp vụ
+    │   │   ├── devseed/                     Sinh dữ liệu giả (use case + port + adapter JDBC, runner chỉ chạy ở profile `seed`); công cụ dev, không phải module nghiệp vụ
     │   │   └── notification/, review/, …    ⏳ M6 trở đi, theo bản đồ ở ADR-0011
     │   └── resources/
     │       ├── application.yml, application-local.yml
@@ -53,7 +53,7 @@ backend/
 
 ## 2. Cấu trúc **một module**
 
-Mọi module dùng **cùng một khuôn** (giống `com.a1a.ems.downtime`), vào module nào cũng biết file nằm đâu:
+Mọi module dùng **cùng một khuôn**, vào module nào cũng biết file nằm đâu:
 
 ```
 ordering/
@@ -122,7 +122,7 @@ Module khác chỉ gọi nhau qua **`application`** (use case hoặc port), khô
 
 ## 3. `common/` — dùng chung, giữ nhỏ
 
-Theo `com.a1a.common`:
+Gồm:
 
 ```
 common/
@@ -138,7 +138,7 @@ common/
 ├── messaging/event/   SpringDomainEventPublisher (DomainEventPublisher → ApplicationEventPublisher)
 └── web/               GlobalExceptionHandler (lỗi → problem+json), RequestIdFilter, CookieValues, SignedInAccount;
                        idempotency/ (IdempotencyFilter, ORD-04);
-                       request/UIPageRequestInput (page đếm từ 1, kẹp pageSize), response/UIApiResponse, UIPageResponse (như A1A)
+                       request/UIPageRequestInput (page đếm từ 1, kẹp pageSize), response/UIApiResponse, UIPageResponse
 ```
 
 Chỉ đưa vào `common` thứ mà **≥ 2 module** thật sự cần.
@@ -177,12 +177,12 @@ Test: `<Class>Test` (unit, Surefire), `<Class>IT` (Testcontainers, Failsafe). T�
 
 ### 5.1. Định dạng
 
-- google-java-format kiểu **AOSP** (thụt 4 khoảng trắng), thứ tự import `java, javax, jakarta, org, com, static` — giống A1A. Chạy `./mvnw spotless:apply`; `verify` fail nếu chưa format.
+- google-java-format kiểu **AOSP** (thụt 4 khoảng trắng), thứ tự import `java, javax, jakarta, org, com, static`. Chạy `./mvnw spotless:apply`; `verify` fail nếu chưa format.
 - Tên class/biến/method: tiếng Anh. Javadoc và comment: tiếng Việt, ngắn, ghi **vì sao** và mã yêu cầu (FR-…).
 
 ### 5.2. Domain
 
-Mẫu aggregate (giống `DowntimeEvent`, `PartSwapRequest` của A1A):
+Mẫu aggregate:
 
 ```java
 @Getter
@@ -218,13 +218,13 @@ public class Product extends AggregateRoot<UUID> {
 | Quy tắc | Lý do |
 |---|---|
 | Aggregate và entity con là **class + Lombok** (`@Getter`, `@NoArgsConstructor(PROTECTED)`, `@Builder` trên `rehydrate`) | Ít boilerplate, mọi aggregate cùng một hình dạng |
-| Giá trị nhỏ, bất biến (`Money`, `Size`, `OrderLine`, `CartLine`) là `record` | A1A cũng dùng record cho dòng con (`PartSwapRequestLine`) |
+| Giá trị nhỏ, bất biến (`Money`, `Size`, `OrderLine`, `CartLine`) là `record` | Không có vòng đời riêng, so sánh bằng giá trị |
 | `builder()` chỉ dùng trong factory của chính class và trong adapter dựng lại từ DB | Code nghiệp vụ tạo object qua factory để luôn được kiểm tra |
 | Không setter public | Quy tắc nằm ở một chỗ |
 | Không Spring, không JPA trong `domain` | Test domain không cần Spring; JPA tách ra `…JpaEntity` (ArchUnit kiểm tra) |
 | Tiền dùng `Money` (long đơn vị nhỏ nhất) | Không sai số làm tròn |
 | Thời gian: service lấy `Instant.now(clock)` rồi truyền `now` vào domain | Test cố định được giờ |
-| Domain event: `registerEvent(...)` trong aggregate, service gọi `pullDomainEvents()` sau khi lưu | Như `AggregateRoot` của A1A |
+| Domain event: `registerEvent(...)` trong aggregate, service gọi `pullDomainEvents()` sau khi lưu | Event chỉ phát khi đã lưu được |
 
 ### 5.3. Kiểm tra đầu vào và lỗi
 
@@ -253,9 +253,9 @@ public class Product extends AggregateRoot<UUID> {
 
 | Quy tắc | Ghi chú |
 |---|---|
-| Ghi dữ liệu qua JPA: adapter load `…JpaEntity`, set field từ domain, `save` | Như `DowntimeEventPersistenceAdapter` |
+| Ghi dữ liệu qua JPA: adapter load `…JpaEntity`, set field từ domain, `save` | Hibernate tự tính phần thay đổi; không cần class mapper |
 | Adapter tự map entity ↔ domain (method `toDomain`, `toEntity` private), không có class mapper riêng | Bớt một lớp |
-| Truy vấn đọc phức tạp (lọc nhiều điều kiện, đếm theo facet, báo cáo) dùng `JdbcClient` + SQL trong adapter `…JdbcAdapter`, trả thẳng `…View` | Như `DowntimeAnalyticsJdbcAdapter` |
+| Truy vấn đọc phức tạp (lọc nhiều điều kiện, đếm theo facet, báo cáo) dùng `JdbcClient` + SQL trong adapter `…JdbcAdapter`, trả thẳng `…View` | Thấy đúng câu SQL chạy, không dựng aggregate chỉ để đọc |
 | Không có hai đường cùng **ghi** một bảng (JPA và SQL tay) | Trừ câu `UPDATE` nguyên tử cho tồn kho (ADR-0005) và cột đếm `colorway.sold_count` (`ColorwaySalesJdbcAdapter`; entity không map cột này) |
 | Bảng, cột `snake_case`, bảng số ít; constraint `pk_/fk_/uk_/ck_/ix_` | [05](05-database-design.md) |
 | Migration `V<n>__<mô_tả>.sql`, không sửa file đã merge | |

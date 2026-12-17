@@ -304,4 +304,4 @@ Trên máy chủ, trong `/opt/strideshop`:
 |---|---|
 | Khoảng 2027-01-20 | Thử gia hạn Azure for Students |
 | Trước 2027-02-04 | Tín dụng Azure hết hạn. Phải backup xong, và có chỗ mới nếu không gia hạn được |
-| Trước 2027-12-16 | Gia hạn `hungalo.cv` ở Ola.cv (tự động gia hạn đang tắt) |
+| Trước 2027-12-16 | Gia hạn `hungalo.cv` ở Ola.cv |

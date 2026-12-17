@@ -2,7 +2,7 @@
 
 - Trạng thái: Accepted (2026-12-12)
 - Ngày: 2026-12-12
-- Liên quan: NFR-MAINT-01, ARCH-01, [ADR-0001](0001-modular-monolith.md), [ADR-0007](0007-a1a-code-style.md), [ADR-0008](0008-search-read-model.md), [ADR-0012](0012-payment-module.md), docs/03 §1, docs/04 §4.1
+- Liên quan: NFR-MAINT-01, ARCH-01, [ADR-0001](0001-modular-monolith.md), [ADR-0007](0007-lean-hexagonal-style.md), [ADR-0008](0008-search-read-model.md), [ADR-0012](0012-payment-module.md), docs/03 §1, docs/04 §4.1
 
 ## Bối cảnh
 

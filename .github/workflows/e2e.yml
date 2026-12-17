@@ -4,8 +4,8 @@ on:
   # PR only: main is not tested a second time, the staging smoke test follows there. Run it by hand on
   # main when two PRs that touch the same flow were merged without rebasing in between.
   workflow_dispatch:
+  # No path filter: required check, see backend.yml.
   pull_request:
-    paths: ["backend/**", "frontend/**", "e2e/**", ".github/workflows/e2e.yml"]
 
 permissions:
   contents: read
