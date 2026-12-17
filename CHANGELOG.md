@@ -6,8 +6,13 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-17
+
+Xong M5: cửa hàng chạy trên staging thật, tự deploy; admin và nhân viên làm việc trên web.
+
 ### Added
 
+- Đo tải bằng k6 (PERF-04): `load-tests/`; trên staging, danh sách p95 142 ms và chi tiết 95 ms ở 100 RPS, đặt đơn 127 ms ở 20 RPS, không lỗi.
 - Tự deploy staging (INF-10): gộp vào `main` thì image đã qua smoke và Trivy được đưa lên staging, smoke test qua internet, hỏng thì tự quay về bản cũ. Rollback bằng nút Run workflow với digest cũ.
 - **E2E cho admin và nhân viên** (QA-04): admin tạo sản phẩm, tải ảnh, nhập kho, đưa ra bán thì khách thấy ngay và thêm được vào giỏ (E2E-06); nhân viên đưa đơn COD tới "Đã giao hàng" (E2E-08). Bộ E2E chạy thêm kho ảnh SeaweedFS.
 - **Màn hình quản lý sản phẩm cho admin** (WEB-15, chỉ `ADMIN`): `/admin/products` tìm theo tên hoặc mã, lọc trạng thái; tạo và sửa sản phẩm, phối màu, giá, ảnh (tải lên, kéo thả thứ tự), size, tồn kho; đưa ra bán, ngừng bán. Lưu xong thì cửa hàng đổi ngay. Hai admin cùng sửa thì người lưu sau được báo ai vừa sửa, không đè lên nhau. API mới `GET /admin/products/{id}/last-edit`, `GET /admin/products/{id}/stock`. Migration V28.
@@ -40,6 +45,7 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ### Fixed
 
+- Image lúc build ở CI không nhận bản vá mới của Alpine vì `apk upgrade` bị lấy từ cache; nay stage cuối luôn build lại.
 - Staff hủy đơn từ màn hình đã cũ có thể hủy nhầm đơn vừa được gửi đi và cộng lại hàng chưa về kho. `POST /admin/orders/{n}/transitions` giờ bắt buộc `from` khi hủy; đơn không còn ở trạng thái đó → 409 (WEB-16, lỗi có từ ORD-10).
 - Trang cuối của danh sách đơn cho staff chậm khi có nhiều đơn: với 50.000 đơn từ gần 1 giây còn dưới 0,1 giây (WEB-16, TD-25).
 - Image frontend build được từ bản checkout sạch: `frontend/public/` trống nên git không lưu, Dockerfile giờ tự tạo thư mục này. Lỗi có từ INF-08, job `image` ở PR của INF-09 phát hiện.
@@ -228,7 +234,8 @@ Mốc **M0 — Nền móng domain**: toàn bộ quy tắc nghiệp vụ cốt l�
 - Maven 3.10.2 (wrapper), JUnit 6.1.3, maven-compiler-plugin 3.16.0, maven-surefire-plugin 3.6.1.
 - `actions/checkout` v7, `actions/setup-java` v6, `actions/upload-artifact` v7.
 
-[Unreleased]: https://github.com/hungle123-dev/strideshop/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/hungle123-dev/strideshop/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/hungle123-dev/strideshop/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/hungle123-dev/strideshop/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/hungle123-dev/strideshop/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/hungle123-dev/strideshop/compare/v0.2.0...v0.3.0

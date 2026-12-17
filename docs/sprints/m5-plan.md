@@ -6,22 +6,22 @@
 | **Lịch** | **4 sprint** × 2 tuần (Sprint 17–20, ~25 giờ/sprint). Roadmap ghi 2 sprint; xem Q-1 |
 | **Velocity dùng để lập kế hoạch** | 15–16 SP/sprint. M4 làm 69 SP trong 4 sprint (17 SP/sprint), nhưng M5 nhiều việc hạ tầng lần đầu làm, khó ước lượng hơn |
 | **Phiên bản** | backend `0.6.0-SNAPSHOT`, frontend `0.6.0` → tag `v0.6.0` khi xong M5 |
-| **Trạng thái** | 🚧 **Đang Sprint 19** (2026-12-16): Sprint 17 xong; Sprint 18, 19 chỉ còn phần của INF-10, INF-11 cần VPS (kế hoạch chốt 2026-12-15, §2.1 chủ dự án đã chọn). Đầu vào: [review M4](../reviews/2026-12-15-m4.md), [retro M4](m4-plan.md#9-retro-m4), nợ kỹ thuật hẹn M5 ở [13 §5](../13-roadmap-backlog.md#5-nợ-kỹ-thuật-tech-debt-register), [10 DevOps](../10-devops.md) |
+| **Trạng thái** | ✅ **Xong** (2026-12-17), đủ 66 SP lõi, phát hành `v0.6.0`. Phần co giãn (TD-15, TD-19, TD-23) chuyển sang M6. Đầu vào: [review M4](../reviews/2026-12-15-m4.md), [retro M4](m4-plan.md#9-retro-m4), nợ kỹ thuật hẹn M5 ở [13 §5](../13-roadmap-backlog.md#5-nợ-kỹ-thuật-tech-debt-register), [10 DevOps](../10-devops.md) |
 
 ## 1. Tiêu chí hoàn thành M5 (Exit criteria)
 
-- [ ] Staging có URL HTTPS, các trang web nằm sau basic auth (API bảo vệ bằng JWT như hiện tại, D-7). Cookie phiên có `Secure`; trang chạy trên HTTPS nên `navigator.locks` hoạt động ([review M4](../reviews/2026-12-15-m4.md) R-2).
-- [ ] Gộp vào `main` → build image backend, frontend **một lần** → quét (Trivy) → deploy staging → smoke test, không ai bấm tay. Image không chứa secret.
-- [ ] Rollback về bản trước trong ≤ 5 phút, đã diễn tập và ghi lại (NFR-OPS-01, phần staging).
-- [ ] Không còn lỗ hổng High/Critical trong image, hoặc có ghi rõ vì sao chấp nhận (NFR-SEC-02, phần image).
+- [x] Staging có URL HTTPS, các trang web nằm sau basic auth (API bảo vệ bằng JWT như hiện tại, D-7). Cookie phiên có `Secure`; trang chạy trên HTTPS nên `navigator.locks` hoạt động ([review M4](../reviews/2026-12-15-m4.md) R-2).
+- [x] Gộp vào `main` → build image backend, frontend **một lần** → quét (Trivy) → deploy staging → smoke test, không ai bấm tay. Image không chứa secret.
+- [x] Rollback về bản trước trong ≤ 5 phút, đã diễn tập và ghi lại (NFR-OPS-01, phần staging).
+- [x] Không còn lỗ hổng High/Critical trong image, hoặc có ghi rõ vì sao chấp nhận (NFR-SEC-02, phần image).
 - [x] Admin tạo, sửa, ẩn được danh mục (qua API, TD-29), sản phẩm, phối màu, SKU, ảnh (FR-ADM-01). Sản phẩm vừa publish hiện ở danh sách sản phẩm mà không cần deploy (E2E-06).
 - [x] Admin nhập, điều chỉnh tồn kho; mỗi thay đổi ghi vào sổ kho kèm ai, khi nào, bao nhiêu, lý do (FR-ADM-02). Điều chỉnh cùng lúc với đặt đơn **không bao giờ** làm `on_hand − reserved < 0`, có test vượt cỡ pool.
 - [x] Staff xem, lọc, chuyển trạng thái và hủy đơn trên web (Q-2 của M4).
 - [x] Tài khoản `ADMIN` đầu tiên tạo được mà không phải sửa DB tay (R-1).
 - [x] Giỏ vãng lai quá 30 ngày và phiên đăng nhập đã kết thúc được dọn bằng job (DISC-01, TD-20).
-- [ ] k6 trên staging: NFR-PERF-01 (danh sách, chi tiết sản phẩm) và NFR-PERF-02 (đặt đơn, có cả đơn của thành viên), ghi ở `docs/perf/`.
-- [ ] Có metrics và một kiểm tra còn sống từ bên ngoài cho staging (retro M3, NFR-AVAIL-01 bắt đầu đếm).
-- [ ] E2E-01..06 xanh trong CI; CI xanh, JaCoCo ≥ 80%, PIT domain ≥ 80%; tag `v0.6.0`, CHANGELOG, retro M5.
+- [x] k6 trên staging: NFR-PERF-01 (danh sách, chi tiết sản phẩm) và NFR-PERF-02 (đặt đơn, có cả đơn của thành viên), ghi ở `docs/perf/`.
+- [x] Có metrics và một kiểm tra còn sống từ bên ngoài cho staging (retro M3, NFR-AVAIL-01 bắt đầu đếm).
+- [x] E2E-01..06 xanh trong CI; CI xanh, JaCoCo ≥ 80%, PIT domain ≥ 80%; tag `v0.6.0`, CHANGELOG, retro M5.
 
 ## 2. Cần chốt đầu M5
 
@@ -54,7 +54,7 @@ Chủ dự án đã chốt cả năm câu ngày 2026-12-15 (✅ = phương án �
 | D-9 ✅ | Admin sửa catalog thì PLP đổi thế nào? | Read model `search` đọc thẳng bảng catalog (ADR-0008) nên API đổi ngay. Web xóa cache bằng `revalidateTag` sau khi lưu thành công (Q-4) | 07, ADM-01, WEB-15 |
 | D-10 | Điều chỉnh tồn kho cùng lúc với đặt đơn | Không bao giờ ghi đè cả dòng `stock_item` ([perf/reserve-spike.md](../perf/reserve-spike.md)). Nhập hàng là `on_hand = on_hand + :n`; giảm là `UPDATE … WHERE on_hand - reserved >= :n`, không đủ thì 409. Mỗi lần ghi một dòng `inventory_movement` trong cùng transaction | 03, 05, ADM-03 |
 | D-11 ✅ | Metrics | `micrometer-registry-prometheus`, `/actuator/prometheus` **không** đi qua cổng công khai: **nginx không chuyển**. Không dùng cổng quản trị riêng: health ở cổng khác vẫn báo tốt khi cổng phục vụ khách đã nghẽn. Dashboard Grafana để M8; M5 chỉ cần số đo có sẵn khi cần điều tra (retro M3) | 10, INF-11 |
-| D-12 | k6 chạy từ đâu? | Từ máy dev vào staging, chạy tay, kết quả ghi `docs/perf/`. Không chạy trong CI: tốn phút chạy và làm bẩn dữ liệu staging. Tài khoản cho đơn thành viên tạo trước khi đo, không tính giờ | 09, PERF-04 |
+| D-12 ✅ | k6 chạy từ đâu? | Từ máy dev vào staging, chạy tay, kết quả ghi `docs/perf/`. Không chạy trong CI: tốn phút chạy và làm bẩn dữ liệu staging. Tài khoản cho đơn thành viên tạo trước khi đo, không tính giờ | 09, PERF-04 |
 
 ## 3. Tổng quan
 
@@ -146,7 +146,7 @@ Khác với roadmap và SRS:
 
 **Sprint goal**: gộp vào `main` là staging có bản mới sau vài phút; admin tạo được sản phẩm đầy đủ qua API.
 
-### INF-10 — Staging, deploy tự động, rollback (9 SP) 🚧
+### INF-10 — Staging, deploy tự động, rollback (9 SP) ✅
 
 - Theo Q-2, Q-5 đã chốt; chốt D-3, D-5, D-6, D-7. Dựng máy chủ theo Q-2 (ghi từng bước ở docs/10 để dựng lại được), HTTPS bằng certbot và tự gia hạn, basic auth, Mailpit ở `/mail` (Q-5), backup DB hằng ngày và **thử khôi phục một lần**.
 - Job `deploy-staging` sau `image`, dùng GitHub Environment `staging`: kéo đúng digest, chạy lại, smoke test qua internet: trang chủ, `/api/v1/products`, `Set-Cookie` có `Secure`, webhook đi qua được basic auth.
@@ -157,7 +157,9 @@ Khác với roadmap và SRS:
 - Đã thử ở máy dev (2026-12-16), chứng chỉ từ máy chủ ACME thử (Pebble), kho S3 giả (SeaweedFS): lấy và gia hạn chứng chỉ, smoke 11/11, backup và khôi phục (4 giây), image hỏng bị phát hiện, rollback 19 giây kể cả smoke.
 - Staging chạy thật từ 2026-12-16 ([cách dựng](../runbooks/azure-cloudflare-guide.md)). Backup hằng đêm lên R2 bật ngày 2026-12-17, khôi phục thử từ R2 khớp số dòng, 3 giây.
 - Stripe test mode chạy trên staging từ 2026-12-17: trả bằng thẻ thử, webhook trả 200, đơn sang đã thanh toán.
-- Còn lại: chủ dự án viết job `deploy-staging` ([yêu cầu](../runbooks/staging.md#5-job-deploy-staging)) và diễn tập rollback.
+- Job `deploy-staging` ([runbook §5](../runbooks/staging.md#5-job-deploy-staging)) chạy từ 2026-12-17: frontend tự lên staging ngay lần gộp đầu, 48 giây. Claude viết theo yêu cầu của chủ dự án, khác dự định "chủ dự án tự viết".
+- Diễn tập rollback backend ngày 2026-12-17: 85 giây kể cả backup và smoke.
+- Lần gộp đầu, Trivy chặn backend vì `sqlite-libs` có lỗ hổng đã có bản vá (CVE-2026-119586). `apk upgrade` trong Dockerfile không có tác dụng vì CI lấy lớp đó từ cache; nay stage cuối luôn build lại (`no-cache-filters: runtime`).
 
 ### ADM-01 — API quản trị catalog (8 SP) ✅
 
@@ -177,7 +179,7 @@ Khác với roadmap và SRS:
 
 **Sprint goal**: admin gắn ảnh và điều chỉnh kho qua API; staff xử lý đơn trên web; staging được theo dõi.
 
-### INF-11 — Metrics, kiểm tra còn sống (3 SP) 🚧
+### INF-11 — Metrics, kiểm tra còn sống (3 SP) ✅
 
 - Chốt D-11. `/actuator/prometheus`, log dạng JSON có `requestId` ở profile staging, `server.shutdown=graceful`.
 - Một dịch vụ uptime miễn phí gọi `/actuator/health/readiness` qua basic auth, báo khi sập; bắt đầu đếm NFR-AVAIL-01.
@@ -188,7 +190,7 @@ Khác với roadmap và SRS:
   - **nginx chờ 60 giây** khi backend vừa tắt: `proxy_connect_timeout 3s`.
 - Đã thử ở máy dev (2026-12-16), bản sao compose staging với chứng chỉ tự ký: tắt DB → readiness 503; request kéo dài 12 giây vẫn trả 200 dù app nhận lệnh tắt giữa chừng; email quên mật khẩu vẫn gửi khi tắt app ngay sau đó (bỏ cấu hình chờ thì mất thư).
 - UptimeRobot kiểm tra `readiness` 5 phút một lần, thử tắt backend và nhận được email báo Down. NFR-AVAIL-01 đếm từ 2026-12-17.
-- Còn lại: xác nhận check backup ở healthchecks.io đã xanh.
+- `backup.sh` gọi được check ở healthchecks.io (2026-12-17).
 
 ### ADM-02 — Ảnh sản phẩm (5 SP) ✅
 
@@ -246,13 +248,16 @@ Khác với roadmap và SRS:
 - Đã làm: `admin-catalog.spec.ts` (E2E-06), `staff-orders.spec.ts` (E2E-08, mã mới vì E2E-07 đã dành cho a11y). Bộ E2E có thêm kho ảnh SeaweedFS để admin tải ảnh thật.
   - E2E-06 cho khách mở danh sách **trước** khi publish, để trang vào cache. Thử chặn bước xóa cache (D-9) thì test đỏ đúng ở chỗ khách tải lại danh sách.
 
-### PERF-04 — k6 trên staging (3 SP)
+### PERF-04 — k6 trên staging (3 SP) ✅
 
 - Chốt D-12. Kịch bản `load-tests/`: PLP và PDP ở 100 RPS (NFR-PERF-01), đặt đơn ở 20 RPS, nửa vãng lai nửa thành viên (NFR-PERF-02). So với số đo ở máy dev.
+- Đã làm (2026-12-17, [perf/staging-k6.md](../perf/staging-k6.md)): danh sách p95 142 ms, chi tiết 95 ms ở 100 RPS; đặt đơn 127 ms ở 20 RPS, 0 lỗi.
 
-### REL-06 — Phát hành `v0.6.0` (1 SP)
+### REL-06 — Phát hành `v0.6.0` (1 SP) ✅
 
 - Như REL-05. Chạy tay trên **staging** với Stripe test mode, gõ thẻ vào ô nhập thẻ thật (R-7). Cập nhật docs/17 cho các use case mới.
+- Chạy trên staging ngày 2026-12-17, bằng script điều khiển trình duyệt Edge thật, không phải gõ tay: admin tạo sản phẩm, tải ảnh lên R2, nhập 7 đôi, đưa ra bán; khách thấy ngay, ảnh tải được; thẻ `4000…0002` gõ vào ô Stripe bị từ chối và báo đúng; trả lại bằng `4242…` → webhook → "Đã thanh toán"; nhân viên giao tới "Đã giao hàng" (đơn `SS-2026-001504`). Cookie phiên có `Secure`, `navigator.locks` có trên trang (R-2).
+- docs/17 thêm phần 25–27: hai admin cùng sửa, chỉnh kho, tải ảnh.
 
 ### Co giãn (5 SP, nếu kịp)
 
@@ -279,4 +284,35 @@ Không làm ở M5: trả hàng (M6, Q-1), production thật, nhiều instance s
 
 ## 9. Retro M5
 
-*(Điền khi xong M5.)*
+> **Bản nháp**: Claude viết từ số liệu. Phần cảm nhận cần chủ dự án tự viết lại.
+
+### 9.1. Số liệu
+
+| | Kế hoạch | Thực tế |
+|---|---|---|
+| Story | 66 SP lõi + 5 SP co giãn, 4 sprint | 66 SP lõi; chưa làm phần co giãn |
+| Test backend | giữ ngưỡng | 1.046 unit + 436 IT (M4: 975 + 358), JaCoCo ≥ 80%, PIT domain ≥ 80% |
+| Test frontend, E2E | E2E-01..06 | 357 test Vitest (M4: 242), 14 test Playwright (M4: 12) |
+| Deploy staging | tự động | 48 giây cho frontend, tính riêng job deploy |
+| Rollback | ≤ 5 phút | 85 giây, gồm backup và smoke |
+| p95 trên staging | 300 ms, 800 ms | danh sách 142 ms, chi tiết 95 ms, đặt đơn 127 ms |
+
+### 9.2. Làm tốt
+
+- Thử phần hạ tầng ở máy dev trước khi có máy chủ (chứng chỉ, backup, image hỏng), nên dựng staging thật ít bất ngờ.
+- Các chốt chặn làm đúng việc ở lần đầu: Trivy chặn backend có lỗ hổng, job deploy tự bỏ qua, staging giữ bản cũ.
+- Kiểm cả dữ liệu sau khi đo tải, không chỉ thời gian: số hàng giữ khớp ở mọi SKU.
+
+### 9.3. Cần cải thiện
+
+- **Phút GitHub Actions gần cạn** chỉ sau một tuần (khoảng 1.830 trên 2.000), phát hiện rất muộn. Đã giảm phần chạy lặp ([10 §5.2](../10-devops.md#52-tiết-kiệm-phút-actions)).
+- `apk upgrade` trong Dockerfile không có tác dụng ở CI vì lấy từ cache, tưởng đã vá mà chưa.
+- Kho ảnh R2 cấu hình sau cùng, dù ADM-02 xong từ Sprint 19.
+- Job deploy dự định chủ dự án tự viết, cuối cùng Claude viết. *(Chủ dự án bổ sung: tự giải thích lại được từng bước của `deploy.sh` và `deploy-staging.yml` chưa.)*
+- *(Chủ dự án bổ sung: chi phí staging thật của tháng, theo §8.)*
+
+### 9.4. Mang sang M6
+
+- TD-15 (hạn tổng khi gọi Stripe), TD-19, TD-23 (hoàn tiền), FR-ORD-10 trả hàng cả đơn, TD-09 (trang 404 trả mã 200).
+- Quyết định repo public hay private: public thì Actions miễn phí, nhưng phải quét secret cả lịch sử Git trước.
+- Deploy còn gián đoạn API vì chỉ có một instance (NFR-OPS-01 phần "không downtime").

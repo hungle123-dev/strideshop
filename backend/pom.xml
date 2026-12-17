@@ -14,7 +14,7 @@
 
   <groupId>com.strideshop</groupId>
   <artifactId>strideshop-backend</artifactId>
-  <version>0.5.0</version>
+  <version>0.6.0</version>
   <name>StrideShop Backend</name>
   <description>E-commerce backend: modular monolith on Spring Boot, framework-free domain.</description>
 
