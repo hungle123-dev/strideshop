@@ -23,3 +23,5 @@ Chọn (4). DB có thêm `CHECK (on_hand - reserved >= 0)` làm lưới an toàn
 - (+) Một câu SQL, dễ test, dễ hiểu.
 - (−) Hot row khi hàng nghìn người cùng mua 1 SKU → không đủ cho Drop; giải pháp riêng ở [12-scaling-flash-sale](../12-scaling-flash-sale.md).
 - (−) Webhook tới sau khi reservation hết hạn là ca biên cần xử lý (runbook RB-01).
+
+> **Cập nhật 2026-12-17.** Quyết định giữ nguyên. Job hết hạn không dùng `FOR UPDATE SKIP LOCKED` vì phải hỏi Stripe trước khi nhả ([ADR-0010](0010-late-payment.md)); ShedLock và `@Version` chặn chạy chồng. Không có `last-pair.js`: ca tranh đôi cuối do `CheckoutConcurrencyIT` và `StockReservationConcurrencyIT` kiểm.

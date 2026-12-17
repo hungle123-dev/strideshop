@@ -43,7 +43,7 @@ Chủ dự án đã chốt cả năm câu ngày 2026-12-15 (✅ = phương án �
 
 | # | Câu hỏi | Đề xuất | Ghi ở |
 |---|---|---|---|
-| D-1 ✅ | Image backend dựng thế nào? | Dockerfile multi-stage như [10 §4](../10-devops.md#4-dockerfile-backend-multi-stage): layered jar, JRE 21, user không phải root, `HEALTHCHECK` vào `/actuator/health/liveness`. Không dùng buildpacks: Dockerfile tự viết thì thấy rõ từng layer (G6.01) | 10, INF-08 |
+| D-1 ✅ | Image backend dựng thế nào? | Dockerfile multi-stage như [10 §4](../10-devops.md#4-image-inf-08): layered jar, JRE 21, user không phải root, `HEALTHCHECK` vào `/actuator/health/liveness`. Không dùng buildpacks: Dockerfile tự viết thì thấy rõ từng layer (G6.01) | 10, INF-08 |
 | D-2 ✅ | Frontend đang ghi cứng địa chỉ backend (`API_INTERNAL_URL` của rewrite) và `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` **lúc build**, nên không build một lần cho mọi môi trường được | Đọc địa chỉ backend lúc chạy (route handler hoặc proxy đọc env). Publishable key: server đọc env rồi đưa xuống trang, không dùng `NEXT_PUBLIC_*`. Nếu không kịp thì tạm build image riêng cho staging và ghi nợ | 07, 10, INF-08 |
 | D-3 ✅ | Web và API cùng origin hay khác? | **Cùng origin**: trình duyệt chỉ thấy địa chỉ của web, `/api/v1/*` đi qua nginx tới backend. Cookie `SameSite=Strict`, path `/api/v1/auth` giữ nguyên, không cần CORS | 08, INF-10 |
 | D-4 ✅ | Registry, tag | GHCR, tag theo commit SHA; deploy và rollback theo **digest**. Không dùng tag `latest` | 10, INF-09 |

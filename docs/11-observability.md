@@ -30,7 +30,9 @@
 
 Dashboard Grafana tối thiểu: **RED** (Rate, Errors, Duration) cho API, **Business** (đơn/phút, doanh thu, tỉ lệ thanh toán), **Resources** (CPU, heap, DB connections).
 
-## 3. Tracing
+## 3. Tracing (⏳ M8)
+
+Chưa có; hiện lần theo một request bằng `requestId` trong log.
 
 OpenTelemetry (Micrometer Tracing bridge) → Jaeger/Tempo ở local; trên cloud có thể dùng Grafana Cloud free tier. Trace một request checkout thấy được: controller → reserve (SQL) → insert order → gọi Stripe (HTTP client span).
 
@@ -53,7 +55,7 @@ Docker chỉ hỏi liveness: mất DB thì khởi động lại app không sửa
 | Tỉ lệ webhook xử lý thành công trong 5 phút | 99.9% | — |
 | Oversell | 0 | Không có budget |
 
-**Alert** (theo burn rate, không alert theo từng lỗi lẻ):
+**Alert** (⏳ M8; hiện chỉ có UptimeRobot hỏi `readiness` 5 phút một lần). Theo burn rate, không alert theo từng lỗi lẻ:
 - Error rate 5xx > 2% trong 5 phút → cảnh báo.
 - `orders_placed_total` = 0 trong 30 phút giờ cao điểm → cảnh báo (có thể checkout hỏng).
 - `outbox_lag_seconds` > 300 → cảnh báo.
@@ -62,10 +64,10 @@ Docker chỉ hỏi liveness: mất DB thì khởi động lại app không sửa
 ## 6. Runbook mẫu
 
 **RB-01: Khách báo "thanh toán xong nhưng đơn vẫn chờ thanh toán"**
-1. Tìm đơn theo `orderNumber`, lấy `paymentIntentId`.
-2. Kiểm tra log `webhook` theo `paymentIntentId` → có nhận event không?
+1. Tìm đơn theo `orderNumber`, lấy `provider_ref` (`pi_…`) trong `payment.payment_attempt`.
+2. Kiểm tra log `webhook` theo `pi_…` đó → có nhận event không?
 3. Không nhận: kiểm tra Stripe Dashboard → Webhooks → lần gửi lỗi; gửi lại (Resend).
-4. Nhận nhưng lỗi: xem stack trace theo `traceId`, sửa, rồi gửi lại event (xử lý idempotent nên an toàn).
+4. Nhận nhưng lỗi: xem stack trace theo `requestId`, sửa, rồi gửi lại event (xử lý idempotent nên an toàn).
 5. Reservation đã hết hạn trước khi webhook tới → hệ thống đã tự hoàn tiền (log `payment.late`, `payment.late.refunded`, `Payment` `REFUNDED`, ADR-0010); kiểm tra refund trên Stripe Dashboard, gửi email xin lỗi. Ghi postmortem nếu lặp lại.
 
 **RB-02: Đột biến 5xx sau deploy** → rollback về image trước (mục 6 của [10](10-devops.md)), rồi điều tra.

@@ -77,8 +77,8 @@ INF-05 ─► CAT-01 ─► INF-06 ─► CAT-02 ─┬─► CAT-08 ─► CAT-
 > Xong: `V1__catalog.sql` (schema `catalog`, 6 bảng, constraint khớp domain), compose ở cổng `55432` (máy dev đã có PostgreSQL ở 5432 và 5433), profile `local`. **Phạm vi tăng**: thêm Flyway khiến context cần DB, nên Testcontainers (`@IntegrationTest`, `PostgresTestcontainer`) và Failsafe (`*IT`) được kéo từ INF-06 sang; `CatalogSchemaIT` kiểm tra 13 constraint + cascade. INF-06 còn lại 1 SP.
 
 
-- `infra/docker/docker-compose.yml`: `postgres:16-alpine` có healthcheck ([10 §3](../10-devops.md#3-docker-compose-local)).
-- `db/migration/V1__catalog.sql`: schema `catalog` với `category`, `product` (thêm `description`), `colorway`, `colorway_image`, `colorway_badge`, `sku` theo [05 §3](../05-database-design.md#3-ddl-các-bảng-quan-trọng); constraint đặt tên theo [14 §5.6](../14-backend-structure-conventions.md#56-database).
+- `infra/docker/docker-compose.yml`: `postgres:16-alpine` có healthcheck ([10 §3](../10-devops.md#3-docker-compose)).
+- `db/migration/V1__catalog.sql`: schema `catalog` với `category`, `product` (thêm `description`), `colorway`, `colorway_image`, `colorway_badge`, `sku` theo [05 §3](../05-database-design.md#3-ddl-các-bảng-quan-trọng); constraint đặt tên theo [14 §5.6](../14-backend-structure-conventions.md#55-persistence).
 - README: cách chạy local bằng Docker Compose.
 - FR: FR-CAT-01..04 (schema).
 

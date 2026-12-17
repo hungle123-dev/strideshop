@@ -33,8 +33,7 @@ backend/
     │   │   ├── customer/                    Module: sổ địa chỉ (ADR-0011)
     │   │   ├── search/                      Module: PLP, read model đọc catalog + inventory (ADR-0008)
     │   │   ├── devseed/                     Sinh dữ liệu giả (khuôn `dataseed` của A1A: use case + port + adapter JDBC, runner chỉ chạy ở profile `seed`); công cụ dev, không phải module nghiệp vụ
-    │   │   ├── fulfillment/  review/  …         (dần dần, theo bản đồ ở ADR-0011)
-    │   │   ├── notification/                (M6) năng lực kỹ thuật gửi email, không phải bounded context
+    │   │   └── notification/, review/, …    ⏳ M6 trở đi, theo bản đồ ở ADR-0011
     │   └── resources/
     │       ├── application.yml, application-local.yml
     │       └── db/migration/                Flyway: V1__catalog.sql… (chỉ thêm, không sửa)
@@ -48,7 +47,7 @@ backend/
         └── resources/application-test.yml
 ```
 
-> Hiện tại (sau M4): chín module trên đều đủ ba tầng, cùng danh sách `MODULES` trong `ArchitectureTest`.
+> Hiện tại (sau M5): chín module trên đều đủ ba tầng, cùng danh sách `MODULES` trong `ArchitectureTest`.
 
 ---
 
@@ -69,7 +68,7 @@ ordering/
 │   └── service/                  Domain service khi quy tắc không thuộc riêng một aggregate (vd PriceCalculator)
 │
 ├── application/
-│   ├── dto/                      PlaceOrderCommand (input), OrderView (output) — record
+│   ├── dto/                      PlaceOrderCommand (input), OrderDetailView (output) — record
 │   ├── port/
 │   │   ├── driving/              Use case: interface PlaceOrderUseCase { PlacedOrderView place(PlaceOrderCommand) }
 │   │   └── driven/               Thứ application cần từ bên ngoài: OrderRepositoryPort, OrderNumberPort
@@ -87,7 +86,7 @@ ordering/
         │                         AdminOrderController: API cho staff (/api/v1/admin/**) cũng đặt ở module
         │                         sở hữu nghiệp vụ, không có module `admin` (ADR-0011)
         └── uidto/                PlaceOrderRequest (record + Bean Validation)
-            └── response/         OrderResponse.from(view) — JSON trả ra, tách khỏi View
+            └── response/         OrderDetailResponse.from(view) — JSON trả ra, tách khỏi View
 ```
 
 ### Ai được phụ thuộc vào ai
@@ -113,10 +112,10 @@ Module khác chỉ gọi nhau qua **`application`** (use case hoặc port), khô
 
 `POST /api/v1/checkout/orders`
 1. `CheckoutController` (`infrastructure/restapi`) nhận `PlaceOrderRequest`, Bean Validation kiểm tra định dạng, đổi thành `PlaceOrderCommand`.
-2. Controller gọi `placeOrder.execute(command)` — `placeOrder` là `PlaceOrderUseCase`.
+2. Controller gọi `placeOrder.place(command)` — `placeOrder` là `PlaceOrderUseCase`.
 3. `PlaceOrderService` (**không** transaction, vì có thể gọi cổng thanh toán) nhờ `payment.SettlePaymentUseCase` chốt tiền các đơn cũ của giỏ, rồi gọi `OrderPlacer` (`@Transactional`): lấy `now` từ `Clock`, gọi `Order.place(...)` để domain kiểm tra quy tắc, giữ hàng, gọi `orders.save(order)` qua `OrderRepositoryPort`, mở thanh toán (`payment.OpenPaymentUseCase`, đơn thẻ), rồi publish `order.pullDomainEvents()`. Mẫu "điều phối không transaction + một bước có transaction" ở [docs/15](15-backend-code-templates.md).
 4. `OrderPersistenceAdapter` dựng `OrderJpaEntity` từ `Order` và lưu bằng `OrderJpaRepository`.
-5. Controller trả `201 Created` + `OrderView`.
+5. Controller trả `201 Created` + `PlacedOrderResponse`.
 6. Domain ném lỗi nghiệp vụ → exception handler đổi thành `ProblemDetail` có `code` ([06 §3](06-api-design.md#3-định-dạng-lỗi)).
 
 ---
@@ -128,15 +127,17 @@ Theo `com.a1a.common`:
 ```
 common/
 ├── application/       dto/MoneyView (tiền)
-├── config/            ClockConfig (bean Clock)
-├── job/               (ORD-07) SchedulingConfig (@EnableScheduling + ShedLock, bảng common.shedlock), job dùng chung (IdempotencyKeyCleanupJob)
+├── config/            ClockConfig (bean Clock), AsyncConfig (@Async, chờ việc dở khi tắt app), OpenApiConfig
+├── job/               SchedulingConfig (@EnableScheduling + ShedLock, bảng common.shedlock), job dùng chung (IdempotencyKeyCleanupJob)
 ├── domain/
 │   ├── model/         Entity, AggregateRoot (gom domain event), Money, Email
-│   ├── event/         DomainEvent
+│   ├── event/         DomainEvent, DomainEventPublisher
 │   ├── error/         DomainException + ValidationException (400) / UnauthenticatedException (401) / ForbiddenException (403) / ResourceNotFoundException (404) / ResourceConflictException (409) / UnprocessableException (422) / ServiceUnavailableException (503)
 │   └── util/          Preconditions, StringUtils, SecretTokens (token ngẫu nhiên + SHA-256)
-├── jpa/entity/        (CAT-02) AuditEntity: createdAt, updatedAt
-└── web/               GlobalExceptionHandler (lỗi → problem+json), RequestIdFilter;
+├── jpa/               entity/AuditEntity (createdAt, updatedAt), ConstraintViolations (lỗi DB này có phải do constraint X không)
+├── messaging/event/   SpringDomainEventPublisher (DomainEventPublisher → ApplicationEventPublisher)
+└── web/               GlobalExceptionHandler (lỗi → problem+json), RequestIdFilter, CookieValues, SignedInAccount;
+                       idempotency/ (IdempotencyFilter, ORD-04);
                        request/UIPageRequestInput (page đếm từ 1, kẹp pageSize), response/UIApiResponse, UIPageResponse (như A1A)
 ```
 
@@ -151,10 +152,10 @@ Chỉ đưa vào `common` thứ mà **≥ 2 module** thật sự cần.
 | Package | `com.strideshop.<module>.<tầng>.<loại>` | `com.strideshop.ordering.domain.model` |
 | Aggregate / entity | Danh từ nghiệp vụ | `Order`, `Product`, `StockItem` |
 | Id | Kiểu thường (`UUID`), **không** bọc thành `OrderId` | `UUID id`, `UUID skuId` |
-| Lỗi nghiệp vụ | `<Vấn đề>Exception` kế thừa một trong năm nhánh của `common.domain.error` (503 chỉ cho lỗi tạm thời mà gọi lại có thể qua, như cổng thanh toán lỗi) | `InsufficientStockException extends ResourceConflictException` |
+| Lỗi nghiệp vụ | `<Vấn đề>Exception` kế thừa một trong bảy nhánh của `common.domain.error` (503 chỉ cho lỗi tạm thời mà gọi lại có thể qua, như cổng thanh toán lỗi) | `StockShortageException extends ResourceConflictException` |
 | Domain event | `<Việc đã xảy ra>Event`, record | `OrderPaidEvent` |
 | Use case | `<Động từ><Danh từ>UseCase` (interface) + `…Service` (class) | `PlaceOrderUseCase`, `PlaceOrderService` |
-| Input / output use case | `…Command` / `…Query`, `…View` | `PlaceOrderCommand`, `OrderView` |
+| Input / output use case | `…Command` / `…Query`, `…View` | `PlaceOrderCommand`, `OrderDetailView` |
 | Port ra | `…RepositoryPort`, `…Port`, `…ReadPort` | `OrderRepositoryPort`, `PaymentProviderPort` |
 | Adapter | `…PersistenceAdapter`, `…JdbcAdapter`, `…Adapter` | `ProductPersistenceAdapter` |
 | JPA | `…JpaEntity`, `…JpaRepository` | `ProductJpaEntity` |
@@ -162,7 +163,7 @@ Chỉ đưa vào `common` thứ mà **≥ 2 module** thật sự cần.
 
 | Method | Quy tắc | Ví dụ |
 |---|---|---|
-| Hành vi domain | Động từ nghiệp vụ, không setter | `order.markPaid(ref, now)`, `stock.reserve(2)` |
+| Hành vi domain | Động từ nghiệp vụ, không setter | `order.markPaid(ref, now)`, `reservation.commit()` |
 | Getter | Lombok `getX()` / `isX()`; record giữ `x()` | `order.getStatus()`, `money.amountMinor()` |
 | Tạo mới | Factory nghiệp vụ, tự sinh id | `Product.draft(...)`, `Order.place(...)` |
 | Dựng lại từ DB | `X.builder()...build()` (Lombok `@Builder` trên `rehydrate`) | xem mục 5.2 |
@@ -255,7 +256,7 @@ public class Product extends AggregateRoot<UUID> {
 | Ghi dữ liệu qua JPA: adapter load `…JpaEntity`, set field từ domain, `save` | Như `DowntimeEventPersistenceAdapter` |
 | Adapter tự map entity ↔ domain (method `toDomain`, `toEntity` private), không có class mapper riêng | Bớt một lớp |
 | Truy vấn đọc phức tạp (lọc nhiều điều kiện, đếm theo facet, báo cáo) dùng `JdbcClient` + SQL trong adapter `…JdbcAdapter`, trả thẳng `…View` | Như `DowntimeAnalyticsJdbcAdapter` |
-| Không có hai đường cùng **ghi** một bảng (JPA và SQL tay) | Trừ câu `UPDATE … WHERE` nguyên tử cho tồn kho (ADR-0005) |
+| Không có hai đường cùng **ghi** một bảng (JPA và SQL tay) | Trừ câu `UPDATE` nguyên tử cho tồn kho (ADR-0005) và cột đếm `colorway.sold_count` (`ColorwaySalesJdbcAdapter`; entity không map cột này) |
 | Bảng, cột `snake_case`, bảng số ít; constraint `pk_/fk_/uk_/ck_/ix_` | [05](05-database-design.md) |
 | Migration `V<n>__<mô_tả>.sql`, không sửa file đã merge | |
 | Mỗi module chỉ đọc/ghi schema của mình | Không JOIN chéo module |
@@ -291,4 +292,5 @@ public class Product extends AggregateRoot<UUID> {
 | Infrastructure chỉ được nghe `domain.event` của module khác | ArchUnit `infrastructure_may_listen_to_other_modules_domain_events_only` | ✅ |
 | Coverage ≥ 80% | JaCoCo (`verify`) | ✅ |
 | Mutation score domain ≥ 80% | PIT (job CI riêng) | ✅ |
-| Lỗi tiềm ẩn | SpotBugs / SonarCloud | ⏳ M4 |
+| Module không phụ thuộc vòng; `common` không biết module nào | ArchUnit `modules_have_no_dependency_cycles`, `common_does_not_depend_on_modules` | ✅ |
+| Lỗi tiềm ẩn | SpotBugs / SonarCloud | Chưa dùng, chưa có mốc |

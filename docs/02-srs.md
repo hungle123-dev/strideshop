@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Trạng thái** | Draft v0.1 |
+| **Trạng thái** | Đang dùng; trạng thái từng yêu cầu ở [§8](#8-ma-trận-truy-vết-mẫu), mốc sau `v0.6.0` ở cột Mốc |
 | **Đọc trước** | [G2.03 Yêu cầu](file:///D:/LearningSE/Lessons/gd2-quy-trinh/03-yeu-cau.md), [G2.04 PRD/SRS](file:///D:/LearningSE/Lessons/gd2-quy-trinh/04-prd-srs.md) |
 | **Nguồn** | [00 Vision](00-vision-scope.md), [01 Discovery](01-requirements-discovery.md) |
 
@@ -154,7 +154,7 @@ Scenario: Hai khách cùng mua đôi cuối cùng
   And available của "TC3189-42" = 0, reserved = 1
 
 Scenario: Gửi lại request đặt hàng do mạng chập chờn
-  Given khách đã gửi POST /orders với Idempotency-Key "abc-123" và nhận 201 order "SS-1"
+  Given khách đã gửi POST /checkout/orders với Idempotency-Key "abc-123" và nhận 201 order "SS-1"
   When khách gửi lại đúng request với Idempotency-Key "abc-123"
   Then hệ thống trả 201 với order "SS-1"
   And không có đơn mới nào được tạo
@@ -402,3 +402,4 @@ Cập nhật khi làm. Có thể tự động hóa bằng cách gắn tag `@Tag(
 | FR-ORD-07, FR-ORD-09 (giao diện) | WEB-16 Màn hình đơn cho staff | Đầy đủ: danh sách, lọc, chi tiết, chuyển trạng thái, hủy; E2E: E2E-08 | `AdminOrderIT` (chi tiết; hủy từ màn hình cũ bị từ chối), `OrderCancellerTest`, `StaffTransitionTest`, `AccessControlIT`; `staff-orders.test.tsx` (lọc ↔ URL, nút theo `nextSteps`, 409, mất mạng), `staff-gate.test.tsx` | `ordering/application/service/GetStaffOrderService.java`, `frontend/src/features/ordering/components/staff-order*.tsx`, `identity/components/staff-gate.tsx`, [perf](perf/staff-orders.md) |
 | FR-ADM-01, FR-ADM-02 (giao diện) | WEB-15 Màn hình sản phẩm cho admin | Danh sách, tạo, sửa, phối màu, ảnh, size, tồn kho, publish, cửa hàng đổi ngay; chưa có màn hình danh mục (TD-29); E2E: E2E-06 | `AdminCatalogIT` (ai sửa gần nhất, tồn kho từng SKU), `AccessControlIT`; `admin-product-page.test.tsx` (không đè lên người khác, ảnh, kho không cộng hai lần), `admin-product-schema.test.ts`, `admin-product-list.test.tsx`, `refresh-shop.test.ts`, `staff-gate.test.tsx` | `frontend/src/features/catalog/hooks/use-product-editor.ts`, `catalog/components/admin/*.tsx`, `catalog/api/refresh-shop.server.ts`, `catalog/application/service/AdminProductQueryService.java`, `V28__product_updated_by.sql` |
 | FR-ADM-01, FR-ADM-02, FR-ORD-07, FR-ORD-09 — kiểm đầu-cuối | QA-04 | Đầy đủ | `e2e/tests/admin-catalog.spec.ts` (E2E-06), `staff-orders.spec.ts` (E2E-08) | `e2e/support/staff.ts`, `e2e/support/image.ts`, `e2e/docker-compose.yml` (kho ảnh) |
+| FR-SRCH-03 (`top_sellers`), BD-09, NFR-CONS-01 (không deadlock) | REV-06 Sửa sau review toàn dự án ([review](reviews/2026-12-17-whole-project.md)) | Đầy đủ. Trước đó không nơi nào ghi `sold_count` nên "Bán chạy" chỉ đúng với dữ liệu seed | `RecordSalesServiceIT`, `SalesCountListenerTest`, `PendingOrderCloserTest`, `OrderCancellationIT` (hủy trong lúc đặt lại; số bán sau khi đặt và hủy) | `catalog/infrastructure/adapter/ColorwaySalesJdbcAdapter.java`, `ordering/infrastructure/event/SalesCountListener.java`, `ordering/application/service/PendingOrderCloser.java` |

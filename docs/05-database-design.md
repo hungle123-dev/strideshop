@@ -8,7 +8,7 @@
 ## 1. Nguyên tắc
 
 1. **Mỗi module sở hữu bảng của mình**, mỗi module một **schema PostgreSQL riêng**: `catalog.*`, `inventory.*`, `ordering.*`… ([M1 plan D-4](sprints/m1-plan.md#2-quyết-định-cần-chốt-đầu-m1)). Không JOIN chéo module trong code nghiệp vụ; báo cáo dùng read model/view riêng.
-2. Khóa chính `uuid` (v7). Tiền lưu `bigint` (đơn vị nhỏ nhất) + `char(3)` currency.
+2. Khóa chính `uuid` do domain sinh (`UUID.randomUUID()`). Tiền lưu `bigint` (đơn vị nhỏ nhất) + `char(3)` currency.
 3. Thời gian `timestamptz`, UTC. Mọi bảng có `created_at`, `updated_at`.
 4. Bảng có cập nhật đồng thời có cột `version bigint` (optimistic lock).
 5. Chuẩn hóa tới 3NF; **denormalize có chủ đích** và ghi rõ lý do (ví dụ `avg_rating` trên product).
@@ -16,14 +16,16 @@
 
 ## 2. ERD
 
+`WISHLIST_ITEM` (⏳ M6), `REVIEW`, `PROMOTION`, `PROMOTION_REDEMPTION` (⏳ M6b) chưa có bảng. `CUSTOMER` là `identity.account`.
+
 ```mermaid
 erDiagram
   CATEGORY ||--o{ CATEGORY : parent
   CATEGORY ||--o{ PRODUCT : contains
   PRODUCT ||--|{ COLORWAY : has
   COLORWAY ||--|{ SKU : has
-  COLORWAY ||--o{ PRODUCT_IMAGE : has
-  COLORWAY }o--o{ BADGE : tagged
+  COLORWAY ||--o{ COLORWAY_IMAGE : has
+  COLORWAY ||--o{ COLORWAY_BADGE : tagged
   SKU ||--|| STOCK_ITEM : stock
   STOCK_ITEM ||--o{ INVENTORY_MOVEMENT : logs
   RESERVATION ||--|{ RESERVATION_LINE : has
@@ -165,7 +167,7 @@ CREATE TABLE colorway (
   list_price     bigint NOT NULL CHECK (list_price > 0),
   sale_price     bigint CHECK (sale_price > 0 AND sale_price < list_price),
   currency       char(3) NOT NULL DEFAULT 'VND',
-  sold_count     int NOT NULL DEFAULT 0,             -- cho sort top_sellers
+  sold_count     int NOT NULL DEFAULT 0,             -- cho sort top_sellers; cộng khi đơn thành hàng bán, trừ khi đơn đó bị hủy (REV-06, ColorwaySalesJdbcAdapter)
   created_at     timestamptz NOT NULL DEFAULT now()
 );
 
@@ -214,6 +216,7 @@ CREATE TABLE processed_webhook_event (
   received_at timestamptz NOT NULL DEFAULT now()
 );
 
+-- ⏳ M6 (EVT-01): chưa có bảng này, dưới đây là thiết kế
 CREATE TABLE outbox_event (
   id            uuid PRIMARY KEY,
   aggregate_type text NOT NULL,
@@ -345,9 +348,9 @@ Tài khoản của mọi người đăng nhập, kể cả nhân viên. Module k
 
 `uk_account_email` là chỗ chống trùng thật sự: truy vấn "email đã có chưa" trước khi băm chỉ để khỏi băm vô ích, hai request cùng lúc đều thấy "chưa có".
 
-Đổi refresh token khóa hai dòng theo thứ tự **token rồi session** (`SELECT … FOR UPDATE`): hai tab cùng token xếp hàng ở dòng token, chủ thật và kẻ trộm cầm hai token khác nhau gặp nhau ở dòng session. Token đã dùng phải giữ lại để nhận ra khi nó quay lại, nên bảng chỉ lớn lên; dọn phiên đã kết thúc là TD-20. Chưa có index cho `session_id` vì chưa truy vấn nào đi theo nó.
+Đổi refresh token khóa hai dòng theo thứ tự **token rồi session** (`SELECT … FOR UPDATE`): hai tab cùng token xếp hàng ở dòng token, chủ thật và kẻ trộm cầm hai token khác nhau gặp nhau ở dòng session. Token đã dùng phải giữ lại để nhận ra khi nó quay lại, nên bảng lớn lên tới khi job đêm xóa cả phiên (CART-06, dưới đây).
 
-Đặt lại mật khẩu (AUTH-03) khóa theo thứ tự **link → account → session** trong một transaction: `SELECT … FOR UPDATE` dòng `password_reset` (hai request cùng link xếp hàng ở đây, request sau thấy `used_at`), cập nhật `account`, rồi `UPDATE identity.session SET revoked_at … WHERE account_id = ?` (khóa từng phiên nó sửa; đổi token đang chạy thì xong trước, lần sau thấy phiên đã hủy). Câu này đi theo `account_id` mà **không có index**: đo bằng `EXPLAIN (ANALYZE, BUFFERS)` trên 200.000 phiên (100.000 tài khoản), quét cả bảng mất ~17 ms, và chỉ chạy khi có người đặt lại mật khẩu. Thêm index khi TD-20 chưa xong mà bảng lớn hơn nhiều, kèm số đo trước/sau.
+Đặt lại mật khẩu (AUTH-03) khóa theo thứ tự **link → account → session** trong một transaction: `SELECT … FOR UPDATE` dòng `password_reset` (hai request cùng link xếp hàng ở đây, request sau thấy `used_at`), cập nhật `account`, rồi `UPDATE identity.session SET revoked_at … WHERE account_id = ?` (khóa từng phiên nó sửa; đổi token đang chạy thì xong trước, lần sau thấy phiên đã hủy). Câu này đi theo `account_id` mà **không có index**: đo bằng `EXPLAIN (ANALYZE, BUFFERS)` trên 200.000 phiên (100.000 tài khoản), quét cả bảng mất ~17 ms, và chỉ chạy khi có người đặt lại mật khẩu. Job đêm giữ bảng nhỏ nên chưa cần index.
 
 Dọn dữ liệu cũ (CART-06, job đêm, lô 500, mỗi lô một câu `DELETE` tự commit): giỏ vãng lai (`customer_id IS NULL`) có `updated_at` quá 30 ngày, đọc theo con trỏ `(updated_at, id)` và trừ giỏ đang có đơn thẻ chờ trả (BD-09, hỏi `ordering` qua port); phiên đã kết thúc (sớm hơn giữa `revoked_at` và `expires_at`) quá 30 ngày, token đi theo FK. `ix_refresh_token_session_id` (V25) cho bước xóa token: 500 phiên trên 2 triệu token từ 82 s còn 50–80 ms. Không index `cart.updated_at` và `session.expires_at`: chọn lô quét bảng 30–40 ms mỗi đêm, còn index trên cột đổi ở mọi lần ghi làm mất HOT update. Số đo ở [perf/session-cleanup.md](perf/session-cleanup.md).
 
@@ -385,6 +388,8 @@ ORDER BY effective_price ASC, c.id
 LIMIT 48 OFFSET 0;
 ```
 
+Câu trên viết gọn để đọc. Index ứng viên lúc thiết kế, **chỉ dòng giá hiệu lực được tạo** (xem khung "Đã đo"):
+
 | Index | Phục vụ |
 |---|---|
 | `product (status, gender, category_id)` | Lọc chính |
@@ -395,9 +400,9 @@ LIMIT 48 OFFSET 0;
 | `product USING gin (attributes jsonb_path_ops)` | Lọc sport, bestFor… |
 | `sku (colorway_id, size_label)` | EXISTS size |
 
-> **Đã đo (CAT-07)**, xem [perf/plp-query.md](perf/plp-query.md): với ~36.000 SKU chỉ index giá hiệu lực được planner dùng → `V3__plp_indexes.sql` chỉ tạo `ix_colorway_effective_price ((COALESCE(sale_price, list_price)), id)`. Các index còn lại trong bảng trên là ứng viên, đo lại khi dữ liệu ×10 (M6). Câu truy vấn thật chọn id của trang trong CTE rồi mới tính ảnh/badge/`sold_out` (17 ms → 2,6 ms). PLP nằm ở module `search` ([ADR-0008](adr/0008-search-read-model.md)).
+> **Đã đo (CAT-07)**, xem [perf/plp-query.md](perf/plp-query.md): với ~36.000 SKU chỉ index giá hiệu lực được planner dùng → `V3__plp_indexes.sql` chỉ tạo `ix_colorway_effective_price ((COALESCE(sale_price, list_price)), id)`. Các index còn lại trong bảng trên là ứng viên, đo lại khi dữ liệu ×10 (M6, SRCH-01). Câu truy vấn thật chọn id của trang trong CTE rồi mới tính ảnh/badge/`sold_out` (17 ms → 2,6 ms). PLP nằm ở module `search` ([ADR-0008](adr/0008-search-read-model.md)).
 
-**Phân trang**: OFFSET đủ dùng cho UI (người dùng hiếm khi qua trang 10). API admin/export dùng **keyset pagination** (`WHERE (effective_price, id) > (?, ?)`).
+**Phân trang**: OFFSET đủ dùng cho UI (người dùng hiếm khi qua trang 10), API admin cũng dùng OFFSET ([perf/staff-orders.md](perf/staff-orders.md)). Job đọc theo lô thì dùng con trỏ `(cột, id) > (?, ?)`.
 
 **Khi nào chuyển sang OpenSearch?** Khi cần facet count cho 15 bộ lọc cùng lúc (OBS-05) và full-text fuzzy — SQL làm được nhưng chậm và phức tạp. Đo ở M6 (SRCH-01): PostgreSQL không đạt ngưỡng thì mới chuyển.
 
@@ -416,6 +421,17 @@ WHERE sku_id = :skuId AND on_hand - reserved >= :qty;
 - Isolation `READ COMMITTED` là đủ vì điều kiện được kiểm tra **bên trong** câu UPDATE (row lock được giữ tới commit).
 - `CHECK (on_hand - reserved >= 0)` là lưới an toàn cuối cùng ở DB.
 
+**Thứ tự khóa khi một transaction đụng nhiều bảng** (REV-02, ORD-12, REV-06):
+
+| Đường đi | Thứ tự khóa |
+|---|---|
+| Đặt đơn (`OrderPlacer`), kể cả đóng đơn cũ cùng giỏ | tồn kho (mọi SKU, sắp theo id) → thanh toán cũ → đơn cũ → bộ đếm mã đơn → đơn mới |
+| Đóng đơn chờ: hết hạn, khách hủy (`PendingOrderCloser`) | tồn kho → thanh toán → đơn |
+| Webhook báo đã trả (`PaymentRecorder` → `MarkOrderPaidService`) | thanh toán → tồn kho → đơn |
+| Hủy đơn đã bán (`OrderCanceller`) | đơn → tồn kho → thanh toán |
+
+Hai dòng đầu chạm cùng một đơn chờ từ hai tab, nên **phải** cùng chiều: trước REV-06 đường đóng đơn khóa thanh toán trước và deadlock thật với đường đặt lại. Hai dòng sau khác chiều mà không vướng: chỉ đóng được thanh toán khi không còn lần thử `OPEN`, còn webhook báo thành công thì lần thử đó đang `OPEN`, nên hai bên không cùng ghi một thanh toán; đơn đã bán không bao giờ ở đường đóng đơn chờ. Thêm đường mới đụng đơn **chờ tiền** thì khóa tồn kho trước.
+
 | Phương án | Ưu | Nhược | Dùng khi |
 |---|---|---|---|
 | Conditional UPDATE (chọn) | Đơn giản, 1 round-trip, không oversell | Hot row khi Drop | Mặc định |
@@ -429,18 +445,31 @@ WHERE sku_id = :skuId AND on_hand - reserved >= :qty;
 |---|---|---|
 | Đặt hàng | Reserve, insert order (+ COD: commit tồn kho; thẻ: insert `payment.payment` `AWAITING`); trừ hàng đã đặt khỏi giỏ sau commit qua event, trên thread riêng (TD-10, REV-03) | Khóa idempotency (mỗi câu tự commit, ORD-04); gọi Stripe tạo lần thử (PaymentIntent) ở request riêng `POST /checkout/orders/{n}/payment` sau khi đơn đã commit, rồi ghi `payment_attempt` trong transaction ngắn (**không** gọi HTTP bên ngoài khi đang giữ lock, [G4.06](file:///D:/LearningSE/Lessons/gd4-backend/06-transaction.md)) |
 | Webhook thanh toán | Dedupe event, `payment` → PAID, rồi (listener đồng bộ `PaymentSucceededEvent`, ADR-0012) order → PAID, commit tồn kho (outbox từ M6) | Trừ hàng đã đặt khỏi giỏ + email sau commit (listener `AFTER_COMMIT` + `@Async`, transaction riêng; M6 qua outbox); hoàn tiền về muộn gọi Stripe giữa hai transaction ngắn (ADR-0010) |
-| Hết hạn giữ hàng (job ORD-07) | Mỗi đơn một transaction: release reservation + order → EXPIRED | Đọc lô reservation quá hạn; với từng đơn, module payment hỏi Stripe và hủy các lần thử còn mở, ghi lần thử `CANCELED` (transaction ngắn riêng); rồi mới mở transaction: `payment` → CLOSED, release reservation, order → EXPIRED. Không `FOR UPDATE SKIP LOCKED` qua cả lô vì sẽ giữ khóa trong lúc gọi Stripe; hai lần chạy chồng nhau bị chặn bởi ShedLock, `requireActive` của reservation và `@Version` |
+| Hết hạn giữ hàng (job ORD-07) | Mỗi đơn một transaction: khóa tồn kho, `payment` → CLOSED, release reservation, order → EXPIRED | Đọc lô reservation quá hạn; với từng đơn, module payment hỏi Stripe và hủy các lần thử còn mở, ghi lần thử `CANCELED` (transaction ngắn riêng); rồi mới mở transaction đóng đơn. Không `FOR UPDATE SKIP LOCKED` qua cả lô vì sẽ giữ khóa trong lúc gọi Stripe; hai lần chạy chồng nhau bị chặn bởi ShedLock, `requireActive` của reservation và `@Version` |
 | Gộp giỏ (CART-05) | Cộng vào giỏ tài khoản **và** xóa giỏ guest; hoặc gắn `customer_id` cho giỏ guest nếu tài khoản chưa có giỏ. Thua request khác (`version`, `uk_cart_customer`) thì rollback cả hai rồi thử lại, tối đa 5 lần | — |
 | Đặt lại từ cùng giỏ (BD-09) | `payment` cũ → CLOSED, đơn cũ → CANCELLED + release, rồi reserve + insert đơn mới (+ `payment` mới) | Hỏi Stripe và hủy lần thử của đơn cũ **trước** transaction. Đơn mới thiếu hàng → rollback, đơn cũ vẫn `PENDING_PAYMENT`, `payment` `AWAITING` với lần thử đã hủy, job dọn sau |
-| Hủy đơn | order → CANCELLED, release/restock, outbox `OrderCancelled` | Refund Stripe (consumer xử lý, có retry) |
+| Khách hủy đơn chờ trả tiền (ORD-09) | Như hết hạn giữ hàng, order → CANCELLED | Hỏi Stripe và hủy lần thử còn mở trước transaction |
+| Hủy đơn đã bán (ORD-09, ORD-10, ADR-0013) | order → CANCELLED, restock, đơn đã trả thì ghi nợ hoàn (`payment.refund_requested_at`) | Gọi Stripe hoàn tiền sau commit; lỗi thì job thử lại mỗi phút. Trừ số bán sau commit (`SalesCountListener`) |
 
-## 7. Caching (Redis)
+## 7. Caching
+
+**Hiện tại** chỉ có cache của Next.js (`'use cache'`, [07](07-frontend.md#cache-với-cache-components-nextjs-16)); API đọc thẳng PostgreSQL. Trên staging p95 danh sách 142 ms ở 100 RPS ([perf/staging-k6.md](perf/staging-k6.md)), chưa cần cache ở API.
+
+| Dữ liệu | Làm mới sau | Xóa ngay khi |
+|---|---|---|
+| Cây danh mục | 5 phút | — |
+| Chi tiết sản phẩm, tag `product:<mã màu>` | 10 phút | Admin lưu sản phẩm (`refresh-shop`) |
+| Danh sách, tag `product-lists` | 1 phút | Admin lưu sản phẩm |
+
+Tồn kho từng size ở trang sản phẩm, giỏ, checkout không cache: trình duyệt hỏi API.
+
+**Redis** (⏳ M7 rate limit, M8 Drop). Thiết kế dự kiến, chỉ thêm phần cache khi đo thấy cần:
 
 | Key | Nội dung | TTL | Invalidate |
 |---|---|---|---|
-| `pdp:{colorwayCode}` | Chi tiết sản phẩm (không gồm tồn kho) | 10 phút | Event `ProductUpdated` |
+| `pdp:{colorwayCode}` | Chi tiết sản phẩm (không gồm tồn kho) | 10 phút | Admin sửa sản phẩm |
 | `plp:{sha1(query)}` | Một trang kết quả | 60 giây | TTL ngắn, chấp nhận trễ |
-| `stock:{colorwayCode}` | Map size → available | 5 giây | Event `StockChanged` |
+| `stock:{colorwayCode}` | Map size → available | 5 giây | TTL ngắn |
 | `category:tree` | Cây danh mục | 1 giờ | Admin sửa danh mục |
 | `rl:{ip}:{route}` | Bộ đếm rate limit | 60 giây | — |
 
@@ -449,7 +478,7 @@ Pattern: **cache-aside**. Tồn kho hiển thị có thể trễ vài giây; **k
 ## 8. Migration và seed
 
 - Flyway: `backend/src/main/resources/db/migration/V{n}__{mô_tả}.sql`.
-- Seed dev: `R__seed_dev.sql` (repeatable) hoặc `CommandLineRunner` profile `local` sinh ~1.500 product × 3 colorway × 8 size bằng Java Faker.
+- Seed dev: module `devseed`, chạy một lần với profile `seed` khi DB trống, sinh 1.500 sản phẩm (CAT-07).
 - Test dùng Testcontainers PostgreSQL thật, chạy migration như production ([G5.03](file:///D:/LearningSE/Lessons/gd5-kiem-thu/03-integration-test.md)).
 
 ## 9. Backup & dữ liệu nhạy cảm

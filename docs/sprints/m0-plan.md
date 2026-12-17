@@ -118,7 +118,7 @@ Mỗi story là 1 PR vào `main`, CI phải xanh trước khi gộp bằng rebas
   - `addItem(skuId, qty)` cộng dồn nếu SKU đã có; mỗi SKU tối đa 5 (`CART_LINE_LIMIT_EXCEEDED`).
   - Có `changeQuantity`, `removeItem` và `clear`.
   - `mergeFrom(guestCart)` cộng số lượng và cắt về giới hạn 5.
-  - Cart **không lưu giá** (BD, [03 §2.3](../03-domain-model.md#23-cart)).
+  - Cart **không lưu giá** (BD, [03 §2.3](../03-domain-model.md#23-shopping-module-cart)).
 
 ### QA-01 — Mutation testing với PIT (2 SP)
 
