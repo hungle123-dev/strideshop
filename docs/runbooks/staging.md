@@ -177,13 +177,13 @@ DB hỏng vẫn còn tên `strideshop_broken` để tìm nguyên nhân, xong th�
 | Lần thử | Ở đâu | Kết quả |
 |---|---|---|
 | 2026-12-16 | Máy dev, kho S3 giả (SeaweedFS) | 1.500 sản phẩm, 2,4 MB, khôi phục 4 giây |
-| ⬜ | Staging, R2 | |
+| 2026-12-17 | Staging, R2 | 1.500 sản phẩm, 2 tài khoản, 1 đơn, migration 28: khớp DB đang chạy. 2,4 MB, khôi phục 3 giây |
 
 ## 7. Theo dõi
 
 ### 7.1. Kiểm tra còn sống, từ bên ngoài
 
-⬜ Làm khi có máy chủ. Dịch vụ kiểm tra phải nằm **ngoài** VPS: VPS chết thì thứ chạy trên nó cũng chết theo.
+Đang dùng UptimeRobot (từ 2026-12-17), kiểm tra `readiness`. Dịch vụ kiểm tra phải nằm **ngoài** VPS: VPS chết thì thứ chạy trên nó cũng chết theo.
 
 1. Tạo tài khoản basic auth riêng cho dịch vụ này, để đổi hay thu lại mà không đụng tới tài khoản `demo`. nginx nhận ngay, không cần khởi động lại:
 
@@ -198,7 +198,7 @@ DB hỏng vẫn còn tên `strideshop_broken` để tìm nguyên nhân, xong th�
    | `https://staging.<domain>/actuator/health/readiness` | Backend và DB có phục vụ được không |
    | `https://staging.<domain>/` | Trang web có mở được không. Kiểm tra trên không thấy lỗi của frontend |
 
-3. Thử cảnh báo một lần: `dc stop backend`, chờ thư báo, rồi `dc start backend`. Ghi ngày bắt đầu đếm NFR-AVAIL-01 (≥ 99,5% trong 30 ngày, tức ngừng tối đa 3,6 giờ): ⬜.
+3. Thử cảnh báo một lần: `dc stop backend`, chờ thư báo, rồi `dc start backend`. Ghi ngày bắt đầu đếm NFR-AVAIL-01 (≥ 99,5% trong 30 ngày, tức ngừng tối đa 3,6 giờ): **2026-12-17**, sau khi thử tắt backend và nhận được email báo Down.
 
 Readiness trả 200 là phục vụ được; 503 là app đang chạy nhưng mất DB, hoặc đang tắt; 502, 504 là app không chạy.
 
