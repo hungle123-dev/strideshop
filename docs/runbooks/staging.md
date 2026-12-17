@@ -281,4 +281,26 @@ grep 'http_server_requests_seconds_count' metrics.txt # số request theo route 
 | nginx không lên, `cannot load certificate` | Chưa chạy `init-cert.sh` |
 | Chứng chỉ sắp hết hạn | `dc logs certbot`; thử `dc exec certbot certbot renew --dry-run` |
 | Stripe báo webhook 400 | `STRIPE_WEBHOOK_SECRET` phải là của endpoint staging |
+| Giỏ không được dọn, khách không nhận xác nhận, hoặc log có `outbox.event.gave-up` | [Sự kiện giao không được](#sự-kiện-giao-không-được) |
 | Đầy đĩa | `docker image prune -a --filter until=168h` (xóa image không dùng, cũ hơn 7 ngày) |
+
+### Sự kiện giao không được
+
+Việc sau khi đơn commit (dọn giỏ, xác nhận, số bán) đi qua bảng `common.outbox_event` ([ADR-0014](../adr/0014-transactional-outbox.md)). Giao hỏng thì tự thử lại sau 5 giây, 30 giây, 5 phút, 30 phút; hỏng lần thứ 5 thì ghi `failed_at` và chờ người xem. Đơn, tiền, kho không bị ảnh hưởng.
+
+```bash
+dc exec -T postgres psql -U app -d strideshop <<'SQL'
+-- đang chờ: bình thường là 0 hoặc vài dòng mới vài giây
+SELECT count(*), min(created_at) AS oldest FROM common.outbox_event WHERE published_at IS NULL AND failed_at IS NULL;
+-- đã bỏ cuộc: bên nhận nào lỗi, lỗi gì
+SELECT id, event_type, created_at, failed_at, last_error, request_id FROM common.outbox_event WHERE failed_at IS NOT NULL ORDER BY failed_at;
+SQL
+```
+
+Nguyên nhân nằm ở log `outbox.delivery.failed` cùng `id`. Sửa xong thì cho chạy lại; app nhận trong khoảng một giây. Bên nhận đã xong không làm lại, vì còn dấu ở `common.processed_event`:
+
+```sql
+UPDATE common.outbox_event SET failed_at = NULL, attempts = 0, next_attempt_at = now() WHERE id = '<id>';
+```
+
+`last_error` là `unreadable: …` nghĩa là bản app đang chạy không biết loại sự kiện này, thường do vừa quay về bản cũ. Đưa bản mới lên lại rồi chạy câu trên.

@@ -75,7 +75,7 @@ flowchart LR
 | **Object storage** | S3 API: SeaweedFS (dev, test), Cloudflare R2 (staging, prod) | Ảnh sản phẩm, upload qua presigned URL (từ M5, ADM-02) |
 | **OpenSearch** (⏳ chỉ khi SRCH-01 ở M6 đo PostgreSQL không đạt) | — | Faceted search, fuzzy, autocomplete |
 | **agent-service** (từ AI-1) | Python | Gọi mô hình AI, RAG, agent; không chứa nghiệp vụ, gọi API qua công cụ MCP (AI-2) |
-| **Message broker** (⏳ M6) | RabbitMQ | Event bất đồng bộ, outbox relay |
+| **Message broker** (⏳ M6) | RabbitMQ | Event bất đồng bộ, nhận từ outbox (outbox đã có từ EVT-01) |
 
 **Tiến hóa theo mốc**: M1–M4 chạy với `web + api + postgres` (+ Mailpit cho email); M5 thêm nginx và object storage; Redis tới M7 (rate limit) và M8 (Drop), cache hiện là cache của Next.js. Không thêm OpenSearch/MQ trước khi có nhu cầu đo được (YAGNI).
 
@@ -164,7 +164,7 @@ void common_does_not_depend_on_modules() {
 }
 ```
 
-> [Spring Modulith](https://spring.io/projects/spring-modulith) cũng kiểm tra được ranh giới module và lưu event vào bảng (≈ outbox). Project chọn ArchUnit và tự viết outbox ở M6 để hiểu cơ chế.
+> [Spring Modulith](https://spring.io/projects/spring-modulith) cũng kiểm tra được ranh giới module và lưu event vào bảng (≈ outbox). Project chọn ArchUnit và tự viết outbox ([ADR-0014](adr/0014-transactional-outbox.md)) để hiểu cơ chế.
 
 ### 4.3. Cấu trúc monorepo
 
@@ -238,8 +238,8 @@ sequenceDiagram
       A-->>B: 409 INSUFFICIENT_STOCK
     else đủ hàng
       A->>DB: INSERT đơn; COD: trừ kho ngay; thẻ: INSERT payment.payment (AWAITING)
+      A->>DB: INSERT outbox_event; lưu response cho k1
       Note over A,DB: COMMIT
-      A->>DB: lưu response cho k1 (commit riêng)
       A-->>B: 201 {orderNumber, reservationExpiresAt} + cookie order_access (khách vãng lai)
     end
   end
@@ -254,7 +254,7 @@ sequenceDiagram
   S->>A: webhook payment_intent.succeeded (ký HMAC)
   A->>A: payment: verify signature
   A->>DB: BEGIN; dedupe eventId; attempt SUCCEEDED, payment PAID → PaymentSucceededEvent → ordering (đồng bộ): order PAID, inventory commit; COMMIT
-  A->>A: sau commit: OrderPaidEvent → trừ hàng đã đặt khỏi giỏ, xác nhận, cộng số bán (outbox ở M6)
+  A->>A: sau commit: OrderPaidEvent → trừ hàng đã đặt khỏi giỏ, xác nhận, cộng số bán (qua outbox, ADR-0014)
   A-->>S: 200
 ```
 

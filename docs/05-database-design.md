@@ -216,17 +216,7 @@ CREATE TABLE processed_webhook_event (
   received_at timestamptz NOT NULL DEFAULT now()
 );
 
--- ⏳ M6 (EVT-01): chưa có bảng này, dưới đây là thiết kế
-CREATE TABLE outbox_event (
-  id            uuid PRIMARY KEY,
-  aggregate_type text NOT NULL,
-  aggregate_id  uuid NOT NULL,
-  event_type    text NOT NULL,
-  payload       jsonb NOT NULL,
-  created_at    timestamptz NOT NULL DEFAULT now(),
-  published_at  timestamptz
-);
-CREATE INDEX ix_outbox_unpublished ON outbox_event (created_at) WHERE published_at IS NULL;
+-- outbox_event, processed_event (V29): "Schema common"
 ```
 
 ### Schema `ordering` (ORD-01, `V5__ordering.sql`)
@@ -321,6 +311,15 @@ Chuyển dữ liệu từ `ordering.payment` (V8/V11, một dòng mỗi đơn): 
 | `common.idempotency_key` | `idempotency_key` (uuid), `endpoint` (`POST /api/v1/checkout/orders`), `request_hash` (SHA-256 hex của body), `status` (`IN_PROGRESS`/`DONE`), `response_status`, `response_content_type`, `response_location`, `response_body` (text, trả lại nguyên văn nên không dùng jsonb), `response_set_cookie` (V8, mỗi dòng một `Set-Cookie`), `created_at`, `completed_at` | PK (`idempotency_key`, `endpoint`); `DONE` phải có response; hash đúng 64 ký tự hex |
 
 Không có index thêm: mọi truy vấn của filter đi theo khóa chính. Job dọn key > 24 h (ORD-07, `IdempotencyKeyCleanupJob`, mỗi giờ) quét cả bảng: bảng không giữ quá ~25 giờ key nên 12 ms ở 50 nghìn dòng; index `created_at` không đáng thêm một lần ghi cho mọi lần đặt đơn — đo ở [perf/idempotency-cleanup.md](perf/idempotency-cleanup.md).
+
+EVT-01 (`V29__outbox.sql`, [ADR-0014](adr/0014-transactional-outbox.md)):
+
+| Bảng | Cột chính | Ràng buộc |
+|---|---|---|
+| `common.outbox_event` | `id` (= `eventId`), `event_type` (`OrderPlacedEvent`), `payload` (jsonb), `request_id`, `created_at`, `attempts` (số lần giao hỏng), `next_attempt_at`, `published_at` (mọi bên nhận đã xong), `failed_at` (đã bỏ cuộc), `last_error` (chỉ tên lỗi, không có dữ liệu cá nhân) | PK `id`; không vừa `published_at` vừa `failed_at`; index một phần `ix_outbox_event_due (next_attempt_at)` chỉ chứa dòng đang chờ ([perf/outbox.md](perf/outbox.md)) |
+| `common.processed_event` | `consumer` (`cart-cleanup`, `order-confirmation`, `sales-count`), `event_id`, `processed_at` | PK (`event_id`, `consumer`). Ghi cùng transaction với việc của bên nhận. Không FK sang `outbox_event`: vòng giao đang khóa dòng đó, kiểm tra khóa ngoại từ kết nối khác sẽ phải chờ chính nó |
+
+Job `outbox-cleanup` mỗi đêm xóa sự kiện đã giao quá 7 ngày cùng dấu của chúng. Sự kiện đã bỏ cuộc không bị xóa.
 
 ### Schema `cart` (CART-01, `V4__cart.sql`; CART-05, `V17__one_cart_per_customer.sql`)
 
@@ -443,13 +442,13 @@ Hai dòng đầu chạm cùng một đơn chờ từ hai tab, nên **phải** c�
 
 | Use case | Trong 1 transaction | Ngoài transaction |
 |---|---|---|
-| Đặt hàng | Reserve, insert order (+ COD: commit tồn kho; thẻ: insert `payment.payment` `AWAITING`); trừ hàng đã đặt khỏi giỏ sau commit qua event, trên thread riêng (TD-10, REV-03) | Khóa idempotency (mỗi câu tự commit, ORD-04); gọi Stripe tạo lần thử (PaymentIntent) ở request riêng `POST /checkout/orders/{n}/payment` sau khi đơn đã commit, rồi ghi `payment_attempt` trong transaction ngắn (**không** gọi HTTP bên ngoài khi đang giữ lock, [G4.06](file:///D:/LearningSE/Lessons/gd4-backend/06-transaction.md)) |
-| Webhook thanh toán | Dedupe event, `payment` → PAID, rồi (listener đồng bộ `PaymentSucceededEvent`, ADR-0012) order → PAID, commit tồn kho (outbox từ M6) | Trừ hàng đã đặt khỏi giỏ + email sau commit (listener `AFTER_COMMIT` + `@Async`, transaction riêng; M6 qua outbox); hoàn tiền về muộn gọi Stripe giữa hai transaction ngắn (ADR-0010) |
+| Đặt hàng | Reserve, insert order (+ COD: commit tồn kho; thẻ: insert `payment.payment` `AWAITING`); ghi `outbox_event`, lưu câu trả lời cho `Idempotency-Key` (TD-14) | Giành khóa idempotency (tự commit, ORD-04); trừ hàng đã đặt khỏi giỏ, xác nhận, số bán: sau commit, mỗi bên nhận một transaction (ADR-0014); gọi Stripe tạo lần thử (PaymentIntent) ở request riêng `POST /checkout/orders/{n}/payment` sau khi đơn đã commit, rồi ghi `payment_attempt` trong transaction ngắn (**không** gọi HTTP bên ngoài khi đang giữ lock, [G4.06](file:///D:/LearningSE/Lessons/gd4-backend/06-transaction.md)) |
+| Webhook thanh toán | Dedupe event, `payment` → PAID, rồi (listener đồng bộ `PaymentSucceededEvent`, ADR-0012) order → PAID, commit tồn kho, ghi `outbox_event` | Trừ hàng đã đặt khỏi giỏ, xác nhận, số bán: sau commit qua outbox; hoàn tiền về muộn gọi Stripe giữa hai transaction ngắn (ADR-0010) |
 | Hết hạn giữ hàng (job ORD-07) | Mỗi đơn một transaction: khóa tồn kho, `payment` → CLOSED, release reservation, order → EXPIRED | Đọc lô reservation quá hạn; với từng đơn, module payment hỏi Stripe và hủy các lần thử còn mở, ghi lần thử `CANCELED` (transaction ngắn riêng); rồi mới mở transaction đóng đơn. Không `FOR UPDATE SKIP LOCKED` qua cả lô vì sẽ giữ khóa trong lúc gọi Stripe; hai lần chạy chồng nhau bị chặn bởi ShedLock, `requireActive` của reservation và `@Version` |
 | Gộp giỏ (CART-05) | Cộng vào giỏ tài khoản **và** xóa giỏ guest; hoặc gắn `customer_id` cho giỏ guest nếu tài khoản chưa có giỏ. Thua request khác (`version`, `uk_cart_customer`) thì rollback cả hai rồi thử lại, tối đa 5 lần | — |
 | Đặt lại từ cùng giỏ (BD-09) | `payment` cũ → CLOSED, đơn cũ → CANCELLED + release, rồi reserve + insert đơn mới (+ `payment` mới) | Hỏi Stripe và hủy lần thử của đơn cũ **trước** transaction. Đơn mới thiếu hàng → rollback, đơn cũ vẫn `PENDING_PAYMENT`, `payment` `AWAITING` với lần thử đã hủy, job dọn sau |
 | Khách hủy đơn chờ trả tiền (ORD-09) | Như hết hạn giữ hàng, order → CANCELLED | Hỏi Stripe và hủy lần thử còn mở trước transaction |
-| Hủy đơn đã bán (ORD-09, ORD-10, ADR-0013) | order → CANCELLED, restock, đơn đã trả thì ghi nợ hoàn (`payment.refund_requested_at`) | Gọi Stripe hoàn tiền sau commit; lỗi thì job thử lại mỗi phút. Trừ số bán sau commit (`SalesCountListener`) |
+| Hủy đơn đã bán (ORD-09, ORD-10, ADR-0013) | order → CANCELLED, restock, đơn đã trả thì ghi nợ hoàn (`payment.refund_requested_at`) | Gọi Stripe hoàn tiền sau commit; lỗi thì job thử lại mỗi phút. Trừ số bán sau commit qua outbox (`SalesCountConsumer`) |
 
 ## 7. Caching
 

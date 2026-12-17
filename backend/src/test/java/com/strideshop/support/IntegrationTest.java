@@ -24,6 +24,7 @@ import org.springframework.test.context.ActiveProfiles;
     PostgresTestcontainer.class,
     SeaweedFsTestcontainer.class,
     AsyncTasks.class,
-    SentMails.class
+    SentMails.class,
+    ProbeEvents.class
 })
 public @interface IntegrationTest {}

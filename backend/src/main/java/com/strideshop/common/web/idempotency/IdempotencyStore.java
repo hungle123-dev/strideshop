@@ -10,8 +10,9 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import lombok.RequiredArgsConstructor;
 
 /**
- * Bảng {@code common.idempotency_key} (V7). Mỗi method là <b>một câu lệnh tự commit</b> (không có
- * transaction bao ngoài): khóa vừa giành phải hiện ra ngay cho request trùng đang chạy song song.
+ * Bảng {@code common.idempotency_key} (V7). Gọi từ filter thì mỗi method là <b>một câu lệnh tự
+ * commit</b>: khóa vừa giành phải hiện ra ngay cho request trùng đang chạy song song. Riêng {@link
+ * #complete} còn được gọi trong transaction đặt đơn ({@link IdempotentResponseRecorder}).
  */
 @RequiredArgsConstructor
 public class IdempotencyStore {
@@ -62,7 +63,7 @@ public class IdempotencyStore {
     }
 
     /**
-     * Lưu response để lần gửi lại nhận đúng response này.
+     * Lưu response để lần gửi lại nhận đúng response này. Khóa đã {@code DONE} thì giữ nguyên.
      *
      * @param setCookie các {@code Set-Cookie}, mỗi dòng một cookie; {@code null} khi không có
      */
@@ -79,7 +80,8 @@ public class IdempotencyStore {
                         "UPDATE common.idempotency_key SET status = 'DONE', response_status = ?,"
                                 + " response_content_type = ?, response_location = ?,"
                                 + " response_body = ?, response_set_cookie = ?, completed_at = ?"
-                                + " WHERE idempotency_key = ? AND endpoint = ?")
+                                + " WHERE idempotency_key = ? AND endpoint = ? AND status ="
+                                + " 'IN_PROGRESS'")
                 .params(
                         status,
                         contentType,
@@ -92,9 +94,14 @@ public class IdempotencyStore {
                 .update();
     }
 
-    /** Lỗi phía server: bỏ khóa để client gửi lại cùng key được xử lý lại từ đầu. */
+    /**
+     * Lỗi phía server: bỏ khóa để client gửi lại cùng key được xử lý lại từ đầu. Khóa đã {@code
+     * DONE} thì không bỏ: đơn đã commit, lỗi xảy ra sau đó; bỏ khóa là lần gửi lại ra đơn thứ hai.
+     */
     public void release(UUID key, String endpoint) {
-        jdbc.sql("DELETE FROM common.idempotency_key WHERE idempotency_key = ? AND endpoint = ?")
+        jdbc.sql(
+                        "DELETE FROM common.idempotency_key WHERE idempotency_key = ? AND endpoint"
+                                + " = ? AND status = 'IN_PROGRESS'")
                 .params(key, endpoint)
                 .update();
     }

@@ -21,28 +21,28 @@ import com.strideshop.ordering.domain.model.OrderStatus;
 import com.strideshop.ordering.domain.model.PaymentMethod;
 
 /** REV-06: a pair counts as sold once, when the order is certain, and no longer once cancelled. */
-class SalesCountListenerTest {
+class SalesCountConsumerTest {
 
     private static final Instant NOW = Instant.parse("2026-12-17T10:00:00Z");
     private static final UUID ORDER = UUID.randomUUID();
     private static final Map<UUID, Integer> BOUGHT = Map.of(UUID.randomUUID(), 2);
 
     private final RecordSalesUseCase sales = mock(RecordSalesUseCase.class);
-    private final SalesCountListener listener = new SalesCountListener(sales);
+    private final SalesCountConsumer consumer = new SalesCountConsumer(sales);
 
     @Test
     void codPlaced_isSold() {
-        listener.onPlaced(placed(PaymentMethod.COD));
+        consumer.onPlaced(placed(PaymentMethod.COD));
 
         verify(sales).sold(BOUGHT);
     }
 
     @Test
     void cardOrder_isSoldOnlyOncePaid() {
-        listener.onPlaced(placed(PaymentMethod.CARD));
+        consumer.onPlaced(placed(PaymentMethod.CARD));
         verifyNoInteractions(sales);
 
-        listener.onPaid(OrderPaidEvent.of(ORDER, null, BOUGHT, "pi_1", NOW));
+        consumer.onPaid(OrderPaidEvent.of(ORDER, null, BOUGHT, "pi_1", NOW));
         verify(sales).sold(BOUGHT);
     }
 
@@ -51,7 +51,7 @@ class SalesCountListenerTest {
             value = OrderStatus.class,
             names = {"PAID", "CONFIRMED_COD", "PROCESSING", "SHIPPED"})
     void soldOrderCancelled_isTakenBack(OrderStatus previous) {
-        listener.onCancelled(OrderCancelledEvent.of(ORDER, previous, BOUGHT, false, NOW));
+        consumer.onCancelled(OrderCancelledEvent.of(ORDER, previous, BOUGHT, false, NOW));
 
         verify(sales).unsold(BOUGHT);
         verifyNoMoreInteractions(sales);
@@ -59,7 +59,7 @@ class SalesCountListenerTest {
 
     @Test
     void orderCancelledBeforeItWasPaid_wasNeverSold() {
-        listener.onCancelled(
+        consumer.onCancelled(
                 OrderCancelledEvent.of(ORDER, OrderStatus.PENDING_PAYMENT, BOUGHT, false, NOW));
 
         verifyNoInteractions(sales);

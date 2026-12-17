@@ -386,7 +386,7 @@ Vì sao phải có `cartRevision`: body đặt đơn **không chứa giỏ**, se
 
 Filter đứng **trước** controller.
 
-📄 [IdempotencyFilter.java:75](../backend/src/main/java/com/strideshop/common/web/idempotency/IdempotencyFilter.java#L75)
+📄 [IdempotencyFilter.java:77](../backend/src/main/java/com/strideshop/common/web/idempotency/IdempotencyFilter.java#L77)
 
 ```java
 if (!store.claim(key.get(), endpoint, hash, now, now.minus(RETENTION))) {            // ①
@@ -396,7 +396,7 @@ if (!store.claim(key.get(), endpoint, hash, now, now.minus(RETENTION))) {       
 process(new CachedBodyRequest(request, body), response, chain, key.get(), endpoint); // ③
 ```
 
-① `claim` chạy câu SQL này (📄 [IdempotencyStore.java:28](../backend/src/main/java/com/strideshop/common/web/idempotency/IdempotencyStore.java#L28)):
+① `claim` chạy câu SQL này (📄 [IdempotencyStore.java:29](../backend/src/main/java/com/strideshop/common/web/idempotency/IdempotencyStore.java#L29)):
 
 ```sql
 INSERT INTO common.idempotency_key (idempotency_key, endpoint, request_hash, status, created_at)
@@ -417,7 +417,7 @@ Thêm được 1 dòng: mình là người đầu, sang ③. Thêm được 0 d�
 
 ### Bước 4 — Người đầu tiên (③)
 
-📄 [IdempotencyFilter.java:96](../backend/src/main/java/com/strideshop/common/web/idempotency/IdempotencyFilter.java#L96)
+📄 [IdempotencyFilter.java:101](../backend/src/main/java/com/strideshop/common/web/idempotency/IdempotencyFilter.java#L101)
 
 ```java
 chain.doFilter(request, captured);                // ① chạy controller, đặt đơn thật
@@ -428,7 +428,9 @@ captured.copyBodyToResponse();                    // ④ gửi cho khách
 
 - ② 5xx là lỗi phía mình, thường là đơn đã rollback, nên phải cho làm lại.
 - ③ 4xx cũng lưu: "hết hàng" là câu trả lời thật.
-- Ở ③ đơn **đã commit**. Lưu mã bị lỗi (DB chập chờn) thì `complete` chỉ ghi log, An vẫn nhận 201. Trước REV-03 chỗ này trả lỗi 500 cho một đơn đã đặt thành công.
+- Với đơn đặt thành công, ③ **không còn gì để làm**: câu trả lời đã được lưu ở bước cuối của transaction đặt đơn (mục 8, bước 9), cùng commit với đơn. `complete` và `release` chỉ đụng tới mã còn `IN_PROGRESS`.
+
+**Vì sao phải lưu cùng commit với đơn?** Trước EVT-01, đơn commit xong rồi mới lưu ở ③. App chết đúng giữa hai việc thì mã kẹt ở `IN_PROGRESS`: An gửi lại chỉ nhận 409 suốt 24 giờ, không biết mã đơn của mình (TD-14). Giờ đơn có thì câu trả lời cũng có.
 
 ---
 
@@ -449,14 +451,15 @@ IdempotencyFilter (mục 7)
              5. reserve     giữ hàng     kho 10 | 2
              6. save        INSERT đơn
              7. commit      bán thật     kho  8 | 0
-             8. phát event  (chưa chạy, đợi commit)
+             8. phát event  ghi vào bảng outbox
+             9. lưu câu trả lời cho mã ở mục 7
                                         ══ COMMIT ══
-                                         └► thread khác: trừ hàng đã đặt khỏi giỏ, gửi xác nhận
+                                         └► thread khác: đọc outbox, trừ hàng đã đặt khỏi giỏ, gửi xác nhận, cộng số bán
 ```
 
 **Vì sao tách `PlaceOrderService` và `OrderPlacer`?** Lo đơn cũ có thể phải gọi Stripe, mà gọi Stripe thì không được nằm trong transaction. `@Transactional` của Spring chỉ có tác dụng khi gọi **từ bean khác** vào, nên phần có transaction phải là một class riêng.
 
-An không có đơn cũ nên đi thẳng vào 📄 [OrderPlacer.java:95](../backend/src/main/java/com/strideshop/ordering/application/service/OrderPlacer.java#L95).
+An không có đơn cũ nên đi thẳng vào 📄 [OrderPlacer.java:98](../backend/src/main/java/com/strideshop/ordering/application/service/OrderPlacer.java#L98).
 
 ### Bước 1–3 — Tính lại tiền và chụp lại
 
@@ -555,23 +558,37 @@ COD không phải chờ tiền nên bán luôn: `on_hand` và `reserved` cùng t
 events.publishAll(order.pullDomainEvents());
 ```
 
-Người nghe: 📄 [OrderEventsListener.java:49](../backend/src/main/java/com/strideshop/ordering/infrastructure/event/OrderEventsListener.java#L49)
+Câu này **chưa làm** việc phụ nào. Nó ghi một dòng "đơn vừa được đặt" vào bảng `common.outbox_event`, trong cùng transaction với đơn. Giống để lại giấy nhắn trong hồ sơ đơn: có đơn thì có giấy, đơn rollback thì giấy cũng mất.
+
+Commit xong, một thread khác đọc giấy và giao cho từng người nhận. 📄 [OutboxRelay.java](../backend/src/main/java/com/strideshop/common/messaging/outbox/OutboxRelay.java), rút gọn:
 
 ```java
-@Async                                                              // ①
-@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)  // ②
-@Transactional(propagation = Propagation.REQUIRES_NEW)              // ③
-public void onPlaced(OrderPlacedEvent event) {
-    if (event.isCashOnDelivery()) {
-        purchasedItems.remove(event.cartId(), event.quantities());
-        sendConfirmation.send(event.orderId());
+transaction.execute(status -> {
+    event = store.lockNextDue(now);          // ① khóa một dòng, FOR UPDATE SKIP LOCKED
+    for (to : subscriptions.of(event.type()))
+        delivery.deliver(to, event);         // ② mỗi bên nhận một transaction riêng
+    store.markPublished(event.id(), now);    // ③ xong hết mới đánh dấu
+});
+```
+
+Ba người nhận, mỗi người một việc: [PurchasedItemsConsumer](../backend/src/main/java/com/strideshop/ordering/infrastructure/event/PurchasedItemsConsumer.java) trừ hàng khỏi giỏ, [OrderConfirmationConsumer](../backend/src/main/java/com/strideshop/ordering/infrastructure/event/OrderConfirmationConsumer.java) gửi xác nhận, [SalesCountConsumer](../backend/src/main/java/com/strideshop/ordering/infrastructure/event/SalesCountConsumer.java) cộng số đôi vào `catalog.colorway.sold_count` để sắp theo "Bán chạy" (đơn đã bán mà bị hủy thì trừ lại). Người này lỗi thì người kia vẫn xong.
+
+**Vì sao là "ít nhất một lần"?** Nhìn thứ tự ② rồi ③. App có thể chết ở giữa: việc đã làm mà chưa đánh dấu. Bật lại, dòng vẫn còn đó nên được giao **lần nữa**. Đổi thành ③ trước ② thì chết ở giữa là **mất việc**. Phải chọn một trong hai, và làm thừa thì chữa được, mất thì không.
+
+**Chữa phần thừa.** 📄 [EventDelivery.java](../backend/src/main/java/com/strideshop/common/messaging/outbox/EventDelivery.java):
+
+```java
+@Transactional(propagation = REQUIRES_NEW)
+public void deliver(Subscription to, DomainEvent event) {
+    if (store.markProcessed(to.consumer(), event.eventId(), now)) {  // INSERT … ON CONFLICT DO NOTHING
+        to.handler().accept(event);
     }
 }
 ```
 
-- ② **Chờ commit xong mới chạy.** Chạy ngay mà sau đó transaction rollback thì khách nhận xác nhận cho một đơn không tồn tại.
-- ① **Chạy ở thread khác**, An không phải chờ. Đây là chỗ sửa ở REV-03, chi tiết bên dưới.
-- ③ Trên thread mới, mở một transaction để ghi giỏ.
+Dấu "đã xử lý" và việc trừ giỏ cùng commit. Giao lần hai, câu `INSERT` không thêm được dòng nào nên bỏ qua: giỏ chỉ bị trừ một lần. Email thì không cứu được kiểu này, vì thư đã gửi không rollback được; hiếm khi khách nhận hai thư giống nhau, và chấp nhận điều đó.
+
+**Trước EVT-01** việc phụ chạy `@Async` trong bộ nhớ: app tắt đúng lúc đó là mất, không ai biết (TD-02).
 
 **Vì sao trừ đúng số lượng chứ không xóa cả giỏ?** An đặt 2 đôi rồi thêm ngay 1 đôi khác, việc này lại chạy sau đó một chút. Xóa cả giỏ là mất luôn đôi vừa thêm (TD-17).
 
@@ -585,9 +602,7 @@ public void onPlaced(OrderPlacedEvent event) {
                 → không ai trả, vì ai cũng đang chờ → đứng 30 giây rồi lỗi
 ```
 
-Có `@Async`, thread của đơn trả kết nối ngay; thread kia chỉ cần đúng một kết nối. Test 50 người đặt cùng lúc (📄 [CheckoutConcurrencyIT.java:200](../backend/src/test/java/com/strideshop/ordering/infrastructure/restapi/CheckoutConcurrencyIT.java#L200)): code cũ đỏ, code mới xanh.
-
-Một listener nữa nghe cùng các event này: 📄 [SalesCountListener](../backend/src/main/java/com/strideshop/ordering/infrastructure/event/SalesCountListener.java) cộng số đôi vào `catalog.colorway.sold_count`, để danh sách sắp được theo "Bán chạy". Đơn đã bán mà bị hủy thì trừ lại. Nó tách khỏi `OrderEventsListener` để sửa giỏ lỗi không làm mất lượt đếm, và ngược lại.
+Giờ việc phụ chạy ở thread khác nên thread của đơn trả kết nối ngay. Giao một sự kiện cần **hai** kết nối (① giữ một, ② mở một), nên mỗi máy chủ chỉ cho **một lượt giao** chạy một lúc: nhiều nhất hai kết nối, không bao giờ chiếm hết pool. Test 50 người đặt cùng lúc (📄 [CheckoutConcurrencyIT.java:200](../backend/src/test/java/com/strideshop/ordering/infrastructure/restapi/CheckoutConcurrencyIT.java#L200)): code cũ đỏ, code mới xanh.
 
 **Database sau khi An đặt COD**
 
@@ -599,6 +614,8 @@ Một listener nữa nghe cùng các event này: 📄 [SalesCountListener](../ba
 | `inventory.reservation` | chưa có | `COMMITTED` |
 | `inventory.inventory_movement` | chưa có | `RESERVE` (0, +2), `COMMIT` (−2, −2) |
 | `common.idempotency_key` | chưa có | `DONE`, kèm câu trả lời |
+| `common.outbox_event` | chưa có | `OrderPlacedEvent`, có `published_at` ngay sau khi đơn commit |
+| `common.processed_event` | chưa có | 3 dòng: `cart-cleanup`, `order-confirmation`, `sales-count` |
 | `cart.cart_line` | 2 đôi | **trống**, ngay sau khi đơn commit |
 | `catalog.colorway.sold_count` | 40 | **42**, ngay sau khi đơn commit |
 
@@ -731,11 +748,11 @@ public void markPaid(UUID orderId, String paymentRef) {
 
 **Hai loại listener, chỗ dễ lẫn nhất trong dự án:**
 
-| | `PaymentEventsListener` | `OrderEventsListener` |
+| | `PaymentEventsListener` | `PurchasedItemsConsumer` |
 |---|---|---|
-| Annotation | `@EventListener` | `@Async` + `AFTER_COMMIT` |
+| Kiểu | `@EventListener` | `EventConsumer`, qua outbox |
 | Chạy khi | Ngay lập tức, trong cùng transaction | Sau commit, thread khác |
-| Nếu nó lỗi | **Hủy hết**, thanh toán cũng rollback | Đơn vẫn nguyên |
+| Nếu nó lỗi | **Hủy hết**, thanh toán cũng rollback | Đơn vẫn nguyên, việc này được gọi lại |
 | Dùng cho | Việc phải đúng cùng nhau: tiền, đơn, kho | Việc phụ: trừ hàng khỏi giỏ, gửi xác nhận |
 
 **Vì sao `payment` phát event thay vì gọi thẳng `ordering`?** `ordering` đã gọi `payment` rồi. `payment` gọi ngược lại thì hai module phụ thuộc vòng; `ArchitectureTest` chặn điều đó.
@@ -925,7 +942,7 @@ Gọi Stripe hoàn tiền bị lỗi thì sao? Webhook trả lỗi, Stripe gửi
 | Hai tab sửa cùng giỏ | Cột `version` của giỏ | Tab sau 409, tải lại giỏ |
 | Nhiều máy chủ cùng tới giờ chạy job | ShedLock, bảng `common.shedlock` | Một máy chạy |
 | Hai tab cùng đổi một refresh token | Khóa dòng `identity.refresh_token` | Một tab được token mới, tab kia 409 rồi thử lại |
-| Số đơn cùng lúc nhiều hơn số kết nối DB | `@Async`: mỗi thread chỉ cầm một kết nối | Xếp hàng rồi qua hết |
+| Số đơn cùng lúc nhiều hơn số kết nối DB | Việc phụ chạy ở thread khác, mỗi máy chủ một lượt giao | Xếp hàng rồi qua hết |
 | An bấm hủy hai lần, hoặc hủy đúng lúc nhân viên bấm "đóng gói" | Lưu đơn là bước ghi đầu tiên + cột `version` của đơn (mục 19) | Một bên thắng; bên kia 409, chưa đụng kho hay tiền |
 | Lần hoàn ngay sau khi hủy và job hoàn tiền chạy chồng nhau | Idempotency key `refund-<PaymentIntent>` của Stripe | Tiền về thẻ một lần |
 
@@ -934,10 +951,11 @@ Nhìn cột giữa: gần như mọi dòng đều do **database** quyết địn
 ### Tự kiểm tra
 
 1. Vì sao `PlaceOrderService` không có `@Transactional` còn `OrderPlacer` thì có?
-2. Đổi `OrderEventsListener` thành `@EventListener` thường, rồi sửa giỏ bị lỗi: chuyện gì xảy ra với đơn?
+2. Đổi `PurchasedItemsConsumer` thành `@EventListener` thường, rồi sửa giỏ bị lỗi: chuyện gì xảy ra với đơn?
 3. Đổi `PaymentEventsListener` thành `AFTER_COMMIT` thì có thể sinh ra dữ liệu sai nào?
 4. An trả tiền ở giây 899, job chạy ở giây 901, webhook tới ở giây 905. Kể lại từng bước.
 5. Câu `UPDATE` giữ hàng mà bỏ `AND on_hand - reserved >= :qty` thì hỏng ở đâu?
+6. Ghi `published_at` **trước** khi gọi bên nhận thì hỏng ở đâu? Ghi sau thì vì sao giỏ vẫn không bị trừ hai lần?
 
 <details><summary>Gợi ý trả lời</summary>
 
@@ -946,6 +964,7 @@ Nhìn cột giữa: gần như mọi dòng đều do **database** quyết địn
 3. Thanh toán `PAID` đã commit nhưng đơn vẫn `PENDING_PAYMENT`, nếu bước sau đó lỗi hoặc app chết.
 4. Job thấy quá hạn, hỏi Stripe, Stripe nói đã thu, nên ghi `PAID`: đơn `PAID`, bán kho. Webhook tới sau thấy lần thử đã được ghi nhận, trả 200, không làm gì thêm.
 5. Không còn biết "thiếu hàng" qua số dòng trúng. Bảng có ràng buộc `ck_stock_item_available` nên vẫn không bán quá, nhưng khách nhận lỗi 500 thay vì "hết hàng". Ràng buộc là lưới an toàn cuối, điều kiện trong câu `UPDATE` mới là đường xử lý chính.
+6. Chết ở giữa thì sự kiện đã đánh dấu xong mà việc chưa làm: mất luôn. Ghi sau thì chết ở giữa sẽ bị giao lại, nhưng dấu ở `processed_event` đã commit cùng việc trừ giỏ, nên lần hai bị bỏ qua.
 
 </details>
 
@@ -1612,7 +1631,7 @@ where c.id = ?
 
 ### Bước 2 — So con số An đã đồng ý
 
-📄 [OrderPlacer.java:107](../backend/src/main/java/com/strideshop/ordering/application/service/OrderPlacer.java#L107), trong transaction đặt đơn, ngay sau khi tính tiền:
+📄 [OrderPlacer.java:110](../backend/src/main/java/com/strideshop/ordering/application/service/OrderPlacer.java#L110), trong transaction đặt đơn, ngay sau khi tính tiền:
 
 ```java
 Money total = money(quote.total(), currency);                  // ①
