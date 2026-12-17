@@ -5,8 +5,8 @@ import java.util.List;
 import org.springframework.data.domain.Page;
 
 /**
- * Vỏ chung cho response phân trang (theo A1A). {@code number} đếm từ 1 cho khớp tham số {@code
- * page} client gửi lên; {@code Page} của Spring Data đếm từ 0.
+ * Vỏ chung cho response phân trang. {@code number} đếm từ 1 cho khớp tham số {@code page} client
+ * gửi lên; {@code Page} của Spring Data đếm từ 0.
  */
 public record UIPageResponse<T>(
         int number,

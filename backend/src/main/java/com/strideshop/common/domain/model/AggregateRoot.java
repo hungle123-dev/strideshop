@@ -1,26 +1,25 @@
 package com.strideshop.common.domain.model;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import com.strideshop.common.domain.event.DomainEvent;
+import com.strideshop.common.domain.util.Preconditions;
 
 /** Gốc aggregate: gom domain event phát sinh trong một thao tác để service publish sau khi lưu. */
-public abstract class AggregateRoot<ID> extends Entity<ID> {
+public abstract class AggregateRoot<T> extends Entity<T> {
 
-    private final List<DomainEvent> domainEvents = new ArrayList<>();
+    private List<DomainEvent> domainEvents = new ArrayList<>();
 
     protected void registerEvent(DomainEvent event) {
-        if (event == null) {
-            throw new IllegalArgumentException("event must not be null");
-        }
-        domainEvents.add(event);
+        domainEvents.add(Preconditions.requireNonNull(event, "event"));
     }
 
-    /** Trả các event chưa publish rồi xoá chúng khỏi aggregate. */
+    /** Giao các event chưa publish cho nơi gọi; aggregate bắt đầu lại với danh sách trống. */
     public List<DomainEvent> pullDomainEvents() {
-        List<DomainEvent> events = List.copyOf(domainEvents);
-        domainEvents.clear();
-        return events;
+        List<DomainEvent> pulled = domainEvents;
+        domainEvents = new ArrayList<>();
+        return Collections.unmodifiableList(pulled);
     }
 }

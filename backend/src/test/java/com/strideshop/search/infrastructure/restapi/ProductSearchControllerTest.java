@@ -89,7 +89,7 @@ class ProductSearchControllerTest {
         assertThat(criteria.page()).isZero();
     }
 
-    /** Theo A1A: tham số trang ngoài khoảng thì kẹp lại, không báo lỗi. */
+    /** Tham số trang ngoài khoảng thì kẹp lại, không báo lỗi. */
     @ParameterizedTest
     @CsvSource({"0, 48, 0, 48", "-3, 48, 0, 48", "1, 500, 0, 96", "1, 0, 0, 20"})
     void search_outOfRangePaging_isClamped(

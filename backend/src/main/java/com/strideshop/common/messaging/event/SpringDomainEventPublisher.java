@@ -8,7 +8,7 @@ import com.strideshop.common.domain.event.DomainEventPublisher;
 
 import lombok.RequiredArgsConstructor;
 
-/** {@link DomainEventPublisher} qua {@link ApplicationEventPublisher} của Spring, như A1A. */
+/** {@link DomainEventPublisher} qua {@link ApplicationEventPublisher} của Spring. */
 @Component
 @RequiredArgsConstructor
 public class SpringDomainEventPublisher implements DomainEventPublisher {
