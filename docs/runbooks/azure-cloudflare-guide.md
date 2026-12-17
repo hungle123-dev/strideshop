@@ -204,7 +204,9 @@ nano .env                                   # điền CERTBOT_EMAIL và BOOTSTRA
 | `DB_PASSWORD` | Mật khẩu PostgreSQL |
 | `JWT_PRIVATE_KEY` | Ký phiên đăng nhập của khách |
 | `BOOTSTRAP_STAFF_*` | Tài khoản quản trị đầu tiên |
-| `STRIPE_*`, `IMAGE_*`, `BACKUP_*` | Còn trống: thanh toán giả, chưa tải ảnh lên được, chưa backup |
+| `BACKUP_S3_*` | Kho R2 chứa backup và key của riêng bucket đó ([runbook §6](staging.md)) |
+| `STRIPE_*` | Key và webhook của Stripe chế độ thử ([runbook §1](staging.md)) |
+| `IMAGE_*` | Còn trống: chưa tải ảnh lên được |
 
 - **Không chạy lại** các lệnh sinh mật khẩu sau khi cửa hàng đã chạy: mật khẩu trong file sẽ không còn khớp với database.
 - Giữ một bản `.env` trong trình quản lý mật khẩu. Không commit, không gửi cho ai.
@@ -291,8 +293,10 @@ Trên máy chủ, trong `/opt/strideshop`:
 
 ## 11. Việc còn lại và ngày cần nhớ
 
-- [ ] Backup database lên R2 mỗi đêm ([runbook §6](staging.md)). **Chưa bật: hỏng ổ đĩa là mất dữ liệu.**
-- [ ] Stripe chế độ thử, thay cho thanh toán giả
+- [x] Backup database lên R2 mỗi đêm ([runbook §6](staging.md)): bật ngày 2026-12-17, đã thử khôi phục
+- [x] Kiểm tra còn sống từ bên ngoài bằng UptimeRobot ([runbook §7.1](staging.md)): bật và thử báo động ngày 2026-12-17
+- [ ] Cảnh báo khi backup không chạy, bằng healthchecks.io ([runbook §7.2](staging.md)): đã tạo check, chờ xác nhận check xanh
+- [x] Stripe chế độ thử, thay cho thanh toán giả: bật ngày 2026-12-17
 - [ ] Deploy và rollback bằng tay vài lần, rồi viết job `deploy-staging`. Job chạy từ IP của GitHub, nên phải xem lại rule cổng 22
 
 | Ngày | Việc |

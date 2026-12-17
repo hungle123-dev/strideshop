@@ -155,7 +155,9 @@ Khác với roadmap và SRS:
 - *Cốt lõi*: chủ dự án tự viết job deploy và tự làm diễn tập rollback (G6.06).
 - Đã làm (phần không cần VPS): `infra/staging/` (compose, nginx HTTPS + basic auth + `/mail`, certbot, script `init-cert`, `backup`, `restore`, `smoke`), [runbook](../runbooks/staging.md). nginx chỉ chuyển `Authorization: Bearer` vào trong, bỏ `Basic`; `upstream … resolve` để container đổi IP sau deploy không gây 502.
 - Đã thử ở máy dev (2026-12-16), chứng chỉ từ máy chủ ACME thử (Pebble), kho S3 giả (SeaweedFS): lấy và gia hạn chứng chỉ, smoke 11/11, backup và khôi phục (4 giây), image hỏng bị phát hiện, rollback 19 giây kể cả smoke.
-- Còn lại, cần VPS và domain: dựng máy chủ thật, webhook Stripe, thử khôi phục từ R2; chủ dự án viết job `deploy-staging` ([yêu cầu](../runbooks/staging.md#5-job-deploy-staging)) và diễn tập rollback.
+- Staging chạy thật từ 2026-12-16 ([cách dựng](../runbooks/azure-cloudflare-guide.md)). Backup hằng đêm lên R2 bật ngày 2026-12-17, khôi phục thử từ R2 khớp số dòng, 3 giây.
+- Stripe test mode chạy trên staging từ 2026-12-17: trả bằng thẻ thử, webhook trả 200, đơn sang đã thanh toán.
+- Còn lại: chủ dự án viết job `deploy-staging` ([yêu cầu](../runbooks/staging.md#5-job-deploy-staging)) và diễn tập rollback.
 
 ### ADM-01 — API quản trị catalog (8 SP) ✅
 
@@ -185,7 +187,8 @@ Khác với roadmap và SRS:
   - **`graceful` có sẵn nhưng chưa đủ**: Docker giết sau 10 giây còn app được phép chờ 30, và việc `@Async` (email quên mật khẩu, xóa hàng đã mua khỏi giỏ) bị bỏ dở. Đặt `stop_grace_period: 40s`, chờ request 20 giây, việc nền 10 giây.
   - **nginx chờ 60 giây** khi backend vừa tắt: `proxy_connect_timeout 3s`.
 - Đã thử ở máy dev (2026-12-16), bản sao compose staging với chứng chỉ tự ký: tắt DB → readiness 503; request kéo dài 12 giây vẫn trả 200 dù app nhận lệnh tắt giữa chừng; email quên mật khẩu vẫn gửi khi tắt app ngay sau đó (bỏ cấu hình chờ thì mất thư).
-- Còn lại, cần VPS: đăng ký dịch vụ uptime và check backup, thử cảnh báo, bắt đầu đếm NFR-AVAIL-01.
+- UptimeRobot kiểm tra `readiness` 5 phút một lần, thử tắt backend và nhận được email báo Down. NFR-AVAIL-01 đếm từ 2026-12-17.
+- Còn lại: xác nhận check backup ở healthchecks.io đã xanh.
 
 ### ADM-02 — Ảnh sản phẩm (5 SP) ✅
 
