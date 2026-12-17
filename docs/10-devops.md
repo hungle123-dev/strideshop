@@ -11,7 +11,8 @@
 - Gộp PR bằng **rebase** (`gh pr merge --rebase`): lịch sử `main` thẳng, giữ nguyên từng commit — nên mỗi commit trong PR phải gọn và đúng Conventional Commits. PR template có checklist DoD.
 - **Bảo vệ `main`** (INF-04): branch protection/Rulesets của GitHub không có cho repo private gói Free (API trả 403), nên dùng hook local `.githooks/pre-push` thay thế — chặn push, force push và xóa `main`; nhánh feature và tag vẫn push bình thường. Bật bằng `git config core.hooksPath .githooks` sau khi clone. Giới hạn: chỉ có tác dụng trên máy đã bật, bỏ qua được bằng `--no-verify`, không bắt buộc CI xanh trước khi gộp (vẫn là quy trình tự tuân theo). Nếu repo chuyển public hoặc lên GitHub Pro, bật branch protection: bắt buộc PR, check `verify` + `mutation` xanh, lịch sử thẳng, cấm force push/xóa, áp cả admin.
 - **Dependabot** (`.github/dependabot.yml`): mỗi thứ Hai, Maven (`/backend`) và GitHub Actions; bản minor/patch gộp chung một PR cho mỗi hệ sinh thái, bản major tách PR riêng để xem kỹ.
-- Workflow CI **không lọc `paths` cho PR**: check bắt buộc mà không chạy sẽ làm PR chỉ sửa docs bị treo ở trạng thái chờ mãi.
+- Workflow CI **lọc `paths` cho PR** (từ 2026-12-17): repo private gói Free chỉ có 2.000 phút Actions mỗi tháng (§5.2). PR chỉ sửa docs không có check nào, gộp được ngay. Khi bật check bắt buộc (TD-04) phải bỏ lọc, vì check bắt buộc mà không chạy sẽ treo PR ở trạng thái chờ mãi.
+- **Mỗi story một PR** (chốt 2026-12-17). Sửa nhỏ liên quan nhau gom vào một PR, mỗi việc một commit; docs đi cùng PR của story; việc đang dở thì kiểm ở máy dev, xong mới push. Lỗi nặng trên staging thì PR riêng, gộp ngay. Gộp vào `main` là tự deploy staging.
 - **SemVer** + tag `v0.3.0` khi xong mỗi mốc; CHANGELOG viết tay theo Keep a Changelog (có thể chuyển sang release-please khi số PR tăng).
 
 ## 2. Môi trường
@@ -102,24 +103,24 @@ Nói ngắn: Dockerfile (§4) là công thức đóng gói app. Pipeline là Git
 3. Ngay sau đó, trên đúng image vừa cất: **chạy thử** (app có khởi động và trả lời không) và **quét bảo mật** (có thư viện nào dính lỗ hổng nghiêm trọng đã có bản vá không). Một trong hai đỏ thì image đó không được deploy.
 4. (INF-10) Server staging kéo đúng image đã qua bước 3 về chạy. Image không bao giờ được build lại trên server.
 
-Ba workflow ở `.github/workflows/`, mỗi PR đều chạy đủ cả ba (không lọc đường dẫn, để check bắt buộc sau này không treo):
+Ba workflow ở `.github/workflows/`, PR đổi phần nào thì chạy workflow của phần đó (§5.2):
 
 ```
-PR
-  ├─ backend.yml   verify (format, unit, IT, ArchUnit, JaCoCo) ║ mutation (PIT)  →  image: build, KHÔNG đẩy
+PR (backend.yml khi đổi backend/**, frontend.yml khi đổi frontend/**, e2e.yml khi đổi một trong hai hoặc e2e/**)
+  ├─ backend.yml   verify (format, unit, IT, ArchUnit, JaCoCo) → image: build, KHÔNG đẩy ║ mutation (PIT)
   ├─ frontend.yml  verify (lint, format, typecheck, vitest, build)               →  image: build, KHÔNG đẩy
   └─ e2e.yml       PostgreSQL trống + backend jar + frontend bản production → Playwright (QA-02)
 
 Push lên main (backend.yml khi đổi backend/**, frontend.yml khi đổi frontend/**)
-  verify (+ mutation)  →  image: build MỘT lần, đẩy ghcr.io/<owner>/strideshop-{backend,frontend}:sha-<commit>
+  verify  →  image: build MỘT lần, đẩy ghcr.io/<owner>/strideshop-{backend,frontend}:sha-<commit>
                               ├─ smoke: chạy đúng digest đó (backend với PostgreSQL trống), health + một request, không chạy bằng root
                               └─ scan:  Trivy trên digest đó, chặn High/Critical đã có bản sửa
-                          →  (INF-10) deploy staging theo digest + smoke qua internet
+                          →  deploy-staging.yml: deploy staging theo digest + smoke qua internet (INF-10)
 ```
 
 Image (INF-09, M5 plan D-4):
 
-- **Một image, nhiều môi trường.** Image chỉ build sau khi test đã chạy trên đúng cây mã đó trong cùng lần chạy (`needs: [verify, mutation]`). Mọi bước sau dùng **digest** (`…@sha256:…`), không dùng tag. Tag duy nhất là `sha-<commit đầy đủ>`; không có `latest`.
+- **Một image, nhiều môi trường.** Image chỉ build sau khi test đã chạy trên đúng cây mã đó trong cùng lần chạy (`needs: verify`). Mọi bước sau dùng **digest** (`…@sha256:…`), không dùng tag. Tag duy nhất là `sha-<commit đầy đủ>`; không có `latest`.
 - **PR cũng build image**, chỉ không đẩy: Dockerfile hỏng thì PR đỏ trước khi gộp. Tóm tắt của job `image` ghi digest đã đẩy.
 - **Jar build lại trong Docker** (D-1), không chép jar từ job `verify` như A1A (`Dockerfile.stag`). Cả hai cách đều biên dịch lại cùng cây mã đã test (A1A cũng chạy lại `package -DskipTests` trước khi đóng image), nên độ tin cậy như nhau. Giữ Dockerfile tự đủ thì `docker build` chạy được ở máy dev, ở PR, ở CI như nhau, và không phải chuyển jar giữa các job qua artifact.
 - Cache layer Docker ở cache của Actions (`type=gha`, mỗi image một scope). `provenance: false`: mỗi tag một manifest trong GHCR.
@@ -135,13 +136,13 @@ Vì máy luôn trống, CI chỉ thấy **những gì có trong git**. File bị
 
 **Bước 0 — máy dev.** Nhánh từ `main`; `./mvnw spotless:apply`, `./mvnw verify` / `pnpm lint`, `pnpm test`; commit, push nhánh. Hook `.githooks/pre-push` chặn push thẳng vào `main` (§1).
 
-**Bước 1 — mở PR: kiểm tra.** Ba workflow chạy cùng lúc:
+**Bước 1 — mở PR: kiểm tra.** Workflow của phần bị đổi chạy cùng lúc:
 
 | Workflow | Job | Làm gì |
 |---|---|---|
 | `backend.yml` | `verify` | `./mvnw verify`: format, unit, integration test (Testcontainers dựng PostgreSQL thật), ArchUnit, JaCoCo ≥ 80% |
 | | `mutation` (song song) | PIT trên domain, điểm ≥ 80% |
-| | `image` (sau hai job trên) | `docker build` image backend, **không đẩy** |
+| | `image` (sau `verify`) | `docker build` image backend, **không đẩy** |
 | `frontend.yml` | `verify` | install, lint, format, typecheck, vitest, `pnpm build` |
 | | `image` | `docker build` image frontend, **không đẩy** |
 | `e2e.yml` | `guest-journeys` | PostgreSQL trống + backend jar + frontend bản production, Playwright đi luồng mua hàng trên Chrome thật |
@@ -150,18 +151,32 @@ Job `smoke`, `scan` hiện *skipped* ở PR: đúng như thiết kế. Push thê
 
 **Bước 2 — gộp.** Mọi check xanh thì `gh pr merge <n> --rebase --delete-branch` (§1).
 
-**Bước 3 — push lên `main`: đóng gói và cất image.** Lần này có lọc đường dẫn: chỉ workflow của phần bị đổi chạy (đổi docs thôi thì không chạy gì).
+**Bước 3 — push lên `main`: đóng gói và cất image.** Cũng chỉ workflow của phần bị đổi chạy; `mutation` và E2E không chạy lại (§5.2).
 
-1. `verify` (+ `mutation`) chạy lại trên đúng cây mã đã vào `main`.
+1. `verify` chạy lại trên đúng cây mã đã vào `main`.
 2. `image`: build **một lần**, đẩy `ghcr.io/<owner>/strideshop-{backend,frontend}:sha-<commit>`. Tóm tắt của run ghi digest.
 3. Song song trên digest đó: `smoke` (máy mới kéo image về chạy: backend với PostgreSQL trống, chờ health `UP`, gọi `/api/v1/products`, kiểm user không phải root; frontend gọi `/robots.txt`) và `scan` (Trivy).
 4. Run trên `main` không bị hủy giữa chừng; run sau xếp hàng chờ.
 
-**Bước 4 — chưa có (INF-10, đang làm).** Cấu hình máy chủ và các lệnh deploy bằng tay đã có ở [runbook staging](runbooks/staging.md); còn job tự động. `deploy-staging` kéo đúng digest đã qua `smoke` và `scan` lên VPS, smoke qua internet. Rollback là deploy lại digest trước. Production về sau: cùng digest, có người bấm duyệt.
+**Bước 4 — deploy staging (INF-10).** Job gọi `deploy-staging.yml`, chi tiết ở [runbook staging §5](runbooks/staging.md#5-job-deploy-staging). Nó đưa đúng digest đã qua `smoke` và `scan` lên VPS, smoke qua internet. Rollback là deploy lại digest trước. Production về sau: cùng digest, có người bấm duyệt.
 
 **Ngoài luồng PR.** Dependabot mỗi thứ Hai mở PR nâng thư viện Maven và action (§1); các PR đó đi đúng bước 1–3.
 
-Chưa có: deploy staging (INF-10). Chưa xếp vào mốc nào: gitleaks ([08](08-security.md)), CodeQL và quét dependency ngay ở PR (NFR-SEC-02), Lighthouse CI ([07](07-frontend.md), TD-27). Dọn image cũ trên GHCR: TD-26.
+Chưa xếp vào mốc nào: gitleaks ([08](08-security.md)), CodeQL và quét dependency ngay ở PR (NFR-SEC-02), Lighthouse CI ([07](07-frontend.md), TD-27). Dọn image cũ trên GHCR: TD-26.
+
+### 5.2. Tiết kiệm phút Actions
+
+Repo private gói Free có 2.000 phút mỗi tháng, dùng chung cho mọi repo private của tài khoản. Mỗi job làm tròn lên một phút. Từ 2026-12-10 tới 2026-12-17 repo này dùng khoảng 1.830 phút (cộng từ thời gian từng job, không phải số của trang Billing). Những gì đã bỏ, và số phút nó chiếm trong thời gian đó:
+
+| Bỏ gì | Phút | Vì sao bỏ được |
+|---|---|---|
+| `mutation` trên `main` | 278 | Đo chất lượng test, không phải app; PR đã chạy |
+| CI của PR chỉ sửa docs | 155 | Không có code nào đổi |
+| E2E trên `main` | 101 | PR đã chạy; trên `main` có smoke test của staging |
+
+Ngoài ra PR chỉ đổi frontend không chạy test backend nữa, và ngược lại. `verify` vẫn chạy lại trên `main`: image sắp deploy phải được test trên đúng cây mã của nó.
+
+Cái giá: hai PR cùng xanh nhưng hỏng khi gộp chung thì `verify` ở `main` vẫn bắt lỗi ở mức test, còn lỗi chỉ E2E thấy thì không. Nghi ngờ thì rebase PR trước khi gộp, hoặc chạy tay `e2e.yml` trên `main`.
 
 ## 6. Chiến lược deploy & rollback
 

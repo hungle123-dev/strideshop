@@ -70,7 +70,7 @@ Quy ước cần nhớ:
 3. Code + test; `./mvnw spotless:apply` rồi `./mvnw verify` xanh trước khi commit.
 4. Cập nhật docs cùng PR: ma trận truy vết [02 §8](docs/02-srs.md#8-ma-trận-truy-vết-mẫu), `CHANGELOG.md` mục `[Unreleased]`, trạng thái story trong `docs/sprints/m<N>-plan.md`, docs thiết kế liên quan (05 DB, 06 API, 14/15 khuôn code, ADR nếu quyết định khó đảo ngược).
 5. Commit theo Conventional Commits kèm mã story: `feat(catalog): add product detail page API (CAT-04)`.
-6. Push, mở PR, chờ CI xanh (`verify` + `mutation`), **gộp bằng rebase** (`gh pr merge <n> --rebase --delete-branch`), không merge commit, không squash.
+6. Push, mở PR, chờ CI xanh (PR chỉ sửa docs không có check nào; phút Actions có hạn, gom thay đổi rồi hãy push, [10 §5.2](docs/10-devops.md#52-tiết-kiệm-phút-actions)), **gộp bằng rebase** (`gh pr merge <n> --rebase --delete-branch`), không merge commit, không squash.
 
 Quy tắc khác:
 - `main` chỉ nhận thay đổi qua PR; hook `.githooks/pre-push` chặn push thẳng (`git config core.hooksPath .githooks`). Không `--no-verify`.
