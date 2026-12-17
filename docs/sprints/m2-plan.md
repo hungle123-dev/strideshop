@@ -26,8 +26,8 @@
 | # | Câu hỏi | Đề xuất | Ghi ở |
 |---|---|---|---|
 | D-1 ✅ | Next.js 15 (docs/07 đang ghi) hay bản mới hơn? | **Bản ổn định mới nhất** lúc làm WEB-01, như cách chọn Spring Boot ở M1. Kiểm tra shadcn/ui, TanStack Query, Tailwind 4 tương thích rồi mới chốt | 07 (WEB-01) |
-| D-2 ✅ | Theo T-Pro-FE tới đâu? T-Pro-FE là SPA Vite + Mantine cho ERP nội bộ | **Giữ Next.js + shadcn/ui** (shop cần SSR cho SEO, [ADR-0004](../adr/0004-nextjs-rendering.md); giao diện bán hàng tự thiết kế, Mantine mang dáng ERP). **Mượn từ T-Pro-FE** những gì trùng: TanStack Query, Zustand, React Hook Form, Tailwind 4, Vitest + Testing Library, ESLint + Prettier, pnpm, chia `api/client.ts`, `hooks/`, `stores/`. Gọi API bằng `fetch` (không axios) vì Next cache theo `fetch` | 07 (WEB-01) |
-| D-3 ✅ | Types API viết tay (`dtos/` như T-Pro-FE) hay sinh từ OpenAPI (backlog WEB-01)? | **Sinh từ OpenAPI** như backlog: backend IT xuất `openapi.json` vào repo, frontend chạy `openapi-typescript` từ file đó → CI frontend không cần backend chạy; IT báo lỗi nếu file cũ | 07 (WEB-01) |
+| D-2 ✅ | Dùng framework và thư viện nào cho web? | **Giữ Next.js + shadcn/ui** (shop cần SSR cho SEO, [ADR-0004](../adr/0004-nextjs-rendering.md); giao diện bán hàng tự thiết kế). Kèm TanStack Query, Zustand, React Hook Form, Tailwind 4, Vitest + Testing Library, ESLint + Prettier, pnpm, chia `api/client.ts`, `hooks/`, `stores/`. Gọi API bằng `fetch` (không axios) vì Next cache theo `fetch` | 07 (WEB-01) |
+| D-3 ✅ | Types API viết tay (`dtos/`) hay sinh từ OpenAPI (backlog WEB-01)? | **Sinh từ OpenAPI** như backlog: backend IT xuất `openapi.json` vào repo, frontend chạy `openapi-typescript` từ file đó → CI frontend không cần backend chạy; IT báo lỗi nếu file cũ | 07 (WEB-01) |
 | D-4 ✅ | Ảnh sản phẩm: URL seed (`cdn.strideshop.dev/seed/…`) không tồn tại | **Ảnh SVG giữ chỗ** do frontend tự sinh theo màu colorway (hình giày/áo chung chung, không thương hiệu) ở `/seed-img/{code}/{n}.svg`; base URL ảnh seed thành cấu hình `strideshop.seed.image-base-url`. Ảnh thật để M5 (upload admin) | WEB-08 |
 | D-5 ✅ | Cart API nhận mã SKU (`"sku": "TC3189-42"`, [06 §4.2](../06-api-design.md#42-cart)) hay `skuId`? | **`skuId` (UUID)**: PDP đã trả `skuId` từng size, domain `Cart` dùng `skuId`; đổi 06 §4.2 cho khớp | 06 (CART-01) |
 | D-6 ✅ | Giỏ lấy tên, ảnh, giá, size để hiển thị từ đâu? | Module `cart` gọi **use case đọc của `catalog`** (port driving mới, ví dụ `SkuSummaryQueryUseCase`), đúng luật "module khác chỉ vào qua `application`". Giá luôn là giá hiện tại của catalog, không chụp lại; cảnh báo hết hàng/đổi giá ở giỏ là FR-CART-05 (M3) | CART-01 |
@@ -165,7 +165,7 @@ CART-01 là backend, không phụ thuộc frontend: làm song song được nế
 ### CART-01 — Cart API cho guest (8 SP) ✅
 
 - Chốt D-5, D-6, D-7; sửa [06 §4.2](../06-api-design.md#42-cart) (`skuId`), [05](../05-database-design.md) (schema `cart`).
-- `V4__cart.sql`; module `cart` theo khuôn A1A ([14](../14-backend-structure-conventions.md), [15](../15-backend-code-templates.md)): JPA entity, `CartPersistenceAdapter` (trả TD-06 cho `Cart`), use case thêm/sửa/xóa/xem/đếm.
+- `V4__cart.sql`; module `cart` theo khuôn chung ([14](../14-backend-structure-conventions.md), [15](../15-backend-code-templates.md)): JPA entity, `CartPersistenceAdapter` (trả TD-06 cho `Cart`), use case thêm/sửa/xóa/xem/đếm.
 - Endpoint: `GET /cart`, `POST /cart/items`, `PATCH /cart/items/{skuId}`, `DELETE /cart/items/{skuId}`, `GET /cart/count`; response bọc `UIApiResponse`. Mã giảm giá (`/cart/promo-code`) để M6.
 - Cookie `cart_id` đặt ở lần thêm đầu tiên; cookie sai/hết hạn → coi như giỏ rỗng.
 - `catalog` mở `SkuSummaryQueryUseCase` (tên, ảnh, giá hiện tại, size, mã colorway theo `skuId`); SKU không tồn tại hoặc sản phẩm chưa publish → 404 `SKU_NOT_FOUND`.
@@ -207,7 +207,7 @@ CART-01 là backend, không phụ thuộc frontend: làm song song được nế
 | Cookie `cart_id` mất khi đi qua proxy | Client luôn gọi cùng domain qua rewrite; test cookie ở IT backend và thử tay trên trình duyệt ở CART-02 |
 | Types frontend lệch API | D-3: types sinh từ `openapi.json`; IT backend báo khi file cũ |
 | AI viết hộ phần cốt lõi ([13 §6](../13-roadmap-backlog.md#6-dùng-ai-coding-tools-có-kiểm-soát)) | Tự viết: `filters.ts` (URL ↔ bộ lọc) và optimistic Add to Bag. AI dùng cho khung trang, component giao diện, test boilerplate |
-| Lệch khuôn có sẵn (bài học M1) | Trước mỗi story frontend, đối chiếu T-Pro-FE (D-2); backend `cart` đối chiếu A1A như M1 |
+| Lệch khuôn có sẵn (bài học M1) | Trước mỗi story frontend, đối chiếu D-2; backend `cart` đối chiếu docs/14, 15 |
 
 ## 8. Retro M2
 

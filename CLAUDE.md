@@ -30,7 +30,7 @@ Máy dev có PostgreSQL cài sẵn chiếm 5432/5433, nên compose dùng **55432
 
 Modular monolith, gói `com.strideshop.<module>`: `catalog`, `inventory`, `cart`, `ordering`, `payment` (thanh toán, hoàn tiền, [ADR-0012](docs/adr/0012-payment-module.md)), `pricing`, `identity` (tài khoản, đăng nhập), `customer` (sổ địa chỉ), `search` (read model PLP, [ADR-0008](docs/adr/0008-search-read-model.md)); `common` dùng chung; `devseed` là công cụ sinh dữ liệu dev, không phải module nghiệp vụ.
 
-Mỗi module theo khuôn **A1A-T-Pro** ([ADR-0007](docs/adr/0007-a1a-code-style.md)) — chi tiết ở [docs/14](docs/14-backend-structure-conventions.md), file mẫu ở [docs/15](docs/15-backend-code-templates.md):
+Mỗi module theo **cùng một khuôn** ([ADR-0007](docs/adr/0007-lean-hexagonal-style.md)) — chi tiết ở [docs/14](docs/14-backend-structure-conventions.md), file mẫu ở [docs/15](docs/15-backend-code-templates.md):
 
 ```
 <module>/domain/{model,event,exception,service}        Java thuần + Lombok, không Spring/JPA
@@ -48,7 +48,7 @@ Quy ước cần nhớ:
 - Ghi bằng JPA (entity ở `persistence/entity`, adapter **tự map** entity ↔ domain, không class mapper). Truy vấn đọc phức tạp bằng SQL viết tay với `JdbcClient` trong `…JdbcAdapter`.
 - Controller luôn trả `ResponseEntity`; đổi View sang `uidto/response/…Response.from(view)`; bọc `UIApiResponse { data }` (một đối tượng/danh sách) hoặc `UIPageResponse` (phân trang). `page` đếm từ 1, `UIPageRequestInput` đổi sang 0 và kẹp cỡ trang. Lỗi luôn là `application/problem+json` do `GlobalExceptionHandler` tạo — module không viết handler riêng.
 - Thời gian lấy từ bean `Clock` (UTC), không gọi `Instant.now()` trần.
-- **Trước khi viết loại file nào, mở file tương ứng trong A1A-T-Pro (`D:\Watatek\A1A-T-Pro`, module `ems` + `common`) và frontend T-Pro-FE (`D:\Watatek\T-Pro-FE`) làm mẫu**, kể cả phần dùng chung (phân trang, response, seed). Docs StrideShop viết trước khi theo A1A mà mâu thuẫn với A1A thì nêu ra cho người dùng chọn, không lặng lẽ theo một bên. Những chỗ cố ý khác A1A ghi ở [docs/15 §6](docs/15-backend-code-templates.md#6-những-chỗ-cố-ý-khác-a1a).
+- **Trước khi viết loại file nào, mở mẫu ở [docs/15](docs/15-backend-code-templates.md) và file cùng loại ở module đã có**, kể cả phần dùng chung (phân trang, response, seed). Docs mâu thuẫn với code thì nêu ra cho người dùng chọn, không lặng lẽ theo một bên. Lựa chọn riêng và lý do ở [docs/15 §6](docs/15-backend-code-templates.md#6-lựa-chọn-riêng-và-lý-do). Không chép code hay nhắc tên dự án của công ty, khách hàng trong repo.
 
 ## Database
 
@@ -70,10 +70,10 @@ Quy ước cần nhớ:
 3. Code + test; `./mvnw spotless:apply` rồi `./mvnw verify` xanh trước khi commit.
 4. Cập nhật docs cùng PR: ma trận truy vết [02 §8](docs/02-srs.md#8-ma-trận-truy-vết-mẫu), `CHANGELOG.md` mục `[Unreleased]`, trạng thái story trong `docs/sprints/m<N>-plan.md`, docs thiết kế liên quan (05 DB, 06 API, 14/15 khuôn code, ADR nếu quyết định khó đảo ngược).
 5. Commit theo Conventional Commits kèm mã story: `feat(catalog): add product detail page API (CAT-04)`.
-6. Push, mở PR, chờ CI xanh (PR chỉ sửa docs không có check nào; phút Actions có hạn, gom thay đổi rồi hãy push, [10 §5.2](docs/10-devops.md#52-tiết-kiệm-phút-actions)), **gộp bằng rebase** (`gh pr merge <n> --rebase --delete-branch`), không merge commit, không squash.
+6. Push, mở PR, chờ CI xanh (mọi PR chạy đủ check, kể cả PR chỉ sửa docs, [10 §1](docs/10-devops.md#1-quy-trình-git)), **gộp bằng rebase** (`gh pr merge <n> --rebase --delete-branch`), không merge commit, không squash.
 
 Quy tắc khác:
-- `main` chỉ nhận thay đổi qua PR; hook `.githooks/pre-push` chặn push thẳng (`git config core.hooksPath .githooks`). Không `--no-verify`.
+- `main` chỉ nhận thay đổi qua PR có check xanh (branch protection); hook `.githooks/pre-push` chặn push thẳng từ máy dev (`git config core.hooksPath .githooks`). Không `--no-verify`.
 - **Không** thêm dòng `Co-Authored-By: Claude` hay "Generated with Claude Code" vào commit/PR.
 - Người dùng nói "tôi review" → mở PR, chờ CI, **không merge**. Nói "đừng commit để tôi review" → để thay đổi chưa commit trên nhánh mới.
 - PR xếp chồng: merge PR gốc **không** kèm `--delete-branch` (GitHub sẽ đóng PR con). Merge xong thì `git rebase --onto origin/main <tip cũ>` nhánh con, force-push, `gh pr edit --base main`, rồi mới xóa nhánh gốc.

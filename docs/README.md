@@ -25,7 +25,7 @@ Bộ tài liệu này đi theo đúng thứ tự một kỹ sư làm một sản
 | 12 | [Mở rộng: kịch bản "Drop" / Flash sale](12-scaling-flash-sale.md) | Hệ thống chịu tải đột biến ra sao | G9.01–G9.06 |
 | 13 | [Lộ trình, backlog và quy trình](13-roadmap-backlog.md) | Mốc M0–M9 và AI-1..AI-3, epic, story, sprint, Definition of Done | G2.02, G2.05, G1.03 |
 | 14 | [Cấu trúc source BE & Coding convention](14-backend-structure-conventions.md) | Mỗi folder/file làm gì, đặt tên, quy tắc viết code | G1.08, G3.07, G4.03 |
-| 15 | [Template code backend](15-backend-code-templates.md) | File mẫu cho từng loại class theo khuôn A1A | G3.07, G4.03 |
+| 15 | [Template code backend](15-backend-code-templates.md) | File mẫu cho từng loại class | G3.07, G4.03 |
 | 16 | [Bản đồ bài học theo mốc](16-lesson-map.md) | Mỗi mốc, mỗi story áp dụng bài học nào, áp vào đâu | Toàn bộ G0–G10 |
 | 17 | [Đi theo từng use case](17-usecase-walkthrough.md) | Mỗi use case đã làm, từng bước, kèm code và dữ liệu trước/sau | G4.06, G4.07, G4.15 |
 | — | [Review — các case sai đã gặp](reviews/) | Lỗi nào đã lọt qua test, vì sao, sửa ra sao; danh sách soát trước PR | G5.01–G5.06, G10.03 |

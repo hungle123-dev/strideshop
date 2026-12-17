@@ -130,12 +130,12 @@ backend/
             └───────────────────────────────────────────────────────────────────┘
 ```
 
-Gọi module khác **không** qua port driven + adapter riêng: dùng thẳng interface `…UseCase` ở `application/port/driving` của module đó (khuôn A1A, [ADR-0007](adr/0007-a1a-code-style.md)). Port driven chỉ dành cho thứ nằm ngoài ứng dụng (DB, Stripe, mail).
+Gọi module khác **không** qua port driven + adapter riêng: dùng thẳng interface `…UseCase` ở `application/port/driving` của module đó ([ADR-0007](adr/0007-lean-hexagonal-style.md)). Port driven chỉ dành cho thứ nằm ngoài ứng dụng (DB, Stripe, mail).
 
 **Luật phụ thuộc** (kiểm tra tự động bằng ArchUnit):
 - `domain` không import `org.springframework.*`, `jakarta.persistence.*`.
 - `infrastructure` (controller, adapter) → `application` (service, port) → `domain`.
-- Module A chỉ gọi `B.application` (use case, port), không được import `B.domain`, `B.infrastructure` (ArchUnit, [14 §7](14-backend-structure-conventions.md#7-công-cụ-kiểm-tra-tự-động); khuôn theo [ADR-0007](adr/0007-a1a-code-style.md)).
+- Module A chỉ gọi `B.application` (use case, port), không được import `B.domain`, `B.infrastructure` (ArchUnit, [14 §7](14-backend-structure-conventions.md#7-công-cụ-kiểm-tra-tự-động); khuôn theo [ADR-0007](adr/0007-lean-hexagonal-style.md)).
 - Tránh chu trình phụ thuộc giữa module; module cần phản ứng với module khác thì nghe domain event của nó.
 
 Trích `backend/src/test/java/com/strideshop/ArchitectureTest.java` (bản đầy đủ có thêm luật theo tầng):

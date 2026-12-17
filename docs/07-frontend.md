@@ -4,7 +4,7 @@
 |---|---|
 | **Đọc trước** | [G0.16 Mạng: HTTP, HTTPS, "gõ URL thì chuyện gì xảy ra"](file:///D:/LearningSE/Lessons/gd0-nen-tang/16-mang-may-tinh.md), [ADR-0004](adr/0004-nextjs-rendering.md) |
 | **Stack** | Next.js 16.5 App Router (Cache Components), React 19, TypeScript strict, Tailwind CSS 4, shadcn/ui (Radix, preset Nova), TanStack Query 5, React Hook Form + Zod, Stripe Elements; Vitest + Testing Library, ESLint + Prettier, pnpm |
-| **Chốt ở WEB-01** | D-1: bản ổn định mới nhất lúc làm (Next.js 16.5.1, React 19.3, Tailwind 4.3), không nâng bản lớn giữa M2. D-2: Next.js + shadcn/ui cho shop; mượn từ T-Pro-FE TanStack Query, Zustand, React Hook Form, Tailwind 4, Vitest, ESLint + Prettier (cùng `.prettierrc`), pnpm; gọi API bằng `fetch` (không axios). D-3: types sinh từ `openapi.json` ([§5](#5-gọi-api)) |
+| **Chốt ở WEB-01** | D-1: bản ổn định mới nhất lúc làm (Next.js 16.5.1, React 19.3, Tailwind 4.3), không nâng bản lớn giữa M2. D-2: Next.js + shadcn/ui cho shop; kèm TanStack Query, Zustand, React Hook Form, Tailwind 4, Vitest, ESLint + Prettier (cùng `.prettierrc`), pnpm; gọi API bằng `fetch` (không axios). D-3: types sinh từ `openapi.json` ([§5](#5-gọi-api)) |
 
 ## 1. Bản đồ trang và chiến lược render
 

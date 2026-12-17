@@ -1,9 +1,8 @@
 name: frontend
 
 on:
-  # Same as backend.yml: only when this part changes
+  # Same as backend.yml: every PR, but on main only when this part changes
   pull_request:
-    paths: ["frontend/**", ".github/workflows/frontend.yml"]
   push:
     branches: [main]
     paths: ["frontend/**", ".github/workflows/frontend.yml"]
@@ -18,6 +17,7 @@ concurrency:
 
 jobs:
   verify:
+    name: frontend-verify # required check, see backend.yml
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -45,6 +45,7 @@ jobs:
   # INF-09: same shape as backend.yml. PR: build only. main: push by commit SHA, then smoke and scan
   # the digest.
   image:
+    name: frontend-image
     needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 20

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Đọc trước** | [14 Cấu trúc source và convention](14-backend-structure-conventions.md), [ADR-0007](adr/0007-a1a-code-style.md) |
+| **Đọc trước** | [14 Cấu trúc source và convention](14-backend-structure-conventions.md), [ADR-0007](adr/0007-lean-hexagonal-style.md) |
 | **Cách dùng** | Thêm file mới thì tìm đúng loại file ở bảng mục 1, mở file mẫu (đã có trong repo) hoặc chép template ở mục tương ứng rồi đổi tên. Không tự nghĩ ra hình dạng khác. |
 
 Ví dụ xuyên suốt: module `catalog`, luồng admin **tạo sản phẩm** (ghi) và **xem sản phẩm theo id** (đọc). Những file đánh dấu ✅ **đã có trong repo**, đọc thẳng file đó. Template trong tài liệu này là bản rút gọn để thấy hình dạng; code thật của luồng này (ADM-01) nhiều hơn vì có `version`, ai sửa, sản phẩm nháp.
@@ -163,7 +163,7 @@ public interface CreateProductUseCase {
 }
 ```
 
-Use case **đọc**: gom các truy vấn của một tài nguyên vào một interface có nhiều method, như `DowntimeQueryUseCase` của A1A.
+Use case **đọc**: gom các truy vấn của một tài nguyên vào một interface có nhiều method.
 
 ```java
 package com.strideshop.catalog.application.port.driving;
@@ -399,7 +399,7 @@ public interface ProductJpaRepository extends JpaRepository<ProductJpaEntity, UU
 
 ### 4.4. Persistence adapter
 
-Adapter tự map hai chiều bằng method private, như `DowntimeEventPersistenceAdapter` của A1A. Không có class mapper riêng.
+Adapter tự map hai chiều bằng method private. Không có class mapper riêng.
 
 ```java
 package com.strideshop.catalog.infrastructure.adapter;
@@ -473,7 +473,7 @@ public class ProductPersistenceAdapter implements ProductRepositoryPort {
 
 ### 4.5. JDBC read adapter
 
-Truy vấn đọc phức tạp: SQL viết tay bằng `JdbcClient`, trả thẳng View, như `DowntimeAnalyticsJdbcAdapter`. **Không ghi** qua adapter này; ngoại lệ là câu `UPDATE` nguyên tử cho cột đếm và tồn kho ([14 §5.5](14-backend-structure-conventions.md#55-persistence)).
+Truy vấn đọc phức tạp: SQL viết tay bằng `JdbcClient`, trả thẳng View. **Không ghi** qua adapter này; ngoại lệ là câu `UPDATE` nguyên tử cho cột đếm và tồn kho ([14 §5.5](14-backend-structure-conventions.md#55-persistence)).
 
 ```java
 package com.strideshop.catalog.infrastructure.adapter;
@@ -567,15 +567,15 @@ public record ProductResponse(UUID id, String name, String status) {
 }
 ```
 
-Như A1A: controller luôn trả `ResponseEntity`; đối tượng đơn bọc `UIApiResponse { data }`, danh sách phân trang bọc `UIPageResponse` (phẳng, `number` đếm từ 1), cả hai ở `common/web/response`. Use case danh sách trả `Page<…View>` của Spring Data; adapter JDBC tự dựng `PageImpl`. Đã có: [`UIApiResponse`](../backend/src/main/java/com/strideshop/common/web/response/UIApiResponse.java), [`UIPageResponse`](../backend/src/main/java/com/strideshop/common/web/response/UIPageResponse.java), [`UIPageRequestInput`](../backend/src/main/java/com/strideshop/common/web/request/UIPageRequestInput.java).
+Controller luôn trả `ResponseEntity`; đối tượng đơn bọc `UIApiResponse { data }`, danh sách phân trang bọc `UIPageResponse` (phẳng, `number` đếm từ 1), cả hai ở `common/web/response`. Use case danh sách trả `Page<…View>` của Spring Data; adapter JDBC tự dựng `PageImpl`. Đã có: [`UIApiResponse`](../backend/src/main/java/com/strideshop/common/web/response/UIApiResponse.java), [`UIPageResponse`](../backend/src/main/java/com/strideshop/common/web/response/UIPageResponse.java), [`UIPageRequestInput`](../backend/src/main/java/com/strideshop/common/web/request/UIPageRequestInput.java).
 
 ### 4.7. `GlobalExceptionHandler` (common)
 
-✅ Đã có: [`GlobalExceptionHandler`](../backend/src/main/java/com/strideshop/common/web/GlobalExceptionHandler.java). Module **không** viết handler riêng: exception nghiệp vụ mới chỉ cần kế thừa đúng nhánh (bảy nhánh 400, 401, 403, 404, 409, 422, 503 ở [14 §3](14-backend-structure-conventions.md#3-common--dùng-chung-giữ-nhỏ)), handler tự đổi thành problem+json có `code`, `requestId` (bảng ở [06 §3](06-api-design.md#3-định-dạng-lỗi)). Khác A1A: trả `ProblemDetail`, không dùng `ApiError`.
+✅ Đã có: [`GlobalExceptionHandler`](../backend/src/main/java/com/strideshop/common/web/GlobalExceptionHandler.java). Module **không** viết handler riêng: exception nghiệp vụ mới chỉ cần kế thừa đúng nhánh (bảy nhánh 400, 401, 403, 404, 409, 422, 503 ở [14 §3](14-backend-structure-conventions.md#3-common--dùng-chung-giữ-nhỏ)), handler tự đổi thành problem+json có `code`, `requestId` (bảng ở [06 §3](06-api-design.md#3-định-dạng-lỗi)).
 
 ### 4.8. Publish và nghe domain event
 
-✅ Đã có (ORD-06, TD-10): [`DomainEventPublisher`](../backend/src/main/java/com/strideshop/common/domain/event/DomainEventPublisher.java) ở `common/domain/event`, adapter [`SpringDomainEventPublisher`](../backend/src/main/java/com/strideshop/common/messaging/event/SpringDomainEventPublisher.java) ở `common/messaging/event` (như A1A) dùng `ApplicationEventPublisher` của Spring; M6 thay bằng outbox.
+✅ Đã có (ORD-06, TD-10): [`DomainEventPublisher`](../backend/src/main/java/com/strideshop/common/domain/event/DomainEventPublisher.java) ở `common/domain/event`, adapter [`SpringDomainEventPublisher`](../backend/src/main/java/com/strideshop/common/messaging/event/SpringDomainEventPublisher.java) ở `common/messaging/event` dùng `ApplicationEventPublisher` của Spring; M6 thay bằng outbox.
 
 ```java
 // common/domain/event/DomainEventPublisher.java
@@ -699,18 +699,18 @@ class ProductControllerTest {
 
 ---
 
-## 6. Những chỗ cố ý khác A1A
+## 6. Lựa chọn riêng và lý do
 
-| Chủ đề | A1A | StrideShop | Lý do |
-|---|---|---|---|
-| Id | `Long` identity do DB sinh | `UUID` do domain sinh | Bảng V1 dùng `uuid`; có id ngay khi tạo, khỏi chờ insert |
-| `version` | Trong `AuditEntity` của mọi bảng | Chỉ bảng gốc có cột `version` (V1) | Khóa lạc quan ở mức aggregate |
-| Response lỗi | `ApiError` | `ProblemDetail` + `code` | Chuẩn RFC 9457, Spring hỗ trợ sẵn ([06 §3](06-api-design.md#3-định-dạng-lỗi)) |
-| Port ghi trả về | View (`insert` trả `…View`) | Domain (`save` trả `Product`), service đổi sang View | Service test đơn giản hơn; adapter không cần biết View |
-| Mã lỗi | Exception chỉ có message | Exception có `code` ổn định | Frontend dựa vào `code` ([06](06-api-design.md)) |
-| Domain event mang | Kiểu bất kỳ | Chỉ kiểu thường (UUID, String…) | Để module khác nghe mà không import `domain.model` |
-| Interface use case | `UseCase<I, O>` chung, dùng ở một phần nhỏ use case | Mỗi interface tự khai báo method | Interface chung không nơi nào gọi qua; phần lớn use case có tên method riêng (REV-04) |
-| `@Transactional` ở adapter | Ít (phần lớn ở service) | `save` và method đọc có collection lazy | Có service cố ý không mở transaction (gọi Stripe, băm mật khẩu), adapter phải tự lo |
-| Access token | Do gateway cấp, app chỉ kiểm chữ ký qua JWKS (`JwksPort`), filter tự viết | Tự cấp và tự kiểm (`AccessTokenPort`, Spring Security resource server) | StrideShop không có gateway đăng nhập ([ADR-0003](adr/0003-auth-jwt-refresh-cookie.md)) |
-| Thiếu khóa kiểm chữ ký | Ghi cảnh báo rồi **bỏ qua** việc kiểm | Không khởi động | Bỏ qua chữ ký là ai cũng tự làm token được |
-| Lọc danh sách | RSQL (`RsqlSpecifications`) | Tham số query rõ ràng + `JdbcClient` | API công khai ([06 §2](06-api-design.md#2-phân-trang-lọc-sắp-xếp)), không cần ngôn ngữ lọc tự do |
+| Chủ đề | Chọn | Lý do |
+|---|---|---|
+| Id | `UUID` do domain sinh | Bảng V1 dùng `uuid`; có id ngay khi tạo, khỏi chờ insert |
+| `version` | Chỉ bảng gốc có cột `version` (V1) | Khóa lạc quan ở mức aggregate |
+| Response lỗi | `ProblemDetail` + `code` | Chuẩn RFC 9457, Spring hỗ trợ sẵn ([06 §3](06-api-design.md#3-định-dạng-lỗi)) |
+| Port ghi trả về | Domain (`save` trả `Product`), service đổi sang View | Service test đơn giản hơn; adapter không cần biết View |
+| Mã lỗi | Exception có `code` ổn định | Frontend dựa vào `code` ([06](06-api-design.md)) |
+| Domain event mang | Chỉ kiểu thường (UUID, String…) | Để module khác nghe mà không import `domain.model` |
+| Interface use case | Mỗi interface tự khai báo method | Interface chung không nơi nào gọi qua; phần lớn use case có tên method riêng (REV-04) |
+| `@Transactional` ở adapter | `save` và method đọc có collection lazy | Có service cố ý không mở transaction (gọi Stripe, băm mật khẩu), adapter phải tự lo |
+| Access token | Tự cấp và tự kiểm (`AccessTokenPort`, Spring Security resource server) | Không có gateway đăng nhập đứng trước ([ADR-0003](adr/0003-auth-jwt-refresh-cookie.md)) |
+| Thiếu khóa kiểm chữ ký | Không khởi động | Bỏ qua chữ ký là ai cũng tự làm token được |
+| Lọc danh sách | Tham số query rõ ràng + `JdbcClient` | API công khai ([06 §2](06-api-design.md#2-phân-trang-lọc-sắp-xếp)), không cần ngôn ngữ lọc tự do |

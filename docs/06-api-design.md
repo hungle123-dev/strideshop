@@ -12,7 +12,7 @@
 | Base path | `/api/v1` (version trong URL, tăng major khi phá vỡ tương thích) |
 | Tài nguyên | Danh từ số nhiều, kebab-case: `/products`, `/cart/items`, `/me/addresses` |
 | Định dạng | JSON, `camelCase`, thời gian ISO-8601 UTC (`2026-12-10T13:58:38Z`) |
-| Vỏ response (theo A1A) | Một đối tượng hoặc danh sách không phân trang: `{ "data": … }` (`UIApiResponse`). Danh sách phân trang: `UIPageResponse` phẳng (§2). Lỗi: `problem+json`, không bọc (§3). Controller đổi View sang `uidto/response/…Response` trước khi trả |
+| Vỏ response | Một đối tượng hoặc danh sách không phân trang: `{ "data": … }` (`UIApiResponse`). Danh sách phân trang: `UIPageResponse` phẳng (§2). Lỗi: `problem+json`, không bọc (§3). Controller đổi View sang `uidto/response/…Response` trước khi trả |
 | Tiền | `{ "amount": 1500000, "currency": "VND" }` — số nguyên đơn vị nhỏ nhất; web tự định dạng |
 | Xác thực | `Authorization: Bearer <accessToken>`; refresh token trong cookie HttpOnly, `Path=/api/v1/auth` |
 | Giỏ hàng | Khách vãng lai: cookie HttpOnly `cart_id`. Đã đăng nhập: theo tài khoản trong access token, bỏ qua cookie |
@@ -76,7 +76,7 @@ GET /api/v1/products?category=men-shoes&gender=MEN&size=42&color=black,white
 | `priceMin`, `priceMax` | Theo giá hiệu lực (giá sale nếu có), số nguyên đơn vị nhỏ nhất; âm hoặc `priceMin > priceMax` → 400 |
 | `onSale` | `true` = chỉ colorway đang sale |
 | `sort` | `newest` (mặc định), `price_asc`, `price_desc`, `top_sellers`; luôn thêm id làm khoá phụ để thứ tự cố định giữa các trang. `top_sellers` theo số đôi đã bán của phối màu: cộng khi đặt COD hoặc trả xong thẻ, trừ khi đơn đó bị hủy (REV-06). Giá trị khác → 400 |
-| `page`, `pageSize` | Trang **bắt đầu từ 1** (như A1A); `page < 1` → trang đầu. `pageSize` mặc định 48, vượt 96 thì hạ về 96, `≤ 0` thì về 20 — kẹp lại chứ không báo lỗi (`UIPageRequestInput`). Tên `pageSize` (không phải `size`) vì `size` đã là cỡ giày |
+| `page`, `pageSize` | Trang **bắt đầu từ 1**; `page < 1` → trang đầu. `pageSize` mặc định 48, vượt 96 thì hạ về 96, `≤ 0` thì về 20 — kẹp lại chứ không báo lỗi (`UIPageRequestInput`). Tên `pageSize` (không phải `size`) vì `size` đã là cỡ giày |
 
 Chỉ colorway của sản phẩm `PUBLISHED`. Thẻ có `badges` (badge gán tay + `NEW` nếu phát hành ≤ 30 ngày), `soldOut` (không size nào còn hàng), `rating` (lấy từ cột tổng hợp; review thật ⏳ M6b).
 

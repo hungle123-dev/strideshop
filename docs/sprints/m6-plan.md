@@ -6,7 +6,7 @@
 | **Lịch** | **4 sprint** × 2 tuần (Sprint 21–24). Roadmap ghi 3 sprint cho phạm vi lớn hơn nhiều; xem Q-1 |
 | **Velocity dùng để lập kế hoạch** | 16 SP/sprint (M4: 69 SP, M5: 66 SP, mỗi mốc 4 sprint) |
 | **Phiên bản** | `0.6.0` → tag `v0.7.0` khi xong M6 |
-| **Trạng thái** | 📋 **Đã chốt** (2026-12-17, §2.1), chưa bắt đầu. Đầu vào: [retro M5](m5-plan.md#9-retro-m5), nợ kỹ thuật hẹn M6 ở [13 §5](../13-roadmap-backlog.md#5-nợ-kỹ-thuật-tech-debt-register), các yêu cầu gắn M6 ở [02](../02-srs.md) |
+| **Trạng thái** | 📋 **Đã chốt** (2026-12-17, §2.1), đang làm REPO-01. Đầu vào: [retro M5](m5-plan.md#9-retro-m5), nợ kỹ thuật hẹn M6 ở [13 §5](../13-roadmap-backlog.md#5-nợ-kỹ-thuật-tech-debt-register), các yêu cầu gắn M6 ở [02](../02-srs.md) |
 
 ## 1. Tiêu chí hoàn thành M6 (Exit criteria)
 
@@ -90,6 +90,17 @@ Khác với roadmap và SRS:
 - Đọc lại runbook, hướng dẫn Azure: bỏ thứ không nên công khai.
 - Public xong: bật branch protection (bắt buộc PR, check xanh) và đóng TD-04. Check bắt buộc thì phải bỏ lọc `paths` ở PR ([10 §1](../10-devops.md)).
 - Acceptance: gitleaks sạch hoặc mọi kết quả có giải thích; push thẳng vào `main` bị GitHub từ chối. **Chủ dự án tự bấm đổi sang public.**
+
+> **Đang làm** (2026-12-17). Quét bằng gitleaks 8.30.1 trên bản mirror, gồm cả `refs/pull/*` vì code của PR đã đóng vẫn xem được. **Không có secret thật**:
+>
+> | Quét gì | Kết quả | Giải thích |
+> |---|---|---|
+> | Lịch sử Git: 251 commit, mọi nhánh, tag, PR | 9 | Test và ví dụ: PEM ghép từ khóa sinh lúc chạy (`JwtKeyTest`), key giả ở test Stripe và thanh toán giả, `Idempotency-Key` mẫu ở docs/06 |
+> | Log của 417 lần chạy Actions | 445 | UUID trong log test: `Idempotency-Key`, mã tài khoản. Job deploy in ID tenant, subscription, client của Azure: là định danh, không phải mật khẩu; OIDC chỉ nhận token của `main` |
+> | Artifact còn hạn (432) | 451 | Cùng các UUID trên, và JWT, refresh token của E2E trên DB tạm |
+> | Nội dung PR, comment, release | 0 | |
+>
+> Còn lại: đổi sang public, bật branch protection, rồi đóng TD-04.
 
 ### EVT-01 — Transactional outbox (8 SP)
 

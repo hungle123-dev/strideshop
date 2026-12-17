@@ -36,7 +36,7 @@ Mỗi dòng ghi bài **áp vào chỗ nào trong StrideShop**. Ký hiệu: ✅ m
 | Bài | Áp vào |
 |---|---|
 | [G2.03](file:///D:/LearningSE/Lessons/gd2-quy-trinh/03-yeu-cau.md) Yêu cầu, [G2.04](file:///D:/LearningSE/Lessons/gd2-quy-trinh/04-prd-srs.md) SRS | [02](02-srs.md): FR viết theo EARS, acceptance criteria Gherkin, ma trận truy vết |
-| [G3.06](file:///D:/LearningSE/Lessons/gd3-thiet-ke/06-uml-c4-erd.md) UML, C4, ERD; [G3.07](file:///D:/LearningSE/Lessons/gd3-thiet-ke/07-kien-truc-phan-tang.md) Hexagonal | [04](04-architecture.md), ERD ở [05](05-database-design.md), khuôn A1A ([ADR-0007](adr/0007-a1a-code-style.md)) |
+| [G3.06](file:///D:/LearningSE/Lessons/gd3-thiet-ke/06-uml-c4-erd.md) UML, C4, ERD; [G3.07](file:///D:/LearningSE/Lessons/gd3-thiet-ke/07-kien-truc-phan-tang.md) Hexagonal | [04](04-architecture.md), ERD ở [05](05-database-design.md), khuôn module ([ADR-0007](adr/0007-lean-hexagonal-style.md)) |
 | [G4.01](file:///D:/LearningSE/Lessons/gd4-backend/01-rest-api.md) REST, [G4.02](file:///D:/LearningSE/Lessons/gd4-backend/02-openapi-grpc-graphql.md) OpenAPI | `/api/v1`, problem+json, `frontend/openapi.json` do `OpenApiExportIT` sinh |
 | [G4.03](file:///D:/LearningSE/Lessons/gd4-backend/03-spring-boot.md) Spring Boot, [G4.08](file:///D:/LearningSE/Lessons/gd4-backend/08-migration.md) Migration | Flyway V1–V3, Hibernate chỉ `validate`, không sửa migration đã merge |
 | [G4.04](file:///D:/LearningSE/Lessons/gd4-backend/04-sql.md) SQL nâng cao, [G4.05](file:///D:/LearningSE/Lessons/gd4-backend/05-index.md) Index + EXPLAIN | PLP bằng SQL viết tay ([ADR-0008](adr/0008-search-read-model.md)), số đo ở [perf/plp-query.md](perf/plp-query.md) |

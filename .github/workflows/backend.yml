@@ -1,10 +1,9 @@
 name: backend
 
 on:
-  # Only when backend files change: Actions minutes are limited on a private repo (docs/10 §5). If a check
-  # here ever becomes required (TD-04), drop this filter: a required check that never runs blocks the PR.
+  # No path filter on PRs: these checks are required on main (TD-04), and a required check that never
+  # runs blocks the PR. main keeps the filter: only what changed is built and deployed.
   pull_request:
-    paths: ["backend/**", ".github/workflows/backend.yml"]
   push:
     branches: [main]
     paths: ["backend/**", ".github/workflows/backend.yml"]
@@ -20,6 +19,8 @@ concurrency:
 
 jobs:
   verify:
+    # branch protection matches checks by this name, so it must differ from the one in frontend.yml
+    name: backend-verify
     runs-on: ubuntu-latest
     # the default is 6 hours: one hung run could eat a fifth of the month
     timeout-minutes: 15
@@ -73,6 +74,7 @@ jobs:
   # PR: build only, so a broken Dockerfile is red before it merges. main: push to GHCR, tagged with the
   # commit SHA; everything after this (smoke, scan, deploy) uses the digest, never a tag.
   image:
+    name: backend-image
     needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 20

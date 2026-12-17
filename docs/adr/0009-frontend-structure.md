@@ -2,7 +2,7 @@
 
 - Trạng thái: Accepted
 - Ngày: 2026-12-11
-- Liên quan: [07 §2](../07-frontend.md#2-cấu-trúc-thư-mục), [ADR-0001](0001-modular-monolith.md), [ADR-0007](0007-a1a-code-style.md), [ADR-0008](0008-search-read-model.md), M2 (WEB-09)
+- Liên quan: [07 §2](../07-frontend.md#2-cấu-trúc-thư-mục), [ADR-0001](0001-modular-monolith.md), [ADR-0007](0007-lean-hexagonal-style.md), [ADR-0008](0008-search-read-model.md), M2 (WEB-09)
 
 ## Bối cảnh
 - Bản đầu của M2 chia frontend theo **loại file**: `components/{plp,product,layout,cart}`, `lib/`, `hooks/`. Phần lọc PLP nằm rải ở 5 chỗ, phần giỏ ở 3 chỗ; sửa một tính năng phải đi lục khắp repo.
