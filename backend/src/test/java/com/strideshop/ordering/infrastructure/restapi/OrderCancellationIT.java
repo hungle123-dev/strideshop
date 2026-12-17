@@ -12,6 +12,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.LockSupport;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -43,6 +44,7 @@ import com.strideshop.catalog.infrastructure.adapter.ProductPersistenceAdapter;
 import com.strideshop.common.domain.error.ResourceConflictException;
 import com.strideshop.common.domain.model.Email;
 import com.strideshop.common.domain.model.Money;
+import com.strideshop.inventory.application.port.driving.LockStockUseCase;
 import com.strideshop.inventory.domain.model.StockItem;
 import com.strideshop.inventory.infrastructure.adapter.StockItemPersistenceAdapter;
 import com.strideshop.ordering.application.dto.OrderViewer;
@@ -51,6 +53,7 @@ import com.strideshop.ordering.application.port.driven.OrderRepositoryPort;
 import com.strideshop.ordering.application.port.driving.CancelOrderUseCase;
 import com.strideshop.ordering.application.port.driving.PlaceOrderUseCase;
 import com.strideshop.ordering.application.port.driving.StartCardPaymentUseCase;
+import com.strideshop.ordering.application.service.PendingOrderCloser;
 import com.strideshop.ordering.domain.model.Order;
 import com.strideshop.ordering.domain.model.OrderNumber;
 import com.strideshop.ordering.domain.model.PaymentMethod;
@@ -93,6 +96,8 @@ class OrderCancellationIT {
     @Autowired HandleProviderEventUseCase providerEvents;
     @Autowired CancelOrderUseCase cancelOrder;
     @Autowired OrderRepositoryPort orders;
+    @Autowired LockStockUseCase lockStock;
+    @Autowired PendingOrderCloser closer;
     @Autowired RefundRetryJob refundJob;
     @Autowired RetryPendingRefundsUseCase retryPendingRefunds;
     @Autowired PaymentProviderPort provider;
@@ -151,6 +156,7 @@ class OrderCancellationIT {
         void codOrder_isCancelled_andItsUnitsComeBack() {
             String number = codOrder(lan, 2);
             assertThat(stock()).isEqualTo((STOCK - 2) + "|0");
+            assertThat(soldCount()).isEqualTo(2);
 
             MvcTestResult cancelled = cancel(lan, number);
 
@@ -173,12 +179,14 @@ class OrderCancellationIT {
                                     .single())
                     .isEqualTo(2);
             assertThat(lastNote(number)).isEqualTo("cancelled by customer");
+            assertThat(soldCount()).isZero();
         }
 
         @Test
         void paidOrder_isCancelled_andRefundedRightAway() {
             CardOrder order = paidOrder(lan);
             assertThat(stock()).isEqualTo((STOCK - 1) + "|0");
+            assertThat(soldCount()).isOne();
 
             MvcTestResult cancelled = cancel(lan, order.number());
 
@@ -194,6 +202,7 @@ class OrderCancellationIT {
             assertThat(stock()).isEqualTo(STOCK + "|0");
             assertThat(holdStatus(order.number())).isEqualTo("RETURNED");
             assertThat(retryRefunds()).isEqualTo(new RefundRun(0, 0));
+            assertThat(soldCount()).isZero();
         }
 
         @Test
@@ -425,6 +434,41 @@ class OrderCancellationIT {
             assertThat(movements("RESTOCK")).isZero();
         }
 
+        /**
+         * REV-06: the member cancels a waiting order in one tab while another tab places the cart
+         * again. Placing holds the stock rows, then closes the old payment; cancelling used to lock
+         * them the other way round, and PostgreSQL killed one of them (500). Deterministic: placing
+         * reaches the payment only once the cancel is seen waiting on a lock.
+         */
+        @Test
+        void cancelWhileTheCartIsPlacedAgain_doesNotDeadlock() throws Exception {
+            String number = unpaidOrder(lan);
+            try (ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
+                Future<Integer> member =
+                        transactions.execute(
+                                tx -> {
+                                    // the steps of OrderPlacer that touch the old order
+                                    lockStock.lock(List.of(sku));
+                                    Future<Integer> cancelling =
+                                            pool.submit(
+                                                    () ->
+                                                            cancel(lan, number)
+                                                                    .getResponse()
+                                                                    .getStatus());
+                                    waitUntilSomebodyWaitsOnALock();
+                                    closer.supersede(load(number).getId(), Instant.now());
+                                    return cancelling;
+                                });
+
+                assertThat(member.get(30, TimeUnit.SECONDS)).isEqualTo(409);
+            }
+            assertThat(orderStatus(number)).isEqualTo("CANCELLED");
+            assertThat(paymentStatus(number)).isEqualTo("CLOSED");
+            assertThat(stock()).isEqualTo(STOCK + "|0");
+            assertThat(movements("RELEASE")).isOne();
+            assertThat(soldCount()).isZero();
+        }
+
         /** Either one may win; whichever does, the other is refused and stock adds up. */
         @RepeatedTest(5)
         void memberAndStaffAtTheSameInstant_oneWins_andStockAddsUp() throws Exception {
@@ -525,13 +569,17 @@ class OrderCancellationIT {
         return placeOrder.place(command(account, cart, PaymentMethod.COD, quantity)).orderNumber();
     }
 
-    /** Card order waiting for money, with an open attempt at the fake provider. */
-    private CardOrder cardOrder(UUID account) {
+    /** Card order waiting for money; the customer has not opened the payment step. */
+    private String unpaidOrder(UUID account) {
         asyncTasks.awaitIdle();
         UUID cart =
                 addToCart.execute(new AddCartItemCommand(CartOwner.customer(account), sku, 1)).id();
-        String number =
-                placeOrder.place(command(account, cart, PaymentMethod.CARD, 1)).orderNumber();
+        return placeOrder.place(command(account, cart, PaymentMethod.CARD, 1)).orderNumber();
+    }
+
+    /** Card order waiting for money, with an open attempt at the fake provider. */
+    private CardOrder cardOrder(UUID account) {
+        String number = unpaidOrder(account);
         String ref = startCardPayment.start(number, OrderViewer.customer(account)).providerRef();
         return new CardOrder(number, ref);
     }
@@ -645,8 +693,8 @@ class OrderCancellationIT {
         }
     }
 
-    /** Polls PostgreSQL until a session waits on a row lock: the member's UPDATE of the order. */
-    private void waitUntilSomebodyWaitsOnALock() throws InterruptedException {
+    /** Polls PostgreSQL until a session waits on a row lock. */
+    private void waitUntilSomebodyWaitsOnALock() {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
         while (System.nanoTime() < deadline) {
             long waiting =
@@ -658,15 +706,23 @@ class OrderCancellationIT {
             if (waiting > 0) {
                 return;
             }
-            Thread.sleep(20);
+            LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(20));
         }
-        throw new AssertionError("nobody waited on the order row");
+        throw new AssertionError("nobody waited on a lock");
     }
 
     // ---- reading the database ----
 
     private FakePaymentProvider fake() {
         return (FakePaymentProvider) provider;
+    }
+
+    /** Counted after commit on another thread (SalesCountListener). */
+    private int soldCount() {
+        asyncTasks.awaitIdle();
+        return jdbc.sql("SELECT sold_count FROM catalog.colorway WHERE code = 'EVO1'")
+                .query(Integer.class)
+                .single();
     }
 
     private String orderStatus(String number) {

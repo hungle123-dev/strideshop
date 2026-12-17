@@ -34,7 +34,7 @@ import lombok.Setter;
 
 /**
  * Bảng {@code catalog.colorway}, kèm {@code colorway_image} và {@code colorway_badge}. {@code
- * sold_count} do module ordering cập nhật (M3), không map ở đây.
+ * sold_count} do {@code ColorwaySalesJdbcAdapter} cộng, không map ở đây.
  */
 @Entity
 @Table(name = "colorway", schema = "catalog")

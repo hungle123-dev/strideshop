@@ -500,7 +500,8 @@ class OrderTest {
                                     quantitiesOf(paid),
                                     "pi_1",
                                     NOW),
-                            OrderCancelledEvent.of(paid.getId(), OrderStatus.PAID, true, NOW));
+                            OrderCancelledEvent.of(
+                                    paid.getId(), OrderStatus.PAID, quantitiesOf(paid), true, NOW));
 
             Order shipped = orderIn(OrderStatus.SHIPPED);
             shipped.pullDomainEvents();
@@ -633,7 +634,11 @@ class OrderTest {
                     .usingRecursiveFieldByFieldElementComparatorIgnoringFields("eventId")
                     .containsExactly(
                             OrderCancelledEvent.of(
-                                    cod.getId(), OrderStatus.CONFIRMED_COD, false, NOW));
+                                    cod.getId(),
+                                    OrderStatus.CONFIRMED_COD,
+                                    quantitiesOf(cod),
+                                    false,
+                                    NOW));
         }
 
         @Test
