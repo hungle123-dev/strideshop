@@ -37,7 +37,7 @@ alias dc='docker compose --env-file .env --env-file images.env'    # chạy tron
      [{ "AllowedOrigins": ["https://staging.<domain>"], "AllowedMethods": ["PUT"], "AllowedHeaders": ["content-type"], "MaxAgeSeconds": 3600 }]
      ```
 
-     Dựng xong thì thử tải một ảnh thật lên: test tự động chạy với SeaweedFS, chưa chạy với R2.
+     Dựng xong thì thử tải một ảnh thật lên: test tự động chạy với SeaweedFS, không chạy với R2. Đã thử trên staging ngày 2026-12-17.
 4. **Stripe** (chế độ test): endpoint `https://staging.<domain>/api/v1/webhooks/stripe`, sự kiện `payment_intent.succeeded`, `payment_intent.payment_failed`. Lấy `whsec_…` của endpoint này, khác với cái của `stripe listen`.
 
 ## 2. Dựng máy chủ
@@ -149,7 +149,14 @@ máy chủ (deploy.sh): backup (chỉ backend) ─► đổi images.env ─► p
 
 **Rollback:** Actions → `deploy-staging` → **Run workflow** trên `main`, chọn phần cần lùi, dán digest cũ (phần Summary của run trước). Hoặc trên máy chủ: `bash scripts/deploy.sh rollback`, về đúng `images.env` trước lần deploy gần nhất.
 
-**Diễn tập rollback** (NFR-OPS-01, dưới 5 phút): ⬜ chưa làm trên staging. Ghi ngày, thời gian, digest vào đây.
+**Diễn tập rollback** (NFR-OPS-01, dưới 5 phút), bấm giờ từ lúc gọi job tới lúc job xong, gồm backup và smoke test 14/14:
+
+| Ngày | Backend | Cả job | Riêng bước deploy |
+|---|---|---|---|
+| 2026-12-17, lùi | `365d3671…` → `2fa2b0f8…` | **85 giây** | 28 giây |
+| 2026-12-17, tiến lại | `2fa2b0f8…` → `365d3671…` | 78 giây | 28 giây |
+
+Hai bản này không khác migration. Khác thì xem lại §4 trước khi lùi.
 
 `deploy.sh` trên máy chủ không tự cập nhật: sửa file trong `infra/staging/` thì phải chép lại như §3.
 
