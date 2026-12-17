@@ -3,9 +3,9 @@
  * tô theo họ màu của colorway. URL do backend seed sinh: `/seed-img/{kind}/{colors}/{code}/{n}.svg`.
  */
 
-export type SeedImageKind = 'shoe' | 'apparel';
+type SeedImageKind = 'shoe' | 'apparel';
 
-export interface SeedImageParams {
+interface SeedImageParams {
   kind: SeedImageKind;
   colors: string[];
   code: string;

@@ -39,6 +39,7 @@ import com.strideshop.ordering.domain.model.PaymentMethod;
 import com.strideshop.ordering.domain.model.ShippingAddress;
 import com.strideshop.payment.application.dto.RefundStatus;
 import com.strideshop.payment.application.port.driving.GetRefundStatusUseCase;
+import com.strideshop.payment.application.port.driving.RefundPaymentUseCase;
 
 /** M3 plan D-10: every way of not being allowed looks the same as "no such order". */
 class GetOrderServiceTest {
@@ -193,7 +194,8 @@ class GetOrderServiceTest {
 
     private GetOrderService service(Instant now) {
         return new GetOrderService(
-                new OrderAccess(orders, Clock.fixed(now, ZoneOffset.UTC)), refunds);
+                new OrderAccess(orders, Clock.fixed(now, ZoneOffset.UTC)),
+                new OrderRefunds(mock(RefundPaymentUseCase.class), refunds));
     }
 
     private static OrderViewer guest(String token) {

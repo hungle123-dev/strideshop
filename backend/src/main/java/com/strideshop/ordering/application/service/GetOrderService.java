@@ -7,8 +7,6 @@ import com.strideshop.ordering.application.dto.OrderDetailView;
 import com.strideshop.ordering.application.dto.OrderViewer;
 import com.strideshop.ordering.application.port.driving.GetOrderUseCase;
 import com.strideshop.ordering.domain.model.Order;
-import com.strideshop.payment.application.dto.RefundStatus;
-import com.strideshop.payment.application.port.driving.GetRefundStatusUseCase;
 
 import lombok.RequiredArgsConstructor;
 
@@ -21,14 +19,12 @@ import lombok.RequiredArgsConstructor;
 public class GetOrderService implements GetOrderUseCase {
 
     private final OrderAccess access;
-    private final GetRefundStatusUseCase refunds;
+    private final OrderRefunds refunds;
 
     @Override
     @Transactional(readOnly = true)
     public OrderDetailView get(String orderNumber, OrderViewer viewer) {
         Order order = access.open(orderNumber, viewer);
-        RefundStatus refund =
-                order.isRefundRequired() ? refunds.refundStatus(order.getId()) : RefundStatus.NONE;
-        return OrderDetailView.from(order, refund);
+        return OrderDetailView.from(order, refunds.statusOf(order));
     }
 }

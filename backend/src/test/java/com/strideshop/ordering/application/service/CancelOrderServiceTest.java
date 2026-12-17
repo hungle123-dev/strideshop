@@ -37,6 +37,7 @@ import com.strideshop.ordering.domain.model.OrderNumber;
 import com.strideshop.ordering.domain.model.OrderStatus;
 import com.strideshop.ordering.domain.model.PaymentMethod;
 import com.strideshop.payment.application.dto.PaymentSettlement;
+import com.strideshop.payment.application.port.driving.GetRefundStatusUseCase;
 import com.strideshop.payment.application.port.driving.RefundPaymentUseCase;
 import com.strideshop.payment.application.port.driving.SettlePaymentUseCase;
 import com.strideshop.payment.domain.exception.PaymentProviderUnavailableException;
@@ -73,7 +74,7 @@ class CancelOrderServiceTest {
                         settlePayment,
                         closer,
                         canceller,
-                        refundPayment,
+                        new OrderRefunds(refundPayment, mock(GetRefundStatusUseCase.class)),
                         getOrder,
                         clock);
         after = mock(OrderDetailView.class);

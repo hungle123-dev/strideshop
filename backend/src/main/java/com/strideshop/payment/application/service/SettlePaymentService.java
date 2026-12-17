@@ -101,8 +101,7 @@ public class SettlePaymentService implements SettlePaymentUseCase {
                 yield PaymentSettlement.CLOSABLE;
             }
             case SUCCEEDED -> {
-                if (recorder.confirm(ref, null).confirmation()
-                        == PaymentConfirmation.REFUND_REQUIRED) {
+                if (recorder.confirm(ref, null) == PaymentConfirmation.REFUND_REQUIRED) {
                     // Thanh toán vừa hết nhận giữa lúc hỏi và lúc ghi: tiền này phải hoàn.
                     refunder.refund(ref);
                     yield PaymentSettlement.CLOSABLE;

@@ -8,7 +8,6 @@ import static org.mockito.Mockito.when;
 import org.junit.jupiter.api.Test;
 
 import com.strideshop.payment.application.dto.ProviderEventCommand;
-import com.strideshop.payment.application.service.PaymentRecorder.Confirmed;
 import com.strideshop.payment.domain.model.PaymentConfirmation;
 
 /** ORD-06; FR-CHK-07, BD-11, BD-14. */
@@ -35,8 +34,7 @@ class HandleProviderEventServiceTest {
     @Test
     void succeeded_isConfirmed() {
         ProviderEventCommand command = event(ProviderEventCommand.Kind.SUCCEEDED);
-        when(recorder.confirm(REF, command))
-                .thenReturn(new Confirmed(PaymentConfirmation.PAID, "SS-2026-000001"));
+        when(recorder.confirm(REF, command)).thenReturn(PaymentConfirmation.PAID);
 
         service.handle(command);
 
@@ -46,8 +44,7 @@ class HandleProviderEventServiceTest {
     @Test
     void succeededForAPaymentNoLongerAccepted_isRefunded() {
         ProviderEventCommand command = event(ProviderEventCommand.Kind.SUCCEEDED);
-        when(recorder.confirm(REF, command))
-                .thenReturn(new Confirmed(PaymentConfirmation.REFUND_REQUIRED, "SS-2026-000001"));
+        when(recorder.confirm(REF, command)).thenReturn(PaymentConfirmation.REFUND_REQUIRED);
 
         service.handle(command);
 
@@ -57,8 +54,7 @@ class HandleProviderEventServiceTest {
     @Test
     void duplicate_doesNothingMore() {
         ProviderEventCommand command = event(ProviderEventCommand.Kind.SUCCEEDED);
-        when(recorder.confirm(REF, command))
-                .thenReturn(new Confirmed(PaymentConfirmation.ALREADY_CONFIRMED, "SS-2026-000001"));
+        when(recorder.confirm(REF, command)).thenReturn(PaymentConfirmation.ALREADY_CONFIRMED);
 
         service.handle(command);
 

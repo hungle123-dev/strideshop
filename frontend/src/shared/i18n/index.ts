@@ -6,7 +6,6 @@
 import { vi } from './vi';
 
 export const t = vi;
-export type Messages = typeof vi;
 
 /** Nhãn badge/dòng sản phẩm từ mã API; mã lạ hiện nguyên mã, dòng `OTHER` không hiện. */
 export const badgeLabel = (badge: string) => t.product.badges[badge] ?? badge;

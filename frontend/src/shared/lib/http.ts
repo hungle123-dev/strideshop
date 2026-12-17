@@ -10,10 +10,10 @@
 
 import { apiInternalUrl } from '@/shared/lib/site';
 
-export const API_PREFIX = '/api/v1';
+const API_PREFIX = '/api/v1';
 
 /** Thân lỗi problem+json của backend; `code` là mã ổn định để frontend rẽ nhánh. */
-export interface ProblemDetail {
+interface ProblemDetail {
   type?: string;
   title?: string;
   status: number;
@@ -52,7 +52,7 @@ export interface PageResponse<T> {
   content: T[];
 }
 
-export function apiUrl(path: string): string {
+function apiUrl(path: string): string {
   if (typeof window !== 'undefined') return `${API_PREFIX}${path}`;
   return `${apiInternalUrl()}${API_PREFIX}${path}`;
 }

@@ -30,7 +30,7 @@ export function isCartProblem(error: unknown): boolean {
 }
 
 /** Hai con số trong 409 `PRICE_CHANGED` (BD-12, docs/06 §4.3). */
-export interface PriceChange {
+interface PriceChange {
   expectedTotal: Money;
   total: Money;
 }

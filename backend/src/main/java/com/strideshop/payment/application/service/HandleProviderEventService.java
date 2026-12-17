@@ -39,7 +39,7 @@ public class HandleProviderEventService implements HandleProviderEventUseCase {
                             command.failureCode(),
                             command.eventId());
             case SUCCEEDED -> {
-                if (recorder.confirm(command.providerRef(), command).confirmation()
+                if (recorder.confirm(command.providerRef(), command)
                         == PaymentConfirmation.REFUND_REQUIRED) {
                     refunder.refund(command.providerRef());
                 }

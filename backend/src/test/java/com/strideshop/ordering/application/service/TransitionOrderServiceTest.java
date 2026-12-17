@@ -71,11 +71,10 @@ class TransitionOrderServiceTest {
         refunds = mock(GetRefundStatusUseCase.class);
         service =
                 new TransitionOrderService(
-                        orders,
+                        new OrderAccess(orders, Clock.fixed(NOW, ZoneOffset.UTC)),
                         advancer,
                         canceller,
-                        refundPayment,
-                        refunds,
+                        new OrderRefunds(refundPayment, refunds),
                         Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
@@ -233,7 +232,6 @@ class TransitionOrderServiceTest {
             order.markPaid("pi_31", NOW.minusSeconds(3000));
         }
         when(orders.findByNumber(NUMBER)).thenReturn(Optional.of(order));
-        when(orders.findById(order.getId())).thenReturn(Optional.of(order));
         return order;
     }
 }

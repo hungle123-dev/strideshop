@@ -173,10 +173,6 @@ public class Colorway {
         badges.add(badge);
     }
 
-    public void removeBadge(Badge badge) {
-        badges.remove(badge);
-    }
-
     /** Đủ để khách xem và mua: có ảnh và có ít nhất một size đang hiện. */
     boolean isPublishable() {
         return !images.isEmpty() && skus.stream().anyMatch(sku -> !sku.isHidden());

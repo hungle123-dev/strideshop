@@ -14,7 +14,7 @@ import type { AdminProduct } from '../lib/types';
  * mới hơn hay không. Nếu lấy luôn `version` từ bản tải ngầm thì ô vẫn là chữ cũ mà `version` đã mới:
  * server không từ chối nữa và thay đổi của người kia mất mà không ai hay.
  */
-export interface ProductEditor {
+interface ProductEditor {
   product: AdminProduct;
   /** Đã có bản mới hơn bản đang nhìn: phải tải lại mới sửa tiếp được. */
   outdated: boolean;

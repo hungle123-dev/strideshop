@@ -23,7 +23,6 @@ import com.strideshop.payment.application.dto.PaymentSettlement;
 import com.strideshop.payment.application.dto.ProviderPaymentStatus;
 import com.strideshop.payment.application.port.driven.PaymentProviderPort;
 import com.strideshop.payment.application.port.driven.PaymentRepositoryPort;
-import com.strideshop.payment.application.service.PaymentRecorder.Confirmed;
 import com.strideshop.payment.domain.exception.PaymentProviderUnavailableException;
 import com.strideshop.payment.domain.model.Payment;
 import com.strideshop.payment.domain.model.PaymentConfirmation;
@@ -121,8 +120,7 @@ class SettlePaymentServiceTest {
     void paidButNoWebhook_isConfirmedLikeTheWebhook() {
         given(PaymentFixtures.withOpenAttempt(REF));
         when(provider.status(NUMBER, REF)).thenReturn(ProviderPaymentStatus.SUCCEEDED);
-        when(recorder.confirm(REF, null))
-                .thenReturn(new Confirmed(PaymentConfirmation.PAID, NUMBER));
+        when(recorder.confirm(REF, null)).thenReturn(PaymentConfirmation.PAID);
 
         assertThat(service.settle(ORDER)).isEqualTo(PaymentSettlement.PAID);
         verifyNoInteractions(refunder);
@@ -133,8 +131,7 @@ class SettlePaymentServiceTest {
         given(PaymentFixtures.withOpenAttempt(REF));
         when(provider.status(NUMBER, REF)).thenReturn(ProviderPaymentStatus.OPEN);
         when(provider.cancel(NUMBER, REF)).thenReturn(ProviderPaymentStatus.SUCCEEDED);
-        when(recorder.confirm(REF, null))
-                .thenReturn(new Confirmed(PaymentConfirmation.ALREADY_CONFIRMED, NUMBER));
+        when(recorder.confirm(REF, null)).thenReturn(PaymentConfirmation.ALREADY_CONFIRMED);
 
         assertThat(service.settle(ORDER)).isEqualTo(PaymentSettlement.PAID);
     }
@@ -143,8 +140,7 @@ class SettlePaymentServiceTest {
     void paidAfterThePaymentClosed_isRefunded_andClosable() {
         given(PaymentFixtures.withOpenAttempt(REF));
         when(provider.status(NUMBER, REF)).thenReturn(ProviderPaymentStatus.SUCCEEDED);
-        when(recorder.confirm(REF, null))
-                .thenReturn(new Confirmed(PaymentConfirmation.REFUND_REQUIRED, NUMBER));
+        when(recorder.confirm(REF, null)).thenReturn(PaymentConfirmation.REFUND_REQUIRED);
 
         assertThat(service.settle(ORDER)).isEqualTo(PaymentSettlement.CLOSABLE);
         verify(refunder).refund(REF);
