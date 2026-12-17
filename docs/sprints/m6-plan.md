@@ -1,0 +1,189 @@
+# Kế hoạch M6 — Sự kiện và tìm kiếm
+
+| | |
+|---|---|
+| **Mục tiêu M6** | Việc phụ sau khi đơn đổi trạng thái (email, dọn giỏ) **không bao giờ mất**, kể cả khi app tắt đúng lúc đó. Khách nhận email đơn hàng và tra cứu được đơn. Tìm được sản phẩm bằng ô tìm kiếm, gõ sai nhẹ vẫn ra, bộ lọc hiện số kết quả |
+| **Lịch** | **4 sprint** × 2 tuần (Sprint 21–24). Roadmap ghi 3 sprint cho phạm vi lớn hơn nhiều; xem Q-1 |
+| **Velocity dùng để lập kế hoạch** | 16 SP/sprint (M4: 69 SP, M5: 66 SP, mỗi mốc 4 sprint) |
+| **Phiên bản** | `0.6.0` → tag `v0.7.0` khi xong M6 |
+| **Trạng thái** | 📋 **Đã chốt** (2026-12-17, §2.1), chưa bắt đầu. Đầu vào: [retro M5](m5-plan.md#9-retro-m5), nợ kỹ thuật hẹn M6 ở [13 §5](../13-roadmap-backlog.md#5-nợ-kỹ-thuật-tech-debt-register), các yêu cầu gắn M6 ở [02](../02-srs.md) |
+
+## 1. Tiêu chí hoàn thành M6 (Exit criteria)
+
+- [ ] Tắt app bằng `kill -9` ngay sau khi đơn commit: bật lại thì email vẫn được gửi và giỏ vẫn được dọn. Có test (TD-02, TD-16).
+- [ ] Một sự kiện tới hai lần chỉ gây **một** lần dọn giỏ. Email có thể trùng trong trường hợp hiếm (D-4), có ghi rõ.
+- [ ] Sự kiện xử lý lỗi mãi không chặn các sự kiện sau, và thấy được ở một chỗ.
+- [ ] Khách nhận email khi đơn được xác nhận, gửi đi, giao xong, hủy (FR-CHK-07, FR-ORD-08). Staging vẫn gửi vào Mailpit.
+- [ ] Khách vãng lai tra cứu đơn bằng mã đơn + email, thông tin được che bớt; đoán mò không biết được đơn có tồn tại không (FR-ORD-05, BD-15).
+- [ ] Tìm theo tên, dòng, màu; gõ sai nhẹ vẫn ra (FR-SRCH-05). Bộ lọc hiện số kết quả (FR-SRCH-06). Gợi ý khi gõ, dưới 200 ms (FR-SRCH-07).
+- [ ] Danh sách có facet đạt p95 < 300 ms ở 100 RPS trên staging, đo lại bằng `load-tests/catalog.js`.
+- [ ] Lời gọi Stripe có hạn tổng; job hoàn tiền biết lùi và biết dừng (TD-15, TD-23).
+- [ ] E2E mới xanh; CI xanh, JaCoCo ≥ 80%, PIT domain ≥ 80%; tag `v0.7.0`, CHANGELOG, retro M6.
+
+## 2. Cần chốt đầu M6
+
+### 2.1. Phạm vi và lựa chọn của chủ dự án
+
+Chủ dự án đã chốt cả năm câu ngày 2026-12-17 (✅ = phương án đã chọn).
+
+| # | Câu hỏi | Đã chốt | Phương án khác (không chọn) |
+|---|---|---|---|
+| Q-1 | Mọi thứ đang gắn M6 cộng lại khoảng **100 SP**, hơn 6 sprint. Chia thế nào? | ✅ **Tách hai mốc.** M6 (62 SP, 4 sprint): sự kiện, email, tra cứu đơn, tìm kiếm, wishlist, trả nợ. **M6b** "Khuyến mãi, đánh giá, trả hàng" (khoảng 45 SP, `v0.9.0`, sau mốc [AI-1](roadmap-m6b-m9.md)): mã giảm giá, review, trả hàng cả đơn, import CSV. Lý do: nhóm sau dùng email và outbox của nhóm trước, và mỗi mốc có một câu chuyện demo rõ | (a) Một mốc 6 sprint: lâu mới có bản phát hành. (b) Làm mã giảm giá trước, dời tìm kiếm: khách thấy ngay hơn, nhưng tìm kiếm là thiếu sót lớn nhất của shop hiện tại |
+| Q-2 | Chuyển sự kiện đi bằng gì? | ✅ **Outbox trong PostgreSQL + RabbitMQ.** Outbox lo "không mất", RabbitMQ lo phân phối, thử lại, hàng chờ lỗi. Thành thật: với một app duy nhất thì **chỉ outbox là đủ**; RabbitMQ thêm vào vì mục tiêu học G4.11 và roadmap đã ghi. EVT-01 chạy được độc lập, nên cắt EVT-02 vẫn có kết quả | (a) Chỉ outbox, một job trong app đọc và gọi thẳng: ít thứ phải vận hành nhất, bớt 5 SP. (b) Kafka: mạnh khi nhiều hệ thống cùng đọc một dòng sự kiện, hoặc cần đọc lại. Ở đây cần giao từng việc, thử lại riêng và để riêng việc hỏng, RabbitMQ có gần như sẵn; Kafka lại thường nặng RAM hơn |
+| Q-3 | Tìm kiếm bằng gì? | ✅ **PostgreSQL trước** (full-text + `pg_trgm`), sau port có sẵn của `search`. Roadmap ghi OpenSearch, nhưng [05](../05-database-design.md) cũng ghi "đo trước rồi mới chuyển". Shop có khoảng 4.300 phối màu; máy staging 4 GB còn trống khoảng 2,6 GB và OpenSearch cần 1 GB trở lên. SRCH-01 đo với dữ liệu gấp 10; không đạt ngưỡng thì mới chuyển, kèm số đo | OpenSearch ngay: học được G4.09 và đúng roadmap, nhưng phải đồng bộ index, thêm một hệ thống phải vận hành, có thể phải thuê máy lớn hơn. Cộng khoảng 8 SP |
+| Q-4 | Email thật hay vẫn Mailpit ở staging? | ✅ **Vẫn Mailpit.** Dữ liệu staging là giả, gửi thật dễ làm phiền người khác | Nhà cung cấp SMTP miễn phí: phải cấu hình SPF, DKIM, DMARC. Để lúc lên production |
+| Q-5 | Repo public hay private? | ✅ **Public**, sau khi quét secret toàn bộ lịch sử Git (REPO-01). Actions miễn phí với runner thường, bật được branch protection (TD-04), nhà tuyển dụng xem được | Giữ private: 2.000 phút/tháng. Ước khoảng 30 phút cho mỗi story backend ([10 §5.2](../10-devops.md#52-tiết-kiệm-phút-actions)), đủ nếu không push vụn |
+
+Cần để ý: **tín dụng Azure hết hạn 2027-02-04** ([hướng dẫn §11](../runbooks/azure-cloudflare-guide.md#11-việc-còn-lại-và-ngày-cần-nhớ)), nằm giữa M6. Thử gia hạn khoảng 2027-01-20; không được thì phải dời staging trước hạn.
+
+### 2.2. Quyết định kỹ thuật
+
+Đề xuất, đánh dấu ✅ khi chốt ở đầu story tương ứng.
+
+| # | Câu hỏi | Đề xuất | Ghi ở |
+|---|---|---|---|
+| D-1 | Sự kiện nào qua outbox? | Chỉ **phản ứng phụ**: email, dọn giỏ. `PaymentSucceededEvent` → đơn `PAID` vẫn đồng bộ trong cùng transaction ([ADR-0012](../adr/0012-payment-module.md)): tiền và đơn không được lệch nhau | ADR-0014 |
+| D-2 | Ghi outbox ở đâu? | Cùng transaction với aggregate, sau `DomainEventPublisher`. Service nghiệp vụ không đổi dòng nào: `SpringDomainEventPublisher` thêm đường ghi bảng `outbox_event` | ADR-0014, 05 |
+| D-3 | Job đọc outbox thế nào? | Mỗi giây lấy một lô bằng `FOR UPDATE SKIP LOCKED`, gửi xong mới đánh dấu. Chết giữa chừng thì gửi lại: **ít nhất một lần**, không phải đúng một lần | ADR-0014 |
+| D-4 | Nhận trùng thì sao? | Bên nhận ghi `event_id` đã xử lý cùng transaction với việc nó làm. Dọn giỏ: đúng một lần. Email: gửi xong mà chết trước khi ghi thì gửi lại một lần; SMTP không có cách tránh, chấp nhận | ADR-0014 |
+| D-5 | Thứ tự sự kiện | Không hứa thứ tự. Email đọc trạng thái lúc sự kiện xảy ra từ chính sự kiện, không đọc lại đơn | ADR-0014 |
+| D-6 | Lỗi mãi | Thử lại 5 lần, lùi dần, rồi vào hàng chờ lỗi. Có số đo và cách chạy lại ở runbook | 10, runbook |
+| D-7 | Email nằm ở đâu? | Module `notification` ([ADR-0011](../adr/0011-bounded-contexts.md)), không phải bounded context. Nghe sự kiện của `ordering`, có mẫu email riêng. `OrderNotificationPort` (ghi log) bỏ đi | 04, 14 |
+| D-8 | Chống dò đơn ở tra cứu | Sai mã hay sai email đều trả cùng một 404. Chưa có rate limit (M7), nên kết quả che số điện thoại, địa chỉ và không cho thao tác gì | 08 |
+| D-9 | Facet đếm thế nào? | Đếm của một bộ lọc **bỏ qua chính nó**, giữ các bộ lọc khác: chọn "Đen" rồi vẫn thấy "Trắng (12)" | 06, ADR-0015 |
+| D-10 | Tiếng Việt không dấu | Gõ "giay chay bo" phải ra "Giày chạy bộ": dùng `unaccent`, cả lúc lập index lẫn lúc tìm | ADR-0015 |
+
+## 3. Tổng quan
+
+| Sprint | Mục tiêu | Story | SP |
+|---|---|---|---|
+| 21 | Sự kiện không mất | REPO-01, EVT-01, EVT-02 | 15 |
+| 22 | Khách được báo, tiền chắc hơn | NOTI-01, ORD-13, PAY-01 | 15 |
+| 23 | Tìm được hàng | SRCH-01, SRCH-02, SRCH-03 | 16 |
+| 24 | Wishlist, dọn nợ, phát hành `v0.7.0` | WEB-17, WISH-01, WEB-18, QA-05, REL-07 | 16 |
+
+Tổng **62 SP**. Co giãn: INF-12 (2 SP), CAT-09 (3 SP).
+
+```
+REPO-01 (độc lập, nên làm đầu tiên)
+EVT-01 (outbox) ─► EVT-02 (RabbitMQ) ─► NOTI-01 (email) ─► ORD-13 (tra cứu đơn) ─┐
+PAY-01 (độc lập)                                                                 ├─► QA-05 ─► REL-07
+SRCH-01 (đo, chốt) ─► SRCH-02 (tìm, facet API) ─► SRCH-03 (gợi ý) ─► WEB-17 ─────┤
+WISH-01, WEB-18 (độc lập) ───────────────────────────────────────────────────────┘
+```
+
+Khác với roadmap và SRS:
+
+| Thay đổi | Lý do |
+|---|---|
+| Mã giảm giá (FR-PROMO-*, FR-CART-07, TD-05), review (FR-REV-02, 03), trả hàng (FR-ORD-10), import CSV (FR-ADM-03), FR-CAT-10 → M6b | Q-1 |
+| OpenSearch → chỉ khi số đo ở SRCH-01 không đạt | Q-3 |
+| Thêm PAY-01 | TD-15, TD-19, TD-23 là phần co giãn M5 chưa làm |
+
+---
+
+## 4. Sprint 21 — "Sự kiện không mất"
+
+### REPO-01 — Chuyển repo sang public (2 SP)
+
+- Q-5. Quét secret **toàn bộ lịch sử Git** (gitleaks), mọi nhánh, tag và log Actions. Tìm thấy thì thay key trước, rồi mới tính chuyện sửa lịch sử.
+- Đọc lại runbook, hướng dẫn Azure: bỏ thứ không nên công khai.
+- Public xong: bật branch protection (bắt buộc PR, check xanh) và đóng TD-04. Check bắt buộc thì phải bỏ lọc `paths` ở PR ([10 §1](../10-devops.md)).
+- Acceptance: gitleaks sạch hoặc mọi kết quả có giải thích; push thẳng vào `main` bị GitHub từ chối. **Chủ dự án tự bấm đổi sang public.**
+
+### EVT-01 — Transactional outbox (8 SP)
+
+- D-1..D-5, ADR-0014. Bảng `outbox_event`, ghi cùng transaction; job đọc và giao cho listener trong app. `OrderEventsListener` tách thành hai bên nhận độc lập: dọn giỏ, gửi xác nhận (TD-16).
+- TD-14: đánh dấu `Idempotency-Key` xong cùng transaction với đơn.
+- Job dọn sự kiện đã gửi quá 7 ngày.
+- *Cốt lõi*: chủ dự án tự giải thích lại được vì sao là "ít nhất một lần".
+- Acceptance (test): rollback đơn → không có sự kiện; chết sau commit → chạy lại vẫn xử lý; hai job cùng chạy → không xử lý trùng; một bên nhận lỗi không chặn bên kia; đặt đơn ở 20 RPS không chậm hơn mốc M5 quá 20%.
+
+### EVT-02 — RabbitMQ (5 SP)
+
+- Q-2. Job outbox đẩy lên exchange, chờ broker xác nhận rồi mới đánh dấu; mỗi bên nhận một queue, thử lại lùi dần, hàng chờ lỗi (D-6).
+- Thêm vào compose dev, staging và E2E, giới hạn RAM. Test bằng Testcontainers.
+- Acceptance: tắt broker, đặt 10 đơn, bật lại → đủ 10 email, đặt đơn không bị ảnh hưởng; sự kiện hỏng vào hàng chờ lỗi và chạy lại được theo runbook.
+
+## 5. Sprint 22 — "Khách được báo, tiền chắc hơn"
+
+### NOTI-01 — Email đơn hàng (5 SP)
+
+- FR-CHK-07, FR-ORD-08; D-7. Module `notification`. Bốn email: đã xác nhận, đã gửi (mã vận đơn), đã giao, đã hủy (có hoàn tiền không). Link tới trang đơn; không để thông tin thẻ.
+- Acceptance: mỗi lần đổi trạng thái đúng một email trong Mailpit; email hiện đúng tiếng Việt; tên khách chứa HTML được escape.
+
+### ORD-13 — Khách vãng lai tra cứu đơn (5 SP)
+
+- FR-ORD-05, BD-15, D-8. API và trang `/orders/lookup`, link từ email và chân trang.
+- Acceptance: đúng cả hai thì thấy trạng thái, hàng, tiền, số điện thoại và địa chỉ bị che; sai một trong hai → cùng một câu trả lời; đơn của tài khoản cũng theo luật này.
+
+### PAY-01 — Gọi Stripe có hạn, hoàn tiền biết lùi (5 SP)
+
+- TD-15: hạn tổng cho một lời gọi, tính cả thử lại; lô job dừng trước khi hết giờ khóa. TD-23: coi `charge_already_refunded` là đã hoàn, thêm thời điểm thử lại lùi dần. TD-19: bỏ `createdAt`, `updatedAt` khỏi domain `payment`.
+- Acceptance: Stripe treo (WireMock) thì trả lời trong hạn; 60 khoản hỏng không chặn khoản thứ 61.
+
+## 6. Sprint 23 — "Tìm được hàng"
+
+### SRCH-01 — Đo và chốt công cụ tìm kiếm (3 SP)
+
+- Seed 15.000 sản phẩm; đo facet và full-text bằng PostgreSQL, ghi `docs/perf/search.md`, ADR-0015.
+- **Ngưỡng chốt trước khi đo**: p95 ở mức DB dưới 100 ms cho danh sách có đủ facet, dưới 50 ms cho gợi ý. Đạt thì dùng PostgreSQL; không đạt thì dừng lại, chủ dự án chọn giữa OpenSearch và giảm phạm vi.
+
+### SRCH-02 — API tìm kiếm và facet (8 SP)
+
+- FR-SRCH-05, FR-SRCH-06; D-9, D-10. `GET /products` thêm `q` và `facets`.
+- *Cốt lõi*: câu SQL đếm facet.
+- Acceptance: gõ "aero runer" vẫn ra "Aero Runner"; không dấu ra như có dấu; tổng facet khớp với kết quả khi bấm vào; PLP hiện tại không đổi hành vi.
+
+### SRCH-03 — Gợi ý khi gõ (5 SP)
+
+- FR-SRCH-07. `GET /search/suggestions?q=`, tối đa 8 kết quả, từ 2 ký tự. Ô tìm kiếm ở header: chờ ngừng gõ, hủy request cũ, dùng được bằng bàn phím.
+- Acceptance: p95 < 200 ms trên staging; kết quả của lần gõ cũ không đè lần mới; đúng mẫu combobox về a11y.
+
+## 7. Sprint 24 — "Wishlist, dọn nợ, phát hành"
+
+### WEB-17 — Trang kết quả tìm kiếm, số đếm ở bộ lọc (3 SP)
+
+- `/search?q=` dùng lại khung PLP; bộ lọc hiện số lượng, giá trị 0 kết quả bị mờ; không có kết quả thì gợi ý việc làm tiếp.
+
+### WISH-01 — Wishlist (5 SP)
+
+- FR-WISH-01, FR-WISH-02. Aggregate thứ hai trong `cart` ([ADR-0011](../adr/0011-bounded-contexts.md)). Nút tim ở thẻ và trang sản phẩm; khách vãng lai lưu ở trình duyệt, đăng nhập thì gộp.
+- Acceptance: bấm hai lần nhanh không lỗi; gộp hai lần không nhân đôi; sản phẩm ngừng bán vẫn hiện nhưng không mua được.
+
+### WEB-18 — 404 đúng mã, Lighthouse trong CI (4 SP)
+
+- TD-09: sản phẩm, danh mục không tồn tại trả mã 404 thật. TD-27: Lighthouse CI chỉ ở PR có đổi `frontend/`, vì phút Actions (Q-5).
+
+### QA-05 — E2E (3 SP)
+
+- Đặt đơn → có email → bấm link tra cứu đơn. Tìm "giay chay bo" → lọc theo số đếm → thêm wishlist.
+
+### REL-07 — Phát hành `v0.7.0` (1 SP)
+
+- Như REL-06: chạy luồng demo trên staging, đo lại k6, docs/17 cho outbox và tìm kiếm, retro, tag.
+
+### Co giãn (5 SP, nếu kịp)
+
+- INF-12 (2 SP): dọn image cũ trên GHCR (TD-26), giữ các bản đang chạy và có tag.
+- CAT-09 (3 SP): "Sắp hết hàng" (FR-CAT-06) và sản phẩm liên quan (FR-CAT-09).
+
+**Demo cuối mốc**: đặt đơn trên staging → tắt app ngay → bật lại → email vẫn tới → bấm link xem đơn → tìm "giay chay" không dấu → lọc theo số đếm.
+
+## 8. Rủi ro và điều chỉnh phạm vi
+
+| Rủi ro | Xử lý |
+|---|---|
+| Tưởng outbox là "đúng một lần" | D-3, D-4 ghi rõ; test cho từng điểm chết |
+| RabbitMQ thêm thứ phải vận hành mà lợi ích nhỏ | Q-2: EVT-01 tự đứng được. EVT-02 là thứ cắt đầu tiên |
+| Máy staging 4 GB không đủ | Đặt giới hạn RAM cho RabbitMQ, đo lại k6; không chạy OpenSearch trên máy này |
+| Staging mất giữa mốc vì hết tín dụng Azure | Thử gia hạn 2027-01-20, diễn tập dựng lại từ backup ở máy khác |
+| Facet làm danh sách chậm | SRCH-01 chốt ngưỡng trước; trả facet bằng request riêng nếu cần |
+| Hết phút Actions | Q-5; mỗi story một PR |
+| Mốc tràn | Thứ tự cắt: EVT-02 → Lighthouse (WEB-18) → WISH-01. Không cắt test điểm chết của EVT-01 |
+
+**Không làm ở M6**: khóa đăng nhập, rate limit, đăng nhập Google (M7); Prometheus, Grafana (M8); cổng thanh toán nội địa (TD-12).
+
+## 9. Retro M6
+
+*(Điền khi xong M6.)*

@@ -77,7 +77,7 @@ docker compose -f infra/docker/docker-compose.stack.yml down            # thêm 
 
 Trong compose stack, nginx ([`nginx/stack.conf`](../infra/docker/nginx/stack.conf)) chuyển `/api/v1/*` tới backend, còn lại tới web (M5 plan D-3); `/actuator`, Swagger không ra ngoài. DB không mở cổng ra máy. Cookie giữ mặc định `Secure` như staging (trình duyệt nhận cookie `Secure` từ `http://localhost`). Muốn thử thẻ Stripe thật thì đặt `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PUBLISHABLE_KEY` trong shell trước khi `up`. HTTPS, basic auth chỉ có ở staging; lưu ảnh (SeaweedFS) thêm ở ADM-02.
 
-Thêm dần theo mốc: Redis khi có rate limit (M7); broker, OpenSearch (M6); Prometheus, Grafana (M8).
+Thêm dần theo mốc: RabbitMQ (M6); agent-service (AI-1); Redis khi có rate limit (M7); Prometheus, Grafana (M8).
 
 ## 4. Image (INF-08)
 

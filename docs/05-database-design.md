@@ -399,7 +399,7 @@ LIMIT 48 OFFSET 0;
 
 **Phân trang**: OFFSET đủ dùng cho UI (người dùng hiếm khi qua trang 10). API admin/export dùng **keyset pagination** (`WHERE (effective_price, id) > (?, ?)`).
 
-**Khi nào chuyển sang OpenSearch?** Khi cần facet count cho 15 bộ lọc cùng lúc (OBS-05) và full-text fuzzy — SQL làm được nhưng chậm và phức tạp. Đó là mốc M6, đo trước bằng load test rồi mới chuyển.
+**Khi nào chuyển sang OpenSearch?** Khi cần facet count cho 15 bộ lọc cùng lúc (OBS-05) và full-text fuzzy — SQL làm được nhưng chậm và phức tạp. Đo ở M6 (SRCH-01): PostgreSQL không đạt ngưỡng thì mới chuyển.
 
 ## 5. Concurrency cho tồn kho (trái tim của hệ thống)
 
