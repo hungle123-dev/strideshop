@@ -82,7 +82,7 @@ flowchart LR
 | FR-CAT-07 | Hệ thống phải hiển thị badge (New, Best Seller, Award Winning…) do admin gán; badge "New" tự hết hạn sau 30 ngày kể từ `releasedAt`. | Should | M3 |
 | FR-CAT-08 | Hệ thống phải hiển thị % giảm = `round((list - sale) / list × 100)` khi có sale price. | Must | M1 |
 | FR-CAT-09 | Hệ thống phải trả danh sách sản phẩm liên quan (cùng category và line, khác product, tối đa 12). | Should | M6 |
-| FR-CAT-10 | Sản phẩm có cờ `promotionExcluded` phải hiển thị thông báo và không bị áp mã giảm giá. | Could | M6 |
+| FR-CAT-10 | Sản phẩm có cờ `promotionExcluded` phải hiển thị thông báo và không bị áp mã giảm giá. | Could | M6b |
 
 **Acceptance criteria — FR-CAT-05**
 
@@ -127,7 +127,7 @@ Scenario: Lọc kết hợp size và màu
 | FR-CART-04 | Khi guest đăng nhập, hệ thống phải gộp giỏ guest vào giỏ member (cộng số lượng, cắt theo giới hạn). | Should | M4 |
 | FR-CART-05 | Khi xem giỏ, hệ thống phải tính lại giá và kiểm tra tồn kho hiện tại; dòng nào hết hàng/thiếu hàng phải được đánh dấu. *(DISC-02: dời M3 → M4; M3 chỉ đánh dấu dòng thiếu sau khi đặt hàng thất bại, WEB-10)* | Must | M4 |
 | FR-CART-06 | Hệ thống phải hiển thị số lượng sản phẩm trong giỏ ở header (mini-cart). | Must | M2 |
-| FR-CART-07 | Ở nơi có mã giảm giá, hệ thống phải cho áp 1 mã/đơn và hiển thị số tiền giảm. | Should | M6 |
+| FR-CART-07 | Ở nơi có mã giảm giá, hệ thống phải cho áp 1 mã/đơn và hiển thị số tiền giảm. | Should | M6b |
 | FR-CART-08 | Khách phải đổi được số lượng một dòng (1–5) và xóa dòng khỏi giỏ; giỏ hiển thị tên, ảnh, màu, size, đơn giá hiện tại và tạm tính. *(thêm ở DISC-01)* | Must | M2 |
 
 ### 5.4. Thanh toán (CHK)
@@ -173,7 +173,7 @@ Scenario: Gửi lại request đặt hàng do mạng chập chờn
 | FR-ORD-07 | Staff phải chuyển được đơn `PAID` hoặc `CONFIRMED_COD` `→ PROCESSING → SHIPPED → DELIVERED`. | Must | M4 |
 | FR-ORD-08 | Khi trạng thái đơn đổi, hệ thống phải gửi email thông báo (bất đồng bộ). | Should | M6 |
 | FR-ORD-09 | Staff phải hủy được đơn `PROCESSING` (không giao được, hàng lỗi) và đơn `SHIPPED` giao thất bại khi hàng đã về kho; hủy thì trả lại kho và hoàn tiền nếu đã thu (BD-16, BD-17). *(thêm ở DISC-02)* | Must | M4 |
-| FR-ORD-10 | Member phải gửi được yêu cầu trả **cả đơn** trong 30 ngày sau `DELIVERED`; staff nhận hàng thì đơn `RETURNED` (hoàn tiền, trả kho), từ chối thì đơn về `DELIVERED` (BD-16). *(thêm ở DISC-02)* | Should | M5 |
+| FR-ORD-10 | Member phải gửi được yêu cầu trả **cả đơn** trong 30 ngày sau `DELIVERED`; staff nhận hàng thì đơn `RETURNED` (hoàn tiền, trả kho), từ chối thì đơn về `DELIVERED` (BD-16). *(thêm ở DISC-02)* | Should | M6b |
 
 ### 5.6. Tài khoản (ACC)
 
@@ -185,6 +185,7 @@ Scenario: Gửi lại request đặt hàng do mạng chập chờn
 | FR-ACC-04 | Hệ thống phải hỗ trợ quên mật khẩu qua link một lần, hết hạn sau 30 phút. | Must | M4 |
 | FR-ACC-05 | Member phải quản lý được tối đa 10 địa chỉ, 1 địa chỉ mặc định. | Should | M4 |
 | FR-ACC-06 | Hệ thống phải hỗ trợ đăng nhập Google (OAuth2/OIDC). | Could | M7 |
+| FR-ACC-07 | Khi khách đăng ký bằng email, hệ thống phải gửi link xác thực dùng một lần; chưa xác thực thì vẫn mua hàng được. | Should | M7 |
 
 ### 5.7. Wishlist (WISH), Review (REV), Loyalty (LOY)
 
@@ -193,8 +194,9 @@ Scenario: Gửi lại request đặt hàng do mạng chập chờn
 | FR-WISH-01 | Member phải thêm/bỏ Colorway khỏi wishlist bằng một thao tác (toggle) từ card hoặc PDP. *(M4 plan Q-1: dời M4 → M6, làm cùng FR-WISH-02)* | Must | M6 |
 | FR-WISH-02 | Guest bấm wishlist phải được lưu tạm ở local storage và đồng bộ khi đăng nhập. | Could | M6 |
 | FR-REV-01 | Hệ thống phải hiển thị điểm trung bình và số review mỗi Product. | Must | M2 |
-| FR-REV-02 | Chỉ member đã có đơn `DELIVERED` chứa product đó mới được viết review (1 review/product/member). | Should | M6 |
-| FR-REV-03 | Review gồm điểm 1–5, tiêu đề, nội dung, đánh giá size (nhỏ / vừa / rộng). | Should | M6 |
+| FR-REV-02 | Chỉ member đã có đơn `DELIVERED` chứa product đó mới được viết review (1 review/product/member). | Should | M6b |
+| FR-REV-03 | Review gồm điểm 1–5, tiêu đề, nội dung, đánh giá size (nhỏ / vừa / rộng). | Should | M6b |
+| FR-REV-04 | Review phải được Staff duyệt trước khi hiển thị công khai. | Should | M6b |
 | FR-LOY-01 | Khi đơn chuyển `DELIVERED`, hệ thống phải cộng điểm = `floor(tổng tiền × 10)` cho member. | Could | M8 |
 | FR-LOY-02 | PDP phải hiển thị "Members earn N points". | Could | M8 |
 
@@ -202,9 +204,9 @@ Scenario: Gửi lại request đặt hàng do mạng chập chờn
 
 | Mã | Yêu cầu | Ưu tiên | Mốc |
 |---|---|---|---|
-| FR-PROMO-01 | Admin phải tạo được mã giảm giá: loại (% / số tiền cố định), giá trị, thời gian hiệu lực, số lần dùng tối đa, giá trị đơn tối thiểu, phạm vi (toàn shop / category). | Should | M6 |
-| FR-PROMO-02 | Nếu mã hết hạn / hết lượt / không đủ điều kiện, thì hệ thống phải trả lý do cụ thể. | Should | M6 |
-| FR-PROMO-03 | Số lần dùng mã phải được đếm chính xác dưới tải đồng thời (không vượt `maxUses`). | Should | M6 |
+| FR-PROMO-01 | Admin phải tạo được mã giảm giá: loại (% / số tiền cố định), giá trị, thời gian hiệu lực, số lần dùng tối đa, giá trị đơn tối thiểu, phạm vi (toàn shop / category). | Should | M6b |
+| FR-PROMO-02 | Nếu mã hết hạn / hết lượt / không đủ điều kiện, thì hệ thống phải trả lý do cụ thể. | Should | M6b |
+| FR-PROMO-03 | Số lần dùng mã phải được đếm chính xác dưới tải đồng thời (không vượt `maxUses`). | Should | M6b |
 
 ### 5.9. Admin (ADM)
 
@@ -212,7 +214,7 @@ Scenario: Gửi lại request đặt hàng do mạng chập chờn
 |---|---|---|---|
 | FR-ADM-01 | Admin phải CRUD được Category, Product, Colorway, SKU, ảnh. | Must | M5 |
 | FR-ADM-02 | Admin phải nhập/điều chỉnh tồn kho; mọi thay đổi ghi vào sổ `inventory_movement` (ai, khi nào, bao nhiêu, lý do). | Must | M5 |
-| FR-ADM-03 | Admin phải import catalog từ file CSV (hàng loạt, có báo cáo dòng lỗi). | Could | M6 |
+| FR-ADM-03 | Admin phải import catalog từ file CSV (hàng loạt, có báo cáo dòng lỗi). | Could | M6b |
 | FR-ADM-04 | Hệ thống phải ghi audit log cho mọi thao tác của Admin/Staff. | Should | M7 |
 | FR-ADM-05 | Admin phải xem dashboard: doanh thu theo ngày, top 10 sản phẩm, đơn theo trạng thái. | Could | M8 |
 
@@ -226,6 +228,24 @@ Scenario: Gửi lại request đặt hàng do mạng chập chờn
 | FR-DROP-04 | Mỗi member chỉ được mua tối đa `limitPerCustomer` đôi trong 1 Drop. | Could | M8 |
 
 Chi tiết thiết kế: [12-scaling-flash-sale.md](12-scaling-flash-sale.md).
+
+### 5.11. AI (AI)
+
+Lộ trình và nguyên tắc: [roadmap-m6b-m9](sprints/roadmap-m6b-m9.md#10-nguyên-tắc-chung-cho-phần-ai).
+
+| Mã | Yêu cầu | Ưu tiên | Mốc |
+|---|---|---|---|
+| FR-AI-01 | Hệ thống phải tìm được sản phẩm theo nhu cầu mô tả bằng lời ("giày đi mưa không trơn"), kể cả khi tên sản phẩm không chứa các từ đó. | Should | AI-1 |
+| FR-AI-02 | Khi câu tìm chứa điều kiện (giá, size, màu), hệ thống phải tách thành bộ lọc mà khách thấy và bỏ được. | Could | AI-1 |
+| FR-AI-03 | Nếu mô hình AI lỗi, quá hạn hoặc hết ngân sách, thì hệ thống phải tự chuyển về tìm kiếm full-text. | Must | AI-1 |
+| FR-AI-04 | Khi khách hỏi về chính sách, hệ thống phải trả lời kèm nguồn; nếu tài liệu không có, thì phải nói không biết. | Should | AI-1 |
+| FR-AI-05 | Agent mua sắm phải tìm, so sánh sản phẩm theo nhu cầu, và đề xuất thêm vào giỏ. | Should | AI-2 |
+| FR-AI-06 | Agent chăm sóc khách phải tra được đơn của chính member đang đăng nhập, kiểm điều kiện trả hàng và soạn yêu cầu trả. | Should | AI-2 |
+| FR-AI-07 | Nếu agent muốn thay đổi dữ liệu, thì hệ thống chỉ được thực hiện sau khi người dùng xác nhận đúng nội dung thay đổi đó. Agent không được thanh toán, hoàn tiền hay sửa giá. | Must | AI-2 |
+| FR-AI-08 | Khi khách yêu cầu hoặc agent không xử lý được, hệ thống phải chuyển cho Staff kèm tóm tắt hội thoại. | Should | AI-2 |
+| FR-AI-09 | Admin phải hỏi được số liệu kinh doanh bằng lời; mỗi con số trong câu trả lời phải dẫn về truy vấn tạo ra nó. | Could | AI-3 |
+| FR-AI-10 | Ở nơi sản phẩm có đủ số review tối thiểu, hệ thống phải hiển thị tóm tắt, mỗi ý dẫn về review gốc. | Could | AI-3 |
+| FR-AI-11 | Admin phải tạo được bản nháp mô tả sản phẩm bằng AI; chỉ lưu sau khi admin duyệt. | Could | AI-3 |
 
 ---
 
@@ -252,6 +272,10 @@ Mỗi NFR phải **đo được** (có số và cách đo).
 | NFR-MAINT-01 | Bảo trì | Coverage dòng ≥ 80% ở domain + application; không có vòng phụ thuộc giữa module | JaCoCo, ArchUnit |
 | NFR-OBS-01 | Quan sát | Mọi request có `traceId` trong log và response header `X-Request-Id` | Integration test |
 | NFR-OPS-01 | Vận hành | Deploy không downtime; rollback ≤ 5 phút | Diễn tập |
+| NFR-AI-01 | Chất lượng AI | Đổi prompt, mô hình hoặc retrieval không được làm điểm eval tụt quá ngưỡng (chốt ở RAG-08) | Eval trong CI và theo lịch |
+| NFR-AI-02 | An toàn AI | 0 lần ghi dữ liệu không qua xác nhận, 0 lần lộ dữ liệu người dùng khác | Bộ red team (AGT-08) |
+| NFR-AI-03 | Chi phí AI | Có trần chi phí mỗi ngày cho toàn hệ thống và mỗi phiên; chạm trần thì tắt tính năng AI, không tắt shop | Integration test, số đo token |
+| NFR-AI-04 | Riêng tư AI | Không gửi họ tên, số điện thoại, địa chỉ cho mô hình; hội thoại tự xóa sau 30 ngày | Test lọc dữ liệu, review trace |
 
 ## 7. Quyết định nghiệp vụ
 

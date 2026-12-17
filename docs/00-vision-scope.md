@@ -59,7 +59,7 @@ Các website bán lẻ thể thao lớn (adidas, Nike…) là ví dụ rất t�
 
 ### 5.1. Trong phạm vi (In scope)
 
-| Module | MVP (M1–M5) | Mở rộng (M6–M9) |
+| Module | MVP (M1–M5) | Mở rộng (M6–M9, AI-1..AI-3) |
 |---|---|---|
 | Catalog | Danh mục, sản phẩm, biến thể màu/size, ảnh, badge (New, Best Seller) | Sản phẩm liên quan, "Complete the look", bộ sưu tập |
 | Tìm kiếm & lọc | Lọc theo giới tính, loại, size, màu, giá; sắp xếp 4 kiểu | Full-text search, autocomplete, facet count |
@@ -73,6 +73,9 @@ Các website bán lẻ thể thao lớn (adidas, Nike…) là ví dụ rất t�
 | Thành viên | — | Tích điểm, hạng thành viên |
 | Admin | CRUD catalog, tồn kho, xem đơn | Dashboard doanh thu, quản lý khuyến mãi |
 | Drop | — | Hàng đợi ảo, giới hạn mỗi khách 1 đôi, chống bot |
+| AI | — | Tìm theo ý nghĩa, hỏi đáp chính sách (RAG), agent mua sắm, agent chăm sóc khách, agent phân tích cho admin |
+
+Mốc của từng tính năng mở rộng, và những ý chưa xếp mốc: [lộ trình sau M6](sprints/roadmap-m6b-m9.md).
 
 ### 5.2. Ngoài phạm vi (Out of scope / Won't)
 
@@ -81,15 +84,16 @@ Ghi rõ để tránh "scope creep" (xem [G10.02](file:///D:/LearningSE/Lessons/g
 - Đa quốc gia, đa tiền tệ, đa ngôn ngữ (chỉ 1 thị trường, 1 tiền tệ; có thể thêm i18n sau).
 - Thanh toán bằng tiền thật, hóa đơn VAT thật, tích hợp đơn vị vận chuyển thật.
 - Store Finder, app mobile native, tùy biến giày (customization).
-- Hệ thống recommendation bằng ML (chỉ dùng rule đơn giản: cùng danh mục, cùng bộ sưu tập).
+- Gợi ý cá nhân hóa bằng ML theo hành vi người dùng (không có dữ liệu hành vi thật). Sản phẩm liên quan dùng rule đơn giản; tìm kiếm ngữ nghĩa thì trong phạm vi.
+- Agent tự thanh toán, hoàn tiền, sửa giá.
 - Nội dung blog/editorial (chỉ trang tĩnh mẫu).
 
 ## 6. Giả định và ràng buộc
 
 | Loại | Nội dung |
 |---|---|
-| Ràng buộc | Một người làm, bán thời gian (~10–15 giờ/tuần). Ngân sách cloud ≈ 0 (free tier). |
-| Ràng buộc | Bắt buộc dùng Java/Spring Boot cho backend, Next.js cho frontend (mục tiêu học). |
+| Ràng buộc | Một người làm, bán thời gian (~10–15 giờ/tuần). Ngân sách cloud ≈ 0 (free tier); gọi mô hình AI có trần chi phí mỗi ngày, mức chốt ở đầu AI-1. |
+| Ràng buộc | Bắt buộc dùng Java/Spring Boot cho backend, Next.js cho frontend (mục tiêu học). Ngoại lệ: agent-service (AI-1) dùng Python, không chứa nghiệp vụ. |
 | Giả định | Catalog ~1.500 sản phẩm, ~30.000 SKU (giống quy mô danh mục "Men's Shoes: 1447 items" quan sát được). |
 | Giả định | Tải thường ~50 RPS; lúc drop đỉnh ~2.000 RPS trong 5 phút (giả lập bằng k6). |
 

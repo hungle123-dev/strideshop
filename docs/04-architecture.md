@@ -53,7 +53,7 @@ flowchart LR
     pg[(PostgreSQL 16)]
     redis[(Redis 7<br/>cache, rate limit, session phụ)]
     s3[(Object storage<br/>S3 API: SeaweedFS ở dev/test, R2 ở staging)]
-    search[(OpenSearch<br/>mốc M6)]
+    search[(OpenSearch<br/>nếu PostgreSQL không đạt, M6)]
     mq[[RabbitMQ / Kafka<br/>mốc M6]]
   end
   user --> cdn --> web
@@ -76,8 +76,9 @@ flowchart LR
 | **PostgreSQL** | 16 | ACID, row lock, JSONB cho thuộc tính động, full-text cơ bản |
 | **Redis** | 7 | Cache catalog, rate limit (token bucket), hàng đợi ảo Drop |
 | **Object storage** | S3 API: SeaweedFS (dev, test), Cloudflare R2 (staging, prod) | Ảnh sản phẩm, upload qua presigned URL (từ M5, ADM-02) |
-| **OpenSearch** (M6) | — | Faceted search, fuzzy, autocomplete |
-| **Message broker** (M6) | RabbitMQ (đơn giản) hoặc Kafka (học sâu) | Event bất đồng bộ, outbox relay |
+| **OpenSearch** (chỉ khi SRCH-01 đo PostgreSQL không đạt) | — | Faceted search, fuzzy, autocomplete |
+| **agent-service** (từ AI-1) | Python | Gọi mô hình AI, RAG, agent; không chứa nghiệp vụ, gọi API qua công cụ MCP (AI-2) |
+| **Message broker** (M6) | RabbitMQ | Event bất đồng bộ, outbox relay |
 
 **Tiến hóa theo mốc**: M1–M4 chạy với `web + api + postgres` (+ Mailpit cho email); M5 thêm nginx và object storage; Redis tới M7 (rate limit) và M8 (Drop), cache hiện là cache của Next.js. Không thêm OpenSearch/MQ trước khi có nhu cầu đo được (YAGNI).
 
@@ -102,10 +103,10 @@ backend/
     ├── ordering/                    BC Ordering: đơn, trạng thái, hết hạn, thay đơn  ✅ M3
     ├── payment/                     BC Payment: lần thử trả, cổng, webhook, hoàn tiền, đối soát  ✅ M3 (ARCH-01)
     ├── identity/                    BC Identity & Access: tài khoản, đăng nhập, vai trò (cả staff)  🚧 M4
-    ├── review/                      BC Review                        ⏳ M6
+    ├── review/                      BC Review                        ⏳ M6b
     ├── customer/, fulfillment/,     BC, làm khi có tính năng cần (sổ địa chỉ; tích hợp GHN, TD-13)
     │   loyalty/, drop/              ⏳ M8
-    ├── search/                      không phải BC: read model PLP (ADR-0008)   ✅ M1; M6 adapter OpenSearch
+    ├── search/                      không phải BC: read model PLP (ADR-0008)   ✅ M1; M6 full-text, facet; AI-1 hybrid
     ├── notification/                không phải BC: gửi email (generic)        ⏳ M6 (M3: OrderNotificationPort ghi log trong ordering)
     └── devseed/                     không phải BC: công cụ sinh dữ liệu dev
 ```
@@ -279,9 +280,13 @@ Job ở `ordering` chạy mỗi phút (`@Scheduled(fixedDelay)` + ShedLock để
 |---|---|
 | M0 | Domain thuần Java + unit test (không Spring, không DB) cho Catalog, Inventory, Pricing, Order state machine |
 | M1–M5 | Modular monolith + PostgreSQL + Next.js; Docker Compose; CI; M5: image, nginx, object storage |
-| M6 | Thêm outbox + broker; OpenSearch cho search; worker tách process |
-| M7 | Hardening bảo mật |
-| M8 | Drop: hàng đợi ảo trên Redis, rate limit, scale ngang 2–3 instance, load test |
+| M6 | Thêm outbox + RabbitMQ; tìm kiếm full-text, facet trên PostgreSQL |
+| AI-1 | pgvector, hybrid search trong `search`; thêm agent-service (Python) |
+| M6b | Module `review`; trả hàng trong `ordering`, mã giảm giá trong `pricing` |
+| M7 | Hardening bảo mật; Redis cho rate limit |
+| AI-2 | MCP server trong API; agent có token hẹp, ghi dữ liệu qua đề xuất và xác nhận |
+| M8 | Drop: hàng đợi ảo trên Redis, scale ngang 2–3 instance, load test |
+| AI-3 | Agent phân tích trên lớp số liệu chỉ đọc |
 | M9 | (Tùy chọn) tách `search` và `notification` thành service riêng; Kubernetes; Terraform |
 
 Tiêu chí tách một module thành microservice (ghi vào ADR khi làm): có **nhu cầu scale khác biệt** đo được, hoặc **chu kỳ deploy khác biệt**, hoặc **công nghệ khác** (search). Không tách chỉ vì "trông pro hơn".

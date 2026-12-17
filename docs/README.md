@@ -23,7 +23,7 @@ Bộ tài liệu này đi theo đúng thứ tự một kỹ sư làm một sản
 | 10 | [DevOps và triển khai](10-devops.md) | Docker, CI/CD, môi trường, 12-factor, deploy | G1.05, G6.01–G6.06 |
 | 11 | [Giám sát và độ tin cậy](11-observability.md) | Log, metric, trace, health, SLO, runbook | G7.01–G7.05 |
 | 12 | [Mở rộng: kịch bản "Drop" / Flash sale](12-scaling-flash-sale.md) | Hệ thống chịu tải đột biến ra sao | G9.01–G9.06 |
-| 13 | [Lộ trình, backlog và quy trình](13-roadmap-backlog.md) | Mốc M0–M9, epic, story, sprint, Definition of Done | G2.02, G2.05, G1.03 |
+| 13 | [Lộ trình, backlog và quy trình](13-roadmap-backlog.md) | Mốc M0–M9 và AI-1..AI-3, epic, story, sprint, Definition of Done | G2.02, G2.05, G1.03 |
 | 14 | [Cấu trúc source BE & Coding convention](14-backend-structure-conventions.md) | Mỗi folder/file làm gì, đặt tên, quy tắc viết code | G1.08, G3.07, G4.03 |
 | 15 | [Template code backend](15-backend-code-templates.md) | File mẫu cho từng loại class theo khuôn A1A | G3.07, G4.03 |
 | 16 | [Bản đồ bài học theo mốc](16-lesson-map.md) | Mỗi mốc, mỗi story áp dụng bài học nào, áp vào đâu | Toàn bộ G0–G10 |
@@ -47,7 +47,7 @@ Bộ tài liệu này đi theo đúng thứ tự một kỹ sư làm một sản
 | Ký hiệu | Nghĩa |
 |---|---|
 | **Must / Should / Could / Won't** | Mức ưu tiên MoSCoW |
-| `M0`…`M9` | Mốc phát triển (xem [13](13-roadmap-backlog.md)) |
+| `M0`…`M9`, `AI-1`…`AI-3` | Mốc phát triển (xem [13](13-roadmap-backlog.md)) |
 | 🟢 / 🟡 / ⚪ | Làm ở MVP / làm ở mốc sau / tùy chọn mở rộng |
 | `G4.03` | Mã bài học trong `D:\LearningSE\Lessons` (ví dụ G4.03 = `gd4-backend/03-spring-boot.md`) |
 
@@ -57,7 +57,7 @@ Bộ tài liệu này đi theo đúng thứ tự một kỹ sư làm một sản
 |---|---|
 | Frontend | Next.js 16 (App Router, Cache Components), TypeScript, Tailwind CSS 4, shadcn/ui, TanStack Query, Zustand; Vitest |
 | Backend | Java 21, Spring Boot 4.x, Spring Web, Spring Data JPA, Spring Security, Bean Validation |
-| Dữ liệu | PostgreSQL 16, Redis 7, Flyway; (mốc sau) Elasticsearch/OpenSearch, Kafka hoặc RabbitMQ |
+| Dữ liệu | PostgreSQL 16, Redis 7, Flyway; (M6) RabbitMQ; (AI-1) pgvector |
 | Thanh toán | Stripe (test mode) hoặc VNPay sandbox |
 | Lưu ảnh | S3-compatible (MinIO ở local, S3/Cloudinary ở cloud) |
 | Kiểm thử | JUnit 6, AssertJ, Mockito, Testcontainers, Playwright, k6 |
