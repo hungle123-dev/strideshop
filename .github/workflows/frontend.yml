@@ -1,8 +1,9 @@
 name: frontend
 
 on:
-  # Same as backend.yml: every PR gets a result, so a future required check never hangs.
+  # Same as backend.yml: only when this part changes
   pull_request:
+    paths: ["frontend/**", ".github/workflows/frontend.yml"]
   push:
     branches: [main]
     paths: ["frontend/**", ".github/workflows/frontend.yml"]
@@ -18,6 +19,7 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: frontend

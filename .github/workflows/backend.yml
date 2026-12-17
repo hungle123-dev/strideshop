@@ -1,10 +1,10 @@
 name: backend
 
 on:
-  # No paths filter on PRs: every PR gets a CI result, docs-only ones included. Branch protection
-  # is not available yet (TD-04); once `verify` becomes a required check, a check that never runs
-  # would leave docs-only PRs pending forever.
+  # Only when backend files change: Actions minutes are limited on a private repo (docs/10 §5). If a check
+  # here ever becomes required (TD-04), drop this filter: a required check that never runs blocks the PR.
   pull_request:
+    paths: ["backend/**", ".github/workflows/backend.yml"]
   push:
     branches: [main]
     paths: ["backend/**", ".github/workflows/backend.yml"]
@@ -21,6 +21,8 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    # the default is 6 hours: one hung run could eat a fifth of the month
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: backend
@@ -43,9 +45,12 @@ jobs:
             backend/target/surefire-reports/
             backend/target/failsafe-reports/
 
-  # Mutation testing of the domain (QA-01). Separate job: ~1-2 min, slower than verify.
+  # Mutation testing of the domain (QA-01). PR only: it measures the tests, not the running app, so main
+  # does not repeat it.
   mutation:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: backend
@@ -68,7 +73,7 @@ jobs:
   # PR: build only, so a broken Dockerfile is red before it merges. main: push to GHCR, tagged with the
   # commit SHA; everything after this (smoke, scan, deploy) uses the digest, never a tag.
   image:
-    needs: [verify, mutation]
+    needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
