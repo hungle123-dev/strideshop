@@ -240,7 +240,7 @@ public class Order extends AggregateRoot<UUID> {
         OrderStatus previous = status;
         transitionTo(OrderStatus.CANCELLED, now, reason, by);
         this.refundRequired = paymentRef != null;
-        registerEvent(OrderCancelledEvent.of(id, previous, refundRequired, now));
+        registerEvent(OrderCancelledEvent.of(id, previous, quantities(), refundRequired, now));
     }
 
     /** Staff bắt đầu nhặt hàng, đóng gói (ORD-10). */
