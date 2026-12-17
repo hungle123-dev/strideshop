@@ -26,6 +26,7 @@ import com.strideshop.ordering.application.dto.PlacedOrderView;
 import com.strideshop.ordering.application.dto.QuoteCheckoutCommand;
 import com.strideshop.ordering.application.port.driven.OrderNumberPort;
 import com.strideshop.ordering.application.port.driven.OrderRepositoryPort;
+import com.strideshop.ordering.application.port.driven.PlacedOrderReceiptPort;
 import com.strideshop.ordering.application.port.driving.QuoteCheckoutUseCase;
 import com.strideshop.ordering.domain.exception.PriceChangedException;
 import com.strideshop.ordering.domain.model.Order;
@@ -64,8 +65,9 @@ import lombok.extern.slf4j.Slf4j;
  *   <li>COD: trừ kho ngay (M3 plan D-12). Thẻ: mở thanh toán ở module payment (ADR-0012), giữ hàng
  *       15 phút tới khi thanh toán thành công (ORD-06) hoặc hết hạn (ORD-07).
  *   <li>Phát domain event của đơn. Bỏ hàng đã mua khỏi giỏ (D-6) và gửi xác nhận (BD-13) là phản
- *       ứng phụ, chạy <b>sau commit</b> ở {@code OrderEventsListener} (TD-10): lỗi ở đó không làm
- *       hỏng đơn đã đặt. Giữ hàng và trừ kho thì vẫn gọi thẳng vì phải thành công cùng đơn.
+ *       ứng phụ, chạy <b>sau commit</b> qua outbox (ADR-0014): lỗi ở đó không làm hỏng đơn đã đặt,
+ *       app chết cũng không mất. Giữ hàng và trừ kho thì vẫn gọi thẳng vì phải thành công cùng đơn.
+ *   <li>Giữ lại câu trả lời cho {@code Idempotency-Key}, cùng commit với đơn (TD-14).
  * </ol>
  *
  * <p>Không gọi cổng thanh toán ở đây: chờ mạng trong transaction sẽ giữ khóa dòng tồn kho vừa giữ,
@@ -85,6 +87,7 @@ public class OrderPlacer {
     private final PendingOrderCloser closer;
     private final OpenPaymentUseCase openPayment;
     private final DomainEventPublisher events;
+    private final PlacedOrderReceiptPort receipts;
     private final Clock clock;
 
     /**
@@ -177,12 +180,17 @@ public class OrderPlacer {
                 saved.getNumber(),
                 saved.getStatus(),
                 lines.size());
-        return new PlacedOrderView(
-                saved.getNumber().value(),
-                saved.getStatus(),
-                quote.total(),
-                cashOnDelivery ? null : hold.expiresAt(),
-                accessToken);
+        PlacedOrderView placed =
+                new PlacedOrderView(
+                        saved.getNumber().value(),
+                        saved.getStatus(),
+                        quote.total(),
+                        cashOnDelivery ? null : hold.expiresAt(),
+                        accessToken);
+
+        // 9. Khách gửi lại cùng key thì nhận lại đúng câu trả lời này.
+        receipts.keep(placed);
+        return placed;
     }
 
     /**

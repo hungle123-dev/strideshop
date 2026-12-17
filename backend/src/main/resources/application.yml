@@ -7,7 +7,7 @@ spring:
     virtual:
       enabled: true
   # INF-11, stopping on SIGTERM (a deploy): no new requests, the ones running get up to 20 s, then
-  # @Async work (emptying the cart, order email) up to 10 s. Docker must wait longer than the sum
+  # @Async work (outbox relay, emails) up to 10 s. Docker must wait longer than the sum
   # before it kills the process: stop_grace_period in infra/staging/docker-compose.yml.
   lifecycle:
     timeout-per-shutdown-phase: 20s
@@ -169,6 +169,11 @@ strideshop:
       cron: "0 43 20 * * *"
       batch-size: 500
       max-batches: 200
+  outbox:
+    # EVT-01: events go out right after the commit; this timer picks up what a crash left behind and
+    # the retries. Cleanup in UTC: 21:03 is 04:03 in Vietnam.
+    relay-interval: PT1S
+    cleanup-cron: "0 3 21 * * *"
   idempotency:
     # hourly: delete Idempotency-Key rows older than 24 h (M3 plan D-3)
     cleanup-cron: "0 17 * * * *"

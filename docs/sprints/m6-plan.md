@@ -6,12 +6,12 @@
 | **Lịch** | **4 sprint** × 2 tuần (Sprint 21–24). Roadmap ghi 3 sprint cho phạm vi lớn hơn nhiều; xem Q-1 |
 | **Velocity dùng để lập kế hoạch** | 16 SP/sprint (M4: 69 SP, M5: 66 SP, mỗi mốc 4 sprint) |
 | **Phiên bản** | `0.6.0` → tag `v0.7.0` khi xong M6 |
-| **Trạng thái** | 📋 **Đã chốt** (2026-12-17, §2.1), đang làm REPO-01. Đầu vào: [retro M5](m5-plan.md#9-retro-m5), nợ kỹ thuật hẹn M6 ở [13 §5](../13-roadmap-backlog.md#5-nợ-kỹ-thuật-tech-debt-register), các yêu cầu gắn M6 ở [02](../02-srs.md) |
+| **Trạng thái** | 📋 **Đã chốt** (2026-12-17, §2.1), EVT-01 xong; REPO-01 còn bước chuyển sang public (chủ dự án để sau). Đầu vào: [retro M5](m5-plan.md#9-retro-m5), nợ kỹ thuật hẹn M6 ở [13 §5](../13-roadmap-backlog.md#5-nợ-kỹ-thuật-tech-debt-register), các yêu cầu gắn M6 ở [02](../02-srs.md) |
 
 ## 1. Tiêu chí hoàn thành M6 (Exit criteria)
 
 - [ ] Tắt app bằng `kill -9` ngay sau khi đơn commit: bật lại thì email vẫn được gửi và giỏ vẫn được dọn. Có test (TD-02, TD-16).
-- [ ] Một sự kiện tới hai lần chỉ gây **một** lần dọn giỏ. Email có thể trùng trong trường hợp hiếm (D-4), có ghi rõ.
+- [x] Một sự kiện tới hai lần chỉ gây **một** lần dọn giỏ. Email có thể trùng trong trường hợp hiếm (D-4), có ghi rõ.
 - [ ] Sự kiện xử lý lỗi mãi không chặn các sự kiện sau, và thấy được ở một chỗ.
 - [ ] Khách nhận email khi đơn được xác nhận, gửi đi, giao xong, hủy (FR-CHK-07, FR-ORD-08). Staging vẫn gửi vào Mailpit.
 - [ ] Khách vãng lai tra cứu đơn bằng mã đơn + email, thông tin được che bớt; đoán mò không biết được đơn có tồn tại không (FR-ORD-05, BD-15).
@@ -42,11 +42,11 @@ Cần để ý: **tín dụng Azure hết hạn 2027-02-04** ([hướng dẫn §
 
 | # | Câu hỏi | Đề xuất | Ghi ở |
 |---|---|---|---|
-| D-1 | Sự kiện nào qua outbox? | Chỉ **phản ứng phụ**: email, dọn giỏ. `PaymentSucceededEvent` → đơn `PAID` vẫn đồng bộ trong cùng transaction ([ADR-0012](../adr/0012-payment-module.md)): tiền và đơn không được lệch nhau | ADR-0014 |
-| D-2 | Ghi outbox ở đâu? | Cùng transaction với aggregate, sau `DomainEventPublisher`. Service nghiệp vụ không đổi dòng nào: `SpringDomainEventPublisher` thêm đường ghi bảng `outbox_event` | ADR-0014, 05 |
-| D-3 | Job đọc outbox thế nào? | Mỗi giây lấy một lô bằng `FOR UPDATE SKIP LOCKED`, gửi xong mới đánh dấu. Chết giữa chừng thì gửi lại: **ít nhất một lần**, không phải đúng một lần | ADR-0014 |
-| D-4 | Nhận trùng thì sao? | Bên nhận ghi `event_id` đã xử lý cùng transaction với việc nó làm. Dọn giỏ: đúng một lần. Email: gửi xong mà chết trước khi ghi thì gửi lại một lần; SMTP không có cách tránh, chấp nhận | ADR-0014 |
-| D-5 | Thứ tự sự kiện | Không hứa thứ tự. Email đọc trạng thái lúc sự kiện xảy ra từ chính sự kiện, không đọc lại đơn | ADR-0014 |
+| D-1 | Sự kiện nào qua outbox? | ✅ Chỉ **phản ứng phụ**: email, dọn giỏ. `PaymentSucceededEvent` → đơn `PAID` vẫn đồng bộ trong cùng transaction ([ADR-0012](../adr/0012-payment-module.md)): tiền và đơn không được lệch nhau | ADR-0014 |
+| D-2 | Ghi outbox ở đâu? | ✅ Cùng transaction với aggregate, sau `DomainEventPublisher`. Service nghiệp vụ không đổi dòng nào: `SpringDomainEventPublisher` thêm đường ghi bảng `outbox_event` | ADR-0014, 05 |
+| D-3 | Job đọc outbox thế nào? | ✅ Lấy **từng sự kiện** (đề xuất ban đầu: từng lô) bằng `FOR UPDATE SKIP LOCKED`, gửi xong mới đánh dấu: một sự kiện lỗi không kéo cả lô lùi lại. Chạy ngay sau commit, job mỗi giây là lưới an toàn. Chết giữa chừng thì gửi lại: **ít nhất một lần**, không phải đúng một lần | ADR-0014 |
+| D-4 | Nhận trùng thì sao? | ✅ Bên nhận ghi `event_id` đã xử lý cùng transaction với việc nó làm. Dọn giỏ: đúng một lần. Email: gửi xong mà chết trước khi ghi thì gửi lại một lần; SMTP không có cách tránh, chấp nhận | ADR-0014 |
+| D-5 | Thứ tự sự kiện | ✅ Không hứa thứ tự. Email đọc trạng thái lúc sự kiện xảy ra từ chính sự kiện, không đọc lại đơn | ADR-0014 |
 | D-6 | Lỗi mãi | Thử lại 5 lần, lùi dần, rồi vào hàng chờ lỗi. Có số đo và cách chạy lại ở runbook | 10, runbook |
 | D-7 | Email nằm ở đâu? | Module `notification` ([ADR-0011](../adr/0011-bounded-contexts.md)), không phải bounded context. Nghe sự kiện của `ordering`, có mẫu email riêng. `OrderNotificationPort` (ghi log) bỏ đi | 04, 14 |
 | D-8 | Chống dò đơn ở tra cứu | Sai mã hay sai email đều trả cùng một 404. Chưa có rate limit (M7), nên kết quả che số điện thoại, địa chỉ và không cho thao tác gì | 08 |
@@ -109,6 +109,7 @@ Khác với roadmap và SRS:
 - Job dọn sự kiện đã gửi quá 7 ngày.
 - *Cốt lõi*: chủ dự án tự giải thích lại được vì sao là "ít nhất một lần".
 - Acceptance (test): rollback đơn → không có sự kiện; chết sau commit → chạy lại vẫn xử lý; hai job cùng chạy → không xử lý trùng; một bên nhận lỗi không chặn bên kia; đặt đơn ở 20 RPS không chậm hơn mốc M5 quá 20%.
+- **Kết quả** ✅ (2026-12-17): `V29__outbox.sql`, `common/messaging/outbox`, ba bên nhận ở `ordering/infrastructure/event` (dọn giỏ, xác nhận, số bán); TD-02, TD-14, TD-16 đã trả. Mọi acceptance có test (`OutboxIT`, `OutboxRelayTest`, `IdempotencyIT`). `kill -9` thật: bật lại thì giỏ được dọn, số bán cộng đúng một lần; bản cũ thì mất. Đặt đơn ở 20 RPS: p95 tăng khoảng 6% so với bản cũ đo cùng buổi ([perf/outbox.md](../perf/outbox.md)). Xác nhận đơn vẫn là ghi log tới NOTI-01. Số lần thử lại và `failed_at` của D-6 đã có; số đo thì ở EVT-02.
 
 ### EVT-02 — RabbitMQ (5 SP)
 

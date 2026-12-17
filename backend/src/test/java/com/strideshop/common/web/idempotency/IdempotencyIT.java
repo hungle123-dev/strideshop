@@ -26,8 +26,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 import com.strideshop.catalog.domain.model.Category;
 import com.strideshop.catalog.domain.model.Colorway;
@@ -37,9 +40,16 @@ import com.strideshop.catalog.domain.model.ProductLine;
 import com.strideshop.catalog.domain.model.Size;
 import com.strideshop.catalog.infrastructure.adapter.CategoryPersistenceAdapter;
 import com.strideshop.catalog.infrastructure.adapter.ProductPersistenceAdapter;
+import com.strideshop.common.domain.model.Email;
 import com.strideshop.common.domain.model.Money;
 import com.strideshop.inventory.domain.model.StockItem;
 import com.strideshop.inventory.infrastructure.adapter.StockItemPersistenceAdapter;
+import com.strideshop.ordering.application.dto.PlaceOrderCommand;
+import com.strideshop.ordering.application.dto.PlacedOrderView;
+import com.strideshop.ordering.application.port.driving.PlaceOrderUseCase;
+import com.strideshop.ordering.domain.model.PaymentMethod;
+import com.strideshop.ordering.domain.model.ShippingAddress;
+import com.strideshop.ordering.domain.model.ShippingMethod;
 import com.strideshop.support.AsyncTasks;
 import com.strideshop.support.IntegrationTest;
 
@@ -69,6 +79,7 @@ class IdempotencyIT {
     @Autowired IdempotencyStore store;
     @Autowired JdbcClient jdbc;
     @Autowired AsyncTasks asyncTasks;
+    @Autowired PlaceOrderUseCase placeOrder;
 
     private UUID sku;
     private Cookie cart;
@@ -126,6 +137,8 @@ class IdempotencyIT {
         assertThat(again.getResponse().getHeader("Idempotent-Replayed")).isEqualTo("true");
         assertThat(first.getResponse().getHeader("Idempotent-Replayed")).isNull();
         assertThat(body(again)).isEqualTo(body(first));
+        assertThat(again.getResponse().getContentType())
+                .isEqualTo(first.getResponse().getContentType());
         assertThat(again.getResponse().getHeader("Location"))
                 .isEqualTo(first.getResponse().getHeader("Location"));
         // ORD-05: a client that lost the first response still gets the order_access cookie.
@@ -134,6 +147,47 @@ class IdempotencyIT {
         assertThat(count("ordering.orders")).isOne();
         assertThat(count("payment.payment")).isOne();
         assertThat(reserved()).isOne();
+    }
+
+    /**
+     * TD-14: the app dies after the order is committed, before the filter stores the response. Here
+     * the order is placed without the filter around it; the key must already have its answer.
+     */
+    @Test
+    void killedRightAfterTheCommit_aResendStillGetsTheOrder() {
+        UUID key = UUID.randomUUID();
+        Instant now = Instant.now();
+        store.claim(key, ENDPOINT, sameBodyHash(), now, now.minusSeconds(86_400));
+        PlacedOrderView placed = placeWithoutTheFilter(key);
+
+        MvcTestResult resend = place(key.toString(), "Ha Noi");
+
+        assertThat(resend).hasStatus(HttpStatus.CREATED);
+        assertThat(resend.getResponse().getHeader("Idempotent-Replayed")).isEqualTo("true");
+        assertThat(resend)
+                .bodyJson()
+                .extractingPath("$.data.orderNumber")
+                .isEqualTo(placed.orderNumber());
+        assertThat(resend.getResponse().getCookie("order_access").getValue())
+                .isEqualTo(placed.accessToken());
+        assertThat(count("ordering.orders")).isOne();
+    }
+
+    /**
+     * TD-14: an error after the commit must not free the key, or a resend places a second order.
+     */
+    @Test
+    void answeredKey_isNeitherReleasedNorOverwritten() {
+        UUID key = UUID.randomUUID();
+        place(key.toString(), "Ha Noi");
+        String stored = store.find(key, ENDPOINT).orElseThrow().responseBody();
+
+        store.release(key, ENDPOINT);
+        store.complete(key, ENDPOINT, 500, null, null, "{}", null, Instant.now());
+
+        IdempotencyRecord record = store.find(key, ENDPOINT).orElseThrow();
+        assertThat(record.responseStatus()).isEqualTo(201);
+        assertThat(record.responseBody()).isEqualTo(stored);
     }
 
     @Test
@@ -235,6 +289,34 @@ class IdempotencyIT {
             winners += claim.get() ? 1 : 0;
         }
         assertThat(winners).isOne();
+    }
+
+    private PlacedOrderView placeWithoutTheFilter(UUID key) {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setAttribute(
+                IdempotentResponseRecorder.ATTRIBUTE,
+                new IdempotentResponseRecorder.HeldKey(key, ENDPOINT));
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+        try {
+            return placeOrder.place(
+                    new PlaceOrderCommand(
+                            null,
+                            UUID.fromString(cart.getValue()),
+                            new Email("guest@example.com"),
+                            new ShippingAddress(
+                                    "Nguyen Van A",
+                                    "0900000000",
+                                    "1 Duong ABC",
+                                    null,
+                                    null,
+                                    null,
+                                    "Ha Noi"),
+                            ShippingMethod.STANDARD,
+                            PaymentMethod.CARD,
+                            Money.ofMinor(930_000, VND)));
+        } finally {
+            RequestContextHolder.resetRequestAttributes();
+        }
     }
 
     private MvcTestResult place(String key, String province) {

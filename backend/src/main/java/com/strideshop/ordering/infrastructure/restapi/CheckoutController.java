@@ -1,13 +1,11 @@
 package com.strideshop.ordering.infrastructure.restapi;
 
-import java.net.URI;
 import java.security.Principal;
 import java.util.UUID;
 
 import jakarta.validation.Valid;
 
 import org.springframework.http.CacheControl;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -100,14 +98,7 @@ public class CheckoutController {
         PlacedOrderView order =
                 placeOrder.place(
                         request.toCommand(SignedInAccount.idOf(caller), cartOf(caller, cartId)));
-        ResponseEntity.BodyBuilder created =
-                ResponseEntity.created(URI.create("/api/v1/checkout/orders/" + order.orderNumber()))
-                        .cacheControl(CacheControl.noStore());
-        if (order.accessToken() != null) {
-            created.header(
-                    HttpHeaders.SET_COOKIE, accessCookie.issue(order.accessToken()).toString());
-        }
-        return created.body(UIApiResponse.of(PlacedOrderResponse.from(order)));
+        return PlacedOrderReply.of(order, accessCookie);
     }
 
     @Operation(

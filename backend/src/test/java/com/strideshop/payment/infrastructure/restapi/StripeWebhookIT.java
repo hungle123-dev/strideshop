@@ -124,7 +124,7 @@ class StripeWebhookIT {
         assertThat(stock()).isEqualTo("4|0"); // on_hand and reserved both down (ADR-0005)
         assertThat(holdStatus(order)).isEqualTo("COMMITTED");
         asyncTasks.awaitIdle();
-        assertThat(cartCount(order.cart())).isZero(); // after commit, OrderEventsListener (D-6)
+        assertThat(cartCount(order.cart())).isZero(); // after commit, through the outbox (D-6)
         assertThat(count("payment.processed_provider_event")).isOne();
         assertThat(
                         jdbc.sql(

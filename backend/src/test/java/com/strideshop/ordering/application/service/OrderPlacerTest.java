@@ -43,6 +43,7 @@ import com.strideshop.ordering.application.dto.PlacedOrderView;
 import com.strideshop.ordering.application.dto.QuoteCheckoutCommand;
 import com.strideshop.ordering.application.port.driven.OrderNumberPort;
 import com.strideshop.ordering.application.port.driven.OrderRepositoryPort;
+import com.strideshop.ordering.application.port.driven.PlacedOrderReceiptPort;
 import com.strideshop.ordering.application.port.driving.QuoteCheckoutUseCase;
 import com.strideshop.ordering.domain.event.OrderPlacedEvent;
 import com.strideshop.ordering.domain.exception.CartEmptyException;
@@ -81,6 +82,7 @@ class OrderPlacerTest {
     private PendingOrderCloser closer;
     private OpenPaymentUseCase openPayment;
     private DomainEventPublisher events;
+    private PlacedOrderReceiptPort receipts;
     private OrderPlacer service;
 
     @BeforeEach
@@ -94,6 +96,7 @@ class OrderPlacerTest {
         closer = mock(PendingOrderCloser.class);
         openPayment = mock(OpenPaymentUseCase.class);
         events = mock(DomainEventPublisher.class);
+        receipts = mock(PlacedOrderReceiptPort.class);
         service =
                 new OrderPlacer(
                         quoteCheckout,
@@ -105,6 +108,7 @@ class OrderPlacerTest {
                         closer,
                         openPayment,
                         events,
+                        receipts,
                         Clock.fixed(NOW, ZoneOffset.UTC));
         when(quoteCheckout.quote(new QuoteCheckoutCommand(null, CART, ShippingMethod.STANDARD)))
                 .thenReturn(quote());
@@ -112,6 +116,14 @@ class OrderPlacerTest {
         when(reserveStock.reserve(any()))
                 .thenReturn(new ReservationView(UUID.randomUUID(), EXPIRES));
         when(orders.save(any())).thenAnswer(call -> call.getArgument(0));
+    }
+
+    /** TD-14: the answer for a resend is stored by the same transaction that stores the order. */
+    @Test
+    void keepsTheAnswer_forAResend() {
+        PlacedOrderView placed = service.place(command(PaymentMethod.CARD), List.of());
+
+        verify(receipts).keep(placed);
     }
 
     @Test
@@ -144,7 +156,7 @@ class OrderPlacerTest {
         verify(commitReservation).commit(order.getId());
         verify(lockStock).lock(List.of(SKU));
         verifyNoInteractions(openPayment);
-        // The cart is emptied after commit by OrderEventsListener (TD-10), not in this transaction.
+        // The cart is emptied after commit through the outbox (EVT-01), not in this transaction.
         assertThat(published())
                 .singleElement()
                 .isInstanceOfSatisfying(

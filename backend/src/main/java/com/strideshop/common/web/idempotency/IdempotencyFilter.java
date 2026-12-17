@@ -41,9 +41,11 @@ import lombok.extern.slf4j.Slf4j;
  *   <li>Thiếu key hoặc key không phải UUID → 400 {@code IDEMPOTENCY_KEY_REQUIRED}.
  *   <li>Giành khóa bằng {@code INSERT … ON CONFLICT DO NOTHING} (tự commit ngay).
  *   <li>Giành được → xử lý request bình thường, ghi lại response. Lỗi server (5xx) thì bỏ khóa để
- *       client thử lại; 2xx/4xx thì lưu, lần gửi lại nhận đúng response đó. Không lưu được (DB lỗi
- *       đúng lúc đó) thì vẫn trả response thật cho client, vì đơn đã commit; khóa ở lại {@code
- *       IN_PROGRESS} nên gửi lại nhận 409, không ra đơn thứ hai (REV-03, TD-14).
+ *       client thử lại; 2xx/4xx thì lưu, lần gửi lại nhận đúng response đó. Đặt đơn thành công thì
+ *       response đã được lưu từ trước, trong transaction của đơn ({@link
+ *       IdempotentResponseRecorder}, TD-14); lưu và bỏ khóa ở đây chỉ đụng tới khóa còn {@code
+ *       IN_PROGRESS}. Không lưu được (DB lỗi đúng lúc đó) thì vẫn trả response thật cho client
+ *       (REV-03).
  *   <li>Không giành được → đọc khóa: body khác → 422 {@code IDEMPOTENCY_KEY_REUSED}; chưa xong →
  *       409 {@code REQUEST_IN_PROGRESS}; xong rồi → trả lại response cũ, header {@code
  *       Idempotent-Replayed: true}.
@@ -89,6 +91,9 @@ public class IdempotencyFilter extends OncePerRequestFilter {
             answerFromStore(request, response, key.get(), endpoint, hash);
             return;
         }
+        request.setAttribute(
+                IdempotentResponseRecorder.ATTRIBUTE,
+                new IdempotentResponseRecorder.HeldKey(key.get(), endpoint));
         process(new CachedBodyRequest(request, body), response, chain, key.get(), endpoint);
     }
 

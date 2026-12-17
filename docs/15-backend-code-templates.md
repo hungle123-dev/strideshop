@@ -34,7 +34,7 @@ Ví dụ xuyên suốt: module `catalog`, luồng admin **tạo sản phẩm** (
 | 19 | JDBC read adapter | `<module>/infrastructure/adapter/` | ✅ [`ProductListingJdbcAdapter`](../backend/src/main/java/com/strideshop/search/infrastructure/adapter/ProductListingJdbcAdapter.java) (template §4.5 là bản rút gọn) |
 | 20 | Controller + request/response | `<module>/infrastructure/restapi/` (+ `uidto/`, `uidto/response/`) | ✅ [`ProductSearchController`](../backend/src/main/java/com/strideshop/search/infrastructure/restapi/ProductSearchController.java) (phân trang), [`ProductController`](../backend/src/main/java/com/strideshop/catalog/infrastructure/restapi/ProductController.java) + [`ProductDetailResponse`](../backend/src/main/java/com/strideshop/catalog/infrastructure/restapi/uidto/response/ProductDetailResponse.java); request body: ✅ [`AdminProductController`](../backend/src/main/java/com/strideshop/catalog/infrastructure/restapi/AdminProductController.java), [§4.6](#46-controller-và-request) |
 | 21 | Exception handler | `common/web/GlobalExceptionHandler.java` | ✅ [`GlobalExceptionHandler`](../backend/src/main/java/com/strideshop/common/web/GlobalExceptionHandler.java) (dùng chung, không cần viết thêm) |
-| 22 | Listener event module khác | `<module>/infrastructure/event/` | ✅ [`OrderEventsListener`](../backend/src/main/java/com/strideshop/ordering/infrastructure/event/OrderEventsListener.java) (sau commit), [`PaymentEventsListener`](../backend/src/main/java/com/strideshop/ordering/infrastructure/event/PaymentEventsListener.java) (đồng bộ, cùng transaction); [§4.8](#48-publish-và-nghe-domain-event) |
+| 22 | Bên nhận event | `<module>/infrastructure/event/` | ✅ [`PurchasedItemsConsumer`](../backend/src/main/java/com/strideshop/ordering/infrastructure/event/PurchasedItemsConsumer.java) (qua outbox, sau commit), [`PaymentEventsListener`](../backend/src/main/java/com/strideshop/ordering/infrastructure/event/PaymentEventsListener.java) (đồng bộ, cùng transaction); [§4.8](#48-publish-và-nghe-domain-event) |
 | 23 | Test adapter (IT) | `test/.../<module>/infrastructure/adapter/…IT.java` | ✅ [`ProductPersistenceAdapterIT`](../backend/src/test/java/com/strideshop/catalog/infrastructure/adapter/ProductPersistenceAdapterIT.java) (kiểm tra chỉ ghi dòng đổi bằng `xmin`) |
 | 24 | Test controller | `test/.../<module>/infrastructure/restapi/…ControllerTest.java` | ✅ [`CategoryControllerTest`](../backend/src/test/java/com/strideshop/catalog/infrastructure/restapi/CategoryControllerTest.java); IT xuyên DB → HTTP: ✅ [`CategoryTreeIT`](../backend/src/test/java/com/strideshop/catalog/infrastructure/restapi/CategoryTreeIT.java) |
 | 25 | Migration | `resources/db/migration/V<n>__<mô_tả>.sql` | ✅ [`V1__catalog.sql`](../backend/src/main/resources/db/migration/V1__catalog.sql) |
@@ -575,7 +575,7 @@ Controller luôn trả `ResponseEntity`; đối tượng đơn bọc `UIApiRespo
 
 ### 4.8. Publish và nghe domain event
 
-✅ Đã có (ORD-06, TD-10): [`DomainEventPublisher`](../backend/src/main/java/com/strideshop/common/domain/event/DomainEventPublisher.java) ở `common/domain/event`, adapter [`SpringDomainEventPublisher`](../backend/src/main/java/com/strideshop/common/messaging/event/SpringDomainEventPublisher.java) ở `common/messaging/event` dùng `ApplicationEventPublisher` của Spring; M6 thay bằng outbox.
+✅ Đã có (ORD-06, TD-10): [`DomainEventPublisher`](../backend/src/main/java/com/strideshop/common/domain/event/DomainEventPublisher.java) ở `common/domain/event`, adapter [`SpringDomainEventPublisher`](../backend/src/main/java/com/strideshop/common/messaging/event/SpringDomainEventPublisher.java) ở `common/messaging/event` phát cho listener đồng bộ và ghi vào outbox (EVT-01, [ADR-0014](adr/0014-transactional-outbox.md)).
 
 ```java
 // common/domain/event/DomainEventPublisher.java
@@ -599,27 +599,34 @@ events.publishAll(order.pullDomainEvents());
 
 Chỉ **phản ứng phụ** đi qua event (trừ hàng đã đặt khỏi giỏ, email, sau này điểm thành viên). Hỏi dữ liệu và lệnh phải thành công cùng thao tác (giữ hàng, trừ kho) vẫn gọi thẳng use case trong cùng transaction (TD-10).
 
-Listener nằm trong `infrastructure/event`. Nghe event của module khác thì chỉ được import `<module>.domain.event`, không `domain.model` (ArchUnit). Nếu module nghe đang được module phát gọi tới (`ordering` gọi `cart.application`), đặt listener ở **module phát** để không phụ thuộc vòng — như [`OrderEventsListener`](../backend/src/main/java/com/strideshop/ordering/infrastructure/event/OrderEventsListener.java):
+Bên nhận nằm trong `infrastructure/event`, là một bean `EventConsumer` làm đúng một việc. Nghe event của module khác thì chỉ được import `<module>.domain.event`, không `domain.model` (ArchUnit). Nếu module nghe đang được module phát gọi tới (`ordering` gọi `cart.application`), đặt bên nhận ở **module phát** để không phụ thuộc vòng — như [`PurchasedItemsConsumer`](../backend/src/main/java/com/strideshop/ordering/infrastructure/event/PurchasedItemsConsumer.java):
 
 ```java
 package com.strideshop.ordering.infrastructure.event;
 
 @Component
 @RequiredArgsConstructor
-public class OrderEventsListener {
+public class PurchasedItemsConsumer implements EventConsumer {
 
     private final RemovePurchasedItemsUseCase purchasedItems;
-    private final SendOrderConfirmationUseCase sendConfirmation;
 
-    @Async // thread riêng: cùng thread thì còn giữ kết nối DB của transaction cũ (REV-03)
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    @Transactional(propagation = Propagation.REQUIRES_NEW) // Spring bắt buộc với AFTER_COMMIT
-    public void onPaid(OrderPaidEvent event) {
+    @Override
+    public String name() {
+        return "cart-cleanup"; // nằm trong DB: đổi tên là thành bên nhận mới
+    }
+
+    @Override
+    public void subscribe(EventSubscriptions on) {
+        on.event(OrderPaidEvent.class, this::onPaid);
+    }
+
+    void onPaid(OrderPaidEvent event) {
         purchasedItems.remove(event.cartId(), event.quantities());
-        sendConfirmation.send(event.orderId());
     }
 }
 ```
+
+Không viết `@Async`, `@Transactional` hay đoạn chống trùng: outbox đã mở transaction, ghi dấu và gọi lại khi lỗi. Use case được gọi phải **tham gia** transaction đó; mở `REQUIRES_NEW` thì việc và dấu chống trùng không còn cùng commit.
 
 Khi phản ứng **phải** commit cùng việc chính (thanh toán thành công thì đơn `PAID` và trừ kho, không được có thanh toán `PAID` mà đơn vẫn chờ), dùng listener **đồng bộ**: chạy ngay trong `publishAll`, cùng transaction của bên phát; lỗi thì cả hai rollback. Use case nó gọi đòi transaction có sẵn (`MANDATORY`) để không lỡ chạy riêng ([ADR-0012](adr/0012-payment-module.md)):
 
@@ -637,7 +644,7 @@ public class PaymentEventsListener {
 }
 ```
 
-Chỉ dùng cách này cho lệnh phải thành công cùng nhau; phản ứng phụ vẫn sau commit.
+Chỉ dùng cách này cho lệnh phải thành công cùng nhau; phản ứng phụ vẫn qua outbox.
 
 ---
 

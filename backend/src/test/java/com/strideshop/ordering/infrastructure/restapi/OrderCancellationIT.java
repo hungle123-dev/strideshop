@@ -717,7 +717,7 @@ class OrderCancellationIT {
         return (FakePaymentProvider) provider;
     }
 
-    /** Counted after commit on another thread (SalesCountListener). */
+    /** Counted after commit through the outbox (SalesCountConsumer). */
     private int soldCount() {
         asyncTasks.awaitIdle();
         return jdbc.sql("SELECT sold_count FROM catalog.colorway WHERE code = 'EVO1'")

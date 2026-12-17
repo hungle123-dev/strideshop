@@ -80,7 +80,7 @@ ordering/
     │   └── repository/           OrderJpaRepository (Spring Data)
     ├── adapter/                  OrderPersistenceAdapter implements OrderRepositoryPort (tự map entity ↔ domain)
     │                             OrderReportJdbcAdapter — truy vấn đọc phức tạp bằng JdbcClient
-    ├── event/                    Listener nghe event của module khác (chỉ import `<module khác>.domain.event`)
+    ├── event/                    Bên nhận event: `…Consumer` qua outbox, `…Listener` đồng bộ (event của module khác: chỉ import `<module khác>.domain.event`)
     ├── scheduler/                Job chạy nền: chỉ @Scheduled + @SchedulerLock rồi gọi use case (ReservationExpiryJob, ORD-07)
     └── restapi/                  OrderController (trả ResponseEntity<UIApiResponse<…>> hoặc UIPageResponse)
         │                         AdminOrderController: API cho staff (/api/v1/admin/**) cũng đặt ở module
@@ -106,14 +106,14 @@ Module khác chỉ gọi nhau qua **`application`** (use case hoặc port), khô
 
 - Module A cần **hỏi** module B mà B đã gọi A (gọi ngược là vòng phụ thuộc): A khai báo port **driven** trong `A.application.port.driven`, B cài đặt nó bằng adapter trong `B.infrastructure.adapter`. Phụ thuộc vẫn một chiều B → A. Ví dụ CART-06: dọn giỏ cần biết giỏ nào đang có đơn thẻ chờ trả; `cart.application.port.driven.OpenCheckoutPort`, cài đặt ở `ordering.infrastructure.adapter.OpenCheckoutJdbcAdapter`. Port chỉ mang kiểu thường như DTO dưới đây.
 - DTO đi qua ranh giới module (Command, View của use case mà module khác gọi) cũng chỉ mang kiểu thường: `PaymentAttemptView.provider` là `String`, không phải enum `payment.domain.model.PaymentProvider`, vì `ordering.infrastructure` không được import `payment.domain.model`.
-- Listener nghe event của module khác mặc định chạy **sau commit** (`@TransactionalEventListener(AFTER_COMMIT)`): phản ứng phụ, lỗi không làm hỏng việc chính. Listener này mà mở transaction thì **phải có `@Async`**: bước sau commit vẫn giữ kết nối DB của transaction cũ, mở thêm một cái trên cùng thread là cần hai kết nối mỗi request, nhiều request cùng lúc thì treo cả pool (REV-03). Ngoại lệ có chủ đích: khi phản ứng phải commit cùng việc chính (thanh toán thành công → đơn `PAID` + trừ kho), listener dùng `@EventListener` đồng bộ, chạy trong transaction của bên phát, và use case nó gọi đòi `Propagation.MANDATORY` (`PaymentEventsListener` → `MarkOrderPaidUseCase`, [ADR-0012](adr/0012-payment-module.md)).
+- Phản ứng phụ của một event là một `EventConsumer` trong `infrastructure/event`, nhận qua **outbox** sau commit, ít nhất một lần ([ADR-0014](adr/0014-transactional-outbox.md)). Mỗi bên nhận làm đúng một việc và chạy trong transaction riêng có sẵn, cùng với dấu chống trùng; không tự viết `@TransactionalEventListener`. `name()` nằm trong DB nên không đổi. Ngoại lệ có chủ đích: khi phản ứng phải commit cùng việc chính (thanh toán thành công → đơn `PAID` + trừ kho), listener dùng `@EventListener` đồng bộ, chạy trong transaction của bên phát, và use case nó gọi đòi `Propagation.MANDATORY` (`PaymentEventsListener` → `MarkOrderPaidUseCase`, [ADR-0012](adr/0012-payment-module.md)).
 
 ### Một request chạy qua các file thế nào
 
 `POST /api/v1/checkout/orders`
 1. `CheckoutController` (`infrastructure/restapi`) nhận `PlaceOrderRequest`, Bean Validation kiểm tra định dạng, đổi thành `PlaceOrderCommand`.
 2. Controller gọi `placeOrder.place(command)` — `placeOrder` là `PlaceOrderUseCase`.
-3. `PlaceOrderService` (**không** transaction, vì có thể gọi cổng thanh toán) nhờ `payment.SettlePaymentUseCase` chốt tiền các đơn cũ của giỏ, rồi gọi `OrderPlacer` (`@Transactional`): lấy `now` từ `Clock`, gọi `Order.place(...)` để domain kiểm tra quy tắc, giữ hàng, gọi `orders.save(order)` qua `OrderRepositoryPort`, mở thanh toán (`payment.OpenPaymentUseCase`, đơn thẻ), rồi publish `order.pullDomainEvents()`. Mẫu "điều phối không transaction + một bước có transaction" ở [docs/15](15-backend-code-templates.md).
+3. `PlaceOrderService` (**không** transaction, vì có thể gọi cổng thanh toán) nhờ `payment.SettlePaymentUseCase` chốt tiền các đơn cũ của giỏ, rồi gọi `OrderPlacer` (`@Transactional`): lấy `now` từ `Clock`, gọi `Order.place(...)` để domain kiểm tra quy tắc, giữ hàng, gọi `orders.save(order)` qua `OrderRepositoryPort`, mở thanh toán (`payment.OpenPaymentUseCase`, đơn thẻ), publish `order.pullDomainEvents()`, rồi lưu câu trả lời cho `Idempotency-Key`. Mẫu "điều phối không transaction + một bước có transaction" ở [docs/15](15-backend-code-templates.md).
 4. `OrderPersistenceAdapter` dựng `OrderJpaEntity` từ `Order` và lưu bằng `OrderJpaRepository`.
 5. Controller trả `201 Created` + `PlacedOrderResponse`.
 6. Domain ném lỗi nghiệp vụ → exception handler đổi thành `ProblemDetail` có `code` ([06 §3](06-api-design.md#3-định-dạng-lỗi)).
@@ -135,9 +135,10 @@ common/
 │   ├── error/         DomainException + ValidationException (400) / UnauthenticatedException (401) / ForbiddenException (403) / ResourceNotFoundException (404) / ResourceConflictException (409) / UnprocessableException (422) / ServiceUnavailableException (503)
 │   └── util/          Preconditions, StringUtils, SecretTokens (token ngẫu nhiên + SHA-256)
 ├── jpa/               entity/AuditEntity (createdAt, updatedAt), ConstraintViolations (lỗi DB này có phải do constraint X không)
-├── messaging/event/   SpringDomainEventPublisher (DomainEventPublisher → ApplicationEventPublisher)
+├── messaging/event/   SpringDomainEventPublisher (DomainEventPublisher → listener đồng bộ + outbox)
+├── messaging/outbox/  EventConsumer, EventSubscriptions (ai nhận gì), OutboxWriter, OutboxRelay, OutboxJobs (ADR-0014)
 └── web/               GlobalExceptionHandler (lỗi → problem+json), RequestIdFilter, CookieValues, SignedInAccount;
-                       idempotency/ (IdempotencyFilter, ORD-04);
+                       idempotency/ (IdempotencyFilter, ORD-04; IdempotentResponseRecorder, TD-14);
                        request/UIPageRequestInput (page đếm từ 1, kẹp pageSize), response/UIApiResponse, UIPageResponse
 ```
 

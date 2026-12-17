@@ -6,8 +6,13 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ## [Unreleased]
 
+### Added
+
+- Việc sau khi đơn commit (dọn giỏ, xác nhận, số bán) đi qua outbox trong PostgreSQL (EVT-01, ADR-0014): app bị tắt đột ngột thì bật lại vẫn làm nốt, lỗi thì tự thử lại 5 lần, một việc lỗi không kéo theo việc khác. Migration V29. Cách xem và chạy lại sự kiện hỏng ở `docs/runbooks/staging.md` §8.
+
 ### Fixed
 
+- App tắt đúng lúc đơn vừa commit: khách gửi lại cùng `Idempotency-Key` nhận đúng đơn đã đặt, không còn bị 409 tới 24 giờ (TD-14).
 - Hủy đơn đang chờ trả tiền đúng lúc đặt lại cùng giỏ ở tab khác không còn lỗi 500 (REV-06): hai bên khóa kho và thanh toán ngược thứ tự nên PostgreSQL phải hủy một bên. Job hết hạn chạy trùng lúc khách đặt lại cũng hết lỗi này.
 - Sắp xếp "Bán chạy" đếm đơn thật (REV-06): cộng khi đặt COD hoặc trả xong thẻ, trừ khi đơn đó bị hủy. Trước đây chỉ có số liệu mẫu. Đơn đặt trước bản này không được đếm bù.
 
