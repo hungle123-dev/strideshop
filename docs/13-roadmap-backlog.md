@@ -21,7 +21,7 @@ Mỗi mốc kết thúc bằng **một bản chạy được** và một tag Git
 | **M2** Frontend shop | Next.js: Home, PLP (filter ↔ URL), PDP, mini-cart; Cart API | Duyệt và thêm giỏ được trên web | G0.16, ADR-0004 | 3 sprint (ban đầu 2) |
 | **M3** Checkout & Order | Reserve tồn kho, idempotency, Stripe test, webhook, state machine, job hết hạn | Mua được hàng end-to-end; test concurrency pass | G4.06, G4.07, G4.12, G0.15, G3.05 | 3 sprint |
 | **M4** Tài khoản & chất lượng | Đăng ký/đăng nhập, gộp giỏ, lịch sử/hủy đơn có hoàn tiền, staff xử lý đơn (API); Playwright | E2E-01..05 xanh | G5.03–G5.06, G8.02 | 4 sprint (ban đầu 2) |
-| **M5** Triển khai | Docker, CI/CD, staging (sau basic auth), Admin cơ bản, màn hình đơn cho staff | URL staging; deploy tự động; admin CRUD | G6.01–G6.04, G6.06 | 2 sprint |
+| **M5** Triển khai | Docker, CI/CD, staging (sau basic auth), Admin cơ bản, màn hình đơn cho staff | URL staging; deploy tự động; admin CRUD | G6.01–G6.04, G6.06 | 4 sprint (ban đầu 2) |
 | **M6** Sự kiện & tìm kiếm | Outbox + broker, email bất đồng bộ, OpenSearch facet/autocomplete, review, mã giảm giá, wishlist, tra cứu đơn guest | Search mượt, event không mất | G3.08, G4.09, G4.11, G9.05 | 3 sprint |
 | **M7** Bảo mật | OWASP checklist, rate limit, lockout, OAuth Google, audit log, threat model, security scan | Báo cáo threat model; CI scan sạch | G8.01–G8.06 | 1–2 sprint |
 | **M8** Quy mô & độ tin cậy | Metrics/tracing/SLO/alert; Drop + waiting room; load test; loyalty | Báo cáo load test; dashboard Grafana | G7.01–G7.05, G9.01–G9.06 | 3 sprint |
@@ -41,7 +41,7 @@ Cột "Bài học trọng tâm" chỉ nêu tên bài; bài nào áp vào story n
 >
 > **Kế hoạch chi tiết và retro M4** (✅ xong, 4 sprint, `v0.5.0`): [sprints/m4-plan.md](sprints/m4-plan.md)
 >
-> **Kế hoạch chi tiết M5** (📋 đã chốt, 4 sprint, Sprint 17–20, 66 SP): [sprints/m5-plan.md](sprints/m5-plan.md)
+> **Kế hoạch chi tiết và retro M5** (✅ xong, 4 sprint, `v0.6.0`): [sprints/m5-plan.md](sprints/m5-plan.md)
 
 ## 3. Epic và story (backlog ban đầu)
 

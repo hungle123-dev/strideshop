@@ -5,7 +5,7 @@
 
 Website thương mại điện tử bán giày và đồ thể thao — project cá nhân luyện kỹ năng Software Engineer (Java Spring Boot + Next.js). Tính năng lấy cảm hứng từ các website bán lẻ thể thao lớn; không dùng thương hiệu, logo hay hình ảnh của bên nào. Dữ liệu sản phẩm là dữ liệu giả.
 
-> Trạng thái: **`v0.5.0` — xong M4 (Tài khoản và đơn hàng của tôi)**: đăng ký, đăng nhập, quên mật khẩu; giỏ, đơn và sổ địa chỉ theo tài khoản; tự hủy đơn và được hoàn tiền tự động; nhân viên đưa đơn tới tay khách qua API; giỏ báo trước dòng thiếu hàng. Luồng mua chính có E2E (Playwright) chạy ở mỗi PR. Tiếp theo: M5 trang quản trị và triển khai. Xem [CHANGELOG](CHANGELOG.md).
+> Trạng thái: **`v0.6.0` — xong M5 (Triển khai và quản trị)**: staging chạy thật trên internet, gộp vào `main` là tự deploy và tự lùi khi hỏng; admin quản lý sản phẩm, ảnh, tồn kho và nhân viên xử lý đơn trên web. Đo k6 trên staging: danh sách p95 142 ms ở 100 RPS, đặt đơn p95 127 ms ở 20 RPS ([số đo](docs/perf/staging-k6.md)). Tiếp theo: M6 sự kiện và tìm kiếm. Xem [CHANGELOG](CHANGELOG.md).
 
 ## Cấu trúc
 
@@ -14,8 +14,8 @@ strideshop/
 ├── backend/            Java 21, Maven, Spring Boot 4 — domain + API
 ├── frontend/           Next.js 16, TypeScript, Tailwind 4, shadcn/ui — web shop
 ├── e2e/                Playwright — test cả hệ thống qua trình duyệt
-├── infra/              (M5) Docker, K8s, Terraform
-├── load-tests/         (M5) k6
+├── infra/              Docker Compose cho máy dev và staging
+├── load-tests/         k6
 ├── docs/               Tài liệu kỹ thuật: yêu cầu, kiến trúc, ADR…  → bắt đầu ở docs/README.md
 └── .github/workflows/  CI
 ```
