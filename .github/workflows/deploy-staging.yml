@@ -1,0 +1,117 @@
+name: deploy-staging
+
+# INF-10 (docs/runbooks/staging.md §5). Two ways in:
+#   - backend.yml / frontend.yml call it on main, after smoke and scan passed on that digest;
+#   - by hand with an older digest: this is the rollback.
+on:
+  workflow_call:
+    inputs:
+      service: { type: string, required: true }
+      digest: { type: string, required: true }
+  workflow_dispatch:
+    inputs:
+      service:
+        type: choice
+        options: [backend, frontend]
+        required: true
+      digest:
+        description: "sha256:… from the Summary of an earlier backend/frontend run"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    # Azure only trusts tokens issued for main; refuse early with a skipped job instead of a login error
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # One deploy at a time across both workflows: they share images.env. Never cancel one halfway.
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: read # the server pulls with this run's token
+      id-token: write # OIDC login to Azure: no Azure password stored anywhere
+    env:
+      SERVICE: ${{ inputs.service }}
+      DIGEST: ${{ inputs.digest }}
+      RESOURCE_GROUP: ${{ vars.STAGING_AZURE_RESOURCE_GROUP }}
+      NSG: ${{ vars.STAGING_AZURE_NSG }}
+      SSH_HOST: ${{ secrets.STAGING_HOST }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: infra/staging/scripts
+
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ vars.STAGING_AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.STAGING_AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.STAGING_AZURE_SUBSCRIPTION_ID }}
+
+      # Port 22 only accepts the owner's home IP. Let this runner's IP in for the length of the job.
+      # Same rule name every time: a rule left over from a dead run is replaced, not piled up.
+      - name: Open SSH for this runner
+        id: open
+        run: |
+          ip=$(curl -fsS --retry 3 https://api.ipify.org)
+          [[ $ip =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "no IPv4 address: $ip"; exit 1; }
+          az network nsg rule create -g "$RESOURCE_GROUP" --nsg-name "$NSG" -n github-deploy \
+            --priority 200 --direction Inbound --access Allow --protocol Tcp \
+            --source-address-prefixes "$ip/32" --destination-port-ranges 22 -o none
+
+      - name: SSH key and pinned host key
+        env:
+          SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.STAGING_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          (umask 077 && printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy)
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<CONFIG
+          Host staging
+            HostName $SSH_HOST
+            User deploy
+            IdentityFile ~/.ssh/deploy
+            IdentitiesOnly yes
+            BatchMode yes
+            StrictHostKeyChecking yes
+            ConnectTimeout 10
+            ServerAliveInterval 15
+          CONFIG
+          # the new firewall rule needs a moment to take effect
+          for _ in $(seq 1 12); do
+            if timeout 5 bash -c '</dev/tcp/$SSH_HOST/22' 2>/dev/null; then exit 0; fi
+            sleep 5
+          done
+          echo "port 22 never opened"; exit 1
+
+      # Puts the old images back by itself when the new container never becomes healthy
+      - name: Deploy
+        id: deploy
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$GHCR_TOKEN" | ssh staging "deploy $SERVICE $DIGEST"
+
+      - name: Smoke test through the internet
+        env:
+          BASE_URL: ${{ vars.STAGING_URL }}
+          BASIC_AUTH: ${{ secrets.STAGING_BASIC_AUTH }}
+        run: bash infra/staging/scripts/smoke.sh
+
+      # Healthy but wrong: only the smoke test sees that
+      - name: Roll back
+        if: failure() && steps.deploy.outcome == 'success'
+        run: ssh staging rollback </dev/null
+
+      - name: Close SSH again
+        if: always() && steps.open.outcome != 'skipped'
+        run: az network nsg rule delete -g "$RESOURCE_GROUP" --nsg-name "$NSG" -n github-deploy
+
+      - name: Summary
+        if: success()
+        run: echo "Staging runs $SERVICE \`$DIGEST\`" >> "$GITHUB_STEP_SUMMARY"

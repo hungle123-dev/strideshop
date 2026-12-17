@@ -202,3 +202,17 @@ jobs:
         env:
           TRIVY_USERNAME: ${{ github.actor }}
           TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+
+  # Skipped until the repository variables of docs/runbooks/staging.md §5 exist.
+  deploy-staging:
+    needs: [image, smoke, scan]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.STAGING_AZURE_CLIENT_ID != ''
+    permissions:
+      contents: read
+      packages: read
+      id-token: write
+    uses: ./.github/workflows/deploy-staging.yml
+    with:
+      service: backend
+      digest: ${{ needs.image.outputs.digest }}
+    secrets: inherit

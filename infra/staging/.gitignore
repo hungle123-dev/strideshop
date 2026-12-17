@@ -1,4 +1,5 @@
 # Chỉ có trên máy chủ
-images.env
+images*.env
+.deploy.lock
 backups/
 nginx/htpasswd
