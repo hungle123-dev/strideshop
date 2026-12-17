@@ -74,7 +74,7 @@ export function toProductRequest(values: z.output<typeof productFormSchema>): Pr
 
 const CURRENCY = 'VND';
 const MAX_PRICE = 1_000_000_000;
-export const MAX_COLOR_FAMILIES = 5;
+const MAX_COLOR_FAMILIES = 5;
 /** Nhóm màu khách lọc được ở PLP. */
 export const COLOR_FAMILIES = Object.keys(t.listing.facetValues.color);
 /** Không có NEW: backend tự tính từ ngày phát hành. */
@@ -181,7 +181,7 @@ export function sizeOrderOf(label: string): number | undefined {
 
 /** Như `ImageFormat`, `Colorway.MAX_IMAGES` ở backend. */
 export const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
-export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 export const MAX_IMAGES = 10;
 
 /** Câu báo khi chọn file không nhận được, `undefined` khi nhận được hết. */

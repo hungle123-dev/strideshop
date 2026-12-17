@@ -12,7 +12,7 @@ export interface StaffOrderFilter {
 }
 
 /** Thứ tự của ô chọn: theo vòng đời đơn. */
-export const ORDER_STATUSES = Object.keys(t.orders.statuses) as OrderStatus[];
+const ORDER_STATUSES = Object.keys(t.orders.statuses) as OrderStatus[];
 
 /** URL sửa tay được: giá trị lạ thì coi như không lọc, thay vì để API trả 400. */
 export function parseStaffFilter(params: { get(name: string): string | null }): StaffOrderFilter {

@@ -34,9 +34,6 @@ public class PaymentRecorder {
     private final DomainEventPublisher events;
     private final Clock clock;
 
-    /** Kết quả của {@link #confirm}: kèm mã đơn để hoàn tiền và ghi log. */
-    public record Confirmed(PaymentConfirmation confirmation, String orderNumber) {}
-
     /**
      * Ghi lần thử cổng vừa tạo cho đơn {@code orderId}.
      *
@@ -89,7 +86,7 @@ public class PaymentRecorder {
      * lại đi nhánh hoàn tiền.
      */
     @Transactional
-    public Confirmed confirm(String providerRef, ProviderEventCommand event) {
+    public PaymentConfirmation confirm(String providerRef, ProviderEventCommand event) {
         Instant now = Instant.now(clock);
         Payment payment = byRef(providerRef);
         if (event != null
@@ -99,7 +96,7 @@ public class PaymentRecorder {
                     "payment.event.duplicate event={} order={}",
                     event.eventId(),
                     payment.getOrderNumber());
-            return new Confirmed(PaymentConfirmation.ALREADY_CONFIRMED, payment.getOrderNumber());
+            return PaymentConfirmation.ALREADY_CONFIRMED;
         }
         PaymentConfirmation confirmation = payment.confirm(providerRef, now);
         if (confirmation != PaymentConfirmation.ALREADY_CONFIRMED) {
@@ -113,7 +110,7 @@ public class PaymentRecorder {
                 providerRef,
                 confirmation,
                 event == null ? "poll" : event.eventId());
-        return new Confirmed(confirmation, payment.getOrderNumber());
+        return confirmation;
     }
 
     /** Cổng đã hoàn toàn bộ tiền của lần thử {@code providerRef}. Đã ghi hoàn rồi thì thôi. */

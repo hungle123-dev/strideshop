@@ -6,8 +6,8 @@
 import { ApiError, request, type ApiResponse } from './http';
 import { accountId, currentToken, renewToken } from './session';
 
-export { ApiError, API_PREFIX, apiUrl } from './http';
-export type { ApiResponse, PageResponse, ProblemDetail } from './http';
+export { ApiError } from './http';
+export type { PageResponse } from './http';
 
 /**
  * Gặp 401 `UNAUTHENTICATED` thì làm mới token rồi gửi lại **một lần**. Gửi lại POST cũng an toàn:

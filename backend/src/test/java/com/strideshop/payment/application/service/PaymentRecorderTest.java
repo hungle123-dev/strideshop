@@ -1,7 +1,6 @@
 package com.strideshop.payment.application.service;
 
 import static com.strideshop.payment.application.service.PaymentFixtures.NOW;
-import static com.strideshop.payment.application.service.PaymentFixtures.NUMBER;
 import static com.strideshop.payment.application.service.PaymentFixtures.ORDER;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -27,7 +26,6 @@ import com.strideshop.common.domain.event.DomainEventPublisher;
 import com.strideshop.payment.application.dto.ProviderEventCommand;
 import com.strideshop.payment.application.port.driven.PaymentRepositoryPort;
 import com.strideshop.payment.application.port.driven.ProcessedProviderEventPort;
-import com.strideshop.payment.application.service.PaymentRecorder.Confirmed;
 import com.strideshop.payment.application.service.PaymentRecorder.Recorded;
 import com.strideshop.payment.domain.event.PaymentSucceededEvent;
 import com.strideshop.payment.domain.model.AttemptStatus;
@@ -68,9 +66,9 @@ class PaymentRecorderTest {
             when(processed.markProcessed("evt_1", "payment_intent.succeeded", NOW))
                     .thenReturn(true);
 
-            Confirmed result = recorder.confirm(REF, EVENT);
+            PaymentConfirmation result = recorder.confirm(REF, EVENT);
 
-            assertThat(result).isEqualTo(new Confirmed(PaymentConfirmation.PAID, NUMBER));
+            assertThat(result).isEqualTo(PaymentConfirmation.PAID);
             assertThat(payment.getStatus()).isEqualTo(PaymentStatus.PAID);
             verify(payments).save(payment);
             @SuppressWarnings("unchecked")
@@ -91,7 +89,7 @@ class PaymentRecorderTest {
             Payment payment = givenByRef(PaymentFixtures.withOpenAttempt(REF));
             when(processed.markProcessed(anyString(), anyString(), any())).thenReturn(false);
 
-            assertThat(recorder.confirm(REF, EVENT).confirmation())
+            assertThat(recorder.confirm(REF, EVENT))
                     .isEqualTo(PaymentConfirmation.ALREADY_CONFIRMED);
             assertThat(payment.getStatus()).isEqualTo(PaymentStatus.AWAITING);
             verify(payments, never()).save(any());
@@ -102,8 +100,7 @@ class PaymentRecorderTest {
         void polled_needsNoDedupeRow() {
             Payment payment = givenByRef(PaymentFixtures.withOpenAttempt(REF));
 
-            assertThat(recorder.confirm(REF, null).confirmation())
-                    .isEqualTo(PaymentConfirmation.PAID);
+            assertThat(recorder.confirm(REF, null)).isEqualTo(PaymentConfirmation.PAID);
             assertThat(payment.getStatus()).isEqualTo(PaymentStatus.PAID);
             verifyNoInteractions(processed);
         }
@@ -114,7 +111,7 @@ class PaymentRecorderTest {
             payment.confirm(REF, NOW);
             payment.pullDomainEvents();
 
-            assertThat(recorder.confirm(REF, EVENT).confirmation())
+            assertThat(recorder.confirm(REF, EVENT))
                     .isEqualTo(PaymentConfirmation.ALREADY_CONFIRMED);
             verifyNoInteractions(processed);
             verify(payments, never()).save(any());
@@ -127,8 +124,7 @@ class PaymentRecorderTest {
             payment.recordAttempt(PaymentProvider.FAKE, REF, NOW);
             givenByRef(payment);
 
-            assertThat(recorder.confirm(REF, EVENT).confirmation())
-                    .isEqualTo(PaymentConfirmation.REFUND_REQUIRED);
+            assertThat(recorder.confirm(REF, EVENT)).isEqualTo(PaymentConfirmation.REFUND_REQUIRED);
             verifyNoInteractions(processed);
             verify(payments).save(payment);
         }

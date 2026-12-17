@@ -13,11 +13,9 @@ import com.strideshop.ordering.application.port.driving.GetOrderUseCase;
 import com.strideshop.ordering.domain.exception.PaymentNotSettledException;
 import com.strideshop.ordering.domain.model.Order;
 import com.strideshop.ordering.domain.model.OrderStatus;
-import com.strideshop.payment.application.port.driving.RefundPaymentUseCase;
 import com.strideshop.payment.application.port.driving.SettlePaymentUseCase;
 
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 
 /**
  * Member huỷ đơn (ORD-09; FR-ORD-06, ADR-0013). Bản thân <b>không</b> mở transaction: có hai lần
@@ -36,7 +34,6 @@ import lombok.extern.slf4j.Slf4j;
  *   <tr><td>khác</td><td>409</td></tr>
  * </table>
  */
-@Slf4j
 @Service
 @RequiredArgsConstructor
 public class CancelOrderService implements CancelOrderUseCase {
@@ -45,7 +42,7 @@ public class CancelOrderService implements CancelOrderUseCase {
     private final SettlePaymentUseCase settlePayment;
     private final PendingOrderCloser closer;
     private final OrderCanceller canceller;
-    private final RefundPaymentUseCase refundPayment;
+    private final OrderRefunds refunds;
     private final GetOrderUseCase getOrder;
     private final Clock clock;
 
@@ -57,7 +54,7 @@ public class CancelOrderService implements CancelOrderUseCase {
         if (!cancelledWhilePending(order)) {
             boolean paid = canceller.cancelForCustomer(order.getId(), Instant.now(clock));
             if (paid) {
-                refundAfterCommit(order);
+                refunds.refundAfterCommit(order);
             }
         }
         return getOrder.get(orderNumber, viewer);
@@ -88,20 +85,5 @@ public class CancelOrderService implements CancelOrderUseCase {
             case PAID, ENDED -> false;
             case PAYMENT_OPEN -> throw new PaymentNotSettledException(number);
         };
-    }
-
-    /**
-     * Đơn đã huỷ và nợ hoàn tiền đã commit: giờ mới gọi cổng. Lỗi thì không ném: đơn huỷ rồi, khách
-     * thấy "đang hoàn tiền", job thử lại mỗi phút.
-     */
-    private void refundAfterCommit(Order order) {
-        try {
-            refundPayment.refund(order.getId());
-        } catch (RuntimeException e) {
-            log.warn(
-                    "order.cancel.refund.deferred number={}: the retry job will refund",
-                    order.getNumber(),
-                    e);
-        }
     }
 }

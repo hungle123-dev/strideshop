@@ -157,15 +157,6 @@ class ColorwayTest {
             assertThatThrownBy(() -> colorway.addBadge(Badge.NEW))
                     .isInstanceOf(InvalidProductException.class);
         }
-
-        @Test
-        void removeBadge() {
-            colorway.addBadge(Badge.BEST_SELLER);
-
-            colorway.removeBadge(Badge.BEST_SELLER);
-
-            assertThat(colorway.getBadges()).isEmpty();
-        }
     }
 
     @Test

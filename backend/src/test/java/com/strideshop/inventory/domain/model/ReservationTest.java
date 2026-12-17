@@ -34,12 +34,6 @@ class ReservationTest {
     }
 
     @Test
-    void finishedReservation_isNeverExpired() {
-        Reservation r = active();
-        r.commit();
-    }
-
-    @Test
     void eachTerminalOperationRunsOnce() {
         Reservation committed = active();
         committed.commit();

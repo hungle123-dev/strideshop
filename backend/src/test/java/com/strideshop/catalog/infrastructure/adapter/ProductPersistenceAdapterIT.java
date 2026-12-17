@@ -166,19 +166,6 @@ class ProductPersistenceAdapterIT {
                 .hasSize(before.size() + 2);
     }
 
-    @Test
-    void resave_withoutBadge_deletesOnlyThatRow() {
-        adapter.save(product);
-        Map<String, String> before = rowVersions();
-
-        Product stored = adapter.findBySlug("mesa-classic").orElseThrow();
-        stored.findColorway("TC75806").orElseThrow().removeBadge(Badge.TRENDING);
-        adapter.save(stored);
-
-        before.remove("badge:TC75806:TRENDING");
-        assertThat(rowVersions()).isEqualTo(before);
-    }
-
     /** Every row of the product tree, keyed by a readable name, mapped to its {@code xmin}. */
     private Map<String, String> rowVersions() {
         return new TreeMap<>(

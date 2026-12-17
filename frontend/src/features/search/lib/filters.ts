@@ -46,7 +46,7 @@ export interface Filters {
   page: number;
 }
 
-export const DEFAULT_SORT: Sort = DEFAULT;
+const DEFAULT_SORT: Sort = DEFAULT;
 
 export const EMPTY_FILTERS: Filters = {
   gender: [],
