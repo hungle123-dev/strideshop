@@ -1,8 +1,8 @@
 package com.strideshop.common.web.request;
 
 /**
- * Tham số trang nhận từ client (theo A1A): {@code page} đếm từ 1 ở API, đổi sang 0 cho tầng
- * application; {@code size} vượt trần thì hạ về trần thay vì báo lỗi.
+ * Tham số trang nhận từ client: {@code page} đếm từ 1 ở API, đổi sang 0 cho tầng application;
+ * {@code size} vượt trần thì hạ về trần thay vì báo lỗi.
  */
 public final class UIPageRequestInput {
 
