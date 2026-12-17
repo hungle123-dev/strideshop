@@ -22,6 +22,9 @@ Tài liệu này để mở cạnh code. Mỗi use case đi theo **một request
 | [22](#22-giá-đổi-và-hai-tab-cùng-đặt) | Giá đổi lúc đang thanh toán; hai tab cùng bấm "Đặt hàng" một giỏ COD |
 | [23](#23-giỏ-báo-trước-dòng-thiếu-hàng) | Giỏ báo dòng thiếu hàng trước khi thanh toán |
 | [24](#24-sổ-địa-chỉ) | Sổ địa chỉ: tối đa 10, luôn đúng một mặc định, điền sẵn lúc thanh toán |
+| [25](#25-hai-admin-cùng-sửa-một-sản-phẩm) | Hai admin cùng sửa một sản phẩm: người lưu sau được báo, không ghi đè |
+| [26](#26-admin-chỉnh-kho-trong-lúc-khách-đang-mua) | Nhập hàng, chỉnh kho mà không đụng vào hàng đang giữ cho khách |
+| [27](#27-admin-tải-ảnh-sản-phẩm) | Tải ảnh thẳng lên kho ảnh, backend kiểm trước khi gắn |
 
 ---
 
@@ -1876,3 +1879,140 @@ curl -s -X DELETE -H "$T" $A/me/addresses/<id mặc định>       # cái cũ nh
 1. Bỏ ③ ở bước 2 (không `FOR UPDATE`). Test nào trong `AddressBookIT` đỏ, và sổ có thể có bao nhiêu địa chỉ?
 2. Vì sao FK mặc định phải có `account_id`, chỉ `default_address_id → address(id)` thì sao?
 3. Bỏ `DEFERRABLE INITIALLY DEFERRED`. Thứ tự Hibernate gửi `INSERT`/`UPDATE`/`DELETE` lúc flush giờ quan trọng ra sao? Câu nào phải chạy trước câu nào khi An xóa địa chỉ mặc định?
+
+---
+
+## 25. Hai admin cùng sửa một sản phẩm
+
+Bình và Cường cùng mở trang "Aero Runner" lúc 9:00. Bình đổi giá, lưu. Cường vẫn nhìn giá cũ trên màn hình, sửa tên rồi lưu. Không xử lý thì form của Cường ghi đè giá của Bình mà không ai biết.
+
+**Luật:** màn hình gửi kèm số `version` nó đã đọc. Số đó không còn đúng thì từ chối, 409 `CONCURRENT_MODIFICATION`.
+
+### Bước 1 — Giành quyền sửa bằng một câu UPDATE
+
+📄 [ProductJpaRepository.java](../backend/src/main/java/com/strideshop/catalog/infrastructure/persistence/repository/ProductJpaRepository.java), hàm `claim`:
+
+```java
+@Modifying(flushAutomatically = true, clearAutomatically = true)
+@Query("UPDATE ProductJpaEntity e SET e.version = e.version + 1, …, e.updatedBy = :editorId"   // ①
+        + " WHERE e.id = :id AND e.version = :version")                                          // ②
+int claim(UUID id, long version, UUID editorId);                                                 // ③
+```
+
+- ① Tăng số trước cả khi sửa gì. Đồng thời ghi ai sửa, để màn hình của người thua nói được "Bình vừa sửa".
+- ② `version` là số Cường **đã nhìn thấy**, không phải số vừa đọc lại từ DB.
+- ③ Trả số dòng đổi được. 1 là được sửa; 0 là có người sửa trước.
+
+Hai người bấm đúng cùng lúc: PostgreSQL khóa dòng cho Bình, Cường chờ. Bình commit, PostgreSQL xét lại ② trên số mới, không khớp, Cường nhận 0.
+
+**Vì sao `@Version` của JPA chưa đủ?** Nó so số lúc *nạp* với số lúc *ghi*, cả hai trong cùng một request. Request của Cường nạp bản mới của Bình rồi ghi đè, `@Version` thấy khớp. Nó cũng không biết gì khi chỉ sửa phối màu hay size, vì đó là dòng của bảng khác.
+
+### Bước 2 — Mọi lần sửa đi qua một cửa
+
+📄 [ProductEditor.java](../backend/src/main/java/com/strideshop/catalog/application/service/ProductEditor.java)
+
+```java
+@Transactional(propagation = Propagation.MANDATORY)                          // ①
+public AdminProductView edit(UUID productId, long version, UUID adminId, String action, Consumer<Product> change) {
+    Product product = products.claimForEdit(productId, version, adminId)     // ②
+            .orElseThrow(() -> new ProductNotFoundException(productId));
+    change.accept(product);                                                  // ③
+    return AdminProductView.of(products.save(product));
+}
+```
+
+- ① Bắt buộc đang trong transaction của service gọi nó. Bước ③ lỗi thì số `version` đã tăng cũng quay lại.
+- ② Giành trước, đọc sau: bản đọc được chắc chắn là bản mới nhất.
+- ③ Sửa tên, phối màu, size, ảnh, đưa ra bán đều là một `change` khác nhau. Không chỗ nào quên kiểm `version`.
+
+### Tự thử
+
+1. Cường sửa **size**, Bình sửa **tên**, hai việc không đụng nhau. Vẫn 409. Vì sao chấp nhận được?
+2. Đổi ② ở bước 1 thành chỉ `e.id = :id`. Chuyện gì xảy ra với giá của Bình? Test nào trong `AdminCatalogIT` đỏ?
+
+---
+
+## 26. Admin chỉnh kho trong lúc khách đang mua
+
+Kho có 10 đôi, 3 đôi đang giữ cho đơn chờ trả tiền. Bình kiểm kho thấy hỏng 8 đôi, bớt 8. Nếu cho, kho còn 2 mà đã hứa 3: có khách trả tiền xong không có hàng.
+
+### Bước 1 — Kiểm và trừ trong cùng một câu
+
+📄 [StockAdjustmentJdbcAdapter.java](../backend/src/main/java/com/strideshop/inventory/infrastructure/adapter/StockAdjustmentJdbcAdapter.java)
+
+```sql
+UPDATE inventory.stock_item
+SET on_hand = on_hand + :delta, version = version + 1     -- ①
+WHERE sku_id = :skuId AND on_hand + :delta >= reserved    -- ②
+RETURNING on_hand, reserved                               -- ③
+```
+
+- ① Cộng thêm, không gán số mới. `SET on_hand = 2` sẽ xóa mất đôi vừa bán giữa lúc Bình nhìn và lúc bấm.
+- ② `10 - 8 = 2`, nhỏ hơn 3 đang giữ: 0 dòng, không đổi gì. Khách đang giữ hàng đúng lúc này thì câu lệnh chờ họ commit rồi mới xét lại.
+- ③ Trả số vừa ghi, khỏi đọc lần nữa.
+
+Viết thành hai bước (đọc, so trong Java, rồi ghi) thì khách chen vào giữa được. `StockAdjustmentConcurrencyIT` thử đúng tình huống đó.
+
+### Bước 2 — Sổ kho
+
+Đổi được thì ghi một dòng `inventory_movement`: bao nhiêu, vì sao, ai, ghi chú. Cùng transaction (`MANDATORY`), nên số tồn và sổ luôn cùng có hoặc cùng không.
+
+### Bước 3 — Mạng chập chờn, Bình bấm hai lần
+
+Nhập 50 đôi, mạng đứt trước khi có trả lời, Bình bấm lại. Cộng thêm thì gọi hai lần là 100. API này bắt buộc `Idempotency-Key` và dùng lại đúng filter ở [§7](#7-chống-đặt-trùng): lần hai nhận lại câu trả lời của lần một.
+
+### Tự thử
+
+1. Đổi ② thành `on_hand + :delta >= 0`. Với ví dụ ở đầu phần, ai là người chịu thiệt, và khi nào mới lộ ra?
+2. Sửa tên sản phẩm (§25) không cần `Idempotency-Key`. Vì sao nhập kho thì cần?
+
+---
+
+## 27. Admin tải ảnh sản phẩm
+
+Ảnh 4 MB. Đi qua backend thì backend giữ kết nối và bộ nhớ suốt lúc tải. Nên trình duyệt gửi **thẳng lên kho ảnh**, backend chỉ cấp giấy phép.
+
+```
+trình duyệt ──① xin phép──────────► backend
+            ◄─② địa chỉ có chữ ký──
+            ──③ PUT file──────────► kho ảnh (R2)
+            ──④ gắn ảnh vào màu───► backend ──⑤ kiểm file──► kho ảnh
+```
+
+### Bước 1 — Cấp giấy phép (①②)
+
+📄 [RequestImageUploadService.java](../backend/src/main/java/com/strideshop/catalog/application/service/RequestImageUploadService.java)
+
+```java
+ImageKey key = ImageKey.generate(ImageFormat.ofContentType(command.contentType()));   // ①
+PresignedUpload upload = storage.presignUpload(key, command.sizeBytes());             // ②
+```
+
+- ① Backend đặt tên file bằng UUID. Người gửi không chọn được tên, nên không ghi đè được ảnh khác.
+- ② Chữ ký sống 10 phút, gắn với đúng tên, loại và số byte. Không ghi gì vào DB: ảnh chưa thuộc về ai.
+
+### Bước 2 — Gắn ảnh (④⑤)
+
+📄 [ChangeColorwayImagesService.java](../backend/src/main/java/com/strideshop/catalog/application/service/ChangeColorwayImagesService.java)
+
+```java
+command.images().stream().filter(url -> !attached.contains(url))
+        .forEach(this::requireUploadedImage);                        // ①
+return transaction.execute(status -> editor.edit(… , command.version(), …));   // ②
+```
+
+`requireUploadedImage` hỏi kho: file có đó không, có quá 5 MB không, và **vài byte đầu có đúng là ảnh loại đó không**. Trình duyệt khai `image/png` nhưng gửi file khác thì lộ ở đây.
+
+- ① Hỏi kho **trước** khi mở transaction. Hỏi qua mạng, kho chậm 5 giây mà đang giữ kết nối DB thì vài admin là hết pool.
+- ② Giữa ① và ② có người khác sửa thì `version` không khớp nữa, 409 như [§25](#25-hai-admin-cùng-sửa-một-sản-phẩm).
+
+Backend chỉ nhận URL dạng `/media/products/<uuid>.<đuôi>` của chính nó. Nếu nhận URL bất kỳ rồi tải về kiểm, người gửi có thể bắt backend gọi vào địa chỉ nội bộ (SSRF).
+
+### Bước 3 — Khách thấy ngay
+
+Trang danh sách và chi tiết nằm trong cache của Next. Lưu xong, trang admin gọi `POST /admin/products/{id}/refresh-shop` để bỏ bản cũ. E2E-06 cho khách mở danh sách *trước* khi đưa ra bán, để chắc bước này có làm việc.
+
+### Tự thử
+
+1. Đưa ① ở bước 2 vào trong `transaction.execute`. Bình thường vẫn chạy đúng. Khi nào thì hỏng?
+2. Admin tải ảnh lên rồi đóng trình duyệt, không gắn. File đó đi đâu? Vì sao chấp nhận được lúc này?
