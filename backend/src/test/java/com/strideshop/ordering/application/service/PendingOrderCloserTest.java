@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -21,9 +22,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 
 import com.strideshop.common.domain.event.DomainEvent;
 import com.strideshop.common.domain.event.DomainEventPublisher;
+import com.strideshop.inventory.application.port.driving.LockStockUseCase;
 import com.strideshop.inventory.application.port.driving.ReleaseReservationUseCase;
 import com.strideshop.ordering.application.port.driven.OrderRepositoryPort;
 import com.strideshop.ordering.domain.event.OrderCancelledEvent;
@@ -44,6 +47,7 @@ class PendingOrderCloserTest {
     private static final UUID ORDER = UUID.fromString("0a000000-0000-4000-8000-000000000011");
 
     private OrderRepositoryPort orders;
+    private LockStockUseCase lockStock;
     private ClosePaymentUseCase closePayment;
     private ReleaseReservationUseCase releaseReservation;
     private DomainEventPublisher events;
@@ -52,10 +56,12 @@ class PendingOrderCloserTest {
     @BeforeEach
     void setUp() {
         orders = mock(OrderRepositoryPort.class);
+        lockStock = mock(LockStockUseCase.class);
         closePayment = mock(ClosePaymentUseCase.class);
         releaseReservation = mock(ReleaseReservationUseCase.class);
         events = mock(DomainEventPublisher.class);
-        closer = new PendingOrderCloser(orders, closePayment, releaseReservation, events);
+        closer =
+                new PendingOrderCloser(orders, lockStock, closePayment, releaseReservation, events);
         when(closePayment.close(ORDER)).thenReturn(PaymentClosing.CLOSED);
     }
 
@@ -216,6 +222,19 @@ class PendingOrderCloserTest {
             verify(closePayment).close(ORDER);
             verify(releaseReservation).release(ORDER);
             verify(orders).save(order);
+        }
+
+        /** REV-06: the lock order OrderPlacer uses. Payment first would deadlock with it. */
+        @Test
+        void locksStockBeforeThePayment() {
+            givenOrder(OrderStatus.PENDING_PAYMENT);
+
+            closer.cancel(ORDER, NOW);
+
+            InOrder locks = inOrder(lockStock, closePayment, releaseReservation);
+            locks.verify(lockStock).lock(any());
+            locks.verify(closePayment).close(ORDER);
+            locks.verify(releaseReservation).release(ORDER);
         }
 
         @Test

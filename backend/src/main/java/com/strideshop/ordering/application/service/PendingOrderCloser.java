@@ -8,11 +8,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.strideshop.common.domain.event.DomainEventPublisher;
+import com.strideshop.inventory.application.port.driving.LockStockUseCase;
 import com.strideshop.inventory.application.port.driving.ReleaseReservationUseCase;
 import com.strideshop.ordering.application.port.driven.OrderRepositoryPort;
 import com.strideshop.ordering.domain.exception.PreviousOrderPaidException;
 import com.strideshop.ordering.domain.exception.PreviousOrderPaymentPendingException;
 import com.strideshop.ordering.domain.model.Order;
+import com.strideshop.ordering.domain.model.OrderLine;
 import com.strideshop.ordering.domain.model.OrderStatus;
 import com.strideshop.ordering.domain.model.PaymentMethod;
 import com.strideshop.payment.application.dto.PaymentClosing;
@@ -29,6 +31,10 @@ import lombok.extern.slf4j.Slf4j;
  * <p>Giữa lần hỏi cổng (ngoài transaction) và lúc tới đây, tình hình có thể đã đổi, nên kiểm lại:
  * đơn còn chờ không (webhook vừa ghi {@code PAID}?), thanh toán đóng được không (khách vừa bắt đầu
  * trả?). Ghi chồng cùng lúc thì {@code @Version} của đơn và thanh toán bắt được.
+ *
+ * <p><b>Khóa theo thứ tự tồn kho → thanh toán → đơn</b>, như {@link OrderPlacer} (REV-06). Khách
+ * huỷ đơn chờ ở tab này và đặt lại cùng giỏ ở tab kia: nếu ở đây khóa thanh toán trước, bên đặt lại
+ * đang giữ tồn kho và chờ thanh toán, hai bên chờ nhau (deadlock).
  */
 @Slf4j
 @Service
@@ -36,6 +42,7 @@ import lombok.extern.slf4j.Slf4j;
 public class PendingOrderCloser {
 
     private final OrderRepositoryPort orders;
+    private final LockStockUseCase lockStock;
     private final ClosePaymentUseCase closePayment;
     private final ReleaseReservationUseCase releaseReservation;
     private final DomainEventPublisher events;
@@ -100,6 +107,8 @@ public class PendingOrderCloser {
                     order.getStatus());
             return order.getStatus() == OrderStatus.PAID ? Closing.PAID : Closing.ENDED;
         }
+        // Trước khi đụng tới thanh toán; bên đặt đơn thay thì đã giữ sẵn khóa này.
+        lockStock.lock(order.getLines().stream().map(OrderLine::skuId).toList());
         if (order.getPaymentMethod() == PaymentMethod.CARD) {
             PaymentClosing payment = closePayment.close(order.getId());
             if (payment != PaymentClosing.CLOSED) {
