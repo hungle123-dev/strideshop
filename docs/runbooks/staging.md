@@ -131,19 +131,55 @@ dc up -d --wait --wait-timeout 180
 
 ## 5. Job `deploy-staging`
 
-⬜ Chưa có. Phần cốt lõi, **chủ dự án tự viết** (M5 plan INF-10). Việc job phải làm:
+[`deploy-staging.yml`](../../.github/workflows/deploy-staging.yml) chạy sau `smoke` và `scan` trong `backend.yml`, `frontend.yml`, chỉ trên `main`. Phần nào đổi thì deploy phần đó.
 
-1. Chạy trong `backend.yml`, `frontend.yml`, chỉ trên `main`, `needs: [image, smoke, scan]`: image chưa qua kiểm tra thì không lên.
-2. Nhận `needs.image.outputs.digest`, chỉ đổi dòng của mình trong `images.env`. Hai image có thể khác commit.
-3. Hai workflow không được deploy cùng lúc: chung một `concurrency.group` cho job, `cancel-in-progress: false`.
-4. SSH bằng key riêng của job, kiểm host key bằng `known_hosts` đã ghim. Không dùng `StrictHostKeyChecking=no`.
-5. Đăng nhập GHCR trên máy chủ bằng `GITHUB_TOKEN` của run (`packages: read`), truyền qua stdin, không đặt trên dòng lệnh.
-6. Làm đúng các bước ở §4, rồi chạy `smoke.sh` từ runner. Bước nào hỏng thì trả `images.env` cũ, `up` lại, và job đỏ.
-7. Rollback: `workflow_dispatch` nhận digest, đi cùng các bước đó.
+```
+runner: mở cổng 22 cho IP của mình ─► ssh "deploy backend sha256:…" ─► smoke.sh qua internet ─► đóng cổng 22
+                                            │                              └─ hỏng: ssh "rollback"
+máy chủ (deploy.sh): backup (chỉ backend) ─► đổi images.env ─► pull ─► up --wait ─ hỏng: tự trả bản cũ
+```
 
-Secret cho job: `STAGING_HOST`, `STAGING_SSH_KEY`, `STAGING_KNOWN_HOSTS`, `STAGING_BASIC_AUTH`. Đặt ở **repository secrets**: GitHub gói Free không cho repo private dùng Environment (cùng lý do với TD-04). Secret của app không lên GitHub, chỉ nằm ở `.env` trên máy chủ.
+| Điều phải giữ | Làm bằng cách nào |
+|---|---|
+| Hai workflow không deploy chồng nhau (chung `images.env`) | Chung `concurrency: deploy-staging`, không hủy giữa chừng; `flock` trong `deploy.sh` cho lúc có người gõ tay |
+| Lộ key SSH thì không mất máy chủ | Trong `authorized_keys`, key của job bị khóa vào `deploy.sh` (`restrict,command=…`). Nó chỉ đổi được digest hoặc rollback |
+| Không có máy khác giả làm máy chủ | `known_hosts` ghim sẵn, `StrictHostKeyChecking yes` |
+| Cổng 22 không mở cho cả internet | Rule `github-deploy` chỉ cho IP của runner, xóa ở cuối job kể cả khi job hỏng |
+| Không lưu mật khẩu Azure, GHCR | Azure đăng nhập bằng OIDC; máy chủ kéo image bằng `GITHUB_TOKEN` của run, gửi qua stdin |
+
+**Rollback:** Actions → `deploy-staging` → **Run workflow** trên `main`, chọn phần cần lùi, dán digest cũ (phần Summary của run trước). Hoặc trên máy chủ: `bash scripts/deploy.sh rollback`, về đúng `images.env` trước lần deploy gần nhất.
 
 **Diễn tập rollback** (NFR-OPS-01, dưới 5 phút): ⬜ chưa làm trên staging. Ghi ngày, thời gian, digest vào đây.
+
+`deploy.sh` trên máy chủ không tự cập nhật: sửa file trong `infra/staging/` thì phải chép lại như §3.
+
+### 5.1. Cài đặt một lần
+
+1. Azure Cloud Shell (Bash), tạo danh tính cho GitHub, chỉ sửa được tường lửa của máy này:
+
+   ```bash
+   RG=rg-strideshop-staging; ID=github-deploy-staging; NSG=<tên NSG của máy>
+   az identity create -g $RG -n $ID -l southeastasia
+   az identity federated-credential create -g $RG --identity-name $ID -n github-main \
+     --issuer https://token.actions.githubusercontent.com --audiences api://AzureADTokenExchange \
+     --subject "repo:hungle123-dev@139353507/strideshop@1491417932:ref:refs/heads/main"
+   az role assignment create --role "Network Contributor" \
+     --scope "$(az network nsg show -g $RG -n $NSG --query id -o tsv)" \
+     --assignee-object-id "$(az identity show -g $RG -n $ID --query principalId -o tsv)" \
+     --assignee-principal-type ServicePrincipal
+   ```
+
+   `subject` phải khớp từng ký tự. Repo này dùng kiểu mới có ID; xem phần đầu đúng bằng `gh api repos/<owner>/<repo>/actions/oidc/customization/sub`.
+2. Tạo cặp key SSH riêng, không passphrase. Thêm vào `~/.ssh/authorized_keys` của `deploy` một dòng: `restrict,command="bash /opt/strideshop/scripts/deploy.sh" ssh-ed25519 … github-deploy`.
+3. Thêm tài khoản basic auth `ci` vào `nginx/htpasswd` như §7.1.
+4. GitHub → Settings → Secrets and variables → Actions. Secret của app không lên GitHub, chỉ nằm ở `.env` trên máy chủ.
+
+   | Loại | Tên |
+   |---|---|
+   | Secret | `STAGING_HOST`, `STAGING_SSH_KEY`, `STAGING_KNOWN_HOSTS`, `STAGING_BASIC_AUTH` (`ci:<mật khẩu>`) |
+   | Variable | `STAGING_URL`, `STAGING_AZURE_RESOURCE_GROUP`, `STAGING_AZURE_NSG`, `STAGING_AZURE_TENANT_ID`, `STAGING_AZURE_SUBSCRIPTION_ID`, `STAGING_AZURE_CLIENT_ID` |
+
+   Thiếu `STAGING_AZURE_CLIENT_ID` thì job tự bỏ qua: xóa biến này là tắt tự động deploy.
 
 ## 6. Backup và khôi phục
 
