@@ -110,6 +110,8 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           # org.opencontainers.image.source links the GHCR package to this repository
           labels: ${{ steps.meta.outputs.labels }}
+          # `apk upgrade` from the cache would bring back the packages of the day it was cached
+          no-cache-filters: runtime
           cache-from: type=gha,scope=backend
           cache-to: type=gha,scope=backend,mode=max
           # one manifest per image, no attestation manifests next to it in GHCR

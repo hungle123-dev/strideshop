@@ -22,10 +22,11 @@ RUN --mount=type=cache,target=/root/.m2 \
 # ── Stage 2: runtime ────────────────────────────────────────────────────
 # Alpine có sẵn wget (busybox) cho HEALTHCHECK. Không dùng distroless: không có shell thì không có
 # HEALTHCHECK, mà staging chạy Docker Compose chứ không có probe của Kubernetes.
-FROM eclipse-temurin:21-jre-alpine
+FROM eclipse-temurin:21-jre-alpine AS runtime
 
 # Base image Temurin ra bản mới chậm hơn Alpine vá lỗi (openssl, busybox…): nâng gói hệ điều hành
-# lúc build, để Trivy ở CI (INF-09) không chặn vì lỗi đã có bản sửa.
+# lúc build, để Trivy ở CI (INF-09) không chặn vì lỗi đã có bản sửa. CI luôn build lại stage này
+# (no-cache-filters): lấy lớp này từ cache là nhận lại đúng các gói cũ.
 RUN apk upgrade --no-cache
 
 RUN addgroup -S app && adduser -S -G app -H -s /sbin/nologin app

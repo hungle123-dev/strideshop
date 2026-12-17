@@ -79,6 +79,8 @@ jobs:
           push: ${{ env.PUSH == 'true' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          # `apk upgrade` from the cache would bring back the packages of the day it was cached
+          no-cache-filters: runtime
           cache-from: type=gha,scope=frontend
           cache-to: type=gha,scope=frontend,mode=max
           provenance: false
