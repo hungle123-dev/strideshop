@@ -12,7 +12,7 @@
 | Một người phát triển, thời gian hạn chế | Vision §6 | Modular monolith, 1 repo, 1 DB |
 | Không oversell | NFR-CONS-01 | Transaction + lock ở DB, reservation |
 | SEO + tốc độ tải | NFR-SEO-01, NFR-PERF-03 | Next.js SSR/ISR, CDN cho ảnh |
-| Đọc nhiều hơn ghi rất nhiều (≈ 100:1) | Bản chất e-commerce | Cache (Redis, ISR), read model cho search |
+| Đọc nhiều hơn ghi rất nhiều (≈ 100:1) | Bản chất e-commerce | Cache ở Next.js, read model cho search |
 | Tải đột biến lúc Drop | FR-DROP, NFR-SCAL-02 | Stateless backend, rate limit, hàng đợi |
 | Mục tiêu học | G-L1 | Rõ ranh giới module để có thể tách service ở M9 |
 
@@ -31,54 +31,51 @@ flowchart TB
   ss -->|Tạo PaymentIntent, refund| stripe
   stripe -->|Webhook| ss
   ss -->|Gửi email| mail
-  ss -->|OIDC| google
+  ss -.->|OIDC, M7| google
 ```
 
 ## 3. C4 — Level 2: Container
+
+Nét liền là thứ đang chạy (sau M5); nét đứt là thiết kế cho các mốc sau.
 
 ```mermaid
 flowchart LR
   user((Browser))
   subgraph Edge
-    cdn[CDN / Reverse proxy<br/>Nginx hoặc Vercel Edge]
+    cdn[Cloudflare + nginx<br/>HTTPS, basic auth ở staging]
   end
   subgraph Frontend
-    web[Next.js App<br/>SSR / ISR / RSC<br/>Node 20]
+    web[Next.js App<br/>SSR / cache components<br/>Node 22]
   end
   subgraph Backend
-    api[StrideShop API<br/>Spring Boot 4, Java 21<br/>Modular Monolith]
-    worker[Background jobs<br/>cùng codebase, profile 'worker'<br/>mốc M6]
+    api[StrideShop API<br/>Spring Boot 4, Java 21<br/>Modular monolith, gồm cả job nền]
   end
   subgraph Data
     pg[(PostgreSQL 16)]
-    redis[(Redis 7<br/>cache, rate limit, session phụ)]
+    redis[(Redis<br/>rate limit M7, hàng đợi Drop M8)]
     s3[(Object storage<br/>S3 API: SeaweedFS ở dev/test, R2 ở staging)]
-    search[(OpenSearch<br/>nếu PostgreSQL không đạt, M6)]
-    mq[[RabbitMQ / Kafka<br/>mốc M6]]
+    mq[[RabbitMQ<br/>M6]]
   end
   user --> cdn --> web
   cdn -->|/api/*| api
   web -->|REST, server-side fetch| api
   api --> pg
-  api --> redis
   api --> s3
-  api --> search
-  api --> mq --> worker
-  worker --> pg
-  worker --> search
-  cdn -->|ảnh| s3
+  web -->|/media/*| s3
+  api -.-> redis
+  api -.->|outbox| mq
 ```
 
 | Container | Công nghệ | Vì sao |
 |---|---|---|
-| **Next.js App** | Next 15 App Router, TS | SSR/ISR cho SEO; React Server Components giảm JS gửi về client |
+| **Next.js App** | Next.js 16 App Router (Cache Components), Node 22, TS | SSR + cache cho SEO; React Server Components giảm JS gửi về client |
 | **API** | Spring Boot 4 ([ADR-0006](adr/0006-spring-boot-4.md)), Java 21 (virtual threads) | Mục tiêu học; hệ sinh thái mạnh (JPA, Security, Actuator) |
 | **PostgreSQL** | 16 | ACID, row lock, JSONB cho thuộc tính động, full-text cơ bản |
-| **Redis** | 7 | Cache catalog, rate limit (token bucket), hàng đợi ảo Drop |
+| **Redis** (⏳ M7) | 7 | Rate limit (token bucket, M7), hàng đợi ảo Drop (M8) |
 | **Object storage** | S3 API: SeaweedFS (dev, test), Cloudflare R2 (staging, prod) | Ảnh sản phẩm, upload qua presigned URL (từ M5, ADM-02) |
-| **OpenSearch** (chỉ khi SRCH-01 đo PostgreSQL không đạt) | — | Faceted search, fuzzy, autocomplete |
+| **OpenSearch** (⏳ chỉ khi SRCH-01 ở M6 đo PostgreSQL không đạt) | — | Faceted search, fuzzy, autocomplete |
 | **agent-service** (từ AI-1) | Python | Gọi mô hình AI, RAG, agent; không chứa nghiệp vụ, gọi API qua công cụ MCP (AI-2) |
-| **Message broker** (M6) | RabbitMQ | Event bất đồng bộ, outbox relay |
+| **Message broker** (⏳ M6) | RabbitMQ | Event bất đồng bộ, outbox relay |
 
 **Tiến hóa theo mốc**: M1–M4 chạy với `web + api + postgres` (+ Mailpit cho email); M5 thêm nginx và object storage; Redis tới M7 (rate limit) và M8 (Drop), cache hiện là cache của Next.js. Không thêm OpenSearch/MQ trước khi có nhu cầu đo được (YAGNI).
 
@@ -102,12 +99,13 @@ backend/
     ├── cart/                        BC Shopping: giỏ (+ wishlist ở M6)                 ✅ M2
     ├── ordering/                    BC Ordering: đơn, trạng thái, hết hạn, thay đơn  ✅ M3
     ├── payment/                     BC Payment: lần thử trả, cổng, webhook, hoàn tiền, đối soát  ✅ M3 (ARCH-01)
-    ├── identity/                    BC Identity & Access: tài khoản, đăng nhập, vai trò (cả staff)  🚧 M4
+    ├── identity/                    BC Identity & Access: tài khoản, đăng nhập, vai trò (cả staff)  ✅ M4
+    ├── customer/                    BC Customer: sổ địa chỉ          ✅ M4 (CUS-01)
     ├── review/                      BC Review                        ⏳ M6b
-    ├── customer/, fulfillment/,     BC, làm khi có tính năng cần (sổ địa chỉ; tích hợp GHN, TD-13)
-    │   loyalty/, drop/              ⏳ M8
+    ├── fulfillment/                 BC, khi tích hợp GHN (TD-13)     ⏳
+    ├── loyalty/, drop/              BC                               ⏳ M8
     ├── search/                      không phải BC: read model PLP (ADR-0008)   ✅ M1; M6 full-text, facet; AI-1 hybrid
-    ├── notification/                không phải BC: gửi email (generic)        ⏳ M6 (M3: OrderNotificationPort ghi log trong ordering)
+    ├── notification/                không phải BC: gửi email (generic)        ⏳ M6 (hiện tại: OrderNotificationPort ghi log trong ordering; identity tự gửi mail đặt lại mật khẩu)
     └── devseed/                     không phải BC: công cụ sinh dữ liệu dev
 ```
 
@@ -134,13 +132,13 @@ backend/
 
 Gọi module khác **không** qua port driven + adapter riêng: dùng thẳng interface `…UseCase` ở `application/port/driving` của module đó (khuôn A1A, [ADR-0007](adr/0007-a1a-code-style.md)). Port driven chỉ dành cho thứ nằm ngoài ứng dụng (DB, Stripe, mail).
 
-**Luật phụ thuộc** (kiểm tra tự động bằng ArchUnit hoặc Spring Modulith):
+**Luật phụ thuộc** (kiểm tra tự động bằng ArchUnit):
 - `domain` không import `org.springframework.*`, `jakarta.persistence.*`.
 - `infrastructure` (controller, adapter) → `application` (service, port) → `domain`.
 - Module A chỉ gọi `B.application` (use case, port), không được import `B.domain`, `B.infrastructure` (ArchUnit, [14 §7](14-backend-structure-conventions.md#7-công-cụ-kiểm-tra-tự-động); khuôn theo [ADR-0007](adr/0007-a1a-code-style.md)).
 - Tránh chu trình phụ thuộc giữa module; module cần phản ứng với module khác thì nghe domain event của nó.
 
-Trích `backend/src/test/java/com/strideshop/ArchitectureTest.java` (bản đầy đủ có thêm luật theo tầng và theo hậu tố tên class):
+Trích `backend/src/test/java/com/strideshop/ArchitectureTest.java` (bản đầy đủ có thêm luật theo tầng):
 
 ```java
 @Test
@@ -166,18 +164,19 @@ void common_does_not_depend_on_modules() {
 }
 ```
 
-> **Gợi ý**: [Spring Modulith](https://spring.io/projects/spring-modulith) cung cấp sẵn kiểm tra ranh giới module, publish event giữa module có lưu bảng (event publication registry ≈ outbox), và sinh tài liệu C4. Rất hợp với project này.
+> [Spring Modulith](https://spring.io/projects/spring-modulith) cũng kiểm tra được ranh giới module và lưu event vào bảng (≈ outbox). Project chọn ArchUnit và tự viết outbox ở M6 để hiểu cơ chế.
 
 ### 4.3. Cấu trúc monorepo
 
 ```
 strideshop/
-├── backend/            Spring Boot (Maven)
-├── frontend/           Next.js (pnpm)
+├── backend/            Spring Boot (Maven), Dockerfile
+├── frontend/           Next.js (pnpm), Dockerfile
+├── e2e/                Playwright
 ├── infra/
-│   ├── docker/         docker-compose.yml, Dockerfile
-│   ├── k8s/            (M9)
-│   └── terraform/      (M9)
+│   ├── docker/         Compose cho máy dev và cho cả hệ thống chạy từ image
+│   ├── staging/        Compose, nginx, script deploy/backup của staging
+│   └── k8s/, terraform/   ⏳ M9
 ├── load-tests/         k6 scripts
 ├── docs/               ← bộ tài liệu này
 └── .github/workflows/  CI/CD
@@ -191,22 +190,24 @@ strideshop/
 sequenceDiagram
   participant B as Browser
   participant N as Next.js (server)
+  participant C as Cache của Next.js
   participant A as API
-  participant R as Redis
   participant P as PostgreSQL
-  B->>N: GET /men-shoes?size=42&sort=price_asc
-  N->>A: GET /api/v1/products?category=men-shoes&size=42&sort=price_asc
-  A->>R: GET cache key plp:{hash(query)}
-  alt cache hit
-    R-->>A: JSON
-  else cache miss
-    A->>P: SELECT ... (index trên category, price, available)
+  B->>N: GET /categories/men-shoes?size=42&sort=price_asc
+  N->>C: searchProducts(bộ lọc) — 'use cache', tag product-lists
+  alt còn mới (dưới 60 giây)
+    C-->>N: kết quả cũ
+  else hết hạn hoặc vừa bị xóa tag
+    N->>A: GET /api/v1/products?category=men-shoes&size=42&sort=price_asc
+    A->>P: một câu đếm + một câu lấy trang (module search, SQL viết tay)
     P-->>A: rows
-    A->>R: SET plp:{hash} TTL 60s
+    A-->>N: UIPageResponse
+    N->>C: lưu lại
   end
-  A-->>N: Page<ProductCard>
-  N-->>B: HTML (SSR) + hydrate filter panel
+  N-->>B: HTML (stream) + JS cho bộ lọc
 ```
+
+API không có cache riêng: mỗi request tới API là một lần đọc PostgreSQL. Admin sửa sản phẩm thì web xóa tag nên cửa hàng đổi ngay ([07](07-frontend.md), `refresh-shop.server.ts`).
 
 ### 5.2. Checkout & đặt hàng (ghi — ưu tiên nhất quán)
 
@@ -219,21 +220,29 @@ sequenceDiagram
   participant DB as PostgreSQL
   B->>A: POST /api/v1/checkout/orders (Idempotency-Key: k1)
   A->>DB: lookup idempotency_key k1
-  alt đã có
-    A-->>B: 201 (đơn cũ)
+  alt đã có response
+    A-->>B: 201 (response cũ, không chạy lại)
   else chưa có
-    A->>A: tính giá ở server (Pricing)
-    A->>I: reserve(lines, 15')
-    I->>DB: BEGIN; UPDATE stock SET reserved=reserved+q WHERE sku=? AND on_hand-reserved>=q (mỗi dòng); COMMIT
-    alt thiếu hàng
-      I-->>A: InsufficientStock(skus)
+    A->>DB: ghi k1 = IN_PROGRESS (commit riêng, để request song song cùng key thấy)
+    A->>S: giỏ còn đơn thẻ chờ trả: hỏi cổng, hủy lần thử cũ (ngoài transaction)
+    Note over A,DB: BEGIN — từ đây tới COMMIT là một transaction (OrderPlacer)
+    A->>DB: đọc giỏ, tính giá; khác expectedTotal → 409 PRICE_CHANGED
+    A->>I: lock(mọi SKU của giỏ và của đơn cũ)
+    A->>DB: đóng đơn cũ cùng giỏ, nhả hàng của nó (BD-09)
+    A->>DB: lấy mã đơn (khóa bộ đếm của năm)
+    A->>I: reserve(lines)
+    I->>DB: UPDATE stock_item SET reserved = reserved + q WHERE sku_id = ? AND on_hand - reserved >= q
+    alt thiếu hàng ở bất kỳ dòng nào
+      I-->>A: StockShortageException(shortages)
+      Note over A,DB: ROLLBACK: không giữ hàng, không đơn, đơn cũ vẫn chờ
       A-->>B: 409 INSUFFICIENT_STOCK
     else đủ hàng
-      A->>DB: INSERT order (PENDING_PAYMENT); lưu response cho k1; COMMIT
+      A->>DB: INSERT đơn; COD: trừ kho ngay; thẻ: INSERT payment.payment (AWAITING)
+      Note over A,DB: COMMIT
+      A->>DB: lưu response cho k1 (commit riêng)
       A-->>B: 201 {orderNumber, reservationExpiresAt} + cookie order_access (khách vãng lai)
     end
   end
-  Note over A,DB: Đơn thẻ: cùng transaction đặt đơn còn INSERT payment.payment (AWAITING)
   Note over A,S: Stripe được gọi SAU khi đơn đã commit, ngoài mọi transaction (G4.06)
   B->>A: POST /api/v1/checkout/orders/{n}/payment (cookie order_access, hoặc access token của chủ đơn)
   A->>A: ordering kiểm quyền xem đơn → payment.startAttempt(orderId)
@@ -245,9 +254,11 @@ sequenceDiagram
   S->>A: webhook payment_intent.succeeded (ký HMAC)
   A->>A: payment: verify signature
   A->>DB: BEGIN; dedupe eventId; attempt SUCCEEDED, payment PAID → PaymentSucceededEvent → ordering (đồng bộ): order PAID, inventory commit; COMMIT
-  A->>A: sau commit: OrderPaidEvent → trừ hàng đã đặt khỏi giỏ, email (outbox ở M6)
+  A->>A: sau commit: OrderPaidEvent → trừ hàng đã đặt khỏi giỏ, xác nhận, cộng số bán (outbox ở M6)
   A-->>S: 200
 ```
+
+**Thứ tự khóa.** Đặt lại giỏ, khách hủy đơn chờ và job hết hạn có thể cùng đóng một đơn chờ tiền, nên đều khóa theo một chiều: dòng tồn kho → thanh toán → đơn. Đi ngược chiều là deadlock (REV-06). Các đường còn lại ở [05 §5](05-database-design.md#5-concurrency-cho-tồn-kho-trái-tim-của-hệ-thống).
 
 ### 5.3. Reservation hết hạn
 
@@ -255,7 +266,7 @@ Job ở `ordering` chạy mỗi phút (`@Scheduled(fixedDelay)` + ShedLock để
 
 1. `inventory`: `SELECT order_id FROM inventory.reservation WHERE status='ACTIVE' AND expires_at <= now ORDER BY expires_at LIMIT 50`.
 2. Mỗi đơn, ngoài transaction: `payment.settle(orderId)` hỏi cổng từng lần thử còn mở; còn chờ khách thì hủy. Kết quả `PAID` (tiền đã về: đi đúng đường của webhook), `UNDECIDED` (đang xử lý hoặc cổng lỗi: để lần sau), `CLOSABLE` (BD-10, [ADR-0010](adr/0010-late-payment.md)).
-3. `CLOSABLE` → một transaction: đọc lại đơn, `payment.close` (từ chối nếu vừa có lần thử mới), nhả reservation, đơn `EXPIRED`.
+3. `CLOSABLE` → một transaction: đọc lại đơn, khóa dòng tồn kho, `payment.close` (từ chối nếu vừa có lần thử mới), nhả reservation, đơn `EXPIRED`.
 
 Đặt đơn mới từ cùng giỏ (BD-09) đi cùng bước 2–3 với đơn chờ cũ, trong transaction đặt đơn mới.
 
@@ -266,10 +277,10 @@ Job ở `ordering` chạy mỗi phút (`@Scheduled(fixedDelay)` + ShedLock để
 | Xử lý lỗi | `@RestControllerAdvice` → `ProblemDetail` (RFC 9457), mã lỗi nghiệp vụ ổn định ([06](06-api-design.md#3-định-dạng-lỗi)) |
 | Validation | Bean Validation ở DTO (format), bất biến ở domain (nghiệp vụ) |
 | Transaction | `@Transactional` ở tầng application, không ở controller hay domain |
-| Mapping | MapStruct (DTO ↔ domain ↔ JPA entity) |
+| Mapping | Viết tay: adapter tự map entity ↔ domain, `View.from(...)`, `Response.from(...)`; không MapStruct ([14 §5.5](14-backend-structure-conventions.md#55-persistence)) |
 | Cấu hình | `application.yml` + biến môi trường (12-factor), profile `local`, `test`, `staging`, `prod` |
 | Thời gian | Lưu UTC (`timestamptz`), inject `Clock` để test được |
-| ID | UUID v7 (sắp xếp theo thời gian) cho khóa chính; mã đơn dễ đọc riêng |
+| ID | UUID ngẫu nhiên (`UUID.randomUUID()`) do domain sinh làm khóa chính; mã đơn dễ đọc riêng |
 | Concurrency | Optimistic lock (`@Version`) cho cập nhật thông thường; conditional update / `SELECT … FOR UPDATE` cho tồn kho |
 | Logging / tracing | Xem [11](11-observability.md) |
 | Bảo mật | Xem [08](08-security.md) |

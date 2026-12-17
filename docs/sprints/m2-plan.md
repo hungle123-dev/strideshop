@@ -171,7 +171,7 @@ CART-01 là backend, không phụ thuộc frontend: làm song song được nế
 - `catalog` mở `SkuSummaryQueryUseCase` (tên, ảnh, giá hiện tại, size, mã colorway theo `skuId`); SKU không tồn tại hoặc sản phẩm chưa publish → 404 `SKU_NOT_FOUND`.
 - Không giữ hàng khi ở giỏ (BD-01); vượt 5 đơn vị → 409 `CART_LINE_LIMIT_EXCEEDED`; xóa dòng không có → 404 `CART_ITEM_NOT_FOUND`.
 - Acceptance: IT luồng cookie (lần đầu nhận cookie, lần sau dùng lại); bảng test giới hạn 1–5; ArchUnit: `cart` không import `catalog.domain`.
-- *Làm*: theo kết quả DISC-01 — `CartLineLimitExceededException` thành 409, xóa dòng không có → 404, số lượng ngoài 1–5 chặn bằng Bean Validation (400). `catalog` mở `SkuSummaryQueryUseCase` (adapter JDBC một câu SQL). `cart_line` là `@ElementCollection` + `@OrderColumn`, UNIQUE theo SKU để deferred (xem [05](../05-database-design.md#schema-cart-cart-01-v4__cartsql)). Body không trả id giỏ (chỉ nằm trong cookie HttpOnly). Lỗi optimistic lock khi hai tab cùng sửa giỏ vẫn ra 500 → TD-08.
+- *Làm*: theo kết quả DISC-01 — `CartLineLimitExceededException` thành 409, xóa dòng không có → 404, số lượng ngoài 1–5 chặn bằng Bean Validation (400). `catalog` mở `SkuSummaryQueryUseCase` (adapter JDBC một câu SQL). `cart_line` là `@ElementCollection` + `@OrderColumn`, UNIQUE theo SKU để deferred (xem [05](../05-database-design.md#schema-cart-cart-01-v4__cartsql-cart-05-v17__one_cart_per_customersql)). Body không trả id giỏ (chỉ nằm trong cookie HttpOnly). Lỗi optimistic lock khi hai tab cùng sửa giỏ vẫn ra 500 → TD-08.
 
 ### CART-02 — Add to Bag + mini-cart + trang Cart (5 SP) ✅
 

@@ -32,7 +32,7 @@ Các website bán lẻ thể thao lớn (adidas, Nike…) là ví dụ rất t�
 | Mã | Mục tiêu | Đo bằng |
 |---|---|---|
 | G-L1 | Áp dụng đủ 10 giai đoạn trong SWE Roadmap vào một sản phẩm | Mỗi giai đoạn có ít nhất 1 artefact trong repo (doc, code, test, pipeline…) |
-| G-L2 | Viết backend Spring Boot theo kiến trúc phân tầng/hexagonal, có test | Coverage domain ≥ 80%, mutation score ≥ 60% |
+| G-L2 | Viết backend Spring Boot theo kiến trúc phân tầng/hexagonal, có test | Coverage domain ≥ 80%, mutation score ≥ 80% |
 | G-L3 | Triển khai được lên môi trường thật | Có URL staging chạy được, deploy tự động khi merge `main` |
 | G-L4 | Có portfolio để phỏng vấn | README, kiến trúc, ADR, demo video 3 phút |
 
@@ -40,7 +40,7 @@ Các website bán lẻ thể thao lớn (adidas, Nike…) là ví dụ rất t�
 
 | Mã | Mục tiêu | Chỉ số |
 |---|---|---|
-| G-P1 | Khách tìm được sản phẩm nhanh | Trang danh sách p95 < 500 ms (server), LCP < 2.5 s |
+| G-P1 | Khách tìm được sản phẩm nhanh | Trang danh sách p95 < 300 ms (server), LCP < 2.5 s |
 | G-P2 | Đặt hàng dễ | Từ giỏ hàng tới đặt hàng thành công ≤ 4 bước, guest checkout được |
 | G-P3 | Không bán quá số hàng tồn (oversell) | 0 đơn oversell trong load test 500 người cùng mua 10 đôi cuối |
 | G-P4 | Ổn định | Availability 99.5% / tháng ở staging (SLO) |
@@ -67,8 +67,8 @@ Các website bán lẻ thể thao lớn (adidas, Nike…) là ví dụ rất t�
 | Thanh toán (Checkout) | Địa chỉ, phí ship cố định, thanh toán qua Stripe test / COD | Mã giảm giá, nhiều phương thức ship |
 | Đơn hàng | Tạo đơn, theo dõi trạng thái, hủy đơn | Đổi trả (Returns), hoàn tiền một phần |
 | Tài khoản | Đăng ký, đăng nhập, quên mật khẩu, địa chỉ | Đăng nhập Google (OAuth2), xác thực email |
-| Wishlist | Thêm/xóa yêu thích | Thông báo khi giảm giá |
-| Đánh giá | Xem điểm trung bình, viết review (đã mua) | Review có ảnh, "Size and fit" |
+| Wishlist | — (dời sang M6) | Thêm/xóa yêu thích; thông báo khi giảm giá |
+| Đánh giá | Xem điểm trung bình (dữ liệu seed) | Viết review (đã mua, M6b), review có ảnh, "Size and fit" |
 | Khuyến mãi | Giá sale theo SKU | Rule engine: % theo danh mục, ngưỡng đơn, loại trừ |
 | Thành viên | — | Tích điểm, hạng thành viên |
 | Admin | CRUD catalog, tồn kho, xem đơn | Dashboard doanh thu, quản lý khuyến mãi |

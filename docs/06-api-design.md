@@ -3,18 +3,18 @@
 | | |
 |---|---|
 | **Đọc trước** | [G4.01 REST API](file:///D:/LearningSE/Lessons/gd4-backend/01-rest-api.md), [G4.02 OpenAPI](file:///D:/LearningSE/Lessons/gd4-backend/02-openapi-grpc-graphql.md), [G4.12 Idempotency](file:///D:/LearningSE/Lessons/gd4-backend/12-idempotency-retry.md) |
-| **Nguồn sự thật** | File `backend/src/main/resources/openapi.yaml` (API-first) hoặc sinh từ code bằng springdoc-openapi. Tài liệu này mô tả **quy ước** và **danh mục**. |
+| **Nguồn sự thật** | Code: springdoc sinh OpenAPI từ controller, bản chụp ở `frontend/openapi.json` (`OpenApiExportIT` đỏ nếu bản chụp cũ). Tài liệu này mô tả **quy ước** và **danh mục**; endpoint ghi ⏳ là chưa có. |
 
 ## 1. Quy ước chung
 
 | Mục | Quy ước |
 |---|---|
 | Base path | `/api/v1` (version trong URL, tăng major khi phá vỡ tương thích) |
-| Tài nguyên | Danh từ số nhiều, kebab-case: `/products`, `/cart/items`, `/order-tracking` |
+| Tài nguyên | Danh từ số nhiều, kebab-case: `/products`, `/cart/items`, `/me/addresses` |
 | Định dạng | JSON, `camelCase`, thời gian ISO-8601 UTC (`2026-12-10T13:58:38Z`) |
 | Vỏ response (theo A1A) | Một đối tượng hoặc danh sách không phân trang: `{ "data": … }` (`UIApiResponse`). Danh sách phân trang: `UIPageResponse` phẳng (§2). Lỗi: `problem+json`, không bọc (§3). Controller đổi View sang `uidto/response/…Response` trước khi trả |
-| Tiền | `{ "amount": 1500000, "currency": "VND" }` — số nguyên đơn vị nhỏ nhất, kèm `formatted` nếu cần hiển thị |
-| Xác thực | `Authorization: Bearer <accessToken>`; refresh token trong cookie HttpOnly `/api/v1/auth/refresh` |
+| Tiền | `{ "amount": 1500000, "currency": "VND" }` — số nguyên đơn vị nhỏ nhất; web tự định dạng |
+| Xác thực | `Authorization: Bearer <accessToken>`; refresh token trong cookie HttpOnly, `Path=/api/v1/auth` |
 | Giỏ hàng | Khách vãng lai: cookie HttpOnly `cart_id`. Đã đăng nhập: theo tài khoản trong access token, bỏ qua cookie |
 | Tracing | Request có thể gửi `X-Request-Id`; response luôn trả `X-Request-Id` |
 | Idempotency | Header `Idempotency-Key` (UUID) bắt buộc cho `POST /checkout/orders` và `POST /admin/skus/{id}/stock-adjustments`. Hủy đơn (ORD-09) không cần header này: gọi lại thì trạng thái đơn chặn (409), và hoàn tiền dùng idempotency key của Stripe `refund-<PaymentIntent>` ([ADR-0013](adr/0013-refund-on-cancel.md)) |
@@ -30,8 +30,9 @@
 | 404 | Không tìm thấy (hoặc không có quyền xem — tránh lộ tồn tại) |
 | 409 | Xung đột nghiệp vụ: hết hàng, chuyển trạng thái sai |
 | 422 | Idempotency key dùng lại với body khác |
-| 429 | Vượt rate limit (kèm `Retry-After`) |
-| 5xx | Lỗi hệ thống — không lộ stack trace |
+| 429 | ⏳ M7: vượt rate limit (kèm `Retry-After`) |
+| 500 | Lỗi hệ thống — không lộ stack trace |
+| 503 | Tạm thời chưa trả lời được (cổng thanh toán, kho ảnh); gọi lại sau |
 
 ## 2. Phân trang, lọc, sắp xếp
 
@@ -61,15 +62,11 @@ GET /api/v1/products?category=men-shoes&gender=MEN&size=42&color=black,white
       "rating": { "average": 4.5, "count": 182 },
       "soldOut": false
     }
-  ],
-  "facets": {
-    "size":  [{ "value": "42", "count": 812 }],
-    "color": [{ "value": "black", "count": 640 }]
-  }
+  ]
 }
 ```
 
-`facets` chỉ có từ M6 (FR-SRCH-06). Cài đặt ở CAT-05/CAT-06 (module `search`, [ADR-0008](adr/0008-search-read-model.md)):
+`facets` (số kết quả mỗi giá trị lọc, FR-SRCH-06) và `q` (từ khóa, FR-SRCH-05) ⏳ M6, SRCH-02. Cài đặt ở CAT-05/CAT-06 (module `search`, [ADR-0008](adr/0008-search-read-model.md)):
 
 | Tham số | Ý nghĩa |
 |---|---|
@@ -78,10 +75,10 @@ GET /api/v1/products?category=men-shoes&gender=MEN&size=42&color=black,white
 | `size` | **Cỡ giày/áo**, chỉ giữ colorway còn hàng (`available > 0`) ở ít nhất một size được chọn |
 | `priceMin`, `priceMax` | Theo giá hiệu lực (giá sale nếu có), số nguyên đơn vị nhỏ nhất; âm hoặc `priceMin > priceMax` → 400 |
 | `onSale` | `true` = chỉ colorway đang sale |
-| `sort` | `newest` (mặc định), `price_asc`, `price_desc`, `top_sellers`; luôn thêm id làm khoá phụ để thứ tự cố định giữa các trang. Giá trị khác → 400 |
+| `sort` | `newest` (mặc định), `price_asc`, `price_desc`, `top_sellers`; luôn thêm id làm khoá phụ để thứ tự cố định giữa các trang. `top_sellers` theo số đôi đã bán của phối màu: cộng khi đặt COD hoặc trả xong thẻ, trừ khi đơn đó bị hủy (REV-06). Giá trị khác → 400 |
 | `page`, `pageSize` | Trang **bắt đầu từ 1** (như A1A); `page < 1` → trang đầu. `pageSize` mặc định 48, vượt 96 thì hạ về 96, `≤ 0` thì về 20 — kẹp lại chứ không báo lỗi (`UIPageRequestInput`). Tên `pageSize` (không phải `size`) vì `size` đã là cỡ giày |
 
-Chỉ colorway của sản phẩm `PUBLISHED`. Thẻ có `badges` (badge gán tay + `NEW` nếu phát hành ≤ 30 ngày), `soldOut` (không size nào còn hàng), `rating` (lấy từ cột tổng hợp, M6 mới có review thật).
+Chỉ colorway của sản phẩm `PUBLISHED`. Thẻ có `badges` (badge gán tay + `NEW` nếu phát hành ≤ 30 ngày), `soldOut` (không size nào còn hàng), `rating` (lấy từ cột tổng hợp; review thật ⏳ M6b).
 
 ## 3. Định dạng lỗi
 
@@ -92,12 +89,12 @@ Dùng `application/problem+json` (RFC 9457), Spring Boot hỗ trợ sẵn `Probl
   "type": "https://strideshop.dev/errors/insufficient-stock",
   "title": "Insufficient stock",
   "status": 409,
-  "detail": "Một số sản phẩm không đủ số lượng.",
+  "detail": "…",
   "instance": "/api/v1/checkout/orders",
   "code": "INSUFFICIENT_STOCK",
   "requestId": "01JF6Z...",
-  "errors": [
-    { "sku": "TC3189-42", "requested": 2, "available": 1 }
+  "shortages": [
+    { "skuId": "…", "requested": 2, "available": 1 }
   ]
 }
 ```
@@ -118,22 +115,21 @@ HTTP status suy từ loại exception, không khai báo từng mã:
 
 | Exception nghiệp vụ kế thừa | Status | Ví dụ mã |
 |---|---|---|
-| `ValidationException` | 400 | `VALIDATION_FAILED`, `INVALID_IMAGE`, `INVALID_STOCK_ADJUSTMENT`, `INVALID_PRICE`, `ORDER_TOTAL_MISMATCH`, `PROMO_CODE_INVALID`, `PROMO_CODE_EXPIRED`, `PASSWORD_TOO_COMMON`, `RESET_TOKEN_INVALID` |
+| `ValidationException` | 400 | `VALIDATION_FAILED`, `INVALID_IMAGE`, `INVALID_STOCK_ADJUSTMENT`, `INVALID_PRICE`, `ORDER_TOTAL_MISMATCH`, `PROMO_CODE_INVALID`, `PROMO_CODE_EXPIRED`, `PASSWORD_TOO_COMMON`, `RESET_TOKEN_INVALID`, `IDEMPOTENCY_KEY_REQUIRED`, `INVALID_WEBHOOK_SIGNATURE` |
 | `UnauthenticatedException` | 401 | `UNAUTHENTICATED`, `INVALID_CREDENTIALS`, `SESSION_ENDED` |
 | `ForbiddenException` | 403 | `FORBIDDEN`, `ORIGIN_NOT_ALLOWED` |
 | `ResourceNotFoundException` | 404 | `PRODUCT_NOT_FOUND`, `CATEGORY_NOT_FOUND`, `COLORWAY_NOT_FOUND`, `SKU_NOT_FOUND`, `CART_ITEM_NOT_FOUND`, `ORDER_NOT_FOUND`, `ADDRESS_NOT_FOUND` |
 | `UnprocessableException` | 422 | `IDEMPOTENCY_KEY_REUSED` |
-| `ResourceConflictException` | 409 | `REQUEST_IN_PROGRESS`, `PRODUCT_SLUG_TAKEN`, `CATEGORY_SLUG_TAKEN`, `DUPLICATE_COLORWAY`, `DUPLICATE_SIZE`, `PRODUCT_NOT_PUBLISHABLE`, `COLORWAY_NOT_READY`, `IMAGE_NOT_UPLOADED`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK`, `RESERVATION_NOT_ACTIVE`, `PROMO_CODE_EXHAUSTED`, `ORDER_INVALID_TRANSITION`, `ORDER_NOT_PAYABLE`, `PREVIOUS_ORDER_PAID`, `CHECKOUT_IN_PROGRESS`, `CART_ALREADY_ORDERED`, `PRICE_CHANGED`, `PAYMENT_CLOSED`, `RETURN_WINDOW_EXPIRED`, `CART_LINE_LIMIT_EXCEEDED`, `EMAIL_TAKEN`, `REFRESH_RACED`, `ADDRESS_BOOK_FULL` |
-| `ServiceUnavailableException` | 503 | `IMAGE_STORAGE_UNAVAILABLE` (kho ảnh), `PAYMENT_PROVIDER_UNAVAILABLE` (cổng thanh toán lỗi/quá giờ; gọi lại sau), `PREVIOUS_ORDER_PAYMENT_PENDING` (chưa chắc đơn cũ của giỏ còn nhận tiền hay không; gọi lại sau) |
+| `ResourceConflictException` | 409 | `REQUEST_IN_PROGRESS`, `PRODUCT_SLUG_TAKEN`, `CATEGORY_SLUG_TAKEN`, `DUPLICATE_COLORWAY`, `DUPLICATE_SIZE`, `PRODUCT_NOT_PUBLISHABLE`, `COLORWAY_NOT_READY`, `IMAGE_NOT_UPLOADED`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK`, `RESERVATION_NOT_ACTIVE`, `RESERVATION_NOT_COMMITTED`, `PROMO_CODE_EXHAUSTED`, `ORDER_INVALID_TRANSITION`, `ORDER_NOT_PAYABLE`, `PREVIOUS_ORDER_PAID`, `CHECKOUT_IN_PROGRESS`, `CART_EMPTY`, `CART_ITEM_UNAVAILABLE`, `CART_ALREADY_ORDERED`, `PRICE_CHANGED`, `PAYMENT_CLOSED`, `PAYMENT_INVALID_TRANSITION`, `RETURN_WINDOW_EXPIRED`, `CART_LINE_LIMIT_EXCEEDED`, `EMAIL_TAKEN`, `REFRESH_RACED`, `ADDRESS_BOOK_FULL` |
+| `ServiceUnavailableException` | 503 | `IMAGE_STORAGE_UNAVAILABLE` (kho ảnh), `PAYMENT_PROVIDER_UNAVAILABLE` (cổng thanh toán lỗi/quá giờ; gọi lại sau), `PREVIOUS_ORDER_PAYMENT_PENDING` (chưa chắc đơn cũ của giỏ còn nhận tiền hay không; gọi lại sau), `PAYMENT_NOT_SETTLED` (khách hủy đơn chờ mà chưa rõ tiền có về không) |
 
 Hai request cùng sửa một bản ghi (cột `version` không khớp, optimistic lock) → 409 `CONCURRENT_MODIFICATION`: client tải lại rồi thử lại (TD-08).
 
-Lỗi kỹ thuật (không có exception nghiệp vụ) lấy mã theo status: JSON hỏng, sai kiểu hay thiếu tham số, vi phạm `@Valid` → 400 `VALIDATION_FAILED`; không có route → 404 `NOT_FOUND` (chưa đăng nhập thì 401: ngoài các URL công khai, không nói cho người lạ biết cái gì có, cái gì không); sai method → 405 `METHOD_NOT_ALLOWED`; sai `Content-Type` → 415 `UNSUPPORTED_MEDIA_TYPE`; lỗi không lường trước → 500 `INTERNAL_ERROR`.
+Lỗi kỹ thuật (không có exception nghiệp vụ) lấy mã theo status: JSON hỏng, sai kiểu hay thiếu tham số, vi phạm `@Valid` → 400 `VALIDATION_FAILED`; không có route → 404 `NOT_FOUND` (chưa đăng nhập thì 401: ngoài các URL công khai, không nói cho người lạ biết cái gì có, cái gì không); sai method → 405 `METHOD_NOT_ALLOWED`; `Accept` không đáp ứng được → 406 `NOT_ACCEPTABLE`; body quá lớn → 413 `PAYLOAD_TOO_LARGE`; sai `Content-Type` → 415 `UNSUPPORTED_MEDIA_TYPE`; lỗi không lường trước → 500 `INTERNAL_ERROR`; chính framework báo 503 → `SERVICE_UNAVAILABLE`.
 
 Lỗi nghiệp vụ có thể mang thêm dữ liệu cùng cấp với `code` (`DomainException.details()`), ví dụ `shortages` của `INSUFFICIENT_STOCK`, `skuIds` của `CART_ITEM_UNAVAILABLE`, `expectedTotal` và `total` của `PRICE_CHANGED`.
 
-Danh mục mã lỗi nghiệp vụ (ổn định, frontend dựa vào đây để hiển thị):
-`VALIDATION_FAILED`, `PRODUCT_NOT_FOUND`, `CATEGORY_NOT_FOUND`, `COLORWAY_NOT_FOUND`, `SKU_NOT_FOUND`, `PRODUCT_SLUG_TAKEN`, `CATEGORY_SLUG_TAKEN`, `INVALID_PRICE`, `DUPLICATE_COLORWAY`, `DUPLICATE_SIZE`, `PRODUCT_NOT_PUBLISHABLE`, `COLORWAY_NOT_READY`, `INVALID_IMAGE`, `IMAGE_NOT_UPLOADED`, `IMAGE_STORAGE_UNAVAILABLE`, `INVALID_STOCK_ADJUSTMENT`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK`, `CART_LINE_LIMIT_EXCEEDED`, `CART_ITEM_NOT_FOUND`, `CART_EMPTY`, `CART_ITEM_UNAVAILABLE`, `CONCURRENT_MODIFICATION`, `RESERVATION_NOT_ACTIVE`, `PROMO_CODE_INVALID`, `PROMO_CODE_EXPIRED`, `PROMO_CODE_EXHAUSTED`, `ORDER_INVALID_TRANSITION`, `ORDER_TOTAL_MISMATCH`, `ORDER_NOT_PAYABLE`, `PREVIOUS_ORDER_PAID`, `CHECKOUT_IN_PROGRESS`, `CART_ALREADY_ORDERED`, `PRICE_CHANGED`, `PREVIOUS_ORDER_PAYMENT_PENDING`, `PAYMENT_CLOSED`, `PAYMENT_PROVIDER_UNAVAILABLE`, `RETURN_WINDOW_EXPIRED`, `IDEMPOTENCY_KEY_REQUIRED`, `IDEMPOTENCY_KEY_REUSED`, `REQUEST_IN_PROGRESS`, `EMAIL_ALREADY_REGISTERED`, `INVALID_CREDENTIALS`, `ACCOUNT_LOCKED`, `RATE_LIMITED`, `DROP_NOT_STARTED`, `DROP_LIMIT_REACHED`, `ADDRESS_BOOK_FULL`, `ADDRESS_NOT_FOUND`.
+Bảng trên cùng đoạn "lỗi kỹ thuật" là toàn bộ danh mục mã, frontend dựa vào đó để hiển thị; mã mới thì thêm vào dòng của nhánh nó kế thừa. Dành cho mốc sau, chưa có trong code: `ACCOUNT_LOCKED`, `RATE_LIMITED` (⏳ M7), `DROP_NOT_STARTED`, `DROP_LIMIT_REACHED` (⏳ M8).
 
 ## 4. Danh mục endpoint
 
@@ -144,7 +140,9 @@ Danh mục mã lỗi nghiệp vụ (ổn định, frontend dựa vào đây đ�
 | GET | `/categories/tree` | Cây danh mục (menu) | CAT-01 |
 | GET | `/products` | PLP: lọc, sắp xếp, phân trang | SRCH-01..04 |
 | GET | `/products/{colorwayCode}` | PDP: product + colorway hiện tại + danh sách colorway khác + size + tồn kho dạng `IN_STOCK/LOW/OUT` | CAT-02..07 |
-| GET | `/products/{colorwayCode}/related` | Sản phẩm liên quan | CAT-09 |
+| GET | `/products/{colorwayCode}/related` | ⏳ M6: sản phẩm liên quan | CAT-09 |
+| GET | `/search/suggestions?q=` | ⏳ M6: gợi ý khi gõ | SRCH-07 |
+| GET | `/products/{productSlug}/reviews?page=` | ⏳ M6b: đánh giá | REV-01 |
 
 `GET /categories/tree` trả `data` là mảng nút gốc, con sắp theo `sort_order` (bằng nhau thì theo tên), danh mục chưa có sản phẩm vẫn có mặt; header `Cache-Control: max-age=300, public`:
 
@@ -155,13 +153,10 @@ Danh mục mã lỗi nghiệp vụ (ổn định, frontend dựa vào đây đ�
   ] }
 ] }
 ```
-| GET | `/products/{productSlug}/reviews?page=` | Review | REV-01 |
-| GET | `/search/suggest?q=` | Autocomplete | SRCH-07 |
-| GET | `/collections/{slug}` | Bộ sưu tập (Top Gifts, Holiday…) | OBS-03 |
 
 > PDP **không trả số lượng tồn kho chính xác** cho khách (tránh lộ dữ liệu kinh doanh, tránh bot), chỉ trả mức `IN_STOCK | LOW | OUT` mỗi size.
 
-`GET /products/{colorwayCode}` (CAT-04). Mã không tồn tại, sản phẩm `DRAFT` hoặc `ARCHIVED` → 404 `PRODUCT_NOT_FOUND`. Size sắp theo `sortOrder` (40 < 40 2/3 < 41); SKU chưa có tồn kho là `OUT`; `LOW` có từ M6 (FR-CAT-06). Không cache vì tồn kho đổi liên tục.
+`GET /products/{colorwayCode}` (CAT-04). Mã không tồn tại, sản phẩm `DRAFT` hoặc `ARCHIVED` → 404 `PRODUCT_NOT_FOUND`. Size sắp theo `sortOrder` (40 < 40 2/3 < 41); SKU chưa có tồn kho là `OUT`; `LOW` đã có trong enum nhưng ngưỡng đang là 0 nên chưa bao giờ trả ra, bật ở M6 (FR-CAT-06). Không cache vì tồn kho đổi liên tục.
 
 ```json
 { "data": {
@@ -189,9 +184,8 @@ Danh mục mã lỗi nghiệp vụ (ổn định, frontend dựa vào đây đ�
 | PATCH | `/cart/items/{skuId}` | `{ "quantity": 2 }` — đặt lại số lượng 1–5 |
 | DELETE | `/cart/items/{skuId}` | Xóa dòng; không có → 404 `CART_ITEM_NOT_FOUND` |
 | POST | `/cart/merge` | Đưa giỏ vãng lai (cookie) vào tài khoản; cần đăng nhập |
-| POST | `/cart/promo-code` | Áp mã |
-| DELETE | `/cart/promo-code` | Bỏ mã |
 | GET | `/cart/count` | Số lượng cho mini-cart (nhẹ, cache được ở client) |
+| POST, DELETE | `/cart/promo-code` | ⏳ M6b: áp mã, bỏ mã |
 
 Đã làm ở CART-01 (guest, M2):
 
@@ -223,7 +217,7 @@ Danh mục mã lỗi nghiệp vụ (ổn định, frontend dựa vào đây đ�
 | GET | `/orders` | Lịch sử đơn | Member |
 | GET | `/orders/{orderNumber}` | Chi tiết đơn | Member (chủ đơn) |
 | POST | `/orders/{orderNumber}/cancel` | Hủy đơn | Member (chủ đơn) |
-| POST | `/order-tracking` | `{ orderNumber, email }` → trạng thái (guest) | Public, rate limit |
+| POST | chốt đường dẫn ở ORD-13 | ⏳ M6: `{ orderNumber, email }` → trạng thái, cho khách vãng lai (trang `/orders/lookup`) | Public |
 | POST | `/webhooks/stripe` | Nhận sự kiện Stripe, xác thực chữ ký `Stripe-Signature` | Stripe |
 
 **Đơn của tôi** (ORD-08)
@@ -271,7 +265,7 @@ Cache-Control: no-store
   "total": { "amount": 1030000, "currency": "VND" } } }
 ```
 
-- Giỏ lấy từ cookie, giá là giá hiện tại của catalog (giá sale nếu có), phí giao hàng theo `strideshop.pricing.shipping` (miễn phí từ 2.000.000 ₫, dưới đó 30.000 ₫ — M3 plan D-5). Chưa có mã giảm giá (D-9), chưa có member (M4). M3 chỉ có `STANDARD`.
+- Giỏ lấy từ cookie (khách vãng lai) hoặc từ tài khoản, giá là giá hiện tại của catalog (giá sale nếu có), phí giao hàng theo `strideshop.pricing.shipping` (miễn phí từ 2.000.000 ₫, dưới đó 30.000 ₫ — M3 plan D-5). Thành viên đang đăng nhập được miễn phí giao hàng (FR-CHK-10). Chưa có mã giảm giá (⏳ M6b). Chỉ có `STANDARD`.
 - Lỗi: 400 `VALIDATION_FAILED` (thiếu/sai `shippingMethod`), 409 `CART_EMPTY` (không có giỏ hoặc giỏ rỗng), 409 `CART_ITEM_UNAVAILABLE` (giỏ có sản phẩm đã ngừng bán, BD-08).
 
 **Request đặt hàng**
@@ -305,7 +299,7 @@ Set-Cookie: order_access=…; Path=/api/v1/checkout/orders; Max-Age=3600; HttpOn
 } }
 ```
 
-Body bọc `{ "data": … }` như mọi API; `Idempotency-Key` từ ORD-04. COD trả `status: "CONFIRMED_COD"`, `reservationExpiresAt: null` (hàng trừ ngay, M3 plan D-12) và trừ hàng đã đặt khỏi giỏ; thẻ trả `PENDING_PAYMENT`, giữ hàng 15 phút, giỏ còn nguyên tới khi trả tiền (D-6). Lỗi:
+Body bọc `{ "data": … }` như mọi API; `Idempotency-Key` từ ORD-04. COD trả `status: "CONFIRMED_COD"`, `reservationExpiresAt: null` (hàng trừ ngay, M3 plan D-12) và trừ hàng đã đặt khỏi giỏ; thẻ trả `PENDING_PAYMENT`, giữ hàng 15 phút, giỏ còn nguyên tới khi trả tiền (D-6).
 
 Đặt đơn **không gọi Stripe**: transaction đặt đơn chỉ ghi DB, để chờ cổng thanh toán không giữ khóa tồn kho ([G4.06](file:///D:/LearningSE/Lessons/gd4-backend/06-transaction.md)). Hệ quả: response đặt đơn (được lưu nguyên văn để replay idempotency) không chứa `clientSecret`.
 
@@ -318,9 +312,9 @@ Body bọc `{ "data": … }` như mọi API; `Idempotency-Key` từ ORD-04. COD 
 Response đặt đơn:
 
 - Đơn của khách vãng lai: response đặt cookie `order_access` (HttpOnly, `SameSite=Lax`, `Path=/api/v1/checkout/orders`, 1 giờ). Đặt đơn khác ghi đè cookie: chỉ đơn mới nhất xem được.
-- `Location: /api/v1/checkout/orders/{orderNumber}` (không còn trỏ `/orders/…`, API của member ở M4).
+- `Location: /api/v1/checkout/orders/{orderNumber}` (không trỏ `/orders/…`, đó là API của member).
 
-**Trang xác nhận**: `GET /api/v1/checkout/orders/{orderNumber}` gửi kèm cookie trên → `200 { "data": { orderNumber, status, paymentMethod, placedAt, email, shippingAddress, lines[] (skuId, productName, colorName, sizeLabel, imageUrl, unitPrice, quantity, lineTotal), subtotal, discount, shippingFee, total } }`, `Cache-Control: no-store`. Không có cookie, cookie của đơn khác, quá 1 giờ sau khi đặt, mã sai định dạng hay không có đơn đều là **cùng một** 404 `ORDER_NOT_FOUND`, để không dò được mã đơn nào có thật. Tra cứu bằng mã + email là FR-ORD-05 (M4).
+**Trang xác nhận**: `GET /api/v1/checkout/orders/{orderNumber}` gửi kèm cookie trên → `200 { "data": { orderNumber, status, paymentMethod, placedAt, email, shippingAddress, lines[] (skuId, productName, colorName, sizeLabel, imageUrl, unitPrice, quantity, lineTotal), subtotal, discount, shippingFee, total } }`, `Cache-Control: no-store`. Không có cookie, cookie của đơn khác, quá 1 giờ sau khi đặt, mã sai định dạng hay không có đơn đều là **cùng một** 404 `ORDER_NOT_FOUND`, để không dò được mã đơn nào có thật. Tra cứu bằng mã + email là FR-ORD-05 (⏳ M6).
 
 Lỗi của `POST /checkout/orders`:
 
@@ -329,7 +323,8 @@ Lỗi của `POST /checkout/orders`:
 - 409 `INSUFFICIENT_STOCK`: không SKU nào được giữ, không đơn nào được tạo (FR-CHK-03); body liệt kê mọi dòng thiếu:
 
 ```json
-{ "type": "about:blank", "title": "Conflict", "status": 409, "code": "INSUFFICIENT_STOCK",
+{ "type": "https://strideshop.dev/errors/insufficient-stock", "title": "Insufficient stock",
+  "status": 409, "code": "INSUFFICIENT_STOCK",
   "shortages": [ { "skuId": "…", "requested": 2, "available": 1 } ] }
 ```
 
@@ -372,11 +367,11 @@ Bản đang chạy (ORD-04, `common/web/idempotency/IdempotencyFilter`): module 
 | POST | `/auth/logout` | Thu hồi refresh token |
 | POST | `/auth/password/forgot` | Gửi mail (luôn trả 202 dù email không tồn tại — chống dò tài khoản) |
 | POST | `/auth/password/reset` | Đặt lại bằng token |
-| GET / PATCH | `/me` | Hồ sơ |
+| GET | `/me` | Tài khoản đang đăng nhập |
 | GET / POST / PUT / DELETE | `/me/addresses[/{id}]` | Sổ địa chỉ |
-| GET | `/me/wishlist` | Danh sách |
-| PUT / DELETE | `/me/wishlist/{colorwayCode}` | Toggle (PUT idempotent) |
-| POST | `/products/{productSlug}/reviews` | Viết review |
+| GET | `/me/wishlist` | ⏳ M6: danh sách yêu thích |
+| PUT / DELETE | `/me/wishlist/{colorwayCode}` | ⏳ M6: thêm, bỏ (PUT idempotent) |
+| POST | `/products/{productSlug}/reviews` | ⏳ M6b: viết đánh giá |
 
 **Sổ địa chỉ** (CUS-01, FR-ACC-05): cần đăng nhập, chủ sổ lấy từ access token. Mọi API trả **cả sổ** `{ "data": { "addresses": [ { "id", "fullName", "phone", "line1", "line2", "ward", "district", "province", "isDefault" } ], "maxAddresses": 10 } }`, địa chỉ mặc định đứng đầu, sau đó theo thứ tự thêm; `Cache-Control: no-store`.
 
@@ -451,8 +446,8 @@ Số điện thoại lưu ở dạng đã chuẩn hoá (`+84 90…` → `090…`
 | GET | `/admin/orders?status=&from=&to=&page=&pageSize=` | STAFF, ADMIN (ORD-10) |
 | GET | `/admin/orders/{orderNumber}` | STAFF, ADMIN (WEB-16) |
 | POST | `/admin/orders/{orderNumber}/transitions` | STAFF, ADMIN — `{ "to": "SHIPPED", "trackingNo": "…" }`; hủy cần thêm `from`, `reason` (ORD-10, WEB-16) |
-| CRUD | `/admin/promotions` | ADMIN |
-| GET | `/admin/reports/sales?from=&to=` | ADMIN |
+| CRUD | `/admin/promotions` | ⏳ M6b, ADMIN |
+| GET | `/admin/reports/sales?from=&to=` | ⏳ M8, ADMIN |
 
 Quản trị catalog (ADM-01):
 - **Không có `DELETE`**: đơn cũ, giỏ, tồn kho còn trỏ tới SKU. Sản phẩm thì `archive` (bán lại bằng `publish`, giữ ngày phát hành đầu tiên); danh mục, phối màu, size có `hidden`. Thứ bị ẩn không còn ở PLP, PDP và không thêm vào giỏ hay đặt hàng được. Ẩn danh mục chỉ bỏ nó và các nhánh con khỏi menu, sản phẩm trong đó vẫn bán.
@@ -477,29 +472,30 @@ Tồn kho (ADM-03): `POST /admin/skus/{id}/stock-adjustments` body `{ "reason": 
 
 ## 5. Ví dụ Controller (Spring Boot)
 
-```java
-@RestController
-@RequestMapping("/api/v1/checkout")
-@RequiredArgsConstructor
-class CheckoutController {
-  private final PlaceOrderUseCase placeOrder;
+Trích [`CheckoutController`](../backend/src/main/java/com/strideshop/ordering/infrastructure/restapi/CheckoutController.java) (bỏ annotation OpenAPI). Controller chỉ làm ba việc: tìm ra người gọi là ai, đổi request thành command, đổi view thành response. `Idempotency-Key` do `IdempotencyFilter` lo trước khi tới đây (§4.3).
 
-  @PostMapping("/orders")
-  ResponseEntity<UIApiResponse<PlaceOrderResponse>> place(
-      @RequestHeader("Idempotency-Key") @NotBlank String idempotencyKey,
-      @Valid @RequestBody PlaceOrderRequest request,
-      @CurrentShopper Shopper shopper) {                     // guest (cartId) hoặc member
-    var result = placeOrder.handle(request.toCommand(shopper, idempotencyKey));
-    return ResponseEntity
-        .created(URI.create("/api/v1/checkout/orders/" + result.orderNumber()))
-        .body(UIApiResponse.of(PlaceOrderResponse.from(result)));
-  }
+```java
+@PostMapping("/orders")
+public ResponseEntity<UIApiResponse<PlacedOrderResponse>> placeOrder(
+        Principal caller,                                       // null = khách vãng lai
+        @CookieValue(name = CookieValues.CART_ID, required = false) String cartId,
+        @Valid @RequestBody PlaceOrderRequest request) {
+    PlacedOrderView order =
+            placeOrder.place(
+                    request.toCommand(SignedInAccount.idOf(caller), cartOf(caller, cartId)));
+    ResponseEntity.BodyBuilder created =
+            ResponseEntity.created(URI.create("/api/v1/checkout/orders/" + order.orderNumber()))
+                    .cacheControl(CacheControl.noStore());
+    if (order.accessToken() != null) {                          // chỉ đơn của khách vãng lai
+        created.header(HttpHeaders.SET_COOKIE, accessCookie.issue(order.accessToken()).toString());
+    }
+    return created.body(UIApiResponse.of(PlacedOrderResponse.from(order)));
 }
 ```
 
 ## 6. Tài liệu & hợp đồng
 
-- **springdoc-openapi** sinh `/v3/api-docs` + Swagger UI ở profile `local`/`staging`.
-- Frontend sinh TypeScript types từ OpenAPI (`openapi-typescript`) → không viết tay kiểu dữ liệu, lỗi lệch hợp đồng bị bắt lúc build.
-- Thay đổi API phá vỡ tương thích phải có ADR + bump version.
-- Contract test (M6): kiểm tra OpenAPI không bị thay đổi phá vỡ bằng `openapi-diff` trong CI ([G5.04](file:///D:/LearningSE/Lessons/gd5-kiem-thu/04-e2e-contract-load.md)).
+- **springdoc-openapi** sinh `/v3/api-docs`. Swagger UI (`/swagger-ui.html`) chỉ bật ở profile `local`; nginx ở staging không chuyển cả hai đường ra internet.
+- Frontend sinh TypeScript types từ `frontend/openapi.json` (`openapi-typescript`): không viết tay kiểu dữ liệu, lệch hợp đồng thì `pnpm typecheck` đỏ ([07 §5](07-frontend.md#5-gọi-api)).
+- Thay đổi API phá vỡ tương thích phải ghi CHANGELOG; từ `1.0.0` thì thêm ADR và tăng version.
+- Chưa có bước so OpenAPI cũ/mới (`openapi-diff`) trong CI. Web và API nằm cùng repo, gộp cùng PR nên chưa cần; cần khi có client thứ hai ([G5.04](file:///D:/LearningSE/Lessons/gd5-kiem-thu/04-e2e-contract-load.md)).

@@ -20,3 +20,5 @@ Chọn (3), bảng chi tiết ở [07-frontend §1](../07-frontend.md#1-bản-đ
 ## Hệ quả
 - (+) SEO tốt, trang công khai nhanh, tải lên backend thấp.
 - (−) Phải quản lý cache/revalidate cẩn thận; dữ liệu trên PDP có thể trễ tối đa 10 phút nếu revalidate lỗi (chấp nhận được vì giá/tồn kho được kiểm tra lại ở cart/checkout).
+
+> **Cập nhật 2026-12-17.** Quyết định giữ nguyên, cách làm mới cache thì khác: web gọi `POST /admin/products/{id}/refresh-shop` của Next sau khi admin lưu (WEB-15), quyền kiểm bằng token của admin chứ không bằng secret; backend không gọi sang web. Xem [07](../07-frontend.md#cache-với-cache-components-nextjs-16).

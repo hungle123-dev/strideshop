@@ -90,7 +90,7 @@ M6 ──► AI-1 ──────────────┐
 | WEB-20 | Ô nhập mã ở checkout; màn hình quản lý mã | FR-CART-07 | 5 |
 | RVW-01 | Viết đánh giá sau khi nhận hàng, mỗi sản phẩm một lần; nhân viên duyệt rồi mới hiện | FR-REV-02, 03, 04 | 5 |
 | WEB-21 | Form đánh giá, danh sách ở trang sản phẩm, màn hình duyệt | FR-REV-03, 04 | 3 |
-| RET-01 | Trả cả đơn trong 30 ngày: khách gửi yêu cầu, nhân viên nhận hàng hoặc từ chối, hoàn tiền, nhập lại kho | FR-ORD-10, BD-16, BD-17 | 8 |
+| RET-01 | Trả cả đơn trong 30 ngày: khách gửi yêu cầu, nhân viên nhận hàng hoặc từ chối (thêm `RETURN_REQUESTED → DELIVERED` vào `OrderStatus`), hoàn tiền, nhập lại kho, trừ số bán (REV-06) | FR-ORD-10, BD-16, BD-17 | 8 |
 | WEB-22 | Màn hình trả hàng cho khách và nhân viên | FR-ORD-10 | 3 |
 | IMP-01 | Nhập sản phẩm từ CSV, báo rõ dòng lỗi, chạy lại không tạo trùng | FR-ADM-03 | 5 |
 | QA-06, REL-09 | E2E mã giảm giá và trả hàng; phát hành | | 3 |

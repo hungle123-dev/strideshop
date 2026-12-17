@@ -3,26 +3,25 @@
 | | |
 |---|---|
 | **Đọc trước** | [G0.16 Mạng: HTTP, HTTPS, "gõ URL thì chuyện gì xảy ra"](file:///D:/LearningSE/Lessons/gd0-nen-tang/16-mang-may-tinh.md), [ADR-0004](adr/0004-nextjs-rendering.md) |
-| **Stack** | Next.js 16.5 App Router (Cache Components), React 19, TypeScript strict, Tailwind CSS 4, shadcn/ui (Radix, preset Nova), TanStack Query 5, Zustand, React Hook Form + Zod, Stripe Elements; Vitest + Testing Library, ESLint + Prettier, pnpm |
+| **Stack** | Next.js 16.5 App Router (Cache Components), React 19, TypeScript strict, Tailwind CSS 4, shadcn/ui (Radix, preset Nova), TanStack Query 5, React Hook Form + Zod, Stripe Elements; Vitest + Testing Library, ESLint + Prettier, pnpm |
 | **Chốt ở WEB-01** | D-1: bản ổn định mới nhất lúc làm (Next.js 16.5.1, React 19.3, Tailwind 4.3), không nâng bản lớn giữa M2. D-2: Next.js + shadcn/ui cho shop; mượn từ T-Pro-FE TanStack Query, Zustand, React Hook Form, Tailwind 4, Vitest, ESLint + Prettier (cùng `.prettierrc`), pnpm; gọi API bằng `fetch` (không axios). D-3: types sinh từ `openapi.json` ([§5](#5-gọi-api)) |
 
 ## 1. Bản đồ trang và chiến lược render
 
-Nguyên tắc: **trang càng công khai, càng cần SEO và càng ít thay đổi theo người dùng → càng render sớm (build/ISR)**. Phần cá nhân hóa (giỏ, wishlist, tồn kho realtime) tách thành client component nhỏ.
+Nguyên tắc: **trang càng công khai, càng cần SEO và càng ít thay đổi theo người dùng → càng render sớm (build/cache)**. Phần cá nhân hóa (giỏ, tồn kho của từng size) tách thành client component nhỏ.
 
 | Route | Trang | Render | Lý do |
 |---|---|---|---|
 | `/` | Home | **ISR** (revalidate 300s) | Nội dung campaign đổi theo giờ, cần nhanh |
 | `/categories/[slug]` ví dụ `/categories/men-shoes` | PLP | **SSR động** (dùng `searchParams`) + cache fetch 60s | Tổ hợp filter vô hạn, vẫn cần SEO cho trang không filter |
 | `/products/[slug]/[code]` | PDP | **ISR** (revalidate 600s) + on-demand revalidate khi admin sửa; khối tồn kho/size là **client** fetch | Phần lớn tĩnh; tồn kho thay đổi liên tục |
-| `/search?q=` | Kết quả tìm | SSR, `noindex` | — |
+| `/search?q=` ⏳ M6 | Kết quả tìm | SSR, `noindex` | — |
 | `/cart` | Giỏ | **CSR** | Riêng tư, không SEO |
 | `/checkout/*` | Thanh toán | CSR, `noindex` | Riêng tư, Stripe Elements |
 | `/login`, `/register` | Đăng nhập, đăng ký | CSR, `noindex` | Riêng tư |
 | `/forgot-password`, `/reset-password` | Quên mật khẩu, đặt mật khẩu mới từ link email (AUTH-03) | CSR, `noindex`; `/reset-password` thêm `Referrer-Policy: no-referrer` | Riêng tư |
 | `/account/*` | Tài khoản | CSR, chặn bằng `src/proxy.ts` (middleware của Next 16) và `AccountGate` | Riêng tư |
-| `/order-tracking` | Tra đơn | CSR | — |
-| `/help/*`, `/size-guide` | Nội dung | **SSG** | Gần như không đổi |
+| `/orders/lookup` ⏳ M6 (ORD-13) | Khách vãng lai tra đơn | CSR, `noindex` | Riêng tư |
 | `/admin` | Tổng quan quản trị: đơn đang chờ, đơn mới nhất; admin thấy thêm số sản phẩm | CSR, `noindex`, như dòng dưới | Nội bộ |
 | `/admin/orders`, `/admin/orders/[orderNumber]` | Staff xử lý đơn (WEB-16) | CSR, `noindex`, chặn bằng `src/proxy.ts` và `StaffGate` | Nội bộ |
 | `/admin/products`, `/admin/products/new`, `/admin/products/[productId]` | Admin quản lý sản phẩm (WEB-15) | CSR, `noindex`, như trên và thêm `AdminGate` | Nội bộ |
@@ -75,9 +74,9 @@ Luật (ESLint `no-restricted-imports`, chạy trong `pnpm lint`):
 
 | Loại state | Công cụ | Ví dụ |
 |---|---|---|
-| Server state | **TanStack Query** (client) / `fetch` trong RSC (server) | Giỏ hàng, tồn kho, wishlist |
+| Server state | **TanStack Query** (client) / `fetch` trong RSC (server) | Giỏ hàng, đơn hàng, tồn kho ở trang quản trị |
 | URL state | `searchParams` | Filter, sort, page, màu đang chọn trên PDP |
-| UI state toàn cục | Zustand | Mega menu, search overlay, mini-cart drawer |
+| UI state dùng chung | React context, `useSyncExternalStore` | Bộ lọc đang chờ áp dụng, phiên đăng nhập. D-2 có tính Zustand nhưng chưa chỗ nào cần |
 | Form state | React Hook Form + Zod | Địa chỉ, đăng ký |
 
 Thêm vào giỏ dùng **optimistic update**: tăng số ở mini-cart ngay, rollback + toast nếu API từ chối (`CART_LINE_LIMIT_EXCEEDED`, `SKU_NOT_FOUND`, lỗi mạng; `OUT_OF_STOCK` khi M3 kiểm tồn ở giỏ). Cài đặt ở `features/cart/hooks/use-cart.ts` (CART-02): cache `['cart','count']` cho mini-cart, `['cart']` cho trang `/cart`; mọi mutation trả giỏ mới nhất và ghi đè cả hai. Đổi số lượng/xóa ở trang giỏ không optimistic (chờ server, khóa ô chọn trong lúc chờ). Toast dùng `sonner`.
@@ -114,13 +113,12 @@ Thêm vào giỏ dùng **optimistic update**: tăng số ở mini-cart ngay, rol
 
 | Component | Hành vi | OBS |
 |---|---|---|
-| `ProductCard` | Ảnh (hover đổi ảnh thứ 2), wishlist toggle, giá/giá sale/% giảm, "N colors", badge, rating | 09–13 |
+| `ProductCard` | Ảnh (hover đổi ảnh thứ 2), giá/giá sale/% giảm, "N colors", badge, rating. Nút yêu thích ⏳ M6 | 09–13 |
 | `FilterPanel` | Desktop: sidebar áp dụng ngay; Mobile: sheet, "Applied filters" + "Clear all", nút "Show N items" | 05–07 |
-| `SizeSelector` | Lưới size; size hết hàng bị gạch, không chọn được; thông báo "Only a few sizes left"; bắt buộc chọn trước khi Add to Bag | 18 |
+| `SizeSelector` | Lưới size; size hết hàng bị gạch, không chọn được; "Sắp hết hàng" ⏳ M6 (FR-CAT-06); bắt buộc chọn trước khi Add to Bag | 18 |
 | `ColorSwatches` | Đổi colorway → đổi URL (`/products/slug/CODE`), không reload toàn trang | 15 |
 | `PriceTag` | Một nguồn format tiền duy nhất | 09 |
 | `MiniCart` | Client component riêng trong header, cập nhật sau mutation | 02, 25 |
-| `AnnouncementBar` | Xoay vòng thông điệp, cấu hình từ CMS/admin | 01 |
 
 ## 5. Gọi API
 
@@ -154,13 +152,13 @@ Next.js 16 bật `cacheComponents`: không còn `export const revalidate`; cache
 - Font qua `next/font` (tự host, không layout shift).
 - Giữ JS client nhỏ: mặc định Server Component; chỉ thêm `"use client"` cho phần tương tác.
 - Đặt kích thước cố định cho ảnh/khung để CLS < 0.1.
-- Lighthouse CI trong pipeline, fail nếu điểm Performance < 85 trên PLP/PDP.
+- Lighthouse: hiện đo tay ([perf/web-vitals.md](perf/web-vitals.md)); ⏳ M6 (WEB-18, TD-27) chạy trong CI, fail nếu Performance < 85 trên PLP/PDP.
 
 ## 8. Truy cập (NFR-A11Y-01)
 
 - Mọi control dùng được bằng bàn phím; carousel có nút và hỗ trợ phím mũi tên (giống "Use left and right arrow keys…" quan sát được).
-- `aria-label` cho icon button (wishlist, bag, search); size hết hàng có `aria-disabled` và mô tả "hết hàng".
-- Kiểm tra tự động bằng `@axe-core/playwright` trên luồng mua hàng.
+- `aria-label` cho icon button (giỏ, tài khoản, menu); size hết hàng có `aria-disabled` và mô tả "hết hàng".
+- ⏳ M7 (WEB-23): kiểm tra tự động bằng `@axe-core/playwright` trên luồng mua hàng.
 
 ## 9. Thiết kế giao diện
 
@@ -201,5 +199,5 @@ Chỉ ghi lợi ích shop đang làm thật: chưa có đổi trả thì không 
 |---|---|---|
 | Unit | Vitest | `filters.ts` parse/serialize, `money.ts` |
 | Component | Testing Library | `SizeSelector` không cho chọn size hết hàng |
-| E2E | Playwright | Luồng guest: PLP → lọc size → PDP → Add to Bag → Checkout (Stripe test card) |
+| E2E | Playwright | Luồng guest: PLP → lọc size → PDP → Add to Bag → Checkout COD; thẻ test của Stripe chạy tay trước khi phát hành ([09 §5](09-testing-strategy.md#5-kịch-bản-e2e-playwright)) |
 | Visual (tùy chọn) | Playwright screenshot | Card, PDP |

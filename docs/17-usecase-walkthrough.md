@@ -187,7 +187,9 @@ FROM page JOIN catalog.colorway c ON c.id = page.id …
 Product product = products.findByColorwayCode(colorwayCode)
         .filter(p -> p.getStatus() == ProductStatus.PUBLISHED)                        // ①
         .orElseThrow(() -> new ProductNotFoundException(colorwayCode));
-Colorway current = product.findColorway(colorwayCode).orElseThrow();
+Colorway current = product.findColorway(colorwayCode)
+        .filter(colorway -> !colorway.isHidden())                                     // ① màu bị ẩn cũng vậy
+        .orElseThrow(() -> new ProductNotFoundException(colorwayCode));
 Map<UUID, String> levels =
         availability.levelsOf(current.getSkus().stream().map(Sku::getId).toList());   // ②
 return new ProductDetailView(…, toDetail(product, current, levels, now), …);          // ③
@@ -195,7 +197,7 @@ return new ProductDetailView(…, toDetail(product, current, levels, now), …);
 
 - ① Sản phẩm nháp trả **404 giống hệt mã không tồn tại**. Trả khác đi là để lộ "có sản phẩm sắp bán".
 - ② `catalog` không đọc bảng của `inventory` mà **hỏi qua use case** `GetAvailabilityUseCase`, gửi một lượt cả danh sách SKU, nhận về mức còn hàng của từng size.
-- ③ Ghép phối màu đang xem với ảnh nhỏ của các màu còn lại.
+- ③ Ghép phối màu đang xem với ảnh nhỏ của các màu còn lại (trừ màu bị ẩn).
 
 ---
 
@@ -238,8 +240,10 @@ onSettled: () => {
 ```java
 @Transactional
 public CartView execute(AddCartItemCommand command) {
-    Cart cart = command.cartId() == null ? null : carts.findById(command.cartId()).orElse(null);
-    if (cart == null) cart = Cart.forGuest(now);                              // ①
+    CartOwner owner = command.owner();                                        //    tài khoản, hoặc cookie
+    Cart cart = finder.find(owner).orElse(null);
+    if (cart == null)                                                         // ①
+        cart = owner.isSignedIn() ? Cart.forCustomer(owner.customerId(), now) : Cart.forGuest(now);
     Map<UUID, SkuSummaryView> skus = skuSummaries.findPublished(skusOf(cart, command.skuId()));
     if (!skus.containsKey(command.skuId()))                                   // ②
         throw new SkuNotFoundException(command.skuId());                      //    404
@@ -251,7 +255,7 @@ public CartView execute(AddCartItemCommand command) {
 }
 ```
 
-- ① An chưa có cookie `cart_id` nên tạo giỏ mới, lúc này mới nằm trong bộ nhớ. **Giỏ chỉ vào DB ở lần thêm đầu tiên thành công**, người chỉ xem hàng không sinh dòng rác.
+- ① An chưa có cookie `cart_id` nên tạo giỏ mới, lúc này mới nằm trong bộ nhớ. **Giỏ chỉ vào DB ở lần thêm đầu tiên thành công**, người chỉ xem hàng không sinh dòng rác. `CartFinder` là chỗ duy nhất quyết định giỏ nào là của ai ([mục 18](#18-đăng-nhập-thì-giỏ-đi-theo)).
 - ② Hỏi `catalog` **một lần** cho cả món mới lẫn các món đang có: món mới có đang bán không, và dùng lại kết quả ở ⑥.
 - ③ Hỏi `inventory`: hết sạch thì báo ngay, không đợi tới bước thanh toán.
 - ④ Luật nằm trong domain, xem bước 3.
@@ -330,14 +334,15 @@ Ba chi tiết dễ bỏ qua:
 📄 [QuoteCheckoutService.java:42](../backend/src/main/java/com/strideshop/ordering/application/service/QuoteCheckoutService.java#L42)
 
 ```java
-List<CartItemView> items = cartQuery.items(command.cartId());                      // ① module cart
+CartContentsView cart = cartQuery.contents(command.cartId());                      // ① module cart
+List<CartItemView> items = cart.items();                                           //    kèm version của giỏ
 if (items.isEmpty()) throw new CartEmptyException();                               //    409
 Map<UUID, SkuSummaryView> skus = skuSummaries.findPublished(…);                    // ② module catalog
 …                       // SKU không thấy trong map là đã ngừng bán → CartItemUnavailableException
-PriceQuoteView price = pricing.quote(new QuotePriceCommand(…, false));             // ③ module pricing
+PriceQuoteView price = pricing.quote(new QuotePriceCommand(…, isMember));          // ③ module pricing
 ```
 
-① Giỏ có gì. ② Giá **bây giờ** là bao nhiêu. ③ Cộng lại, tính phí giao. `ordering` là người điều phối: hỏi ba module khác qua use case của họ, không đụng bảng của họ.
+① Giỏ có gì, ở phiên bản nào (dùng ở [mục 22](#22-giá-đổi-và-hai-tab-cùng-đặt)). ② Giá **bây giờ** là bao nhiêu. ③ Cộng lại, tính phí giao. `ordering` là người điều phối: hỏi ba module khác qua use case của họ, không đụng bảng của họ.
 
 Phần tính là một chuỗi luật chạy lần lượt:
 
@@ -582,6 +587,8 @@ public void onPlaced(OrderPlacedEvent event) {
 
 Có `@Async`, thread của đơn trả kết nối ngay; thread kia chỉ cần đúng một kết nối. Test 50 người đặt cùng lúc (📄 [CheckoutConcurrencyIT.java:200](../backend/src/test/java/com/strideshop/ordering/infrastructure/restapi/CheckoutConcurrencyIT.java#L200)): code cũ đỏ, code mới xanh.
 
+Một listener nữa nghe cùng các event này: 📄 [SalesCountListener](../backend/src/main/java/com/strideshop/ordering/infrastructure/event/SalesCountListener.java) cộng số đôi vào `catalog.colorway.sold_count`, để danh sách sắp được theo "Bán chạy". Đơn đã bán mà bị hủy thì trừ lại. Nó tách khỏi `OrderEventsListener` để sửa giỏ lỗi không làm mất lượt đếm, và ngược lại.
+
 **Database sau khi An đặt COD**
 
 | Bảng | Trước | Sau |
@@ -593,6 +600,7 @@ Có `@Async`, thread của đơn trả kết nối ngay; thread kia chỉ cần 
 | `inventory.inventory_movement` | chưa có | `RESERVE` (0, +2), `COMMIT` (−2, −2) |
 | `common.idempotency_key` | chưa có | `DONE`, kèm câu trả lời |
 | `cart.cart_line` | 2 đôi | **trống**, ngay sau khi đơn commit |
+| `catalog.colorway.sold_count` | 40 | **42**, ngay sau khi đơn commit |
 
 ---
 
@@ -678,20 +686,20 @@ event = Webhook.constructEvent(payload, signatureHeader, secret, toleranceSecond
 
 ### Bước 2 — Ghi nhận, trong một transaction
 
-📄 [PaymentRecorder.java:92](../backend/src/main/java/com/strideshop/payment/application/service/PaymentRecorder.java#L92)
+📄 [PaymentRecorder.java:89](../backend/src/main/java/com/strideshop/payment/application/service/PaymentRecorder.java#L89)
 
 ```java
 @Transactional
-public Confirmed confirm(String providerRef, ProviderEventCommand event) {
+public PaymentConfirmation confirm(String providerRef, ProviderEventCommand event) {
     Payment payment = byRef(providerRef);                                             // ①
     if (event != null && payment.isAcceptingAttempts()
             && !processedEvents.markProcessed(event.eventId(), event.eventType(), now)) {  // ②
-        return new Confirmed(PaymentConfirmation.ALREADY_CONFIRMED, …);
+        return PaymentConfirmation.ALREADY_CONFIRMED;
     }
     PaymentConfirmation confirmation = payment.confirm(providerRef, now);             // ③
     if (confirmation != ALREADY_CONFIRMED) payments.save(payment);
     events.publishAll(payment.pullDomainEvents());                                    // ④
-    return new Confirmed(confirmation, payment.getOrderNumber());
+    return confirmation;
 }
 ```
 
@@ -815,14 +823,15 @@ Luật ở đây: **chỉ cho đơn hết hạn khi chắc chắn tiền không 
 
 ### Bước 2 — Đóng đơn, trong một transaction
 
-📄 [PendingOrderCloser.java:85](../backend/src/main/java/com/strideshop/ordering/application/service/PendingOrderCloser.java#L85)
+📄 [PendingOrderCloser.java:102](../backend/src/main/java/com/strideshop/ordering/application/service/PendingOrderCloser.java#L102)
 
 ```java
 if (order.getStatus() != OrderStatus.PENDING_PAYMENT) return …;   // ① kiểm lại
-PaymentClosing payment = closePayment.close(order.getId());       // ② thanh toán AWAITING → CLOSED
+lockStock.lock(/* mọi SKU của đơn */);                            // ② khóa kho trước, xem mục 14
+PaymentClosing payment = closePayment.close(order.getId());       // ③ thanh toán AWAITING → CLOSED
 if (payment != PaymentClosing.CLOSED) return …;                   //    vừa được trả, hoặc khách vừa mở lần thử mới
-releaseReservation.release(order.getId());                        // ③ kho 10|2 → 10|0
-transition.accept(order);                                         // ④ đơn → EXPIRED
+releaseReservation.release(order.getId());                        // ④ kho 10|2 → 10|0
+transition.accept(order);                                         // ⑤ đơn → EXPIRED
 orders.save(order);
 ```
 
@@ -861,6 +870,15 @@ superseded.forEach(orderId -> closer.supersede(orderId, now));  // ② đơn cũ
 - Đơn mới thiếu hàng: rollback cả ②, đơn cũ vẫn ở trạng thái chờ như trước.
 - ① Nhả rồi giữ là hai lượt khóa, nối lại thì không còn đúng thứ tự SKU, có thể deadlock. Nên khóa trước tất cả SKU của cả hai đơn theo thứ tự.
 
+**Deadlock lọt tới tận REV-06.** An hủy đơn chờ ở tab 1, đúng lúc đặt lại cùng giỏ ở tab 2. Cả hai đều phải đóng **cùng một đơn cũ**, nhưng trước đây khóa ngược chiều nhau:
+
+```
+Tab 1 (hủy):     khóa thanh toán cũ, chờ dòng kho
+Tab 2 (đặt lại): khóa dòng kho (①),  chờ thanh toán cũ
+```
+
+PostgreSQL hủy một bên và An nhận lỗi 500. Nhìn riêng từng đường thì đường nào cũng khóa SKU đúng thứ tự; lỗi chỉ hiện ra khi đặt hai đường cạnh nhau. Cách chữa là dòng ② ở mục 13: đường đóng đơn cũng khóa **kho trước, thanh toán sau**. Test `OrderCancellationIT.Races.cancelWhileTheCartIsPlacedAgain_doesNotDeadlock` đỏ nếu bỏ dòng đó. Bảng đủ các đường ở [05 §5](05-database-design.md#5-concurrency-cho-tồn-kho-trái-tim-của-hệ-thống).
+
 **Hai tab cùng đặt một lúc thì sao?** Cả hai cùng thấy "chưa có đơn chờ", cùng định tạo đơn. Chốt cuối nằm ở database: `uk_orders_pending_cart` là index UNIQUE trên `cart_id` của các đơn đang chờ. Tab chậm nhận 409 `CHECKOUT_IN_PROGRESS`.
 
 ---
@@ -878,7 +896,7 @@ if (status != PaymentStatus.AWAITING) return PaymentConfirmation.REFUND_REQUIRED
 📄 [HandleProviderEventService.java:33](../backend/src/main/java/com/strideshop/payment/application/service/HandleProviderEventService.java#L33) → [LatePaymentRefunder.java:26](../backend/src/main/java/com/strideshop/payment/application/service/LatePaymentRefunder.java#L26)
 
 ```java
-if (recorder.confirm(command.providerRef(), command).confirmation()      // transaction 1
+if (recorder.confirm(command.providerRef(), command)                     // transaction 1
         == PaymentConfirmation.REFUND_REQUIRED)
     refunder.refund(command.providerRef());
 
@@ -903,6 +921,7 @@ Gọi Stripe hoàn tiền bị lỗi thì sao? Webhook trả lỗi, Stripe gửi
 | Stripe gửi trùng sự kiện | Khóa chính `payment.processed_provider_event` | Xử lý một lần |
 | Webhook và job hết hạn cùng đụng một đơn | Cột `version` của đơn và thanh toán | Một bên thắng, bên kia rollback rồi thử lại sau |
 | Hai đơn mua {A, B} và {B, A} | Luôn khóa SKU theo thứ tự | Xếp hàng, không deadlock |
+| Hủy đơn chờ ở tab này, đặt lại cùng giỏ ở tab kia | Cả hai khóa kho trước, thanh toán sau | Xếp hàng; đơn cũ đóng một lần |
 | Hai tab sửa cùng giỏ | Cột `version` của giỏ | Tab sau 409, tải lại giỏ |
 | Nhiều máy chủ cùng tới giờ chạy job | ShedLock, bảng `common.shedlock` | Một máy chạy |
 | Hai tab cùng đổi một refresh token | Khóa dòng `identity.refresh_token` | Một tab được token mới, tab kia 409 rồi thử lại |
@@ -1207,7 +1226,7 @@ public void cancel(String reason, UUID by, Instant now) {
 Order order = access.open(orderNumber, viewer);                    // ①
 if (!cancelledWhilePending(order)) {                               // ②
     boolean paid = canceller.cancelForCustomer(order.getId(), now);// ③ một transaction
-    if (paid) refundAfterCommit(order);                            // ④ gọi Stripe, sau commit
+    if (paid) refunds.refundAfterCommit(order);                            // ④ gọi Stripe, sau commit
 }
 return getOrder.get(orderNumber, viewer);
 ```
@@ -1264,7 +1283,7 @@ recorder.refunded(paidRef);                                 // ③ transaction n
 - ② Stripe nhận idempotency key `refund-<PaymentIntent>`: gửi lại bao nhiêu lần cũng chỉ ra **một** khoản hoàn.
 - ③ Thanh toán thành `REFUNDED`, cuốn sổ nợ xóa dòng này.
 
-Stripe lỗi ở ② thì `CancelOrderService` **chỉ ghi log, không ném lỗi**: đơn đã hủy thật rồi. An thấy "Đã hủy, đang hoàn tiền" (`refundStatus: PENDING`). Job 📄 [RefundRetryJob](../backend/src/main/java/com/strideshop/payment/infrastructure/scheduler/RefundRetryJob.java) chạy mỗi phút, tìm các khoản còn nợ (index một phần `ix_payment_refund_pending`) và gọi lại đúng hàm trên.
+Stripe lỗi ở ② thì 📄 [OrderRefunds](../backend/src/main/java/com/strideshop/ordering/application/service/OrderRefunds.java) (dùng chung cho khách hủy và nhân viên hủy) **chỉ ghi log, không ném lỗi**: đơn đã hủy thật rồi. An thấy "Đã hủy, đang hoàn tiền" (`refundStatus: PENDING`). Job 📄 [RefundRetryJob](../backend/src/main/java/com/strideshop/payment/infrastructure/scheduler/RefundRetryJob.java) chạy mỗi phút, tìm các khoản còn nợ (index một phần `ix_payment_refund_pending`) và gọi lại đúng hàm trên.
 
 | Giờ | Chuyện gì xảy ra | An thấy |
 |---|---|---|
@@ -1367,7 +1386,7 @@ Trên web là trang `/admin/orders`, bấm vào đơn thì sang `/admin/orders/{
 
 ### Bước 3 — Đưa đơn đi tiếp
 
-`POST /api/v1/admin/orders/SS-2026-000123/transitions` · 📄 [TransitionOrderService.java:54](../backend/src/main/java/com/strideshop/ordering/application/service/TransitionOrderService.java#L54)
+`POST /api/v1/admin/orders/SS-2026-000123/transitions` · 📄 [TransitionOrderService.java:43](../backend/src/main/java/com/strideshop/ordering/application/service/TransitionOrderService.java#L43)
 
 ```json
 { "to": "PROCESSING" }
@@ -1377,7 +1396,7 @@ Trên web là trang `/admin/orders`, bấm vào đơn thì sang `/admin/orders/{
 ```
 
 ```java
-Order order = find(command.orderNumber());                     // ① 404 nếu không có
+Order order = access.openForStaff(command.orderNumber());      // ① 404 nếu không có
 if (command.to() == StaffTransition.CANCELLED) cancel(order, command, now);   // ②
 else advancer.advance(order.getId(), command, now);            // ③
 ```

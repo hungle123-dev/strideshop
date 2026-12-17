@@ -55,11 +55,11 @@ Bộ tài liệu này đi theo đúng thứ tự một kỹ sư làm một sản
 
 | Lớp | Công nghệ |
 |---|---|
-| Frontend | Next.js 16 (App Router, Cache Components), TypeScript, Tailwind CSS 4, shadcn/ui, TanStack Query, Zustand; Vitest |
+| Frontend | Next.js 16 (App Router, Cache Components), TypeScript, Tailwind CSS 4, shadcn/ui, TanStack Query, React Hook Form + Zod; Vitest |
 | Backend | Java 21, Spring Boot 4.x, Spring Web, Spring Data JPA, Spring Security, Bean Validation |
-| Dữ liệu | PostgreSQL 16, Redis 7, Flyway; (M6) RabbitMQ; (AI-1) pgvector |
-| Thanh toán | Stripe (test mode) hoặc VNPay sandbox |
-| Lưu ảnh | S3-compatible (MinIO ở local, S3/Cloudinary ở cloud) |
+| Dữ liệu | PostgreSQL 16, Flyway; (M6) RabbitMQ; (AI-1) pgvector; (M7) Redis |
+| Thanh toán | Stripe (test mode), COD |
+| Lưu ảnh | Chuẩn S3: SeaweedFS ở local, Cloudflare R2 ở staging |
 | Kiểm thử | JUnit 6, AssertJ, Mockito, Testcontainers, Playwright, k6 |
-| Hạ tầng | Docker, Docker Compose, GitHub Actions, (mốc sau) Kubernetes, Terraform |
-| Giám sát | SLF4J + Logback JSON, Micrometer, Prometheus, Grafana, OpenTelemetry |
+| Hạ tầng | Docker, Docker Compose, nginx, GitHub Actions, (mốc sau) Kubernetes, Terraform |
+| Giám sát | SLF4J + Logback JSON, Micrometer (`/actuator/prometheus`), UptimeRobot; (M8) Prometheus, Grafana, OpenTelemetry |

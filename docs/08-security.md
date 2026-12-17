@@ -50,7 +50,7 @@ sequenceDiagram
 |---|---|---|---|---|
 | Xem catalog | ✅ | ✅ | ✅ | ✅ |
 | Giỏ, checkout | ✅ | ✅ | ✅ | ✅ |
-| Xem/hủy đơn của **mình** | (qua mã + email) | ✅ | — | — |
+| Xem/hủy đơn của **mình** | Xem đơn vừa đặt trong 1 giờ (cookie `order_access`); tra bằng mã + email ⏳ M6 | ✅ | — | — |
 | Sổ địa chỉ của **mình** | — | ✅ | ✅ | ✅ |
 | Xem/xử lý mọi đơn | — | — | ✅ | ✅ |
 | CRUD catalog, tồn kho, khuyến mãi | — | — | — | ✅ |
@@ -63,10 +63,11 @@ Bảng URL × vai trò nằm ở **một chỗ**: [`SecurityConfig`](../backend/
 - 401 `UNAUTHENTICATED` = chưa biết bạn là ai; 403 `FORBIDDEN` = biết rồi nhưng không được phép. Đều là problem+json.
 - Lớp này đứng **trước** `IdempotencyFilter`: ngược lại thì 401 bị lưu theo key, đổi token xong gửi lại vẫn nhận 401 cũ.
 
-Kiểm tra sở hữu đặt ở **tầng application**, không chỉ ở controller:
-`orderRepository.findByNumberAndCustomerId(number, currentUser.id())` → không thấy thì 404 (chống IDOR).
+Kiểm tra sở hữu đặt ở **tầng application**, không chỉ ở controller: mọi use case mở đơn đều đi qua `OrderAccess` (`openForCustomer`, `openForStaff`…), không được phép thì 404 như không có đơn (chống IDOR).
 
 ## 3. OWASP Top 10 — checklist áp dụng
+
+⏳ là phần chưa có, làm ở mốc ghi kèm ([lộ trình](sprints/roadmap-m6b-m9.md)).
 
 | Rủi ro | Biện pháp trong StrideShop |
 |---|---|
@@ -74,11 +75,11 @@ Kiểm tra sở hữu đặt ở **tầng application**, không chỉ ở contro
 | A02 Cryptographic Failures | HTTPS bắt buộc + HSTS; BCrypt; không tự viết crypto; secret không nằm trong repo |
 | A03 Injection | JPA/parameter binding; không nối chuỗi SQL; sort field dùng whitelist enum |
 | A04 Insecure Design | Threat model (mục 4), tính giá ở server, reserve tồn kho, giới hạn số lượng |
-| A05 Security Misconfiguration | Tắt Swagger/Actuator nhạy cảm ở prod; error không lộ stack trace; security headers |
-| A06 Vulnerable Components | Dependabot/Renovate, OWASP Dependency-Check hoặc Trivy trong CI, fail nếu High/Critical |
-| A07 Auth Failures | Lockout, rate limit, refresh rotation, thông báo lỗi đăng nhập chung chung |
-| A08 Software & Data Integrity | Xác thực chữ ký webhook Stripe; pin version GitHub Actions bằng SHA; SBOM (CycloneDX) |
-| A09 Logging & Monitoring Failures | Log sự kiện bảo mật (login fail, đổi mật khẩu, thao tác admin), alert khi bất thường |
+| A05 Security Misconfiguration | Tắt Swagger/Actuator nhạy cảm ở prod; error không lộ stack trace; security headers (mục dưới) |
+| A06 Vulnerable Components | Dependabot; Trivy quét image trong CI, fail nếu High/Critical đã có bản sửa |
+| A07 Auth Failures | Refresh rotation, thông báo lỗi đăng nhập chung chung, chặn mật khẩu phổ biến. ⏳ M7: lockout, rate limit |
+| A08 Software & Data Integrity | Xác thực chữ ký webhook Stripe; deploy đúng digest image đã quét; `trivy-action` pin bằng SHA. ⏳ M7: pin SHA mọi action ngoài GitHub, SBOM |
+| A09 Logging & Monitoring Failures | Log sự kiện bảo mật (login fail, đổi mật khẩu); sổ kho và lịch sử đơn ghi ai làm. ⏳ M7: audit log cho thao tác admin. ⏳ M8: alert |
 | A10 SSRF | Không fetch URL do người dùng nhập; upload ảnh qua presigned URL thay vì server tải hộ (ADM-02): tên file do server sinh, loại và số byte nằm trong chữ ký, backend đọc những byte đầu để chắc là ảnh thật, không nhận SVG |
 
 **CSRF**: API dùng Bearer token trong header → không bị CSRF. Riêng các endpoint dựa vào **cookie** (`/auth/refresh`, giỏ hàng guest `cart_id`) cần: `SameSite`, kiểm tra header `Origin`, hoặc double-submit token. Đã làm (AUTH-02): cookie `refresh_token` là `SameSite=Strict`, và `/auth/refresh`, `/auth/logout` kiểm `Origin` theo `AUTH_ALLOWED_ORIGINS` (403 `ORIGIN_NOT_ALLOWED`). Giỏ dùng `SameSite=Lax`.
@@ -87,7 +88,7 @@ Kiểm tra sở hữu đặt ở **tầng application**, không chỉ ở contro
 
 **Đơn của tài khoản** (ORD-08): mã đơn tăng dần nên đoán được, mà trong đơn có tên, số điện thoại, địa chỉ. `OrderAccess` là chỗ duy nhất quyết định ai mở được đơn: đơn của tài khoản chỉ chủ đơn mở được, đơn guest cần cookie `order_access`. Không được phép thì 404 giống hệt mã không có thật.
 
-**Security headers** (Next.js + Nginx): `Content-Security-Policy` (cho phép `js.stripe.com`), `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`.
+**Security headers**: nginx ở staging đặt `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`. ⏳ M7: `Content-Security-Policy` (phải cho `js.stripe.com`), `Permissions-Policy`.
 
 ## 4. Threat model (STRIDE) — luồng Checkout
 
@@ -100,12 +101,12 @@ Kiểm tra sở hữu đặt ở **tầng application**, không chỉ ở contro
 
 | STRIDE | Mối đe dọa | Giảm thiểu |
 |---|---|---|
-| **S**poofing | Giả webhook Stripe để đánh dấu đơn đã trả | Xác thực `Stripe-Signature` (HMAC) + đối chiếu số tiền/orderId với PaymentIntent |
+| **S**poofing | Giả webhook Stripe để đánh dấu đơn đã trả | Xác thực `Stripe-Signature` (HMAC), rồi tra lần thử theo id PaymentIntent mà chính server đã tạo; số tiền do server đặt lúc tạo nên không đọc từ webhook |
 | **T**ampering | Sửa giá trong request | Server tự tính giá, request không chứa giá |
-| **R**epudiation | Admin chỉnh tồn kho rồi chối | `inventory_movement` + audit log có actor |
-| **I**nformation disclosure | Dò đơn người khác qua `order-tracking` | Bắt buộc mã đơn + email, rate limit, phản hồi giống nhau |
+| **R**epudiation | Admin chỉnh tồn kho rồi chối | `inventory_movement` có actor và lý do bắt buộc; ⏳ M7: audit log cho phần còn lại |
+| **I**nformation disclosure | Dò đơn người khác | Mã đơn không đủ để mở: cần là chủ đơn hoặc có cookie `order_access`, sai thì 404 giống nhau. ⏳ M6 tra đơn: mã + email, phản hồi giống nhau, che bớt thông tin |
 | **I**nformation disclosure | Lộ số tồn kho chính xác | API công khai chỉ trả `IN_STOCK/LOW/OUT` |
-| **D**enial of service | Bot spam reserve để "khóa" hết hàng | Rate limit, giới hạn 5/SKU, reservation 15', (M8) CAPTCHA của nhà cung cấp ở bước Drop |
+| **D**enial of service | Bot spam reserve để "khóa" hết hàng | Giới hạn 5/SKU, reservation 15', một đơn chờ mỗi giỏ. ⏳ M7 rate limit, ⏳ M8 CAPTCHA ở bước Drop |
 | **E**levation of privilege | Customer gọi `/admin/**` | RBAC ở filter chain + test phân quyền |
 
 ## 5. Quản lý secret
@@ -116,10 +117,10 @@ Kiểm tra sở hữu đặt ở **tầng application**, không chỉ ở contro
 | CI | GitHub Actions Secrets / Environments |
 | Cloud | Secret manager của nhà cung cấp hoặc biến môi trường nền tảng |
 
-Cài `gitleaks` vào pre-commit và CI. Khóa ký JWT xoay vòng được (JWKS có nhiều `kid`).
+JWT mang `kid` (dấu vân tay của khóa), nhưng app chỉ nhận một khóa: đổi `JWT_PRIVATE_KEY` thì access token cũ hỏng ngay, client tự làm mới. ⏳ M7: `gitleaks` trong CI, nhận nhiều khóa cùng lúc khi xoay.
 
 ## 6. Quyền riêng tư
 
-- Consent banner: mặc định **tắt** analytics/marketing cookie cho tới khi người dùng đồng ý (OBS-27).
-- PII (email, SĐT, địa chỉ) không ghi log; kể cả gián tiếp: `logServerErrorDetail: false` để lỗi trùng khóa của PostgreSQL không kéo email vào log (AUTH-01); trang admin mask một phần.
-- Cho phép người dùng xóa tài khoản: ẩn danh hóa dữ liệu cá nhân, giữ đơn hàng cho kế toán.
+- Shop không có cookie analytics/marketing nào nên chưa có banner đồng ý (OBS-27); thêm thì phải có banner trước, mặc định tắt.
+- PII (email, SĐT, địa chỉ) không ghi log; kể cả gián tiếp: `logServerErrorDetail: false` để lỗi trùng khóa của PostgreSQL không kéo email vào log (AUTH-01). Danh sách đơn cho nhân viên không hiện email; chi tiết đơn thì hiện đủ để giao hàng.
+- ⏳ Chưa có xóa tài khoản (ẩn danh hóa dữ liệu cá nhân, giữ đơn cho kế toán); bắt buộc trước khi có người dùng thật ([lộ trình](sprints/roadmap-m6b-m9.md)).
