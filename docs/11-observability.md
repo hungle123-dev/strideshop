@@ -14,7 +14,7 @@
 
 ## 2. Metrics (Micrometer → Prometheus → Grafana)
 
-Đã có từ INF-11: `/actuator/prometheus` với mọi dòng ghi "có sẵn" trong bảng (trừ Redis). Chưa có: các số đo nghiệp vụ còn lại, và Prometheus, Grafana để lưu và vẽ (M8). Cách xem ở staging: [runbook §7.3](runbooks/staging.md#73-tìm-nguyên-nhân).
+Đã có từ INF-11: `/actuator/prometheus` với mọi dòng ghi "có sẵn" trong bảng (trừ Redis), và hai số đo của outbox (EVT-02). Chưa có: các số đo nghiệp vụ còn lại, và Prometheus, Grafana để lưu và vẽ (M8). Cách xem ở staging: [runbook §7.3](runbooks/staging.md#73-tìm-nguyên-nhân).
 
 | Metric | Loại | Dùng cho |
 |---|---|---|
@@ -24,7 +24,8 @@
 | `inventory_reserve_failures_total{reason}` | Counter | Hết hàng / xung đột |
 | `checkout_duration_seconds` | Timer | Thời gian xử lý đặt hàng |
 | `webhook_events_total{type,result}` | Counter | Webhook lỗi |
-| `outbox_lag_seconds` | Gauge | Event bị kẹt |
+| `outbox_lag_seconds` (EVT-02) | Gauge | Sự kiện chờ lâu nhất trong outbox đã chờ bao lâu. Bình thường gần 0; tăng mãi là RabbitMQ tắt |
+| `events_failed_total{consumer}` (EVT-02) | Counter | Sự kiện hỏng 5 lần, đã vào queue lỗi của bên nhận đó |
 | `cache_gets_total{result=hit|miss}` | Counter | Hiệu quả cache |
 | JVM, HikariCP pool, Redis | Có sẵn | Tài nguyên |
 
@@ -58,7 +59,7 @@ Docker chỉ hỏi liveness: mất DB thì khởi động lại app không sửa
 **Alert** (⏳ M8; hiện chỉ có UptimeRobot hỏi `readiness` 5 phút một lần). Theo burn rate, không alert theo từng lỗi lẻ:
 - Error rate 5xx > 2% trong 5 phút → cảnh báo.
 - `orders_placed_total` = 0 trong 30 phút giờ cao điểm → cảnh báo (có thể checkout hỏng).
-- `outbox_lag_seconds` > 300 → cảnh báo.
+- `outbox_lag_seconds` > 300, hoặc `events_failed_total` tăng → cảnh báo ([runbook](runbooks/staging.md#sự-kiện-giao-không-được)).
 - Kênh: email / Discord webhook.
 
 ## 6. Runbook mẫu

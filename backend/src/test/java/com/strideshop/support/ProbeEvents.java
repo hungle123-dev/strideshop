@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.slf4j.MDC;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -54,6 +55,7 @@ public class ProbeEvents {
         private final String name;
         private final ConcurrentLinkedQueue<ProbeEvent> received = new ConcurrentLinkedQueue<>();
         private final Map<UUID, String> requestIds = new ConcurrentHashMap<>();
+        private final AtomicInteger attempts = new AtomicInteger();
         private volatile boolean broken;
 
         Probe(String name) {
@@ -71,6 +73,7 @@ public class ProbeEvents {
         }
 
         private void onProbe(ProbeEvent event) {
+            attempts.incrementAndGet();
             if (broken) {
                 throw new IllegalStateException(name + " is broken");
             }
@@ -86,14 +89,23 @@ public class ProbeEvents {
             return requestIds.get(event.eventId());
         }
 
+        public int attempts() {
+            return attempts.get();
+        }
+
         public void breakDown() {
             broken = true;
+        }
+
+        public void repair() {
+            broken = false;
         }
 
         public void reset() {
             broken = false;
             received.clear();
             requestIds.clear();
+            attempts.set(0);
         }
     }
 }

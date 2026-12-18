@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.function.Consumer;
 
 import org.springframework.beans.factory.ObjectProvider;
@@ -71,7 +72,27 @@ public class EventSubscriptions implements SmartInitializingSingleton {
         return type;
     }
 
-    List<Subscription> of(String eventType) {
-        return subscriptions.getOrDefault(eventType, List.of());
+    /**
+     * @throws IllegalStateException khi bên này không còn nhận loại này: bản cũ để lại binding trên
+     *     broker. Coi là lỗi để tin vào queue lỗi cho người xem, không lặng lẽ biến mất.
+     */
+    Subscription of(String consumer, String eventType) {
+        return subscriptions.getOrDefault(eventType, List.of()).stream()
+                .filter(s -> s.consumer().equals(consumer))
+                .findFirst()
+                .orElseThrow(
+                        () -> new IllegalStateException(consumer + " does not take " + eventType));
+    }
+
+    /** Mỗi bên nhận cần queue với những loại sự kiện nào ({@link EventTopology}). */
+    Map<String, List<String>> eventTypesByConsumer() {
+        Map<String, List<String>> result = new TreeMap<>();
+        subscriptions.forEach(
+                (type, all) ->
+                        all.forEach(
+                                s ->
+                                        result.computeIfAbsent(s.consumer(), c -> new ArrayList<>())
+                                                .add(type)));
+        return result;
     }
 }

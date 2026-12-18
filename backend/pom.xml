@@ -94,6 +94,12 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-mail</artifactId>
     </dependency>
+
+    <!-- EVT-02: events go from the outbox to their consumers through RabbitMQ (ADR-0015) -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-rabbitmq</artifactId>
+    </dependency>
     <!-- Card payments (ORD-05, M3 plan D-4), behind PaymentGatewayPort -->
     <dependency>
       <groupId>com.stripe</groupId>
@@ -158,6 +164,11 @@
     <dependency>
       <groupId>org.testcontainers</groupId>
       <artifactId>testcontainers-postgresql</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>testcontainers-rabbitmq</artifactId>
       <scope>test</scope>
     </dependency>
     <!-- Needed by pitest-junit5-plugin to discover JUnit tests -->

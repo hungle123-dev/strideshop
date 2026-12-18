@@ -1,214 +1,319 @@
-# 17. Đi theo từng use case, từng bước, kèm code
+# 17. Một câu chuyện, toàn bộ hệ thống
 
-Tài liệu này để mở cạnh code. Mỗi use case đi theo **một request thật**, từ lúc khách bấm tới lúc dữ liệu nằm trong database. Đoạn code được rút gọn (bỏ log, import, chỗ dài viết `…`), đánh số ①②③ để giải thích ngay bên dưới. Muốn xem bản đầy đủ thì bấm link 📄 ở đầu mỗi bước.
+Tài liệu này kể **một câu chuyện từ đầu tới cuối**: Bình mở bán một đôi giày, An mua, đổi ý, hủy, nhận lại tiền. Mọi luồng của StrideShop xuất hiện đúng lúc câu chuyện cần tới nó. Đọc xong bạn biết bấm nút nào thì code nào chạy, và vì sao code được viết như vậy.
 
-**Đọc theo thứ tự nào?** Phần 0 trước, rồi 6 → 7 → 8 (đặt đơn COD) vì đó là xương sống. Hiểu ba phần đó thì thẻ, hết hạn, đặt lại chỉ là biến thể.
+**Mỗi chương có cùng bố cục:**
 
-| Phần | Use case |
+1. **Chuyện gì xảy ra**: An hoặc Bình làm gì, request nào được gửi.
+2. **Code**: đoạn quan trọng, đánh số ①②③ và giải thích ngay bên dưới.
+3. **Vì sao làm thế**: làm cách khác thì hỏng ở đâu.
+4. **Học từ đoạn code này**: kỹ thuật dùng lại được ở dự án khác.
+
+Code đã **lược bớt** (bỏ log, import, chỗ dài viết `…`). Dấu 📄 dẫn tới file đầy đủ: mở file rồi tìm tên method được nhắc.
+
+| Phần | Chương |
 |---|---|
-| [0](#0-nền-cần-có-trước-khi-đọc) | Nền: khuôn một request, transaction, khóa dòng, ba con số tồn kho |
-| [1](#1-xem-cây-danh-mục), [2](#2-xem-danh-sách-sản-phẩm), [3](#3-xem-chi-tiết-sản-phẩm) | Danh mục, danh sách sản phẩm, chi tiết sản phẩm |
-| [4](#4-thêm-vào-giỏ), [5](#5-xem-sửa-xóa-giỏ) | Giỏ hàng |
-| [6](#6-tính-tiền), [7](#7-chống-đặt-trùng), [8](#8-đặt-đơn-cod) | Tính tiền, chống đặt trùng, đặt đơn COD và việc sau commit |
-| [9](#9-đặt-đơn-thẻ), [10](#10-mở-ô-nhập-thẻ), [11](#11-stripe-báo-đã-thu-tiền) | Đặt đơn thẻ, mở ô nhập thẻ, webhook |
-| [12](#12-khách-xem-lại-đơn-không-cần-đăng-nhập) | Khách xem lại đơn |
-| [13](#13-đơn-thẻ-quá-15-phút-không-trả), [14](#14-đặt-lại-từ-cùng-giỏ), [15](#15-tiền-về-muộn) | Hết hạn, đặt lại từ cùng giỏ, tiền về muộn |
-| [16](#16-hai-việc-xảy-ra-cùng-lúc-thì-sao) | Tổng hợp: hai việc xảy ra cùng lúc thì ai thắng; câu hỏi tự kiểm tra |
-| [17](#17-đăng-nhập-và-giữ-phiên) | Đăng ký, đăng nhập, đổi token, bị trộm token, hai tab, đăng xuất, ai gọi được API nào |
-| [18](#18-đăng-nhập-thì-giỏ-đi-theo) | Đăng nhập thì giỏ khách vãng lai đi theo vào tài khoản |
-| [19](#19-hủy-đơn-hoàn-tiền) | Khách hủy đơn: hàng về kho đúng một lần, tiền hoàn đúng một lần, kể cả khi Stripe lỗi |
-| [20](#20-nhân-viên-xử-lý-đơn) | Nhân viên đưa đơn tới tay khách, hoặc hủy đơn đang xử lý, giao thất bại |
-| [21](#21-quên-mật-khẩu) | Quên mật khẩu: xin link, dùng link một lần, đăng xuất mọi nơi |
-| [22](#22-giá-đổi-và-hai-tab-cùng-đặt) | Giá đổi lúc đang thanh toán; hai tab cùng bấm "Đặt hàng" một giỏ COD |
-| [23](#23-giỏ-báo-trước-dòng-thiếu-hàng) | Giỏ báo dòng thiếu hàng trước khi thanh toán |
-| [24](#24-sổ-địa-chỉ) | Sổ địa chỉ: tối đa 10, luôn đúng một mặc định, điền sẵn lúc thanh toán |
-| [25](#25-hai-admin-cùng-sửa-một-sản-phẩm) | Hai admin cùng sửa một sản phẩm: người lưu sau được báo, không ghi đè |
-| [26](#26-admin-chỉnh-kho-trong-lúc-khách-đang-mua) | Nhập hàng, chỉnh kho mà không đụng vào hàng đang giữ cho khách |
-| [27](#27-admin-tải-ảnh-sản-phẩm) | Tải ảnh thẳng lên kho ảnh, backend kiểm trước khi gắn |
+| **Chuẩn bị** | [0. Những điều cần biết trước](#chương-0-những-điều-cần-biết-trước) |
+| **Tuần 1: đôi giày đầu tiên** | [1. Bình đưa giày ra bán](#chương-1-bình-đưa-giày-ra-bán) · [2. An xem hàng](#chương-2-an-xem-hàng) · [3. An bỏ vào giỏ](#chương-3-an-bỏ-vào-giỏ) · [4. Tính tiền](#chương-4-tính-tiền) · [5. An đặt đơn COD](#chương-5-an-đặt-đơn-cod) · [6. Việc chạy sau khi đặt](#chương-6-việc-chạy-sau-khi-đặt) · [7. An xem lại đơn](#chương-7-an-xem-lại-đơn) · [8. Bình giao hàng](#chương-8-bình-giao-hàng) |
+| **Tuần 2: An thành khách quen** | [9. An tạo tài khoản](#chương-9-an-tạo-tài-khoản) · [10. Giỏ đi theo An](#chương-10-giỏ-đi-theo-an) · [11. Sổ địa chỉ](#chương-11-sổ-địa-chỉ) · [12. An trả bằng thẻ](#chương-12-an-trả-bằng-thẻ) · [13. Khi việc trả tiền trục trặc](#chương-13-khi-việc-trả-tiền-trục-trặc) · [14. An hủy đơn](#chương-14-an-hủy-đơn) · [15. An quên mật khẩu](#chương-15-an-quên-mật-khẩu) |
+| **Hậu trường** | [16. Công việc của admin](#chương-16-công-việc-của-admin) · [17. Ban đêm, hệ thống tự dọn](#chương-17-ban-đêm-hệ-thống-tự-dọn) |
+| **Tổng kết** | [18. Nhìn lại cả câu chuyện](#chương-18-nhìn-lại-cả-câu-chuyện) · [19. Tự kiểm tra](#chương-19-tự-kiểm-tra) |
+
+**Nếu chỉ có một giờ:** đọc chương 0, 5, 6, 12, 14. Đó là xương sống; các chương khác dễ hơn nhiều.
 
 ---
 
-## 0. Nền cần có trước khi đọc
+## Chương 0. Những điều cần biết trước
 
-### 0.1. Nhân vật xuyên suốt
+### Nhân vật
 
-Khách **An**, chưa đăng nhập, mua **2 đôi Evo Runner size 42**, giá **1.200.000 ₫/đôi**. Kho đang có **10 đôi**.
+| Ai | Là gì |
+|---|---|
+| **An** | Khách. Lúc đầu chưa có tài khoản |
+| **Bình** | Admin của shop, kiêm đóng gói và giao hàng |
+| **Cường** | Admin thứ hai, xuất hiện khi cần hai người làm cùng lúc |
+| **Evo Runner** | Đôi giày trong chuyện, size 42, giá **1.200.000 ₫** |
 
-- Tiền hàng: 2 × 1.200.000 = **2.400.000 ₫**.
-- Phí giao: đơn từ 2.000.000 ₫ được miễn, nên **0 ₫** (dưới mức đó là 30.000 ₫).
-- Tổng: **2.400.000 ₫**.
-
-### 0.2. Mọi request đều đi qua cùng một khuôn
+### Bản đồ câu chuyện
 
 ```
-HTTP ─► Controller ─► XxxUseCase ─► XxxService ─► XxxPort ─► Adapter ─► PostgreSQL
-        đọc cookie,   (interface)   luật và thứ   (interface)  JPA / SQL
-        kiểm body                   tự các bước
-                                        │
-                                        └─► Cart, Order, Payment (domain: luật nghiệp vụ, Java thuần)
+Bình đưa giày ra bán ─► An xem ─► bỏ giỏ ─► tính tiền ─► đặt đơn
+                                                           │
+                     ┌──────────── COD ────────────────────┴───────── Thẻ ─────────┐
+                     ▼                                                             ▼
+              đơn chắc chắn ngay                                    giữ hàng 15 phút, chờ tiền
+                     │                                                │                    │
+                     │◄───────────────── Stripe báo đã thu ───────────┘            không trả │
+                     ▼                                                                     ▼
+     dọn giỏ, gửi xác nhận, cộng số bán                                   hết hạn, nhả hàng
+                     │
+        ┌────────────┴─────────────┐
+        ▼                          ▼
+ Bình đóng gói, giao        An hủy: hàng về kho, hoàn tiền
 ```
 
-- **Controller** chỉ đổi HTTP thành lệnh (`Command`) rồi gọi use case. Không có luật nghiệp vụ.
-- **Service** quyết định thứ tự các bước và chỗ nào là một transaction.
-- **Domain** (`Cart`, `Order`, `Payment`) giữ luật: "mỗi dòng giỏ tối đa 5 đôi", "đơn đã hết hạn thì không được trả tiền".
-- **Port/Adapter**: service gọi interface `CartRepositoryPort`; chỉ `CartPersistenceAdapter` biết JPA.
+### Một request đi qua những đâu
 
-Vì sao có cả `Cart` lẫn `CartJpaEntity`? `Cart` là luật, `CartJpaEntity` là hình dạng của bảng. Adapter chép qua lại giữa hai bên. Đây là chỗ khác với nhiều dự án Spring (dùng thẳng `@Entity` ở mọi nơi), và là lý do cách dùng JPA ở đây trông "lạ". Hệ quả cần nhớ: **sửa `cart` xong phải gọi `carts.save(cart)`**, vì Hibernate không theo dõi `Cart` nên không tự lưu.
+```
+Trình duyệt ─► Controller ─► Service ─► Domain ─► Service ─► Adapter ─► PostgreSQL
+               HTTP → lệnh   thứ tự     luật                 SQL / JPA
+                             các bước   nghiệp vụ
+```
 
-### 0.3. Transaction
+| Lớp | Nhiệm vụ | Nằm ở | Ví dụ |
+|---|---|---|---|
+| **Controller** | Đổi HTTP thành lệnh, không có luật | `infrastructure/restapi` | `CartController` |
+| **Service** | Quyết định thứ tự các bước và chỗ nào là một transaction | `application/service` | `AddCartItemService` |
+| **Domain** | Giữ luật: "mỗi dòng giỏ tối đa 5 đôi" | `domain/model` | `Cart`, `Order` |
+| **Adapter** | Nói chuyện với database, Stripe, kho ảnh | `infrastructure/adapter` | `CartPersistenceAdapter` |
 
-`@Transactional` trên một method nghĩa là: mọi câu SQL bên trong **hoặc cùng thành công (commit), hoặc cùng bị hủy (rollback)**. Method ném `RuntimeException` là rollback.
+Service không gọi thẳng adapter mà gọi một **interface** (`CartRepositoryPort`). Nhờ vậy test thay được database bằng bản giả, và domain không biết tới JPA.
+
+Vì `Cart` (luật) và `CartJpaEntity` (hình dạng của bảng) là hai class khác nhau, **sửa `cart` xong phải gọi `carts.save(cart)`**. Hibernate không theo dõi `Cart`, nên quên `save` là mất thay đổi.
+
+### Transaction: cùng có hoặc cùng không
+
+`@Transactional` trên một method nghĩa là mọi câu ghi bên trong **hoặc cùng thành công (commit), hoặc cùng bị hủy (rollback)**. Method ném `RuntimeException` là rollback.
 
 | Viết trong code | Nghĩa |
 |---|---|
-| `@Transactional` | Đã có transaction thì dùng chung, chưa có thì mở mới |
-| `propagation = MANDATORY` | Bắt buộc **đã** có transaction, không thì báo lỗi. Dùng cho việc không được phép chạy lẻ |
+| `@Transactional` | Có sẵn transaction thì dùng chung, chưa có thì mở mới |
+| `propagation = MANDATORY` | Bắt buộc **đã có** transaction, không thì báo lỗi. Dùng cho việc không được phép chạy lẻ |
 | `propagation = REQUIRES_NEW` | Luôn mở transaction riêng |
 
-Một luật xuyên suốt dự án: **không gọi Stripe khi đang mở transaction**. Transaction đang giữ khóa dòng tồn kho; chờ mạng 2 giây là mọi người mua cùng đôi giày đó đứng chờ 2 giây.
+### Ba con số của kho
 
-### 0.4. Khóa dòng: thứ chặn bán quá số hàng
+| Cột | Nghĩa |
+|---|---|
+| `on_hand` | Số đôi thật sự nằm trong kho |
+| `reserved` | Số đôi đã hứa cho ai đó |
+| `on_hand - reserved` | Số đôi còn bán được |
 
-Khi một transaction `UPDATE` một dòng, PostgreSQL **khóa dòng đó** tới khi transaction kết thúc. Transaction khác muốn `UPDATE` cùng dòng phải chờ, rồi **kiểm lại điều kiện `WHERE` trên dữ liệu mới nhất**. Cả phần giữ hàng ở mục 8 dựa trên vế in đậm này.
+Từ đây viết kho là `on_hand | reserved`. Kho chỉ đổi theo vài thao tác, ví dụ với 2 đôi:
 
-### 0.5. Ba con số tồn kho
-
-| Cột | Nghĩa | Lúc An đang chờ trả thẻ 2 đôi |
+| Thao tác | Khi nào | Kho đổi |
 |---|---|---|
-| `on_hand` | Số đôi thật trong kho | 10 |
-| `reserved` | Số đôi đã hứa cho ai đó | 2 |
-| `on_hand - reserved` | Còn bán được | 8 |
+| **reserve** (giữ) | Đặt đơn | `10\|0` → `10\|2` |
+| **commit** (bán thật) | COD: ngay lúc đặt. Thẻ: khi tiền về | `10\|2` → `8\|0` |
+| **release** (nhả) | Đơn thẻ hết hạn hoặc bị thay | `10\|2` → `10\|0` |
+| **restock** (nhập lại) | Hủy đơn đã bán | `8\|0` → `10\|0` |
 
-Có bốn thao tác, sẽ gặp lại nhiều lần. Từ đây về sau viết kho là `on_hand | reserved`:
+### Khóa dòng
 
-| Thao tác | Khi nào | `on_hand` | `reserved` |
-|---|---|---|---|
-| **reserve** (giữ) | Đặt đơn | không đổi | +2 |
-| **commit** (bán thật) | COD: ngay lúc đặt. Thẻ: khi tiền về | −2 | −2 |
-| **release** (nhả) | Hết hạn, bị đơn khác thay | không đổi | −2 |
-| **restock** (nhập lại) | Hủy đơn đã bán: hàng về kho (mục 19) | +2 | không đổi |
+Khi một transaction `UPDATE` một dòng, PostgreSQL **khóa dòng đó** tới khi transaction kết thúc. Transaction khác muốn `UPDATE` cùng dòng phải chờ, rồi **kiểm lại điều kiện `WHERE` trên dữ liệu mới nhất**. Vế in đậm là thứ chặn bán quá số hàng ở chương 5.
+
+### Việc nào chạy kiểu nào
+
+Code có việc chạy ngay, có việc `@Async`, có outbox, RabbitMQ, có cron. Câu hỏi để chọn: **việc này hỏng hoặc chậm thì đơn của An có được phép sai không?**
+
+| Trả lời | Cách làm | Ví dụ |
+|---|---|---|
+| Không được sai, phải xong **cùng lúc** với đơn | **Đồng bộ**, chung transaction | Lưu đơn, giữ hàng (chương 5), ghi đã trả tiền (chương 12) |
+| Được trễ vài giây, nhưng **không được mất** | **Outbox + RabbitMQ** | Dọn giỏ, gửi xác nhận, cộng số bán (chương 6) |
+| Được trễ, **mất cũng chịu được** | **`@Async`** | Email quên mật khẩu: không thấy thư thì An xin lại (chương 15) |
+| **Không ai bấm gì**, tới giờ thì làm | **Cron** (`@Scheduled`) | Đơn thẻ quá 15 phút (chương 13), dọn dữ liệu cũ (chương 17) |
 
 ---
 
-## 1. Xem cây danh mục
+# Tuần 1: đôi giày đầu tiên
 
-**Khách làm gì:** mở menu. **Request:** `GET /api/v1/categories/tree`.
+## Chương 1. Bình đưa giày ra bán
+
+### Chuyện gì xảy ra
+
+Sáng thứ Hai, Bình nhập mẫu Evo Runner. Việc này mất cả buổi: gõ thông tin, thêm màu, chờ ảnh, thêm size, nhập 10 đôi vào kho. Trong lúc đó khách **không được thấy** một sản phẩm dở dang.
+
+```
+DRAFT (nháp) ──publish──► PUBLISHED (đang bán) ──archive──► ARCHIVED (ngừng bán)
+                               ▲                                  │
+                               └────────────publish───────────────┘
+```
+
+| Bước | Request (dưới `/api/v1/admin`) | Kết quả |
+|---|---|---|
+| 1 | `POST /products` | Sản phẩm `DRAFT` |
+| 2 | `POST /products/{id}/colorways` | Thêm màu, giá |
+| 3 | `POST /media/presigned-upload`, rồi `PUT /colorways/{id}/images` | Tải và gắn ảnh |
+| 4 | `POST /colorways/{id}/skus` | Thêm size 42, kho `0\|0` |
+| 5 | `POST /skus/{id}/stock-adjustments` | Nhập 10 đôi, kho `10\|0` |
+| 6 | `POST /products/{id}/publish` | Khách thấy |
+
+Một **SKU** là thứ bán được: một màu + một size. Giỏ, đơn và kho đều nói chuyện bằng `skuId`.
+
+### Code: tạo bản nháp
+
+📄 [Product.java](../backend/src/main/java/com/strideshop/catalog/domain/model/Product.java), method `draft`
+
+```java
+String slug = StringUtils.toSlug(name);        // ① "Evo Runner" → "evo-runner"
+return Product.builder()
+        .id(UUID.randomUUID())                 // ②
+        .slug(slug)
+        .status(ProductStatus.DRAFT)           // ③
+        …
+        .build();
+```
+
+- ① `slug` nằm trong URL. Đặt một lần rồi giữ nguyên dù sau này đổi tên, nên link khách đã lưu vẫn mở được. Trùng thì 409 `PRODUCT_SLUG_TAKEN`.
+- ② Code tự sinh id, không chờ database cấp số. Nhờ vậy tạo được cả sản phẩm, màu, size trong bộ nhớ rồi mới lưu một lần.
+- ③ Mọi câu đọc của khách đều lọc `PUBLISHED`, nên bản nháp tự ẩn.
+
+### Code: tải ảnh mà backend không phải ôm file
+
+Ảnh nặng tới 5 MB. Nếu đi qua backend, backend giữ kết nối và bộ nhớ suốt lúc tải. Nên trình duyệt gửi **thẳng lên kho ảnh**, backend chỉ cấp giấy phép:
+
+```
+trình duyệt ──① xin phép───────────► backend
+            ◄─② địa chỉ có chữ ký──
+            ──③ PUT file───────────► kho ảnh
+            ──④ gắn ảnh vào màu────► backend ──⑤ kiểm file──► kho ảnh
+```
+
+📄 [ChangeColorwayImagesService.java](../backend/src/main/java/com/strideshop/catalog/application/service/ChangeColorwayImagesService.java), bước ④⑤:
+
+```java
+command.images().stream().filter(url -> !attached.contains(url))
+        .forEach(this::requireUploadedImage);                                  // ①
+return transaction.execute(status -> editor.edit(…, command.version(), …));    // ②
+```
+
+- ① Hỏi kho ảnh: file có đó không, có quá 5 MB không, và **vài byte đầu có đúng là ảnh không**. Trình duyệt khai `image/png` nhưng gửi file khác thì lộ ở đây.
+- ② Kiểm xong mới mở transaction. Hỏi kho ảnh là gọi mạng; kho chậm 5 giây mà đang giữ kết nối database thì vài admin là hết kết nối.
+
+Backend chỉ nhận URL dạng `/media/products/<uuid>.<đuôi>` của chính nó. Nếu nhận URL bất kỳ rồi tải về kiểm, người gửi có thể bắt backend gọi vào địa chỉ nội bộ. Lỗ hổng đó tên là **SSRF**.
+
+### Code: thêm size và mở sổ kho cùng lúc
+
+📄 [AddSkuService.java](../backend/src/main/java/com/strideshop/catalog/application/service/AddSkuService.java)
+
+```java
+product -> openStock.open(product.addSku(colorwayId, command.size()).getId())
+```
+
+Size thuộc module `catalog`, kho thuộc module `inventory`. `OpenStockUseCase` tạo dòng kho `0|0` và đòi phải có sẵn transaction (`MANDATORY`). Trùng size bị từ chối thì dòng kho cũng không còn lại.
+
+### Code: đưa ra bán
+
+```java
+public void publish(Instant now) {
+    List<Colorway> visible = colorways.stream().filter(c -> !c.isHidden()).toList();
+    if (visible.stream().noneMatch(Colorway::isPublishable))          // ①
+        throw new ProductNotPublishableException(slug);
+    visible.stream().filter(c -> !c.isPublishable()).findFirst()
+            .ifPresent(c -> { throw new ColorwayNotReadyException(c.getCode()); });  // ②
+    status = ProductStatus.PUBLISHED;
+    if (releasedAt == null) releasedAt = now;                         // ③
+}
+```
+
+`isPublishable` của một màu nghĩa là có ảnh **và** có ít nhất một size đang hiện.
+
+- ① Không màu nào đủ: 409 `PRODUCT_NOT_PUBLISHABLE`.
+- ② Có màu đủ nhưng màu khác đang hiện mà thiếu: 409 `COLORWAY_NOT_READY`, kèm mã màu. Không chặn thì khách thấy một thẻ trống.
+- ③ Ghi ngày ra mắt một lần duy nhất. Ngừng bán rồi bán lại thì hàng cũ không được gắn nhãn "Mới" lần nữa.
+
+Cùng lý do đó, thêm màu mới vào sản phẩm **đang bán** thì màu đó bắt đầu ở trạng thái ẩn. Đủ ảnh, đủ size rồi Bình mới bật lên.
+
+Trang của khách nằm trong cache của Next.js. Lưu xong, trang admin gọi `/admin/products/{id}/refresh-shop` để bỏ bản cũ, nên khách thấy ngay.
+
+### Học từ đoạn code này
+
+- **Luật nằm trong domain, không nằm trong service.** `publish()` tự kiểm điều kiện. Gọi từ đâu cũng không thể đưa ra bán một sản phẩm thiếu ảnh. Không có `setStatus()` công khai để đi vòng.
+- **Presigned URL** là cách chuẩn để nhận file lớn: server ký giấy phép, client tải thẳng lên kho.
+- `Optional.ifPresent`, `stream().noneMatch(…)`: đọc như câu tiếng Anh, thay cho vòng `for` kèm biến cờ.
+
+> **Kho sau chương 1:** `10 | 0`
+
+---
+
+## Chương 2. An xem hàng
+
+### Chuyện gì xảy ra
+
+Thứ Ba, An mở web, bấm menu "Giày nam", lọc màu đen, size 42, rồi bấm vào Evo Runner.
+
+| An làm | Request |
+|---|---|
+| Mở menu | `GET /api/v1/categories/tree` |
+| Xem danh sách có lọc | `GET /api/v1/products?…` |
+| Mở một đôi | `GET /api/v1/products/EVO1` (mã màu) |
+
+### Code: dựng cây menu
 
 Bảng `catalog.category` lưu phẳng, mỗi dòng có `parent_id`. Menu cần dạng cây.
 
-📄 [CategoryQueryService.java:35](../backend/src/main/java/com/strideshop/catalog/application/service/CategoryQueryService.java#L35)
+📄 [CategoryQueryService.java](../backend/src/main/java/com/strideshop/catalog/application/service/CategoryQueryService.java), method `getTree`
 
 ```java
-@Transactional(readOnly = true)
-public List<CategoryNodeView> getTree() {
-    List<Category> all = categories.findAll();                              // ①
-    Map<UUID, List<Category>> childrenByParent = all.stream()               // ②
-            .filter(category -> !category.isRoot())
-            .collect(Collectors.groupingBy(Category::getParentId));
-    return all.stream()                                                     // ③
-            .filter(Category::isRoot)
-            .sorted(SIBLING_ORDER)
-            .map(root -> toNode(root, childrenByParent))
-            .toList();
-}
+List<Category> all = categories.findAll().stream()
+        .filter(category -> !category.isHidden()).toList();          // ①
+Map<UUID, List<Category>> childrenByParent = all.stream()
+        .filter(category -> !category.isRoot())
+        .collect(Collectors.groupingBy(Category::getParentId));      // ②
+return all.stream().filter(Category::isRoot)
+        .sorted(SIBLING_ORDER)
+        .map(root -> toNode(root, childrenByParent))                 // ③
+        .toList();
 ```
 
-- ① Đọc **tất cả** danh mục bằng một câu SQL.
-- ② Nhóm theo cha: `{Men → [Shoes, Clothing], Shoes → [Running, Trail]}`.
-- ③ Từ mỗi nút gốc, `toNode` tìm con trong map rồi tự gọi lại chính nó cho từng con.
+- ① Một câu SQL lấy **tất cả**, bỏ danh mục đang ẩn.
+- ② Nhóm theo cha: `{Nam → [Giày, Áo], Giày → [Chạy bộ, Leo núi]}`.
+- ③ `toNode` tìm con trong map rồi tự gọi lại chính nó cho từng con (đệ quy).
 
-**Vì sao không hỏi DB từng cấp?** Mỗi nút một câu SQL thì 200 danh mục là 200 câu (lỗi N+1). Cả cây chỉ vài trăm nút nên đọc hết một lần rẻ hơn.
+**Nếu hỏi database từng cấp** thì 200 danh mục là 200 câu SQL. Lỗi này tên là **N+1**.
 
----
+### Code: danh sách có lọc
 
-## 2. Xem danh sách sản phẩm
-
-**Khách làm gì:** vào "Giày nam", lọc màu đen, size 42, giá tăng dần.
-**Request:** `GET /api/v1/products` kèm các tham số lọc, sắp xếp, trang.
-
-### Bước 1 — Service: đếm trước, lấy trang sau
-
-📄 [ProductSearchQueryService.java:36](../backend/src/main/java/com/strideshop/search/application/service/ProductSearchQueryService.java#L36)
+📄 [ProductListingJdbcAdapter.java](../backend/src/main/java/com/strideshop/search/infrastructure/adapter/ProductListingJdbcAdapter.java)
 
 ```java
-long total = listing.count(criteria);                                                   // ①
-List<ProductCardView> content =
-        criteria.offset() < total ? listing.findPage(criteria, newSince) : List.of();   // ②
-return new PageImpl<>(content, PageRequest.of(criteria.page(), criteria.pageSize()), total);
-```
-
-- ① Cần tổng số để vẽ nút phân trang.
-- ② Khách gõ tay trang 999 thì khỏi chạy câu thứ hai, trả danh sách rỗng.
-
-### Bước 2 — Ghép điều kiện lọc
-
-📄 [ProductListingJdbcAdapter.java:105](../backend/src/main/java/com/strideshop/search/infrastructure/adapter/ProductListingJdbcAdapter.java#L105)
-
-```java
-conditions.add("p.status = 'PUBLISHED'");                                  // ①
+conditions.add("p.status = 'PUBLISHED'");                              // ①
 if (!criteria.colors().isEmpty()) {
-    conditions.add("c.color_families && CAST(:colors AS text[])");         // ②
-    params.put("colors", criteria.colors().toArray(String[]::new));        // ③
+    conditions.add("c.color_families && CAST(:colors AS text[])");     // ②
+    params.put("colors", criteria.colors().toArray(String[]::new));    // ③
 }
-…
-return "WHERE " + String.join("\n  AND ", conditions) + "\n";
 ```
 
-- ① Luôn có: khách không bao giờ thấy sản phẩm nháp.
-- ② `&&` là "hai mảng có phần tử chung": chọn đen và trắng thì ra giày có đen **hoặc** trắng. Các nhóm lọc khác nhau nối bằng `AND`.
-- ③ Giá trị khách gửi luôn đi qua tham số `:colors`, không nối vào chuỗi SQL, nên không bị SQL injection. Phần được nối chỉ là câu chữ viết sẵn trong code.
+- ① Luôn có mặt: khách không bao giờ thấy bản nháp.
+- ② `&&` trong PostgreSQL là "hai mảng có phần tử chung". Chọn đen và trắng thì ra giày có đen **hoặc** trắng. Các nhóm lọc khác nhau nối bằng `AND`.
+- ③ Giá trị khách gửi đi qua **tham số** `:colors`, không nối vào chuỗi SQL. Nối chuỗi là mở cửa cho **SQL injection**.
 
-Lọc size có thêm điều kiện còn hàng (`on_hand - reserved > 0`): khách lọc size 42 là để mua size 42.
+Câu SQL chia hai tầng: tầng trong chọn 24 id của trang, tầng ngoài mới tính ảnh, nhãn, hết hàng cho đúng 24 dòng đó. Viết một tầng thì phải tính "hết hàng" cho mọi SKU; tách ra giảm từ 17 ms còn 2,6 ms ([số đo](perf/plp-query.md)).
 
-### Bước 3 — Câu SQL hai tầng
+`ORDER BY` luôn kết thúc bằng `c.id`. Nhiều đôi cùng giá mà không có tiêu chí phụ thì thứ tự có thể đổi giữa hai trang: An thấy một đôi hai lần và sót đôi khác.
 
-📄 [ProductListingJdbcAdapter.java:74](../backend/src/main/java/com/strideshop/search/infrastructure/adapter/ProductListingJdbcAdapter.java#L74)
+### Code: trang chi tiết
 
-```sql
-WITH page AS (SELECT c.id FROM … WHERE … ORDER BY giá, c.id LIMIT 24 OFFSET 0)  -- ① chọn id của trang
-SELECT c.code, p.name, ảnh, badge, sold_out …                                   -- ② tính phần tốn kém
-FROM page JOIN catalog.colorway c ON c.id = page.id …
-```
-
-- ① Chọn id của trang trước, ② chỉ các dòng đó mới phải tính ảnh, badge, hết hàng. Viết một tầng thì PostgreSQL tính "hết hàng" cho mọi SKU; tách ra giảm từ 17 ms còn 2,6 ms ([perf/plp-query.md](perf/plp-query.md)).
-- `ORDER BY` luôn kết thúc bằng `c.id`: nhiều đôi cùng giá mà không có tiêu chí phụ thì thứ tự có thể đổi giữa trang 1 và trang 2, khách thấy một đôi hai lần và sót đôi khác.
-
-**Vì sao không dùng JPA ở đây?** Việc này là đọc để hiển thị, join nhiều bảng, trả về dạng thẻ sản phẩm. Dựng cả `Product` chỉ để lấy vài cột là thừa. Quy ước dự án: **ghi bằng JPA, đọc phức tạp bằng SQL**.
-
----
-
-## 3. Xem chi tiết sản phẩm
-
-**Request:** `GET /api/v1/products/EVO1` (mã phối màu).
-
-📄 [ProductQueryService.java:39](../backend/src/main/java/com/strideshop/catalog/application/service/ProductQueryService.java#L39)
+📄 [ProductQueryService.java](../backend/src/main/java/com/strideshop/catalog/application/service/ProductQueryService.java)
 
 ```java
 Product product = products.findByColorwayCode(colorwayCode)
         .filter(p -> p.getStatus() == ProductStatus.PUBLISHED)                        // ①
         .orElseThrow(() -> new ProductNotFoundException(colorwayCode));
-Colorway current = product.findColorway(colorwayCode)
-        .filter(colorway -> !colorway.isHidden())                                     // ① màu bị ẩn cũng vậy
-        .orElseThrow(() -> new ProductNotFoundException(colorwayCode));
-Map<UUID, String> levels =
-        availability.levelsOf(current.getSkus().stream().map(Sku::getId).toList());   // ②
-return new ProductDetailView(…, toDetail(product, current, levels, now), …);          // ③
+…
+Map<UUID, String> levels = availability.levelsOf(skuIds);                             // ②
 ```
 
-- ① Sản phẩm nháp trả **404 giống hệt mã không tồn tại**. Trả khác đi là để lộ "có sản phẩm sắp bán".
-- ② `catalog` không đọc bảng của `inventory` mà **hỏi qua use case** `GetAvailabilityUseCase`, gửi một lượt cả danh sách SKU, nhận về mức còn hàng của từng size.
-- ③ Ghép phối màu đang xem với ảnh nhỏ của các màu còn lại (trừ màu bị ẩn).
+- ① Bản nháp trả **404 giống hệt mã không tồn tại**. Trả khác đi là để lộ "sắp có sản phẩm này".
+- ② `catalog` không đọc bảng của `inventory` mà **hỏi qua use case**, gửi một lượt cả danh sách SKU.
+
+### Học từ đoạn code này
+
+- **Ghi bằng JPA, đọc phức tạp bằng SQL.** Danh sách chỉ để hiển thị, ghép nhiều bảng, cần vài cột. Dựng cả object `Product` cho việc đó là thừa.
+- **`Optional` nối chuỗi**: `find → filter → orElseThrow` gói ba trường hợp (không có, bị ẩn, có) vào ba dòng, không có `if (x == null)`.
+- **Module không JOIN bảng của nhau.** Ngoại lệ duy nhất là `search`, và nó được ghi lý do ở [ADR-0008](adr/0008-search-read-model.md).
 
 ---
 
-## 4. Thêm vào giỏ
+## Chương 3. An bỏ vào giỏ
 
-**An làm gì:** chọn size 42, số lượng 2, bấm "Thêm vào giỏ".
-**Request:** `POST /api/v1/cart/items` với `{"skuId": "…", "quantity": 2}`.
+### Chuyện gì xảy ra
 
-### Bước 1 — Trình duyệt cộng số ngay, chưa chờ server
+An chọn size 42, số lượng 2, bấm "Thêm vào giỏ". Request: `POST /api/v1/cart/items` với `{"skuId": "…", "quantity": 2}`. An chưa có tài khoản.
 
-📄 [use-cart.ts:56](../frontend/src/features/cart/hooks/use-cart.ts#L56)
+### Code: trình duyệt cộng số trước khi server trả lời
+
+📄 [use-cart.ts](../frontend/src/features/cart/hooks/use-cart.ts), hook `useAddToCart`
 
 ```ts
 onMutate: async ({ quantity = 1 }) => {
@@ -226,46 +331,37 @@ onSettled: () => {
 ```
 
 - ① Dừng lần tải số đếm đang dở, kẻo nó về sau và ghi đè số mới.
-- ② Cộng ngay: An thấy mini-cart nhảy từ 0 lên 2.
+- ② Cộng ngay: An thấy biểu tượng giỏ nhảy từ 0 lên 2.
 - ③ Server từ chối thì **trừ lại đúng phần mình đã cộng**. Không "nhớ số cũ rồi trả lại": An bấm hai lần liền thì số cũ đó không có phần của lượt kia.
 - ④ Server đồng ý thì lấy số của server.
-- ⑤ Nhiều lượt chồng nhau thì câu trả lời có thể về lộn thứ tự. Lượt **cuối cùng** xong thì hỏi lại server số đúng.
+- ⑤ Nhiều lượt chồng nhau, câu trả lời có thể về lộn thứ tự. Lượt **cuối cùng** xong thì hỏi lại server số đúng.
 
-Đây là **optimistic update**: đoán trước cho nhanh, sai thì sửa lại.
+### Code: server xử lý
 
-### Bước 2 — Service
-
-📄 [AddCartItemService.java:51](../backend/src/main/java/com/strideshop/cart/application/service/AddCartItemService.java#L51)
+📄 [AddCartItemService.java](../backend/src/main/java/com/strideshop/cart/application/service/AddCartItemService.java)
 
 ```java
 @Transactional
 public CartView execute(AddCartItemCommand command) {
-    CartOwner owner = command.owner();                                        //    tài khoản, hoặc cookie
     Cart cart = finder.find(owner).orElse(null);
-    if (cart == null)                                                         // ①
-        cart = owner.isSignedIn() ? Cart.forCustomer(owner.customerId(), now) : Cart.forGuest(now);
+    if (cart == null) cart = owner.isSignedIn() ? Cart.forCustomer(…) : Cart.forGuest(now);   // ①
     Map<UUID, SkuSummaryView> skus = skuSummaries.findPublished(skusOf(cart, command.skuId()));
-    if (!skus.containsKey(command.skuId()))                                   // ②
-        throw new SkuNotFoundException(command.skuId());                      //    404
-    if (OUT.equals(availability.levelsOf(…).get(command.skuId())))            // ③
-        throw new SkuOutOfStockException(command.skuId());                    //    409
-    cart.addItem(command.skuId(), command.quantity(), now);                   // ④
-    Cart saved = carts.save(cart);                                            // ⑤
-    return assembler.toView(saved, skus);                                     // ⑥
+    if (!skus.containsKey(command.skuId())) throw new SkuNotFoundException(…);                 // ②
+    if (OUT.equals(availability.levelsOf(…).get(command.skuId())))
+        throw new SkuOutOfStockException(…);                                                   // ③
+    cart.addItem(command.skuId(), command.quantity(), now);                                    // ④
+    Cart saved = carts.save(cart);                                                             // ⑤
+    return assembler.toView(saved, skus);                                                      // ⑥
 }
 ```
 
-- ① An chưa có cookie `cart_id` nên tạo giỏ mới, lúc này mới nằm trong bộ nhớ. **Giỏ chỉ vào DB ở lần thêm đầu tiên thành công**, người chỉ xem hàng không sinh dòng rác. `CartFinder` là chỗ duy nhất quyết định giỏ nào là của ai ([mục 18](#18-đăng-nhập-thì-giỏ-đi-theo)).
-- ② Hỏi `catalog` **một lần** cho cả món mới lẫn các món đang có: món mới có đang bán không, và dùng lại kết quả ở ⑥.
-- ③ Hỏi `inventory`: hết sạch thì báo ngay, không đợi tới bước thanh toán.
-- ④ Luật nằm trong domain, xem bước 3.
-- ⑤ Lưu. ⑥ Ghép tên, ảnh, **giá hiện tại** để trả về. Giỏ trong DB không lưu giá.
+- ① An chưa có giỏ nên tạo mới, lúc này mới nằm trong bộ nhớ. **Giỏ chỉ vào database khi thêm thành công**, nên người chỉ xem hàng không sinh dòng rác.
+- ② Đôi này có đang bán không? Không thì 404.
+- ③ Hết sạch thì 409 ngay, không đợi tới bước thanh toán.
+- ④ Luật nằm ở domain, xem ngay dưới.
+- ⑥ Ghép tên, ảnh, **giá hiện tại** để trả về. Giỏ trong database không lưu giá.
 
-**Thêm vào giỏ không giữ hàng**, chỉ đặt đơn mới giữ. Nếu giữ từ giỏ, ai đó bỏ 5 đôi vào giỏ rồi đi ngủ là chặn người khác mua.
-
-### Bước 3 — Domain
-
-📄 [Cart.java:62](../backend/src/main/java/com/strideshop/cart/domain/model/Cart.java#L62)
+📄 [Cart.java](../backend/src/main/java/com/strideshop/cart/domain/model/Cart.java)
 
 ```java
 public void addItem(UUID skuId, int quantity, Instant now) {
@@ -274,246 +370,195 @@ public void addItem(UUID skuId, int quantity, Instant now) {
 }
 ```
 
-Đã có 2 đôi, thêm 2 đôi nữa thì thành **một dòng 4 đôi**, không phải hai dòng. `new CartLine(…)` tự kiểm giới hạn 5; vượt thì 409 `CART_LINE_LIMIT_EXCEEDED`. Kiểm ở constructor nghĩa là **không có cách nào tạo ra dòng giỏ 6 đôi**, dù gọi từ đâu.
+Đã có 2 đôi, thêm 2 đôi nữa thì thành **một dòng 4 đôi**. Constructor của `CartLine` tự kiểm giới hạn 5, nên **không có cách nào tạo ra dòng giỏ 6 đôi**, dù gọi từ đâu.
 
-### Bước 4 — Adapter lưu
+Server trả về cookie `cart_id`, loại `HttpOnly` (JavaScript không đọc được), sống 30 ngày. Từ giờ trình duyệt tự gửi kèm; đó là cách server nhận ra giỏ của An.
 
-📄 [CartPersistenceAdapter.java:35](../backend/src/main/java/com/strideshop/cart/infrastructure/adapter/CartPersistenceAdapter.java#L35)
+### Vì sao thêm vào giỏ mà không giữ hàng?
+
+Nếu giữ từ giỏ, ai đó bỏ 5 đôi vào rồi đi ngủ là chặn người khác mua. Chỉ **đặt đơn** mới giữ.
+
+Cái giá phải trả: hôm sau mở lại giỏ, hàng có thể đã vơi. Nên giỏ báo trước từng dòng. 📄 [StockItem.java](../backend/src/main/java/com/strideshop/inventory/domain/model/StockItem.java), method `coverage`:
 
 ```java
-CartJpaEntity entity = carts.findById(cart.getId()).orElseGet(CartJpaEntity::new);  // ①
-…
-syncLines(cart.getLines(), entity.getLines());                                      // ②
-return toDomain(carts.save(entity));                                                // ③
+int a = available();                                                  // on_hand - reserved
+if (a == 0) return StockCoverage.OUT;
+return a < quantity ? StockCoverage.SHORT : StockCoverage.IN_STOCK;
 ```
 
-① Lấy entity đang có, hoặc tạo mới. ② Chỉ sửa dòng khác, thêm dòng thiếu, bỏ dòng thừa. ③ Đổi ngược ra `Cart`.
+Có dòng `SHORT` hoặc `OUT` thì web khóa nút thanh toán. Kho chỉ trả lời "đủ / thiếu / hết", **không nói còn mấy đôi**: nói ra thì bot của đối thủ đọc được chính xác tồn kho.
 
-Bảng `cart.cart` có cột `version`. Hai tab sửa cùng lúc: tab sau lưu bằng `UPDATE … WHERE version = 7` nhưng version đã là 8, trúng 0 dòng, nhận 409. Không có cột này thì tab sau âm thầm xóa mất thay đổi của tab trước. Cách này gọi là **optimistic lock**.
+### Sửa và xóa dòng
 
-**Database sau bước này**
+`PATCH /cart/items/{skuId}` là **đặt thành**, `POST` là **cộng thêm**. Gửi `PATCH quantity=2` hai lần vẫn là 2; gửi `POST quantity=2` hai lần là 4.
 
-| Bảng | Dữ liệu |
-|---|---|
-| `cart.cart` | 1 dòng, id = X |
-| `cart.cart_line` | (X, size 42, **2**) |
-| `inventory.stock_item` | **không đổi**: 10 \| 0 |
+**An sửa giỏ ở hai tab cùng lúc thì sao?** Bảng `cart.cart` có cột `version`. Hibernate lưu bằng `UPDATE … WHERE id = ? AND version = 7`. Tab trước đã đưa version lên 8, nên tab sau trúng 0 dòng và nhận 409. Không có cột này thì tab sau âm thầm xóa mất thay đổi của tab trước.
 
-Controller trả thêm cookie `cart_id = X`, `HttpOnly` (JavaScript không đọc được), sống 30 ngày. Từ giờ trình duyệt tự gửi kèm, đó là cách server biết giỏ nào của An.
+### Học từ đoạn code này
+
+- **Optimistic update** (trình duyệt): đoán trước cho nhanh, sai thì sửa lại. Chỉ dùng khi đoán sai không gây hại. Trang giỏ đổi số lượng thì *không* làm vậy, vì kéo theo tiền.
+- **Optimistic lock** (database): không khóa trước, chỉ kiểm cột `version` lúc ghi. Hợp với chuyện ít khi đụng nhau. Hai khái niệm khác nhau, chỉ giống tên.
+- **Kiểm trong constructor**: object đã tạo ra được thì luôn hợp lệ.
+- `Math.addExact` ném lỗi khi tràn số, thay vì âm thầm ra số âm.
+
+> **Sau chương 3:** `cart_line` có (size 42, **2**). Kho **không đổi**: `10 | 0`
 
 ---
 
-## 5. Xem, sửa, xóa giỏ
+## Chương 4. Tính tiền
 
-| Việc | Request | Service |
-|---|---|---|
-| Xem | `GET /api/v1/cart` | [CartQueryService.java:29](../backend/src/main/java/com/strideshop/cart/application/service/CartQueryService.java#L29) |
-| Đổi số lượng | `PATCH /api/v1/cart/items/{skuId}` | [ChangeCartItemService.java:30](../backend/src/main/java/com/strideshop/cart/application/service/ChangeCartItemService.java#L30) |
-| Xóa dòng | `DELETE /api/v1/cart/items/{skuId}` | [RemoveCartItemService.java:33](../backend/src/main/java/com/strideshop/cart/application/service/RemoveCartItemService.java#L33) |
+### Chuyện gì xảy ra
 
-Cùng một nhịp như mục 4: **đọc giỏ → gọi method của `Cart` → save → trả view**.
+An vào `/checkout`, thấy tóm tắt: 2 × 1.200.000 = 2.400.000 ₫, phí giao 0 ₫. Request: `POST /api/v1/checkout/quote` với `{"shippingMethod": "STANDARD"}`. **Trong body không có giá.**
 
-```java
-cart.changeQuantity(command.skuId(), command.quantity(), Instant.now(clock));
-return assembler.toView(carts.save(cart));
-```
+### Code
 
-Ba chi tiết dễ bỏ qua:
-
-1. `PATCH` là **đặt thành**, `POST` là **cộng thêm**. Gửi `PATCH quantity=2` hai lần vẫn là 2; gửi `POST quantity=2` hai lần là 4.
-2. Sửa hoặc xóa SKU không có trong giỏ thì 404 `CartItemNotFoundException`, ví dụ tab khác vừa xóa dòng đó. Trang giỏ báo lỗi rồi tải lại giỏ.
-3. Trang giỏ không optimistic như nút "Thêm": số lượng kéo theo tiền, đoán sai tiền thì khó chịu hơn chờ một chút.
-
----
-
-## 6. Tính tiền
-
-**An làm gì:** vào `/checkout`, xem tóm tắt đơn.
-**Request:** `POST /api/v1/checkout/quote` với `{"shippingMethod": "STANDARD"}`. **Không có giá trong body.**
-
-📄 [QuoteCheckoutService.java:42](../backend/src/main/java/com/strideshop/ordering/application/service/QuoteCheckoutService.java#L42)
+📄 [QuoteCheckoutService.java](../backend/src/main/java/com/strideshop/ordering/application/service/QuoteCheckoutService.java)
 
 ```java
-CartContentsView cart = cartQuery.contents(command.cartId());                      // ① module cart
-List<CartItemView> items = cart.items();                                           //    kèm version của giỏ
-if (items.isEmpty()) throw new CartEmptyException();                               //    409
-Map<UUID, SkuSummaryView> skus = skuSummaries.findPublished(…);                    // ② module catalog
-…                       // SKU không thấy trong map là đã ngừng bán → CartItemUnavailableException
-PriceQuoteView price = pricing.quote(new QuotePriceCommand(…, isMember));          // ③ module pricing
+CartContentsView cart = cartQuery.contents(command.cartId());        // ① hỏi module cart
+if (cart.items().isEmpty()) throw new CartEmptyException();
+Map<UUID, SkuSummaryView> skus = skuSummaries.findPublished(…);      // ② hỏi module catalog
+if (!unavailable.isEmpty()) throw new CartItemUnavailableException(unavailable);
+PriceQuoteView price = pricing.quote(new QuotePriceCommand(…));      // ③ hỏi module pricing
 ```
 
-① Giỏ có gì, ở phiên bản nào (dùng ở [mục 22](#22-giá-đổi-và-hai-tab-cùng-đặt)). ② Giá **bây giờ** là bao nhiêu. ③ Cộng lại, tính phí giao. `ordering` là người điều phối: hỏi ba module khác qua use case của họ, không đụng bảng của họ.
+① Giỏ có gì. ② Giá **lúc này** là bao nhiêu, món nào đã ngừng bán. ③ Cộng lại và tính phí giao. `ordering` là người điều phối: hỏi ba module qua use case của họ, không đụng bảng của họ.
 
-Phần tính là một chuỗi luật chạy lần lượt:
-
-📄 [PriceCalculator.java:24](../backend/src/main/java/com/strideshop/pricing/domain/service/PriceCalculator.java#L24)
+📄 [PriceCalculator.java](../backend/src/main/java/com/strideshop/pricing/domain/service/PriceCalculator.java)
 
 ```java
 List.of(new SubtotalRule(), new PromoCodeRule(), new ShippingRule(shipping))
-//      2.400.000           − 0 (chưa có mã)     2.400.000 ≥ 2.000.000 → phí 0
+//      2.400.000           − 0 (chưa có mã)     2.400.000 ≥ 2.000.000 → miễn phí
+
+for (PricingRule rule : rules) rule.apply(context, breakdown);
 ```
 
-Thứ tự quan trọng: phí giao xét trên số tiền **sau giảm giá**, nên phải đứng cuối.
+Thứ tự quan trọng: phí giao (30.000 ₫, miễn từ 2.000.000 ₫) xét trên số tiền **sau giảm giá**, nên đứng cuối.
 
-**Vì sao client không gửi giá?** Ai cũng sửa được body bằng công cụ của trình duyệt. Nhận giá từ client là cho khách tự đặt giá. Hàm `quote` này được gọi **lại** lúc đặt đơn (mục 8), nên số An thấy ở đây chỉ để xem; số thu là số tính lúc đặt.
+### Vì sao server tự tính?
+
+Ai cũng sửa được request bằng công cụ của trình duyệt. Nhận giá từ trình duyệt là cho khách tự đặt giá. Số An thấy ở đây chỉ để **xem**; lúc đặt đơn server tính lại từ đầu.
+
+### Học từ đoạn code này
+
+- **Không tin client** về giá, quyền, trạng thái. Client chỉ được nói *muốn gì*.
+- **Chuỗi luật** (`List<PricingRule>`): thêm luật mới là thêm một class và một phần tử, không sửa một hàm `if` dài.
+- **Tiền là số nguyên** theo đơn vị nhỏ nhất (`Money`). Dùng `double` thì `0.1 + 0.2` không bằng `0.3`.
 
 ---
 
-## 7. Chống đặt trùng
+## Chương 5. An đặt đơn COD
 
-**Vấn đề:** An bấm "Đặt hàng", server tạo đơn xong, nhưng mạng rớt trước khi câu trả lời về tới nơi. An thấy lỗi, bấm lại. Không có gì chặn thì thành hai đơn.
+**Đây là chương quan trọng nhất.** Ba câu hỏi phải trả lời được: An bấm hai lần thì sao, hai người mua cùng đôi cuối thì sao, lỗi giữa chừng thì sao.
 
-**Ý tưởng:** mỗi *lượt đặt* có một mã (`Idempotency-Key`). Server nhớ mã nào đã xử lý và đã trả lời gì.
+### Chuyện gì xảy ra
 
-### Bước 1 — Trình duyệt sinh mã
+An nhập địa chỉ, chọn "Trả khi nhận hàng", bấm "Đặt hàng". Request: `POST /api/v1/checkout/orders`, header `Idempotency-Key`, body có email, địa chỉ, `paymentMethod: COD`, `expectedTotal: 2.400.000`.
 
-📄 [idempotency-key.ts:47](../frontend/src/features/ordering/lib/idempotency-key.ts#L47)
+```
+IdempotencyFilter                  chặn bấm hai lần
+ └► CheckoutController
+     └► PlaceOrderService          KHÔNG có transaction: lo đơn cũ của giỏ (chương 13)
+         └► OrderPlacer            ══ TRANSACTION BẮT ĐẦU ══
+             1. tính lại tiền, so với số An đã đồng ý
+             2. khóa dòng kho
+             3. chép lại tên, giá
+             4. tạo đơn
+             5. giữ hàng           kho 10 | 2
+             6. lưu đơn
+             7. bán thật           kho  8 | 0
+             8. ghi giấy nhớ cho việc phụ (chương 6)
+             9. cất câu trả lời cho Idempotency-Key
+                                   ══ COMMIT ══
+```
+
+### Câu hỏi 1: An bấm hai lần thì sao?
+
+An bấm, server tạo đơn xong, nhưng mạng rớt trước khi câu trả lời về tới. An thấy lỗi, bấm lại. Không có gì chặn thì thành hai đơn.
+
+**Ý tưởng:** mỗi *lượt đặt* có một mã. Server nhớ mã nào đã xử lý và đã trả lời gì.
+
+**Trình duyệt sinh mã.** 📄 [idempotency-key.ts](../frontend/src/features/ordering/lib/idempotency-key.ts)
 
 ```ts
 const print = fingerprint(`${cartRevision}\n${body}`);             // ①
 if (current?.fingerprint === print) return current.key;            // ② vẫn lượt cũ → mã cũ
 const attempt = { key: crypto.randomUUID(), fingerprint: print };  // ③ lượt mới → mã mới
-sessionStorage.setItem(STORAGE_KEY, JSON.stringify(attempt));
 ```
 
-- ① "Cùng một lượt" nghĩa là **cùng nội dung form và cùng giỏ**. `cartRevision` là mã đổi mỗi khi An tự sửa giỏ (📄 [cart-revision.ts:26](../frontend/src/features/cart/lib/cart-revision.ts#L26)).
-- ② Bấm lại sau khi mất mạng: không có gì đổi, gửi lại mã cũ.
-- ③ Sửa địa chỉ hoặc sửa giỏ: mã mới.
+"Cùng một lượt" nghĩa là cùng nội dung form **và** cùng giỏ. Bấm lại sau khi mất mạng thì gửi mã cũ; sửa địa chỉ hay sửa giỏ thì thành mã mới.
 
-Vì sao phải có `cartRevision`: body đặt đơn **không chứa giỏ**, server đọc giỏ qua cookie. Trước REV-03, mã chỉ theo body, nên An bị mất mạng, vào thêm một đôi rồi đặt lại thì server tưởng vẫn lượt cũ và trả kết quả của giỏ cũ.
-
-### Bước 2 — Filter ở server giành mã
-
-Filter đứng **trước** controller.
-
-📄 [IdempotencyFilter.java:77](../backend/src/main/java/com/strideshop/common/web/idempotency/IdempotencyFilter.java#L77)
-
-```java
-if (!store.claim(key.get(), endpoint, hash, now, now.minus(RETENTION))) {            // ①
-    answerFromStore(request, response, key.get(), endpoint, hash);                   // ②
-    return;
-}
-process(new CachedBodyRequest(request, body), response, chain, key.get(), endpoint); // ③
-```
-
-① `claim` chạy câu SQL này (📄 [IdempotencyStore.java:29](../backend/src/main/java/com/strideshop/common/web/idempotency/IdempotencyStore.java#L29)):
+**Server giành mã.** Một filter đứng trước controller. 📄 [IdempotencyStore.java](../backend/src/main/java/com/strideshop/common/web/idempotency/IdempotencyStore.java), method `claim`:
 
 ```sql
 INSERT INTO common.idempotency_key (idempotency_key, endpoint, request_hash, status, created_at)
 VALUES (?, ?, ?, 'IN_PROGRESS', ?) ON CONFLICT DO NOTHING
 ```
 
-Thêm được 1 dòng: mình là người đầu, sang ③. Thêm được 0 dòng: đã có người dùng mã này, sang ②. Hai request tới cùng một lúc thì khóa chính của bảng vẫn chỉ cho một bên thắng.
+Thêm được 1 dòng: mình là người đầu, xử lý tiếp. Thêm được 0 dòng: đã có người dùng mã này. Hai request tới cùng lúc thì khóa chính của bảng vẫn chỉ cho một bên thắng.
 
-**Vì sao không `SELECT` xem có chưa rồi mới `INSERT`?** Hai request cùng `SELECT`, cùng thấy "chưa có", rồi cùng xử lý. Lỗi kiểu này tên là **check-then-act**; cách chữa là để database quyết bằng một câu duy nhất.
-
-### Bước 3 — Người đến sau nhận gì (②)
-
-| Tình huống | Trả về |
+| Người đến sau | Nhận được |
 |---|---|
-| Cùng mã, nội dung **khác** | 422 `IDEMPOTENCY_KEY_REUSED` |
+| Cùng mã, lần đầu **đã xong** | **Đúng câu trả lời cũ**, cùng mã đơn |
 | Cùng mã, lần đầu **chưa xong** | 409 `REQUEST_IN_PROGRESS` |
-| Cùng mã, lần đầu **đã xong** | Đúng câu trả lời cũ, cả mã đơn lẫn cookie, kèm `Idempotent-Replayed: true` |
+| Cùng mã, nội dung **khác** | 422 `IDEMPOTENCY_KEY_REUSED` |
 
-### Bước 4 — Người đầu tiên (③)
+**Vì sao không `SELECT` xem có chưa rồi mới `INSERT`?** Hai request cùng `SELECT`, cùng thấy "chưa có", rồi cùng xử lý. Lỗi này tên là **check-then-act**. Cách chữa: để database quyết bằng **một câu** duy nhất.
 
-📄 [IdempotencyFilter.java:101](../backend/src/main/java/com/strideshop/common/web/idempotency/IdempotencyFilter.java#L101)
+**Vì sao cất câu trả lời (bước 9) chung transaction với đơn?** Nếu cất sau commit, app chết đúng giữa hai việc thì đơn có rồi mà mã kẹt ở `IN_PROGRESS`. An gửi lại chỉ nhận 409, không biết mã đơn của mình.
 
-```java
-chain.doFilter(request, captured);                // ① chạy controller, đặt đơn thật
-if (status >= 500) release(key, endpoint);        // ② lỗi server: xóa mã, cho thử lại
-else complete(key, endpoint, status, captured);   // ③ 2xx/4xx: lưu câu trả lời
-captured.copyBodyToResponse();                    // ④ gửi cho khách
-```
+### Bước 1–4: tính lại, chép lại, tạo đơn
 
-- ② 5xx là lỗi phía mình, thường là đơn đã rollback, nên phải cho làm lại.
-- ③ 4xx cũng lưu: "hết hàng" là câu trả lời thật.
-- Với đơn đặt thành công, ③ **không còn gì để làm**: câu trả lời đã được lưu ở bước cuối của transaction đặt đơn (mục 8, bước 9), cùng commit với đơn. `complete` và `release` chỉ đụng tới mã còn `IN_PROGRESS`.
-
-**Vì sao phải lưu cùng commit với đơn?** Trước EVT-01, đơn commit xong rồi mới lưu ở ③. App chết đúng giữa hai việc thì mã kẹt ở `IN_PROGRESS`: An gửi lại chỉ nhận 409 suốt 24 giờ, không biết mã đơn của mình (TD-14). Giờ đơn có thì câu trả lời cũng có.
-
----
-
-## 8. Đặt đơn COD
-
-**An làm gì:** chọn "Khi nhận hàng", bấm "Đặt hàng".
-**Request:** `POST /api/v1/checkout/orders`, header `Idempotency-Key`, body có email, địa chỉ, `paymentMethod: COD`.
-
-```
-IdempotencyFilter (mục 7)
- └► CheckoutController.placeOrder
-     └► PlaceOrderService.place         KHÔNG có transaction: lo đơn cũ của giỏ (mục 14)
-         └► OrderPlacer.place           ══ TRANSACTION BẮT ĐẦU ══
-             1. quote       tính lại tiền
-             2. (đóng đơn cũ, nếu có)
-             3. chụp lại giá, tên
-             4. Order.place tạo đơn
-             5. reserve     giữ hàng     kho 10 | 2
-             6. save        INSERT đơn
-             7. commit      bán thật     kho  8 | 0
-             8. phát event  ghi vào bảng outbox
-             9. lưu câu trả lời cho mã ở mục 7
-                                        ══ COMMIT ══
-                                         └► thread khác: đọc outbox, trừ hàng đã đặt khỏi giỏ, gửi xác nhận, cộng số bán
-```
-
-**Vì sao tách `PlaceOrderService` và `OrderPlacer`?** Lo đơn cũ có thể phải gọi Stripe, mà gọi Stripe thì không được nằm trong transaction. `@Transactional` của Spring chỉ có tác dụng khi gọi **từ bean khác** vào, nên phần có transaction phải là một class riêng.
-
-An không có đơn cũ nên đi thẳng vào 📄 [OrderPlacer.java:98](../backend/src/main/java/com/strideshop/ordering/application/service/OrderPlacer.java#L98).
-
-### Bước 1–3 — Tính lại tiền và chụp lại
+📄 [OrderPlacer.java](../backend/src/main/java/com/strideshop/ordering/application/service/OrderPlacer.java), method `place`
 
 ```java
-CheckoutQuoteView quote =
-        quoteCheckout.quote(new QuoteCheckoutCommand(command.customerId(), command.cartId(), command.shippingMethod()));
-List<OrderLine> lines = quote.lines().stream().map(line -> toOrderLine(line, currency)).toList();
+@Transactional
+public PlacedOrderView place(PlaceOrderCommand command, List<UUID> superseded) {
+    CheckoutQuoteView quote = quoteCheckout.quote(…);                           // ① tính lại từ đầu
+    if (!total.equals(command.expectedTotal()))                                 // ② khác số An đã thấy
+        throw new PriceChangedException(command.expectedTotal(), total);
+    lockStock.lock(skusOf(quote, superseded));                                  // ③ khóa kho
+    …
+    List<OrderLine> lines = quote.lines().stream().map(…toOrderLine…).toList(); // ④ chép lại
+    Order order = Order.place(orderNumbers.next(), …, lines, charges, …, now);  // ⑤
 ```
 
-`OrderLine` chép **tên, màu, size, ảnh, đơn giá** vào đơn, không chỉ lưu `skuId`. Tháng sau giá lên 1.500.000 thì đơn của An vẫn phải hiện 1.200.000.
+- ② Giá vừa đổi trong lúc An gõ địa chỉ thì dừng ở đây và hỏi lại An (chi tiết ở chương 13). Chưa ghi gì nên không phải dọn gì.
+- ③ Khóa dòng kho **trước** khi lấy mã đơn. Ai cũng theo thứ tự "kho trước, mã đơn sau" thì không có chuyện hai đơn chờ nhau vòng tròn.
+- ④ `OrderLine` chép **tên, màu, size, ảnh, đơn giá** vào đơn, không chỉ lưu `skuId`. Tháng sau giá lên 1.500.000 thì đơn của An vẫn phải hiện 1.200.000.
 
-### Bước 4 — Tạo đơn
-
-📄 [Order.java:143](../backend/src/main/java/com/strideshop/ordering/domain/model/Order.java#L143)
+📄 [Order.java](../backend/src/main/java/com/strideshop/ordering/domain/model/Order.java), method `place`
 
 ```java
 if (!linesTotal.equals(charges.subtotal())) throw new OrderTotalMismatchException(…);  // ①
 Order order = Order.builder()….status(OrderStatus.PENDING_PAYMENT).build();            // ②
 order.registerEvent(OrderPlacedEvent.of(…));                                           // ③
 if (paymentMethod == PaymentMethod.COD)
-    order.transitionTo(OrderStatus.CONFIRMED_COD, now, "cash on delivery");            // ④
+    order.transitionTo(OrderStatus.CONFIRMED_COD, now, "cash on delivery", customerId);// ④
 ```
 
 - ① Đơn tự kiểm: tổng các dòng phải bằng tiền hàng. Sai là lỗi lập trình, thà không có đơn.
-- ② Đơn nào cũng bắt đầu ở "chờ trả tiền".
-- ③ Ghi vào sổ của đơn: "đã có chuyện đặt đơn". **Chưa ai biết**, đây chỉ là một danh sách trong bộ nhớ.
-- ④ COD chuyển tiếp ngay sang "đã xác nhận".
+- ② Đơn nào cũng bắt đầu ở "chờ trả tiền", ④ COD chuyển tiếp ngay sang "đã xác nhận".
+- ③ Ghi vào sổ của đơn: "đã có chuyện đặt đơn". **Chưa ai biết**; đây mới là một danh sách trong bộ nhớ. Chương 6 sẽ dùng tới.
 
-`transitionTo` là cửa duy nhất để đổi trạng thái (📄 [Order.java:311](../backend/src/main/java/com/strideshop/ordering/domain/model/Order.java#L311), bảng được phép ở [OrderStatus.java:23](../backend/src/main/java/com/strideshop/ordering/domain/model/OrderStatus.java#L23)):
+`transitionTo` là cửa duy nhất để đổi trạng thái. Nó hỏi bảng chuyển trạng thái (chương 8) trước khi đổi, nên đơn đã hủy không thể thành "đã giao", dù code bên ngoài viết sai.
 
-```java
-if (!status.canTransitionTo(target)) throw new InvalidOrderTransitionException(status, target);
-history.add(new StatusChange(status, target, now, note));
-status = target;
-```
+### Câu hỏi 2: hai người mua cùng đôi cuối thì sao?
 
-Đơn `EXPIRED` mà gọi `markPaid` thì bị chặn tại đây, dù code phía ngoài viết sai. Không có `setStatus` công khai.
-
-### Bước 5 — Giữ hàng, phần quan trọng nhất
-
-📄 [ReserveStockService.java:49](../backend/src/main/java/com/strideshop/inventory/application/service/ReserveStockService.java#L49)
+📄 [ReserveStockService.java](../backend/src/main/java/com/strideshop/inventory/application/service/ReserveStockService.java)
 
 ```java
 Reservation hold = Reservation.create(orderId, lines, now, DEFAULT_TTL);          // ① hạn 15 phút
-for (ReservationLine line : hold.getLines()) {
-    if (!reservations.tryReserve(line.skuId(), line.quantity(), orderId)) {       // ②
-        shortages.add(new Shortage(line.skuId(), line.quantity(), available));    // ③
-    }
+for (ReservationLine line : hold.getLines()) {                                    // ②
+    if (!reservations.tryReserve(line.skuId(), line.quantity(), orderId))         // ③
+        shortages.add(new Shortage(line.skuId(), line.quantity(), available));
 }
 if (!shortages.isEmpty()) throw new StockShortageException(shortages);            // ④
-reservationRepository.save(hold);                                                 // ⑤
+reservationRepository.save(hold);
 ```
 
-② `tryReserve` chạy câu SQL này (📄 [StockReservationJdbcAdapter.java:24](../backend/src/main/java/com/strideshop/inventory/infrastructure/adapter/StockReservationJdbcAdapter.java#L24)):
+③ `tryReserve` chạy câu SQL này (📄 [StockReservationJdbcAdapter.java](../backend/src/main/java/com/strideshop/inventory/infrastructure/adapter/StockReservationJdbcAdapter.java)):
 
 ```sql
 UPDATE inventory.stock_item
@@ -521,64 +566,166 @@ SET reserved = reserved + :qty, version = version + 1
 WHERE sku_id = :skuId AND on_hand - reserved >= :qty
 ```
 
-**Kiểm và giữ nằm trong một câu.** Trúng 1 dòng là giữ được, 0 dòng là thiếu.
+**Kiểm và giữ nằm trong một câu.** Trúng 1 dòng là giữ được, 0 dòng là thiếu. Giả sử kho chỉ còn `1 | 0`, An và một khách khác bấm cùng lúc:
 
-Thử với **đôi cuối cùng**: An và Bình mỗi người mua 1 đôi, bấm cùng lúc, kho `1 | 0`:
-
-| Thời điểm | An | Bình |
+| Thời điểm | An | Khách kia |
 |---|---|---|
-| 1 | `UPDATE`: 1 − 0 ≥ 1 ✔, khóa dòng, kho `1 \| 1` | |
+| 1 | `UPDATE`: 1 − 0 ≥ 1 ✔, khóa dòng, kho `1\|1` | |
 | 2 | | `UPDATE` cùng dòng: **đứng chờ** An |
 | 3 | commit, nhả khóa | |
-| 4 | | chạy tiếp, **kiểm lại**: 1 − 1 ≥ 1 ✘ → 0 dòng → báo hết hàng |
+| 4 | | chạy tiếp, **kiểm lại**: 1 − 1 ≥ 1 ✘ → 0 dòng → hết hàng |
 
-Viết theo kiểu "đọc số còn lại vào Java, `if` đủ thì ghi" thì cả hai cùng đọc được "còn 1" và cùng bán.
-
-Các số còn lại:
-
-- ① `Reservation` tự gộp dòng trùng và **sắp SKU theo thứ tự**, cả khi đọc lại từ DB, nên lúc bán và nhả cũng đi đúng thứ tự này. An mua {A, B}, Bình mua {B, A}. Không sắp thì An giữ A chờ B, Bình giữ B chờ A, chờ nhau mãi (**deadlock**). Ai cũng khóa A trước thì không xảy ra.
-- ③ Thiếu một dòng vẫn thử hết để báo **mọi** dòng thiếu một lượt.
-- ④ Ném lỗi thì cả transaction rollback, kể cả những dòng đã giữ được. Vì vậy không cần viết code "trả lại hàng". Khách nhận 409 `INSUFFICIENT_STOCK` kèm danh sách, trang giỏ đánh dấu dòng thiếu.
-
-### Bước 6–7 — Lưu đơn, bán thật
+Nếu viết kiểu quen tay:
 
 ```java
-Order saved = orders.save(order);
-if (cashOnDelivery) commitReservation.commit(saved.getId());
-else openPayment.open(…);                       // thẻ: mục 9
+int left = stock.available();        // cả hai cùng đọc được 1
+if (left >= 1) stock.reserve(1);     // cả hai cùng thấy đủ, cùng bán
 ```
 
-Giữ hàng **trước** khi lưu đơn: lúc hết hàng thì khỏi tốn một lần ghi đơn vô ích.
+thì shop bán 2 đôi trong khi chỉ có 1.
 
-COD không phải chờ tiền nên bán luôn: `on_hand` và `reserved` cùng trừ 2. Mỗi lần giữ, bán, nhả đều thêm một dòng ở `inventory.inventory_movement`, để sau này giải thích được vì sao kho còn 8.
+Các chi tiết còn lại:
 
-### Bước 8 — Commit xong mới làm việc phụ
+- ② `Reservation` **sắp SKU theo một thứ tự cố định**. Khách X mua {A, B}, khách Y mua {B, A}. Không sắp thì X giữ A chờ B, Y giữ B chờ A, chờ nhau mãi. Lỗi này tên là **deadlock**. Ai cũng khóa A trước thì chỉ phải xếp hàng.
+- ④ Thiếu một dòng vẫn thử hết, để báo **mọi** dòng thiếu một lượt.
+
+### Câu hỏi 3: lỗi giữa chừng thì sao?
 
 ```java
-events.publishAll(order.pullDomainEvents());
+    reserveStock.reserve(…);                                      // 5
+    Order saved = orders.save(order);                             // 6
+    if (cashOnDelivery) commitReservation.commit(saved.getId());  // 7
+    else openPayment.open(…);                                     //    thẻ: chương 12
+    events.publishAll(order.pullDomainEvents());                  // 8
+    receipts.keep(placed);                                        // 9
+    return placed;
+}
 ```
 
-Câu này **chưa làm** việc phụ nào. Nó ghi một dòng "đơn vừa được đặt" vào bảng `common.outbox_event`, trong cùng transaction với đơn. Giống để lại giấy nhắn trong hồ sơ đơn: có đơn thì có giấy, đơn rollback thì giấy cũng mất.
+Tất cả nằm trong **một** `@Transactional`. Giữ được size 42 nhưng thiếu món khác thì `StockShortageException` bay ra, PostgreSQL hủy luôn phần đã giữ. Vì vậy trong code **không có** đoạn "trả lại hàng nếu lỗi".
 
-Commit xong, một thread khác đọc giấy và giao cho từng người nhận. 📄 [OutboxRelay.java](../backend/src/main/java/com/strideshop/common/messaging/outbox/OutboxRelay.java), rút gọn:
+Mỗi lần giữ, bán, nhả đều thêm một dòng ở `inventory.inventory_movement`. Sau này có ai hỏi "vì sao kho còn 8", sổ này trả lời được.
 
-```java
-transaction.execute(status -> {
-    event = store.lockNextDue(now);          // ① khóa một dòng, FOR UPDATE SKIP LOCKED
-    for (to : subscriptions.of(event.type()))
-        delivery.deliver(to, event);         // ② mỗi bên nhận một transaction riêng
-    store.markPublished(event.id(), now);    // ③ xong hết mới đánh dấu
-});
+### Học từ đoạn code này
+
+- **Điều kiện nằm trong câu ghi** (`UPDATE … WHERE còn đủ`) thay cho "đọc, so, rồi ghi". Dùng được cho vé, ghế ngồi, số dư ví, lượt dùng mã giảm giá.
+- **Idempotency key**: mọi thao tác "cộng thêm" hoặc "tạo mới" gọi qua mạng đều nên có.
+- **Khóa theo thứ tự cố định** để tránh deadlock.
+- `@Transactional` của Spring chỉ có tác dụng khi gọi **từ bean khác vào**. Vì vậy `PlaceOrderService` (không transaction, có thể phải gọi Stripe) và `OrderPlacer` (có transaction) là hai class.
+
+> **Database sau chương 5**
+>
+> | Bảng | Trước | Sau |
+> |---|---|---|
+> | `ordering.orders` | chưa có | `SS-2026-000123`, `CONFIRMED_COD`, 2.400.000 |
+> | `ordering.order_line` | chưa có | Evo Runner 42 × 2, giá 1.200.000 (bản chép) |
+> | `inventory.stock_item` | `10 \| 0` | **`8 \| 0`** |
+> | `inventory.reservation` | chưa có | `COMMITTED` |
+> | `inventory.inventory_movement` | chưa có | `RESERVE` (0, +2), `COMMIT` (−2, −2) |
+> | `common.idempotency_key` | chưa có | `DONE`, kèm câu trả lời |
+> | `common.outbox_event` | chưa có | `OrderPlacedEvent`, **chưa gửi** |
+> | `cart.cart_line` | 2 đôi | **vẫn 2 đôi**, chờ chương 6 |
+
+---
+
+## Chương 6. Việc chạy sau khi đặt
+
+### Chuyện gì xảy ra
+
+An đã thấy "Đặt hàng thành công". Nhưng còn ba việc phụ: **bỏ 2 đôi khỏi giỏ**, **gửi xác nhận**, **cộng số đã bán** (để sắp "Bán chạy").
+
+### Vì sao không làm luôn trong transaction của đơn?
+
+Giỏ đang bị sửa ở tab khác nên dọn giỏ lỗi, mà làm mất luôn đơn thì vô lý. Đơn là việc chính, dọn giỏ là việc phụ. Còn giữ hàng phải nằm trong, vì có đơn mà không có hàng là sai.
+
+Vậy cứ chạy `@Async` sau commit? Dự án từng làm thế. App tắt đúng lúc đó là việc **mất**, không ai biết. Nên việc phải được **ghi xuống** trước đã.
+
+### Toàn bộ đường đi
+
+```
+① Lưu đơn + ghi giấy nhớ (cùng transaction) ──► An thấy "thành công"
+   │
+② OutboxRelay đọc giấy, gửi lên RabbitMQ, chờ "đã giữ", rồi đánh dấu
+   │
+③ RabbitMQ chép tin vào 3 queue
+   ├► events.cart-cleanup
+   ├► events.order-confirmation
+   └► events.sales-count
+   │
+④ EventReceiver lấy tin; EventDelivery xem sổ "đã làm chưa", rồi làm
+   │
+⑤ Lỗi thì chờ 5 giây, 30 giây, 5 phút, 30 phút; hỏng lần 5 thì vào queue .failed
 ```
 
-Ba người nhận, mỗi người một việc: [PurchasedItemsConsumer](../backend/src/main/java/com/strideshop/ordering/infrastructure/event/PurchasedItemsConsumer.java) trừ hàng khỏi giỏ, [OrderConfirmationConsumer](../backend/src/main/java/com/strideshop/ordering/infrastructure/event/OrderConfirmationConsumer.java) gửi xác nhận, [SalesCountConsumer](../backend/src/main/java/com/strideshop/ordering/infrastructure/event/SalesCountConsumer.java) cộng số đôi vào `catalog.colorway.sold_count` để sắp theo "Bán chạy" (đơn đã bán mà bị hủy thì trừ lại). Người này lỗi thì người kia vẫn xong.
+Giống gửi thư: giấy nhớ là thư để sẵn trong hồ sơ đơn, RabbitMQ là bưu điện, mỗi bên nhận một hòm thư.
 
-**Vì sao là "ít nhất một lần"?** Nhìn thứ tự ② rồi ③. App có thể chết ở giữa: việc đã làm mà chưa đánh dấu. Bật lại, dòng vẫn còn đó nên được giao **lần nữa**. Đổi thành ③ trước ② thì chết ở giữa là **mất việc**. Phải chọn một trong hai, và làm thừa thì chữa được, mất thì không.
+### Code ①: để lại giấy nhớ
 
-**Chữa phần thừa.** 📄 [EventDelivery.java](../backend/src/main/java/com/strideshop/common/messaging/outbox/EventDelivery.java):
+Dòng `events.publishAll(…)` ở chương 5 **chưa làm** việc phụ nào. Nó thêm một dòng vào `common.outbox_event`. 📄 [OutboxWriter.java](../backend/src/main/java/com/strideshop/common/messaging/outbox/OutboxWriter.java)
 
 ```java
-@Transactional(propagation = REQUIRES_NEW)
+@Transactional(propagation = Propagation.MANDATORY)      // phải nằm trong transaction của đơn
+public void append(DomainEvent event) {
+    if (!subscriptions.wants(event)) return;             // không ai cần thì khỏi ghi
+    store.append(event.eventId(), event.eventType(), json.writeValueAsString(event), …);
+    spring.publishEvent(new Appended());                 // báo "có thư mới", chỉ tới nơi sau commit
+}
+```
+
+Đơn và giấy nhớ **cùng có hoặc cùng không**. Mẫu này tên là **transactional outbox**.
+
+### Code ②: mang thư ra bưu điện
+
+📄 [OutboxRelay.java](../backend/src/main/java/com/strideshop/common/messaging/outbox/OutboxRelay.java)
+
+```java
+try {
+    broker.publish(row);                      // gửi, và CHỜ RabbitMQ báo "đã giữ"
+} catch (AmqpException e) {
+    return false;                             // RabbitMQ tắt: dừng, giấy vẫn còn nguyên
+}
+store.markPublished(row.id(), now);           // chắc chắn rồi mới đánh dấu
+```
+
+Nó chạy ngay sau commit trên thread khác (`@Async`), và có thêm một job quét mỗi giây để nhặt giấy còn sót sau khi app chết.
+
+**Vì sao gửi trước, đánh dấu sau?** Hãy nghĩ app chết đúng giữa hai dòng:
+
+| Thứ tự | Chết ở giữa thì |
+|---|---|
+| Đánh dấu trước, gửi sau | Ghi là "xong" mà chưa gửi: **mất việc** |
+| Gửi trước, đánh dấu sau | Lần sau gửi lại: **có thể trùng** |
+
+Không có thứ tự nào cho "đúng một lần". Trùng thì chữa được ở bước ④, mất thì không. Cách này gọi là **ít nhất một lần** (at-least-once).
+
+### Code ③: ai nhận việc gì
+
+📄 [PurchasedItemsConsumer.java](../backend/src/main/java/com/strideshop/ordering/infrastructure/event/PurchasedItemsConsumer.java)
+
+```java
+public String name() { return "cart-cleanup"; }           // thành queue events.cart-cleanup
+
+public void subscribe(EventSubscriptions on) {
+    on.event(OrderPlacedEvent.class, this::onPlaced);
+    on.event(OrderPaidEvent.class, this::onPaid);
+}
+
+void onPlaced(OrderPlacedEvent event) {
+    if (event.isCashOnDelivery())                          // thẻ thì chờ trả tiền đã
+        purchasedItems.remove(event.cartId(), event.quantities());
+}
+```
+
+Nó bỏ **đúng số lượng đã mua**, không xóa cả giỏ: An đặt xong rồi thêm ngay đôi khác, xóa cả giỏ là mất luôn đôi vừa thêm.
+
+Mỗi bên nhận có queue và luồng riêng, nên dọn giỏ lỗi hay chậm không làm hai việc kia phải chờ. Hai bên nhận còn lại: 📄 [OrderConfirmationConsumer](../backend/src/main/java/com/strideshop/ordering/infrastructure/event/OrderConfirmationConsumer.java) (hiện ghi log, email thật làm ở NOTI-01) và 📄 [SalesCountConsumer](../backend/src/main/java/com/strideshop/ordering/infrastructure/event/SalesCountConsumer.java).
+
+### Code ④: không làm hai lần
+
+📄 [EventDelivery.java](../backend/src/main/java/com/strideshop/common/messaging/outbox/EventDelivery.java)
+
+```java
+@Transactional(propagation = Propagation.REQUIRES_NEW)
 public void deliver(Subscription to, DomainEvent event) {
     if (store.markProcessed(to.consumer(), event.eventId(), now)) {  // INSERT … ON CONFLICT DO NOTHING
         to.handler().accept(event);
@@ -586,801 +733,100 @@ public void deliver(Subscription to, DomainEvent event) {
 }
 ```
 
-Dấu "đã xử lý" và việc trừ giỏ cùng commit. Giao lần hai, câu `INSERT` không thêm được dòng nào nên bỏ qua: giỏ chỉ bị trừ một lần. Email thì không cứu được kiểu này, vì thư đã gửi không rollback được; hiếm khi khách nhận hai thư giống nhau, và chấp nhận điều đó.
-
-**Trước EVT-01** việc phụ chạy `@Async` trong bộ nhớ: app tắt đúng lúc đó là mất, không ai biết (TD-02).
-
-**Vì sao trừ đúng số lượng chứ không xóa cả giỏ?** An đặt 2 đôi rồi thêm ngay 1 đôi khác, việc này lại chạy sau đó một chút. Xóa cả giỏ là mất luôn đôi vừa thêm (TD-17).
-
-**Vì sao việc này không nằm luôn trong transaction đặt đơn?** Sửa giỏ lỗi (ví dụ tab khác đang sửa giỏ) mà làm hỏng đơn thì vô lý: đơn là việc chính, dọn giỏ là việc phụ. Còn giữ hàng phải nằm trong, vì có đơn mà không có hàng là sai.
-
-**Lỗi treo server trước REV-03.** App có 10 kết nối DB. Trước đây bước sau commit chạy **cùng thread** với đơn, lúc thread đó còn cầm kết nối của đơn mà lại xin kết nối thứ hai để sửa giỏ:
-
-```
-10 đơn cùng lúc → cả 10 kết nối đều đang bị cầm
-                → mỗi đơn lại xin thêm 1 kết nối nữa
-                → không ai trả, vì ai cũng đang chờ → đứng 30 giây rồi lỗi
-```
-
-Giờ việc phụ chạy ở thread khác nên thread của đơn trả kết nối ngay. Giao một sự kiện cần **hai** kết nối (① giữ một, ② mở một), nên mỗi máy chủ chỉ cho **một lượt giao** chạy một lúc: nhiều nhất hai kết nối, không bao giờ chiếm hết pool. Test 50 người đặt cùng lúc (📄 [CheckoutConcurrencyIT.java:200](../backend/src/test/java/com/strideshop/ordering/infrastructure/restapi/CheckoutConcurrencyIT.java#L200)): code cũ đỏ, code mới xanh.
-
-**Database sau khi An đặt COD**
-
-| Bảng | Trước | Sau |
+| Tin tới lần | Ghi sổ `(sales-count, sự kiện của An)` | Số đã bán |
 |---|---|---|
-| `ordering.orders` | chưa có | `SS-2026-000123`, `CONFIRMED_COD`, 2.400.000 |
-| `ordering.order_line` | chưa có | Evo Runner 42 × 2, giá 1.200.000 (bản chụp) |
-| `inventory.stock_item` | 10 \| 0 | **8 \| 0** |
-| `inventory.reservation` | chưa có | `COMMITTED` |
-| `inventory.inventory_movement` | chưa có | `RESERVE` (0, +2), `COMMIT` (−2, −2) |
-| `common.idempotency_key` | chưa có | `DONE`, kèm câu trả lời |
-| `common.outbox_event` | chưa có | `OrderPlacedEvent`, có `published_at` ngay sau khi đơn commit |
-| `common.processed_event` | chưa có | 3 dòng: `cart-cleanup`, `order-confirmation`, `sales-count` |
-| `cart.cart_line` | 2 đôi | **trống**, ngay sau khi đơn commit |
-| `catalog.colorway.sold_count` | 40 | **42**, ngay sau khi đơn commit |
+| 1 | Thêm được dòng | +2 |
+| 2 | Đã có, trả về `false` | Không đổi |
+
+Dòng sổ và việc chung transaction: việc lỗi thì dòng sổ cũng bị hủy, lần sau vẫn làm lại được. Cuốn sổ chỉ bảo vệ thay đổi **trong database**; email đã gửi thì không rút lại được, nên hiếm khi khách nhận hai thư giống nhau.
+
+### Code ⑤: khi một việc cứ lỗi
+
+📄 [EventReceiver.java](../backend/src/main/java/com/strideshop/common/messaging/outbox/EventReceiver.java)
+
+```java
+if (failures <= delays.size()) {                                     // lần 1 đến 4
+    broker.retryLater(consumer, message, failures, delays.get(failures - 1));
+    return;
+}
+broker.giveUp(consumer, message, error.getClass().getSimpleName());  // lần 5
+```
+
+Tin nằm ở queue chờ, hết giờ RabbitMQ tự đưa về queue cũ. Hỏng lần 5 thì tin nằm ở `events.cart-cleanup.failed`, log có `ERROR event.delivery.gave-up`. Sửa xong nguyên nhân, người vận hành chuyển tin về bằng một lệnh ([runbook](runbooks/staging.md#sự-kiện-giao-không-được)). Hai việc kia không chạy lại.
+
+### Hỏng ở đâu thì sao
+
+| Sự cố | Chuyện xảy ra với đơn của An |
+|---|---|
+| RabbitMQ tắt | Vẫn đặt được. Giấy nhớ chờ trong bảng, RabbitMQ lên thì gửi |
+| App chết ngay sau khi lưu đơn | Bật lại, job thấy giấy chưa đánh dấu, gửi |
+| App chết sau khi gửi, chưa đánh dấu | Gửi lần hai, cuốn sổ chặn |
+| App chết khi đang dọn giỏ | Transaction bị hủy, RabbitMQ giao lại |
+| Dọn giỏ lỗi mãi | Vào queue `.failed`, hai việc kia vẫn xong |
+
+### Học từ đoạn code này
+
+- **Transactional outbox**: cách chuẩn để "ghi database **và** báo cho hệ thống khác" mà không mất tin.
+- **Ít nhất một lần + bên nhận bỏ qua lần lặp** = kết quả như đúng một lần. Gần như mọi hệ thống message đều dựa trên cặp này.
+- **Publisher confirm**: `send()` trả về chỉ nghĩa là tin đã vào bộ đệm mạng. Phải chờ broker xác nhận.
+- Lý do thiết kế: [ADR-0014](adr/0014-transactional-outbox.md), [ADR-0015](adr/0015-rabbitmq-after-outbox.md).
+
+> **Sau chương 6:** giỏ **trống**, `sold_count` +2, `processed_event` có 3 dòng. Kho vẫn `8 | 0`
 
 ---
 
-## 9. Đặt đơn thẻ
+## Chương 7. An xem lại đơn
 
-Cùng request, cùng `OrderPlacer`, khác ba chỗ:
+### Chuyện gì xảy ra
 
-| | COD | Thẻ |
-|---|---|---|
-| Trạng thái đơn | `CONFIRMED_COD` | `PENDING_PAYMENT` |
-| Bước 7 | Bán thật, kho 8 \| 0 | Tạo dòng `payment.payment` trạng thái `AWAITING`, kho **10 \| 2** |
-| Giỏ | Xóa | **Giữ nguyên** |
+An mở lại trang xác nhận. Vấn đề: mã đơn `SS-2026-000123` **đoán được**. Chỉ cần mã là xem được thì ai cũng đọc được địa chỉ nhà của An.
 
-- Kho `10 | 2`: 2 đôi vẫn trong kho nhưng đã hứa cho An **15 phút**. Người khác chỉ mua được 8.
-- Giỏ giữ nguyên vì An có thể không trả. Trả xong mới xóa.
-- **Chưa hề gọi Stripe.** Đặt đơn và giữ hàng chỉ cần DB của mình; Stripe sập thì đơn vẫn đặt được.
+### Code
 
-Sau bước này frontend chuyển An sang `/checkout/payment/SS-2026-000123`.
-
----
-
-## 10. Mở ô nhập thẻ
-
-**Request:** `POST /api/v1/checkout/orders/SS-2026-000123/payment`, kèm cookie `order_access`.
-
-**Từ cần biết:** *PaymentIntent* là "một lần định thu tiền" bên Stripe, mã `pi_…`. Dự án gọi nó là một **lần thử** (`PaymentAttempt`). `clientSecret` là chìa khóa để trình duyệt của An gửi số thẻ **thẳng cho Stripe**. Server của mình không bao giờ thấy số thẻ.
-
-### Bước 1 — Có quyền không, đơn còn trả được không
-
-📄 [StartCardPaymentService.java:29](../backend/src/main/java/com/strideshop/ordering/application/service/StartCardPaymentService.java#L29)
+Lúc đặt, đơn của khách vãng lai được cấp một chìa khóa:
 
 ```java
-Order order = access.open(orderNumber, accessToken);        // sai cookie → 404 (mục 12)
-if (order.getPaymentMethod() != PaymentMethod.CARD || order.getStatus() != OrderStatus.PENDING_PAYMENT)
-    throw new OrderNotPayableException(…);                  // 409
-return startPaymentAttempt.start(order.getId());            // sang module payment
+String token = SecretTokens.newToken();              // ngẫu nhiên → cookie order_access
+order.grantGuestAccess(SecretTokens.hash(token));    // database chỉ lưu bản băm
 ```
 
-### Bước 2 — Dùng lại lần thử cũ, hoặc tạo mới
-
-📄 [StartPaymentAttemptService.java:62](../backend/src/main/java/com/strideshop/payment/application/service/StartPaymentAttemptService.java#L62)
-
-```java
-if (!payment.isAcceptingAttempts()) throw new PaymentClosedException(…);
-List<PaymentAttempt> open = payment.openAttempts();
-if (!open.isEmpty()) return …resumeAttempt(…, open.getFirst().getProviderRef());    // ①
-ProviderAttemptView created = provider.createAttempt(new ProviderAttemptRequest(    // ②
-        payment.getId() + "-" + payment.nextAttemptPosition(), …));                 // ③
-Recorded recorded = record(orderId, created);                                       // ④
-if (!recorded.accepting()) {                                                        // ⑤
-    cancelLateAttempt(…);
-    throw new PaymentClosedException(…);
-}
-```
-
-- ① An tải lại trang: đã có lần thử mở thì hỏi Stripe lấy lại `clientSecret` của nó, không tạo mới.
-- ② Gọi Stripe, **không có transaction nào đang mở**.
-- ③ Stripe cũng có idempotency key. Mã là `<id thanh toán>-1`. Hai tab cùng mở thì Stripe nhận cùng mã hai lần và trả **cùng một** PaymentIntent.
-- ④ Lúc này mới mở một transaction ngắn để ghi lần thử.
-- ⑤ Trong lúc chờ Stripe, job hết hạn có thể vừa đóng đơn. Khi đó hủy ngay PaymentIntent vừa tạo để An không trả tiền cho đơn đã chết.
-
-Class này cố ý **không có** `@Transactional`: phần ghi nằm ở `PaymentRecorder`.
-
-Stripe không trả lời thì server trả 503, trang nhập thẻ hiện nút thử lại. Đơn vẫn còn, hàng vẫn giữ.
-
----
-
-## 11. Stripe báo đã thu tiền
-
-An nhập thẻ, Stripe trừ tiền. Làm sao server biết? **Stripe gọi ngược về server của mình**, gọi là *webhook*. Không thể tin trình duyệt báo "em trả rồi": ai cũng giả được, và An có thể đóng tab ngay sau khi trả.
-
-**Request (do Stripe gửi):** `POST /api/v1/webhooks/stripe`.
-
-### Bước 1 — Có đúng là Stripe không
-
-📄 [StripeWebhookVerifier.java:54](../backend/src/main/java/com/strideshop/payment/infrastructure/restapi/StripeWebhookVerifier.java#L54)
-
-```java
-event = Webhook.constructEvent(payload, signatureHeader, secret, toleranceSeconds);
-```
-
-Địa chỉ webhook là công khai, ai cũng gọi được. Stripe ký nội dung bằng một bí mật chỉ hai bên biết; sai chữ ký thì 400 và **không đụng DB**. Chữ ký quá 5 phút cũng bị từ chối, để ai lấy được gói tin cũ cũng không gửi lại được.
-
-### Bước 2 — Ghi nhận, trong một transaction
-
-📄 [PaymentRecorder.java:89](../backend/src/main/java/com/strideshop/payment/application/service/PaymentRecorder.java#L89)
-
-```java
-@Transactional
-public PaymentConfirmation confirm(String providerRef, ProviderEventCommand event) {
-    Payment payment = byRef(providerRef);                                             // ①
-    if (event != null && payment.isAcceptingAttempts()
-            && !processedEvents.markProcessed(event.eventId(), event.eventType(), now)) {  // ②
-        return PaymentConfirmation.ALREADY_CONFIRMED;
-    }
-    PaymentConfirmation confirmation = payment.confirm(providerRef, now);             // ③
-    if (confirmation != ALREADY_CONFIRMED) payments.save(payment);
-    events.publishAll(payment.pullDomainEvents());                                    // ④
-    return confirmation;
-}
-```
-
-- ① Tìm theo `pi_…`. Không thấy thì lỗi 500, Stripe sẽ gửi lại sau.
-- ② Stripe có thể gửi **cùng một sự kiện nhiều lần**. `markProcessed` là `INSERT … ON CONFLICT DO NOTHING` vào `payment.processed_provider_event`: 0 dòng là đã xử lý rồi. Cùng mẹo với mục 7.
-- ③ Thanh toán `AWAITING` → `PAID`. Nếu đã đóng thì trả `REFUND_REQUIRED` (mục 15).
-- ④ Phát `PaymentSucceededEvent`.
-
-### Bước 3 — Đơn thành PAID, bán hàng thật, cùng transaction
-
-📄 [PaymentEventsListener.java:23](../backend/src/main/java/com/strideshop/ordering/infrastructure/event/PaymentEventsListener.java#L23) → [MarkOrderPaidService.java:41](../backend/src/main/java/com/strideshop/ordering/application/service/MarkOrderPaidService.java#L41)
-
-```java
-@EventListener                                      // KHÔNG phải AFTER_COMMIT
-public void onSucceeded(PaymentSucceededEvent event) {
-    markOrderPaid.markPaid(event.orderId(), event.providerRef());
-}
-
-@Transactional(propagation = Propagation.MANDATORY)
-public void markPaid(UUID orderId, String paymentRef) {
-    …
-    if (order.getStatus() != OrderStatus.PENDING_PAYMENT) throw new IllegalStateException(…);
-    order.markPaid(paymentRef, Instant.now(clock)); // PENDING_PAYMENT → PAID
-    commitReservation.commit(order.getId());        // kho 10|2 → 8|0
-    orders.save(order);
-    events.publishAll(order.pullDomainEvents());    // OrderPaidEvent → sau commit: trừ hàng khỏi giỏ, gửi xác nhận
-}
-```
-
-**Hai loại listener, chỗ dễ lẫn nhất trong dự án:**
-
-| | `PaymentEventsListener` | `PurchasedItemsConsumer` |
-|---|---|---|
-| Kiểu | `@EventListener` | `EventConsumer`, qua outbox |
-| Chạy khi | Ngay lập tức, trong cùng transaction | Sau commit, thread khác |
-| Nếu nó lỗi | **Hủy hết**, thanh toán cũng rollback | Đơn vẫn nguyên, việc này được gọi lại |
-| Dùng cho | Việc phải đúng cùng nhau: tiền, đơn, kho | Việc phụ: trừ hàng khỏi giỏ, gửi xác nhận |
-
-**Vì sao `payment` phát event thay vì gọi thẳng `ordering`?** `ordering` đã gọi `payment` rồi. `payment` gọi ngược lại thì hai module phụ thuộc vòng; `ArchitectureTest` chặn điều đó.
-
-Kết quả: không có chuyện thanh toán `PAID` mà đơn vẫn chờ, vì tiền, đơn, kho cùng commit hoặc cùng không.
-
-### Bước 4 — Trang của An
-
-Trang xác nhận hỏi `GET /api/v1/checkout/orders/{mã đơn}` mỗi 2 giây, tối đa 30 giây, tới khi thấy `PAID`. Webhook thường tới trong vài giây.
-
-Thẻ bị từ chối thì Stripe gửi `payment_intent.payment_failed`: server chỉ ghi log, PaymentIntent vẫn mở, An thử thẻ khác ngay trên trang đó.
-
----
-
-## 12. Khách xem lại đơn, không cần đăng nhập
-
-**Vấn đề:** mã đơn `SS-2026-000123` đoán được. Chỉ cần mã là xem được thì ai cũng đọc được địa chỉ của An.
-
-Lúc đặt đơn:
-
-```java
-String token = SecretTokens.newToken();                // 32 byte ngẫu nhiên → cookie order_access
-order.grantGuestAccess(SecretTokens.hash(token));      // DB chỉ lưu bản băm SHA-256
-```
-
-Lúc xem: 📄 [OrderAccess.java:38](../backend/src/main/java/com/strideshop/ordering/application/service/OrderAccess.java#L38) · [Order.java:295](../backend/src/main/java/com/strideshop/ordering/domain/model/Order.java#L295)
+Lúc xem, 📄 [OrderAccess.java](../backend/src/main/java/com/strideshop/ordering/application/service/OrderAccess.java):
 
 ```java
 return parse(orderNumber)
         .flatMap(orders::findByNumber)
-        .filter(order -> mayOpen(order, viewer))      // chủ đơn, hoặc đúng token của đơn guest
+        .filter(order -> mayOpen(order, viewer))     // chủ đơn, hoặc đúng chìa khóa trong 1 giờ
         .orElseThrow(() -> new OrderNotFoundException(orderNumber));
 ```
 
-1. Cần **cả** mã đơn lẫn cookie, trong vòng 1 giờ.
-2. Không có đơn, sai cookie, hết giờ: **cùng một câu 404**. Trả 403 là thừa nhận "đơn này có thật".
-3. DB chỉ giữ bản băm: lộ database cũng không dựng lại được cookie.
-4. `isViewableWith` so sánh bằng `MessageDigest.isEqual`, thời gian chạy không phụ thuộc sai ở ký tự nào, nên không đoán dần từng ký tự được.
+- Không có đơn, sai chìa khóa, quá giờ: **cùng một câu 404**. Trả 403 là thừa nhận "đơn này có thật".
+- Đơn đặt **khi đã đăng nhập** thì không cấp cookie: cookie sống 1 giờ kể cả sau khi đăng xuất, người sau trên máy chung sẽ mở được. Lúc đó quyền xét theo tài khoản.
 
-**Đặt lúc đã đăng nhập thì sao?** (ORD-08) Đơn ghi `customer_id` và **không có cookie**: `isPlacedBy` so tài khoản trong access token với chủ đơn. Không cấp cookie vì cookie sống 1 giờ kể cả sau khi đăng xuất, người sau trên máy chung sẽ mở được đơn có địa chỉ nhà. `GET /orders/{mã}` dùng lại đúng chỗ kiểm này. Đơn Lan đặt **trước** khi có tài khoản không tự về tài khoản: email trên đơn là gõ tay, chưa ai xác nhận đó là email của Lan (BD-15).
+Khách có tài khoản xem danh sách ở `GET /api/v1/orders`, mới nhất trước. Đơn đặt từ trước khi có tài khoản không tự nhập vào: email trên đơn là gõ tay, chưa ai xác nhận đó là email của mình.
 
-**Trên trình duyệt** (WEB-13): `/account/orders` liệt kê đơn của tài khoản, mới nhất trước, bấm vào là `/account/orders/{mã}` với trạng thái, lịch sử, địa chỉ, tiền. Hai lớp chặn người chưa đăng nhập: 📄 [proxy.ts](../frontend/src/proxy.ts) xem cookie `signed_in` **trước khi tải trang** và chuyển sang `/login?next=…`; `AccountGate` bắt trường hợp cookie còn mà phiên đã hết (hoặc hết phiên lúc đang xem) thì ẩn trang và cũng về đăng nhập. Cả hai chỉ là giao diện: quyền thật vẫn do `isPlacedBy` ở server quyết, mở đơn người khác là 404. Hai trang luôn tải lại khi mở (`staleTime: 0`), vì đơn đổi trạng thái ở nơi khác: nhân viên vừa đóng gói, job vừa hoàn tiền.
+### Học từ đoạn code này
 
----
-
-## 13. Đơn thẻ quá 15 phút không trả
-
-An đặt đơn thẻ rồi bỏ đi. 2 đôi đang bị giữ phải được nhả.
-
-**Ai chạy:** 📄 [ReservationExpiryJob.java:43](../backend/src/main/java/com/strideshop/ordering/infrastructure/scheduler/ReservationExpiryJob.java#L43), mỗi phút. `@SchedulerLock` (ShedLock) bảo đảm có nhiều máy chủ thì mỗi lượt chỉ một máy làm.
-
-📄 [ExpireOverdueOrdersService.java:45](../backend/src/main/java/com/strideshop/ordering/application/service/ExpireOverdueOrdersService.java#L45)
-
-```java
-List<UUID> orderIds = overdueHolds.overdueOrderIds(now, limit);    // ① tối đa 50 đơn quá hạn
-for (UUID orderId : orderIds) {
-    try {
-        switch (expireOne(orderId, now)) { … }
-    } catch (RuntimeException e) {                                 // ② một đơn lỗi không chặn các đơn kia
-        failed++;
-        deferQuietly(orderId, now);
-    }
-}
-```
-
-### Bước 1 — Hỏi Stripe trước khi nhả
-
-Không được nhả ngay: An có thể **vừa trả xong** mà webhook chưa tới.
-
-📄 [SettlePaymentService.java:73](../backend/src/main/java/com/strideshop/payment/application/service/SettlePaymentService.java#L73)
-
-```java
-status = provider.status(orderNumber, ref);             // hỏi Stripe
-if (status == ProviderPaymentStatus.OPEN)
-    status = provider.cancel(orderNumber, ref);         // chưa trả → hủy để không trả được nữa
-```
-
-| Stripe nói | Kết quả | Việc tiếp theo |
-|---|---|---|
-| Đã hủy | `CLOSABLE` | Đóng đơn, nhả hàng |
-| **Đã thu tiền** | `PAID` | Ghi nhận như webhook: đơn `PAID` |
-| Đang xử lý, hoặc Stripe không trả lời | `UNDECIDED` | Không đụng gì, 5 phút sau xem lại |
-
-Luật ở đây: **chỉ cho đơn hết hạn khi chắc chắn tiền không thể về nữa.** Không chắc thì chờ.
-
-### Bước 2 — Đóng đơn, trong một transaction
-
-📄 [PendingOrderCloser.java:102](../backend/src/main/java/com/strideshop/ordering/application/service/PendingOrderCloser.java#L102)
-
-```java
-if (order.getStatus() != OrderStatus.PENDING_PAYMENT) return …;   // ① kiểm lại
-lockStock.lock(/* mọi SKU của đơn */);                            // ② khóa kho trước, xem mục 14
-PaymentClosing payment = closePayment.close(order.getId());       // ③ thanh toán AWAITING → CLOSED
-if (payment != PaymentClosing.CLOSED) return …;                   //    vừa được trả, hoặc khách vừa mở lần thử mới
-releaseReservation.release(order.getId());                        // ④ kho 10|2 → 10|0
-transition.accept(order);                                         // ⑤ đơn → EXPIRED
-orders.save(order);
-```
-
-Vì sao ① kiểm lại điều vừa biết? Giữa lúc hỏi Stripe và lúc mở transaction có một khoảng trống, webhook có thể chen vào. Quy tắc chung: **mọi điều biết được ở ngoài transaction đều có thể đã cũ khi vào trong.** Nếu cả hai vẫn lọt qua cùng lúc thì cột `version` làm bên lưu sau thất bại và rollback.
+- **Lưu bản băm của mọi chìa khóa** (token, refresh token, link đặt lại mật khẩu). Lộ database thì kẻ xấu vẫn không dùng được.
+- **So chìa khóa bằng `MessageDigest.isEqual`**, không bằng `equals`. `equals` dừng ở ký tự sai đầu tiên, nên đo thời gian là đoán dần được.
+- **404 thay 403** khi chính sự tồn tại cũng là thông tin cần giấu.
 
 ---
 
-## 14. Đặt lại từ cùng giỏ
+## Chương 8. Bình giao hàng
 
-An đặt đơn thẻ, chưa trả, bấm quay lại, đổi địa chỉ rồi đặt lần nữa. Giỏ vẫn còn (mục 9). Không xử lý thì kho giữ 4 đôi cho một người mua 2.
+### Chuyện gì xảy ra
 
-**Luật:** mỗi giỏ chỉ một đơn chờ trả. Đơn mới thay đơn cũ.
+Bình vào `/admin/orders`, thấy đơn của An, lần lượt bấm: chuẩn bị hàng, giao cho bên vận chuyển (nhập mã vận đơn), xác nhận đã giao. Mỗi lần là một request `POST /api/v1/admin/orders/SS-2026-000123/transitions`:
 
-📄 [PlaceOrderService.java:38](../backend/src/main/java/com/strideshop/ordering/application/service/PlaceOrderService.java#L38)
-
-```java
-for (Order previous : orders.findPendingByCartId(command.cartId())) {
-    switch (settlePayment.settle(previous.getId())) {                         // cùng hàm hỏi Stripe ở mục 13
-        case CLOSABLE  -> superseded.add(previous.getId());
-        case PAID      -> throw new PreviousOrderPaidException(…);            // đã trả đơn cũ rồi
-        case UNDECIDED -> throw new PreviousOrderPaymentPendingException(…);  // chưa biết, thử lại sau
-    }
-}
-return placer.place(command, superseded);
+```json
+{ "to": "PROCESSING" }
+{ "to": "SHIPPED", "trackingNo": "GHN123456" }
+{ "to": "DELIVERED" }
 ```
 
-Rồi trong transaction của `OrderPlacer`:
+### Code: bảng chuyển trạng thái
 
-```java
-lockStock.lock(skusOf(quote, superseded));                      // ①
-superseded.forEach(orderId -> closer.supersede(orderId, now));  // ② đơn cũ CANCELLED, nhả 2 đôi
-…                                                               // ③ giữ 2 đôi cho đơn mới
-```
-
-- ② đứng trước ③: kho chỉ có đúng 2 đôi thì đơn mới vẫn giữ được, nhờ đơn cũ vừa nhả.
-- Đơn mới thiếu hàng: rollback cả ②, đơn cũ vẫn ở trạng thái chờ như trước.
-- ① Nhả rồi giữ là hai lượt khóa, nối lại thì không còn đúng thứ tự SKU, có thể deadlock. Nên khóa trước tất cả SKU của cả hai đơn theo thứ tự.
-
-**Deadlock lọt tới tận REV-06.** An hủy đơn chờ ở tab 1, đúng lúc đặt lại cùng giỏ ở tab 2. Cả hai đều phải đóng **cùng một đơn cũ**, nhưng trước đây khóa ngược chiều nhau:
-
-```
-Tab 1 (hủy):     khóa thanh toán cũ, chờ dòng kho
-Tab 2 (đặt lại): khóa dòng kho (①),  chờ thanh toán cũ
-```
-
-PostgreSQL hủy một bên và An nhận lỗi 500. Nhìn riêng từng đường thì đường nào cũng khóa SKU đúng thứ tự; lỗi chỉ hiện ra khi đặt hai đường cạnh nhau. Cách chữa là dòng ② ở mục 13: đường đóng đơn cũng khóa **kho trước, thanh toán sau**. Test `OrderCancellationIT.Races.cancelWhileTheCartIsPlacedAgain_doesNotDeadlock` đỏ nếu bỏ dòng đó. Bảng đủ các đường ở [05 §5](05-database-design.md#5-concurrency-cho-tồn-kho-trái-tim-của-hệ-thống).
-
-**Hai tab cùng đặt một lúc thì sao?** Cả hai cùng thấy "chưa có đơn chờ", cùng định tạo đơn. Chốt cuối nằm ở database: `uk_orders_pending_cart` là index UNIQUE trên `cart_id` của các đơn đang chờ. Tab chậm nhận 409 `CHECKOUT_IN_PROGRESS`.
-
----
-
-## 15. Tiền về muộn
-
-Đơn đã `EXPIRED`, hàng có thể đã bán cho người khác, rồi Stripe mới báo thu được tiền. Hiếm, vì mục 13 đã hủy PaymentIntent trước, nhưng vẫn phải có đường xử lý.
-
-📄 [Payment.java:168](../backend/src/main/java/com/strideshop/payment/domain/model/Payment.java#L168)
-
-```java
-if (status != PaymentStatus.AWAITING) return PaymentConfirmation.REFUND_REQUIRED;
-```
-
-📄 [HandleProviderEventService.java:33](../backend/src/main/java/com/strideshop/payment/application/service/HandleProviderEventService.java#L33) → [LatePaymentRefunder.java:26](../backend/src/main/java/com/strideshop/payment/application/service/LatePaymentRefunder.java#L26)
-
-```java
-if (recorder.confirm(command.providerRef(), command)                     // transaction 1
-        == PaymentConfirmation.REFUND_REQUIRED)
-    refunder.refund(command.providerRef());
-
-// bên trong refunder:
-providers.forAttempt(attempt).refund(payment.getOrderNumber(), providerRef);   // gọi Stripe, ngoài transaction
-recorder.refunded(providerRef);                                                // transaction 2
-```
-
-**Không mở lại đơn, hoàn toàn bộ tiền.** Hàng có thể không còn; mở lại là hứa điều chưa chắc làm được.
-
-Gọi Stripe hoàn tiền bị lỗi thì sao? Webhook trả lỗi, Stripe gửi lại sau. Vì vậy ở `confirm`, trường hợp này **cố ý không** ghi "đã xử lý sự kiện": ghi rồi thì lần gửi lại bị bỏ qua và tiền không được hoàn. Trạng thái `REFUNDED` của lần thử chặn việc hoàn hai lần.
-
----
-
-## 16. Hai việc xảy ra cùng lúc thì sao
-
-| Tình huống | Cái gì chặn | Kết quả |
-|---|---|---|
-| Hai người mua đôi cuối | `UPDATE … WHERE on_hand - reserved >= qty` | Một người mua được, người kia 409 |
-| An bấm "Đặt hàng" hai lần | Khóa chính `common.idempotency_key` | Một đơn |
-| Hai tab cùng giỏ, đều đặt thẻ | Index UNIQUE `uk_orders_pending_cart` | Một đơn chờ, tab kia 409 |
-| Stripe gửi trùng sự kiện | Khóa chính `payment.processed_provider_event` | Xử lý một lần |
-| Webhook và job hết hạn cùng đụng một đơn | Cột `version` của đơn và thanh toán | Một bên thắng, bên kia rollback rồi thử lại sau |
-| Hai đơn mua {A, B} và {B, A} | Luôn khóa SKU theo thứ tự | Xếp hàng, không deadlock |
-| Hủy đơn chờ ở tab này, đặt lại cùng giỏ ở tab kia | Cả hai khóa kho trước, thanh toán sau | Xếp hàng; đơn cũ đóng một lần |
-| Hai tab sửa cùng giỏ | Cột `version` của giỏ | Tab sau 409, tải lại giỏ |
-| Nhiều máy chủ cùng tới giờ chạy job | ShedLock, bảng `common.shedlock` | Một máy chạy |
-| Hai tab cùng đổi một refresh token | Khóa dòng `identity.refresh_token` | Một tab được token mới, tab kia 409 rồi thử lại |
-| Số đơn cùng lúc nhiều hơn số kết nối DB | Việc phụ chạy ở thread khác, mỗi máy chủ một lượt giao | Xếp hàng rồi qua hết |
-| An bấm hủy hai lần, hoặc hủy đúng lúc nhân viên bấm "đóng gói" | Lưu đơn là bước ghi đầu tiên + cột `version` của đơn (mục 19) | Một bên thắng; bên kia 409, chưa đụng kho hay tiền |
-| Lần hoàn ngay sau khi hủy và job hoàn tiền chạy chồng nhau | Idempotency key `refund-<PaymentIntent>` của Stripe | Tiền về thẻ một lần |
-
-Nhìn cột giữa: gần như mọi dòng đều do **database** quyết định, không phải một câu `if` trong Java. Câu `if` chỉ đúng khi chạy một mình; database đúng cả khi đông người.
-
-### Tự kiểm tra
-
-1. Vì sao `PlaceOrderService` không có `@Transactional` còn `OrderPlacer` thì có?
-2. Đổi `PurchasedItemsConsumer` thành `@EventListener` thường, rồi sửa giỏ bị lỗi: chuyện gì xảy ra với đơn?
-3. Đổi `PaymentEventsListener` thành `AFTER_COMMIT` thì có thể sinh ra dữ liệu sai nào?
-4. An trả tiền ở giây 899, job chạy ở giây 901, webhook tới ở giây 905. Kể lại từng bước.
-5. Câu `UPDATE` giữ hàng mà bỏ `AND on_hand - reserved >= :qty` thì hỏng ở đâu?
-6. Ghi `published_at` **trước** khi gọi bên nhận thì hỏng ở đâu? Ghi sau thì vì sao giỏ vẫn không bị trừ hai lần?
-
-<details><summary>Gợi ý trả lời</summary>
-
-1. Nó có thể phải gọi Stripe cho đơn cũ; gọi mạng không được nằm trong transaction.
-2. Lỗi bay ra trong transaction đặt đơn nên đơn bị rollback: khách mất đơn chỉ vì không xóa được giỏ.
-3. Thanh toán `PAID` đã commit nhưng đơn vẫn `PENDING_PAYMENT`, nếu bước sau đó lỗi hoặc app chết.
-4. Job thấy quá hạn, hỏi Stripe, Stripe nói đã thu, nên ghi `PAID`: đơn `PAID`, bán kho. Webhook tới sau thấy lần thử đã được ghi nhận, trả 200, không làm gì thêm.
-5. Không còn biết "thiếu hàng" qua số dòng trúng. Bảng có ràng buộc `ck_stock_item_available` nên vẫn không bán quá, nhưng khách nhận lỗi 500 thay vì "hết hàng". Ràng buộc là lưới an toàn cuối, điều kiện trong câu `UPDATE` mới là đường xử lý chính.
-6. Chết ở giữa thì sự kiện đã đánh dấu xong mà việc chưa làm: mất luôn. Ghi sau thì chết ở giữa sẽ bị giao lại, nhưng dấu ở `processed_event` đã commit cùng việc trừ giỏ, nên lần hai bị bỏ qua.
-
-</details>
-
----
-
-## 17. Đăng nhập và giữ phiên
-
-**Hai món đồ cần nhớ:**
-
-| Tên dễ nhớ | Tên thật | Dùng để | Sống | Nằm ở đâu |
-|---|---|---|---|---|
-| **Vòng tay** | access token | Gọi API | 15 phút | Bộ nhớ của trang web |
-| **Phiếu đổi** | refresh token | Đổi lấy vòng tay mới, chỉ dùng **một lần** | 7 ngày | Cookie mà JavaScript không đọc được |
-
-### Bước 0 — Trước đó, An tạo tài khoản
-
-`POST /api/v1/auth/register` · 📄 [RegisterAccountService.java:44](../backend/src/main/java/com/strideshop/identity/application/service/RegisterAccountService.java#L44)
-
-```java
-if (commonPasswords.contains(command.password())) throw new PasswordTooCommonException(); // ①
-if (accounts.existsByEmail(command.email()))      throw new EmailTakenException();        // ②
-String hash = passwordHasher.hash(command.password());                                     // ③
-Account saved = accounts.save(Account.registerCustomer(command.email(), hash));           // ④
-```
-
-- Trước cả ①, `RawPassword` đã kiểm: ít nhất 8 ký tự, nhiều nhất 72 byte (BCrypt bỏ qua phần sau, hai mật khẩu khác đuôi sẽ thành một), và chuẩn hóa Unicode NFKC: "ế" gõ ở máy này có thể là một ký tự, ở máy khác là hai, không chuẩn hóa thì đổi máy là đăng nhập sai.
-- ① Rẻ nhất nên làm trước: mật khẩu nằm trong danh sách phổ biến thì 400 `PASSWORD_TOO_COMMON`. Không bắt chữ hoa, ký tự đặc biệt: luật đó chỉ đẩy người ta tới "Matkhau1!".
-- ② Chỉ để **khỏi băm vô ích**, không phải chỗ chống trùng: hai người đăng ký cùng email cùng lúc đều thấy "chưa có".
-- ③ BCrypt cost 12, khoảng 250 ms CPU. Service **không có `@Transactional`**: băm trong transaction là giữ kết nối DB suốt lúc đó. Băm chạy trên một nhóm thread riêng bằng nửa số nhân CPU, không trên virtual thread của request: virtual thread không bị ép nhường, vài chục người đăng ký cùng lúc sẽ chiếm hết CPU của mọi request khác.
-- ④ `uk_account_email` mới là chỗ chống trùng thật: người thua nhận 409 `EMAIL_TAKEN`. Đăng ký xong **chưa** đăng nhập; trang web gọi tiếp `login`.
-
-### Bước 1 — 8:00, An đăng nhập
-
-`POST /api/v1/auth/login` · 📄 [LoginService.java:36](../backend/src/main/java/com/strideshop/identity/application/service/LoginService.java#L36)
-
-```java
-Account account = accounts.findByEmail(command.email()).orElse(null);
-String hash = account == null ? null : account.getPasswordHash();
-if (!passwordHasher.matches(command.password(), hash))      // ①
-    throw new InvalidCredentialsException();                //   401
-String refreshToken = sessions.open(account.getId());       // ②
-return new SignedInView(accessTokens.issue(account), refreshToken, …);   // ③
-```
-
-- ① Email không có tài khoản **vẫn kiểm mật khẩu một lần** với một bản băm giả. Bỏ qua thì trả lời nhanh hơn hẳn, chỉ cần bấm giờ là biết email nào có tài khoản. Câu báo lỗi cũng giống hệt nhau.
-- ② Mở một **phiên** và phiếu đầu tiên R1. Database chỉ giữ SHA-256 của R1.
-- ③ Làm vòng tay: ghi "id của An, CUSTOMER, hết hạn 8:15" rồi **ký** bằng khóa riêng. Không lưu ở đâu cả.
-
-### Bước 2 — 8:05, An gọi API
-
-`GET /api/v1/me` kèm `Authorization: Bearer <vòng tay>`. Spring Security kiểm chữ ký và hạn trước khi vào controller, **không hỏi database**. Sửa `CUSTOMER` thành `ADMIN` trong vòng tay thì chữ ký không còn khớp → 401.
-
-### Bước 3 — 8:20, vòng tay hết hạn
-
-API trả 401, trình duyệt tự gọi `POST /api/v1/auth/refresh` kèm cookie R1. Toàn bộ luật nằm ở 📄 [Session.java:75](../backend/src/main/java/com/strideshop/identity/domain/model/Session.java#L75):
-
-```java
-if (!isActive(now))        return SESSION_ENDED;                  // ①
-if (!token.isUsed()) {                                            // ②
-    token.markUsed(now);
-    expiresAt = now.plus(LIFETIME);
-    return ACCEPTED;
-}
-if (token.usedWithin(RACE_WINDOW, now)) return RACED;             // ③
-revoke(now);                                                      // ④
-return REUSED;
-```
-
-- ① Phiên đã hết hạn hoặc đã đăng xuất: phiếu nào cũng vô giá trị.
-- ② Phiếu chưa dùng: đánh dấu đã dùng, tính lại 7 ngày, rồi An nhận **cả vòng tay mới lẫn phiếu mới** R2.
-- ③ Phiếu vừa dùng chưa tới 10 giây: An mở hai tab, cả hai cùng gửi R1. Tab chậm nhận 409 "thử lại", lúc đó cookie đã là R2. Không hủy gì, cũng **không cấp gì**, nên nếu đây là kẻ trộm thì nó cũng về tay không.
-- ④ Phiếu đã dùng từ lâu mà quay lại: có hai người cùng giữ nó. Không biết ai là An thật, nên hủy cả phiên, đăng nhập lại.
-
-| `refresh_token` | Lúc đăng nhập | Sau khi đổi lúc 8:20 | Kẻ trộm đưa R1 lúc 10:00 |
-|---|---|---|---|
-| R1 | chưa dùng | dùng lúc 8:20 | dùng lúc 8:20 |
-| R2 | | chưa dùng | chưa dùng, nhưng **phiên đã hủy** |
-
-### Bước 4 — Vì sao phải khóa dòng, và vì sao không ném lỗi
-
-📄 [SessionLifecycle.java:64](../backend/src/main/java/com/strideshop/identity/application/service/SessionLifecycle.java#L64)
-
-```java
-@Transactional
-public Exchange exchange(String rawToken) {
-    RefreshToken token = sessions.findTokenForUpdate(hash)…;        // ① khóa dòng phiếu
-    Session session = sessions.findForUpdate(token.getSessionId())…; // ② khóa dòng phiên
-    TokenUse use = session.use(token, now);
-    switch (use) {
-        case ACCEPTED -> { save(token); save(session); return … issueToken(session); }
-        case REUSED   -> save(session);                              // ③
-        …
-    }
-    return Exchange.refused(use);                                    // ④
-}
-```
-
-- ① Hai tab gửi cùng R1: không khóa thì cả hai cùng thấy "chưa dùng" và cùng được cấp phiếu. Có khóa thì tab sau chờ, rồi đọc thấy "đã dùng".
-- ② Kẻ trộm cầm R1, An cầm R2, đến cùng lúc: hai dòng phiếu khác nhau nhưng gặp nhau ở dòng phiên, nên không có chuyện vừa hủy phiên vừa cấp thêm phiếu.
-- ③④ **Trả kết quả, không ném lỗi.** Ném lỗi ở đây là rollback cả việc hủy phiên, kẻ trộm lại dùng tiếp được. `RefreshSessionService` nhận kết quả, đợi commit xong rồi mới trả 401.
-
-### Bước 5 — 22:00, đăng xuất
-
-`POST /api/v1/auth/logout` hủy phiên và xóa cookie. Vòng tay đang có không thu hồi được, nhưng tự hết hạn trong tối đa 15 phút. Đó là cái giá của việc không hỏi database mỗi request.
-
-### Bước 6 — Cùng chuyện đó, nhìn từ trình duyệt
-
-📄 [session.ts](../frontend/src/shared/lib/session.ts) giữ vòng tay, 📄 [api-client.ts](../frontend/src/shared/lib/api-client.ts) dùng nó. Các feature chỉ gọi `apiFetch`, không biết có token.
-
-```ts
-export async function renewToken(rejected) {
-  if (accessToken !== null && accessToken !== rejected) return accessToken;  // ①
-  if (!hasSessionCookie()) return becomeGuest();                             // ②
-  renewing ??= exclusively(exchange).finally(() => { renewing = null; });    // ③ ④
-  return renewing;
-}
-```
-
-- ① `rejected` là vòng tay vừa bị 401. Nếu vòng tay đang có đã khác nó thì request khác vừa đổi xong: dùng luôn, đừng đổi nữa.
-- ② Không có cookie `signed_in` thì là khách vãng lai, khỏi hỏi server.
-- ③ **Xếp hàng trong một tab.** 5 request cùng nhận 401: cái đầu tạo `renewing`, bốn cái sau thấy đã có nên chờ chung. Một phiếu chỉ đổi được một lần, nên 5 lần đổi là 4 lần hỏng.
-- ④ **Xếp hàng giữa các tab.** Biến `renewing` không dùng chung được giữa hai tab, nên cần `navigator.locks`: trình duyệt cho mỗi lúc một tab vào. Tab sau gửi phiếu mà tab trước vừa nhận, không phải phiếu cũ. Đăng nhập và đăng xuất cũng qua khóa này.
-
-| Chuyện xảy ra | Trình duyệt làm gì |
-|---|---|
-| F5 | Vòng tay mất. Thấy `signed_in` → đổi phiếu lấy vòng tay mới, rồi mới gửi các request của trang |
-| Vòng tay hết hạn | 401 → đổi một lần → gửi lại request một lần |
-| Phiên đã hết (401 `SESSION_ENDED`) | Thành khách, xóa dữ liệu đã tải. Request đang dở báo lỗi, **không** gửi lại như khách vãng lai |
-| Backend lỗi lúc đổi (5xx, mất mạng) | Báo lỗi nhưng vẫn coi là đang đăng nhập, lần sau thử lại |
-| Đăng xuất | Tải lại cả trang ở **mọi** tab: quên vòng tay, dữ liệu đã tải và form đang gõ |
-
-### Người gác cổng: ai gọi được gì
-
-📄 [SecurityConfig.java:38](../backend/src/main/java/com/strideshop/identity/infrastructure/security/SecurityConfig.java#L38)
-
-| API | Khách vãng lai | CUSTOMER | STAFF | ADMIN |
-|---|---|---|---|---|
-| Xem hàng, giỏ, đặt đơn, đăng nhập | ✅ | ✅ | ✅ | ✅ |
-| `/me`, `/cart/merge`, `/orders/**` | 401 | ✅ | ✅ | ✅ |
-| `/admin/orders/**` | 401 | 403 | ✅ | ✅ |
-| `/admin/**` còn lại | 401 | 403 | 403 | ✅ |
-
-**401** là "bạn là ai?", **403** là "biết bạn rồi, nhưng không được phép". URL không có trong bảng thì phải đăng nhập: quên khai báo là bị chặn, không phải bị hở.
-
-### Tự thử
-
-Mở `/swagger-ui.html`: gọi `login`, chép `accessToken`, bấm **Authorize** rồi dán vào, gọi `/me`. Sửa một chữ trong token rồi gọi lại để thấy 401.
-
-Đóng vai kẻ trộm bằng Git Bash:
-
-```bash
-A=http://localhost:8081/api/v1/auth
-curl -s -c tui.txt -H 'Content-Type: application/json' -d '{"email":"an@example.com","password":"giay chay bo 42"}' $A/login
-cp tui.txt trom.txt                       # kẻ trộm chép phiếu R1
-curl -s -b tui.txt -c tui.txt -X POST $A/refresh    # An đổi R1 lấy R2: được
-curl -s -b trom.txt -X POST $A/refresh              # dưới 10 giây: 409 REFRESH_RACED
-sleep 11
-curl -s -b trom.txt -X POST $A/refresh              # quá 10 giây: 401, phiên bị hủy
-curl -s -b tui.txt -X POST $A/refresh               # An cũng 401, phải đăng nhập lại
-```
-
-## 18. Đăng nhập thì giỏ đi theo
-
-Lan chưa đăng nhập, bỏ 3 đôi vào giỏ. Trong tài khoản của Lan đã có sẵn 1 đôi (cùng size) từ tuần trước. Đăng nhập xong, Lan phải thấy 4 đôi.
-
-Cộng 1 + 3 thì dễ. Khó là: **mạng chậm, trình duyệt gửi lại lần nữa, hoặc Lan đăng nhập ở hai tab cùng lúc, thì vẫn phải ra 4, không phải 7.**
-
-### Bước 1 — Giỏ này của ai
-
-📄 [CartFinder.java](../backend/src/main/java/com/strideshop/cart/application/service/CartFinder.java), chỗ duy nhất quyết định ai mở được giỏ nào:
-
-| Người gọi | Tìm giỏ theo |
-|---|---|
-| Đã đăng nhập | Tài khoản. Cookie ghi gì cũng mặc kệ |
-| Khách vãng lai | Cookie `cart_id`, và giỏ đó **chưa thuộc ai** |
-
-Dòng thứ hai chặn chuyện Lan đăng xuất ở máy chung, người ngồi sau gửi lại cookie cũ mà thấy giỏ của Lan.
-
-### Bước 2 — Gộp, trong một transaction
-
-📄 [CartMerger.java](../backend/src/main/java/com/strideshop/cart/application/service/CartMerger.java)
-
-```
-tìm giỏ vãng lai
- ├─ không thấy            → không cộng gì, trả giỏ tài khoản
- ├─ tài khoản chưa có giỏ → ghi tên Lan lên giỏ vãng lai, xong
- └─ cả hai đều có         → cộng vào giỏ tài khoản + XÓA giỏ vãng lai   (cùng thành công hoặc cùng không)
-```
-
-Dòng cuối là chìa khóa. Giỏ vãng lai giống một **phiếu dùng một lần**: cộng xong là xé phiếu. Lần sau quay lại không còn phiếu thì không có gì để cộng.
-
-### Bước 3 — Hai lần gộp cùng một lúc
-
-Cả hai cùng đọc khi phiếu chưa bị xé, nên cả hai đều định cộng:
-
-```
-Tab A                                 Tab B
-đọc: giỏ vãng lai 3, tài khoản 1      đọc: giỏ vãng lai 3, tài khoản 1
-khóa giỏ vãng lai                     khóa giỏ vãng lai … phải chờ
-xóa giỏ vãng lai, ghi 4, COMMIT       …
-                                      tới lượt: giỏ vãng lai không còn → lỗi, HỦY HẾT
-                                      thử lại từ đầu: không thấy giỏ vãng lai → không cộng
-```
-
-Kết quả: 4. Tab B thua thì cả phép cộng của nó cũng bị hủy, nên thử lại luôn an toàn. Vòng thử lại ở 📄 [MergeCartService.java](../backend/src/main/java/com/strideshop/cart/application/service/MergeCartService.java), **ngoài** transaction, để mỗi lần thử đọc lại dữ liệu mới.
-
-Tài khoản chưa có giỏ mà hai máy đăng nhập cùng lúc thì không có dòng chung để khóa. Chốt nằm ở database: `UNIQUE (customer_id)`. Máy thứ hai bị từ chối, thử lại, lần này thấy tài khoản đã có giỏ nên cộng vào.
-
-### Bước 4 — Deadlock gặp phải khi làm
-
-Test "vừa gộp vừa thêm hàng ở tab khác" báo lỗi 500:
-
-```
-Gộp:   giữ dòng hàng, chờ dòng giỏ      (Hibernate xóa hàng trước, giỏ sau)
-Thêm:  giữ dòng giỏ,  chờ dòng hàng     (sửa giỏ trước, hàng sau)
-```
-
-Hai bên chờ nhau mãi, PostgreSQL phải hủy một bên. Cách chữa giống lúc giữ hàng ([§8](#8-đặt-đơn-cod)): **ai cũng khóa theo cùng một thứ tự**. Trước khi xóa, `CartPersistenceAdapter.delete` khóa dòng giỏ. Giờ bên đến sau chỉ việc chờ, rồi nhận 409 nếu giỏ đã đổi.
-
-### Bước 5 — Trình duyệt gọi lúc nào
-
-📄 [merge-cart.ts](../frontend/src/features/cart/lib/merge-cart.ts) chạy khi đã có token nhưng trang **chưa biết** là đã đăng nhập. Báo trước rồi mới gộp thì trang đi tải giỏ ngay, thấy giỏ chưa gộp. Gộp hỏng thì Lan vẫn đăng nhập được; giỏ vãng lai còn nguyên, lần đăng nhập sau gộp tiếp.
-
-### Tự thử
-
-1. Trong `CartMerger`, bỏ dòng `carts.delete(guest)`: test nào đỏ, vì sao?
-2. Nếu `MergeCartService` có `@Transactional` thì lần thử thứ hai thấy gì?
-
----
-
-## 19. Hủy đơn, hoàn tiền
-
-An đã trả thẻ 2.400.000 ₫ cho 2 đôi (mục 11), đơn `PAID`, kho `8 | 0`. An đổi ý và bấm "Hủy đơn hàng". Phải ra đúng ba điều, **mỗi điều đúng một lần**: đơn `CANCELLED`, 2 đôi về kho, 2.400.000 ₫ về thẻ. Kể cả khi Stripe lỗi đúng lúc đó, An bấm hai lần, hay nhân viên đúng lúc đó bấm "bắt đầu đóng gói".
-
-**Cái khó:** đơn và kho nằm trong database của mình, còn tiền nằm ở Stripe, chỉ đổi được qua mạng. Không có transaction nào bao được cả hai ([ADR-0013](adr/0013-refund-on-cancel.md)):
-
-| Gọi Stripe hoàn tiền… | Hỏng ở đâu |
-|---|---|
-| **trong** transaction hủy | Transaction rollback sau đó (ví dụ vì nhân viên vừa đổi đơn): tiền đã hoàn mà đơn chưa hủy. Trong lúc chờ mạng còn giữ kết nối DB và khóa dòng, đúng kiểu lỗi đã làm treo pool ở REV-03 |
-| **trước** transaction | Stripe lỗi thì không hủy được đơn, An phải bấm lại |
-| **sau** commit, không ghi lại gì | App tắt hay Stripe lỗi đúng lúc đó: đơn đã hủy mà không ai nhớ còn nợ An tiền |
-
-Cách làm: **ghi nợ hoàn tiền** trong transaction hủy, gọi Stripe **sau** commit, lỗi thì job trả nợ mỗi phút.
-
-### Bước 1 — Ai được hủy, hủy lúc nào
-
-`POST /api/v1/orders/SS-2026-000123/cancel` · 📄 [Order.java:225](../backend/src/main/java/com/strideshop/ordering/domain/model/Order.java#L225)
-
-```java
-public void cancelByCustomer(Instant now) {
-    if (!CUSTOMER_CANCELLABLE.contains(status))               // ① PENDING_PAYMENT, PAID, CONFIRMED_COD
-        throw new InvalidOrderTransitionException(status, CANCELLED);   // 409
-    cancel("cancelled by customer", customerId, now);
-}
-public void cancel(String reason, UUID by, Instant now) {
-    transitionTo(OrderStatus.CANCELLED, now, reason, by);     // ② thêm một dòng lịch sử
-    this.refundRequired = paymentRef != null;                 // ③
-    registerEvent(OrderCancelledEvent.of(…));
-}
-```
-
-- ① Khách chỉ tự hủy được khi đơn **chưa vào kho xử lý**. Đơn đang đóng gói hay đang giao thì phải biết hàng đang ở đâu, nên chỉ nhân viên hủy được (mục 20).
-- ② Ai hủy, lúc nào, vì sao: thành một dòng trong `order_status_history`.
-- ③ Có `paymentRef` nghĩa là đã thu tiền qua cổng, nên phải hoàn. Đơn COD chưa thu đồng nào.
-
-| Đơn đang ở | Hủy thì |
-|---|---|
-| `PENDING_PAYMENT` | Hỏi Stripe trước, như job hết hạn (mục 13). Tiền không thể về: đóng thanh toán, nhả hàng giữ, đơn `CANCELLED`. Tiền vừa về: đơn đã `PAID`, hủy như dòng dưới. Chưa rõ: 503 `PAYMENT_NOT_SETTLED`, đơn không đổi, thử lại sau |
-| `PAID` | Hủy, hàng về kho, **hoàn tiền** |
-| `CONFIRMED_COD` | Hủy, hàng về kho |
-| Còn lại | 409 `ORDER_INVALID_TRANSITION` |
-
-### Bước 2 — Service: không transaction, chia ba khúc
-
-📄 [CancelOrderService.java:53](../backend/src/main/java/com/strideshop/ordering/application/service/CancelOrderService.java#L53)
-
-```java
-Order order = access.open(orderNumber, viewer);                    // ①
-if (!cancelledWhilePending(order)) {                               // ②
-    boolean paid = canceller.cancelForCustomer(order.getId(), now);// ③ một transaction
-    if (paid) refunds.refundAfterCommit(order);                            // ④ gọi Stripe, sau commit
-}
-return getOrder.get(orderNumber, viewer);
-```
-
-- ① Kiểm quyền như lúc xem đơn (mục 12): đơn của người khác là 404, không phải 403.
-- ② Chỉ đơn `PENDING_PAYMENT` mới đi nhánh này (bảng trên). Hỏi Stripe là gọi mạng, nên phải nằm **ngoài** transaction.
-- ③ Phần ghi database, ở bước 3.
-- ④ Phần gọi Stripe, ở bước 4.
-
-Service **không có `@Transactional`** vì có tới hai lần gọi mạng (② và ④), và chờ mạng không được giữ kết nối DB.
-
-### Bước 3 — Một transaction: đơn → kho → nợ hoàn
-
-📄 [OrderCanceller.java:82](../backend/src/main/java/com/strideshop/ordering/application/service/OrderCanceller.java#L82)
-
-```java
-Order order = orders.findById(orderId)…;          // ① đọc lại, trong transaction này
-cancellation.accept(order);                       // ② cancelByCustomer: 409 nếu không hủy được
-orders.save(order);                               // ③ ghi đơn TRƯỚC, flush ngay
-restock.restock(orderId);                         // ④ hàng về kho
-if (order.isRefundRequired())
-    requestRefund.requestRefund(orderId);         // ⑤ chỉ GHI nợ, không gọi Stripe
-events.publishAll(order.pullDomainEvents());
-```
-
-- ① Bản đọc ở bước 2 có thể đã cũ. Chỉ bản đọc **trong** transaction mới mang đúng `version` để bắt ghi chồng.
-- ② Đơn đã đóng gói, đã hủy: ném lỗi ở đây, **chưa ghi gì**.
-- ③ Lưu đơn là **bước ghi đầu tiên**. Từ lúc này dòng `orders` bị khóa tới hết transaction (mục 0.4). Ai muốn đổi cùng đơn phải chờ ở đây, xem bước 5.
-- ④ 📄 [Reservation.java:105](../backend/src/main/java/com/strideshop/inventory/domain/model/Reservation.java#L105): lượt giữ hàng của đơn `COMMITTED → RETURNED`, rồi mỗi SKU một câu `UPDATE stock_item SET on_hand = on_hand + 2` và một dòng `RESTOCK` trong sổ kho. Lượt giữ đã `RETURNED` thì gọi lần hai sẽ lỗi, nên kho **không bao giờ cộng hai lần**. SKU vẫn khóa theo thứ tự như mọi thao tác kho khác, nên không deadlock với người đang mua.
-- ⑤ Ghi `payment.refund_requested_at = now`. Cột này là **cuốn sổ nợ**: chừng nào thanh toán còn `PAID` mà có cột này, shop còn nợ An tiền.
-
-Bước nào lỗi thì cả năm cùng rollback: không có đơn hủy mà kho chưa cộng, không có kho cộng mà không ghi nợ.
-
-| Bảng | Trước | Sau commit |
-|---|---|---|
-| `orders` | `PAID`, `version` 3 | `CANCELLED`, `version` 4, `refund_required` |
-| `order_status_history` | … → `PAID` | thêm `PAID → CANCELLED`, "cancelled by customer", tài khoản của An |
-| `reservation` | `COMMITTED` | `RETURNED` |
-| `stock_item` | `8 \| 0` | `10 \| 0` |
-| `inventory_movement` | | thêm `RESTOCK +2` |
-| `payment` | `PAID` | `PAID`, `refund_requested_at` = 10:00 (**đang nợ**) |
-
-### Bước 4 — Sau commit, mới gọi Stripe
-
-📄 [RefundPaymentService.java:33](../backend/src/main/java/com/strideshop/payment/application/service/RefundPaymentService.java#L33)
-
-```java
-if (!payment.isRefundPending()) return;                     // ① PAID + có refund_requested_at
-providers.forAttempt(attempt).refund(orderNumber, paidRef); // ② key "refund-<PaymentIntent>"
-recorder.refunded(paidRef);                                 // ③ transaction ngắn: REFUNDED
-```
-
-- ① Hết nợ rồi (lần chạy khác đã hoàn) thì thôi.
-- ② Stripe nhận idempotency key `refund-<PaymentIntent>`: gửi lại bao nhiêu lần cũng chỉ ra **một** khoản hoàn.
-- ③ Thanh toán thành `REFUNDED`, cuốn sổ nợ xóa dòng này.
-
-Stripe lỗi ở ② thì 📄 [OrderRefunds](../backend/src/main/java/com/strideshop/ordering/application/service/OrderRefunds.java) (dùng chung cho khách hủy và nhân viên hủy) **chỉ ghi log, không ném lỗi**: đơn đã hủy thật rồi. An thấy "Đã hủy, đang hoàn tiền" (`refundStatus: PENDING`). Job 📄 [RefundRetryJob](../backend/src/main/java/com/strideshop/payment/infrastructure/scheduler/RefundRetryJob.java) chạy mỗi phút, tìm các khoản còn nợ (index một phần `ix_payment_refund_pending`) và gọi lại đúng hàm trên.
-
-| Giờ | Chuyện gì xảy ra | An thấy |
-|---|---|---|
-| 10:00:00 | Transaction hủy commit, nợ được ghi | |
-| 10:00:01 | Gọi Stripe: lỗi mạng. Ghi log, trả đơn | "Đã hủy" · "Đang hoàn tiền" |
-| 10:01:00 | Job thấy còn nợ, gọi Stripe: được. Ghi `REFUNDED` | "Đã hoàn tiền" (lần sau mở trang) |
-
-### Bước 5 — Hai việc cùng lúc
-
-**An bấm hủy ở hai tab, hoặc đúng lúc nhân viên bấm "bắt đầu đóng gói":**
-
-| # | Tab 1 (hủy) | Tab 2 (hủy lần nữa, hoặc nhân viên) |
-|---|---|---|
-| 1 | đọc đơn: `PAID`, `version` 3 | đọc đơn: `PAID`, `version` 3 |
-| 2 | ③ `UPDATE orders … WHERE version = 3`: khóa dòng | |
-| 3 | ④ ⑤ nhập kho, ghi nợ | `UPDATE orders … WHERE version = 3`: **đứng chờ** |
-| 4 | commit, đơn `version` 4 | chạy tiếp: `version` đã là 4, **0 dòng** → lỗi optimistic lock → rollback → 409 |
-
-Vì lưu đơn là bước ghi **đầu tiên**, bên thua dừng trước khi đụng tới kho hay tiền. Nếu nhập kho trước rồi mới lưu đơn, bên thua đã kịp khóa SKU, và phải nhờ rollback gỡ ra.
-
-**Hoàn đúng một lần, nhờ ba lớp:**
-
-1. Transaction hủy chỉ thành công **một** lần (khóa dòng đơn + `version`), nên nợ chỉ được ghi một lần.
-2. Thanh toán đã `REFUNDED` thì ① ở bước 4 dừng, không gọi Stripe nữa.
-3. Lần hoàn ngay sau commit và job chạy **chồng nhau** (cùng thấy còn nợ, cùng gọi Stripe): idempotency key làm Stripe trả lại cùng một khoản hoàn. Lần ghi sau thấy đã `REFUNDED` thì thôi.
-
-📄 [OrderCancellationIT](../backend/src/test/java/com/strideshop/ordering/infrastructure/restapi/OrderCancellationIT.java) kiểm từng chuyện trên bằng database thật:
-
-- `sameOrderCancelledManyTimesAtOnce_isCancelledOnce`: 8 lượt hủy cùng một đơn, cùng một lúc (chạy lại 3 lần). Đúng một 200, bảy 409, sổ kho đúng một dòng `RESTOCK`, cổng giả nhận đúng một khoản hoàn.
-- `staffHoldsTheOrder_memberCancelsMeanwhile_staffWins_stockUntouched`: không trông vào may rủi. Test giữ transaction của nhân viên lại cho tới khi **thấy** lượt hủy của An đang đứng chờ khóa dòng (hỏi `pg_stat_activity`), rồi mới cho nhân viên commit.
-- `providerDownWhileCancelling_orderStaysCancelled_andTheJobRefundsLater`: cổng giả lỗi lúc hủy, rồi job hoàn lại.
-- `moreCancellationsThanPooledConnections_allSucceed`: số người hủy cùng lúc gấp 5 lần số kết nối DB, tất cả qua.
-
-### Bước 6 — Trên trình duyệt (WEB-14)
-
-📄 [cancel-order.tsx:29](../frontend/src/features/ordering/components/cancel-order.tsx#L29)
-
-- Nút "Hủy đơn hàng" chỉ hiện khi đơn đang ở một trong ba trạng thái khách hủy được. Đây chỉ là giao diện: server vẫn là nơi quyết định.
-- Bấm thì hỏi lại trước (`AlertDialog`), nói trước "đơn đã trả sẽ được hoàn tiền".
-- Hủy xong, server trả lại cả đơn mới, trang vẽ luôn không cần tải lại.
-
-| Server trả | Trang làm gì |
-|---|---|
-| 200 | "Đã hủy đơn hàng." Có thêm dòng hoàn tiền: "Đang hoàn tiền" hoặc "Đã hoàn tiền", theo `refundStatus` |
-| 409 | **Tải lại đơn** rồi nói theo trạng thái mới. Đã `CANCELLED` (tab khác vừa hủy): coi như xong. Đã sang trạng thái khách không hủy được: "Đơn vừa chuyển sang "Đang xử lý" nên không hủy được nữa…". Vẫn hủy được: "Đơn vừa thay đổi trong lúc bạn hủy…" |
-| 503 `PAYMENT_NOT_SETTLED` | "Cổng thanh toán chưa xác nhận khoản thanh toán của đơn này. Hãy thử lại sau ít phút." |
-
-### Tự thử
-
-1. Chuyển `requestRefund.requestRefund(orderId)` ra **sau** commit, cạnh `refundAfterCommit`. App tắt đúng giữa hai bước đó thì sao?
-2. Gọi Stripe ngay trong `OrderCanceller`, trước `restock`. Nhân viên đổi đơn cùng lúc làm transaction rollback: tiền ở đâu, đơn ở đâu?
-3. Đổi thứ tự ③ và ④ (nhập kho trước, lưu đơn sau). Hai tab cùng hủy thì kho có bị cộng hai lần không? Cái gì chặn?
-4. Stripe ngừng ba ngày. Có bao nhiêu khoản nợ bị mất?
-
-<details><summary>Gợi ý trả lời</summary>
-
-1. Đơn đã hủy, hàng đã về kho, nhưng không còn dấu vết nào cho biết shop nợ An tiền. Job không biết để hoàn.
-2. Tiền đã về thẻ An, còn đơn vẫn `PAID` và kho chưa cộng: rollback không lấy lại được tiền đã gửi qua mạng.
-3. Không cộng hai lần: lượt giữ `COMMITTED → RETURNED` và cột `version` của nó chặn lần thứ hai. Nhưng bên thua đã kịp khóa và cộng SKU rồi mới bị rollback; lưu đơn trước thì nó dừng sớm hơn, ít khóa hơn.
-4. Không mất khoản nào: nợ nằm trong database, job thử lại mỗi phút cho tới khi Stripe sống lại. An thấy "Đang hoàn tiền" suốt ba ngày.
-
-</details>
-
----
-
-## 20. Nhân viên xử lý đơn
-
-Bình là nhân viên kho. Đơn của An (lần này An không hủy) phải đi từ "đã trả" tới tay An. M4 chưa có màn hình cho nhân viên: Bình dùng API qua Swagger UI (M4 plan Q-2).
-
-```
-PAID / CONFIRMED_COD ──► PROCESSING ──► SHIPPED ──► DELIVERED
-        │                    │              │
-        └── (khách hủy)      └── CANCELLED ─┘   (chỉ nhân viên; SHIPPED: hàng đã về lại kho)
-```
-
-### Bước 1 — Bảng chuyển trạng thái
-
-📄 [OrderStatus.java:23](../backend/src/main/java/com/strideshop/ordering/domain/model/OrderStatus.java#L23)
+📄 [OrderStatus.java](../backend/src/main/java/com/strideshop/ordering/domain/model/OrderStatus.java)
 
 ```java
 PENDING_PAYMENT, EnumSet.of(PAID, CONFIRMED_COD, EXPIRED, CANCELLED),
@@ -1391,666 +837,890 @@ SHIPPED,         EnumSet.of(DELIVERED, CANCELLED),
 DELIVERED,       EnumSet.of(RETURN_REQUESTED),
 ```
 
-Mọi đường đi hợp lệ nằm trong **một** bảng. Đi đường không có trong bảng (ví dụ `PAID → DELIVERED`, bỏ qua đóng gói) là 409 `ORDER_INVALID_TRANSITION`, ở domain, trước khi ghi gì.
-
-Bảng chung cho cả khách lẫn nhân viên, nên "khách chỉ hủy trước khi vào kho" không nằm ở đây mà ở `Order.cancelByCustomer` (mục 19). Lúc làm ORD-10, thêm `PROCESSING → CANCELLED` vào bảng đã làm khách hủy được cả đơn đang đóng gói. Test đua giữa khách và nhân viên của ORD-09 bắt được lỗi này.
-
-### Bước 2 — Tìm đơn cần làm
-
-`GET /api/v1/admin/orders?status=PAID&from=2026-12-15&to=2026-12-15&page=1`
-
-Mọi đơn, mới nhất trước, lọc theo trạng thái và ngày đặt. Ngày tính theo **giờ cửa hàng** (`Asia/Ho_Chi_Minh`) và **cả hai đầu**: Bình hỏi "đơn hôm nay" thì đơn đặt lúc 6:30 sáng giờ Việt Nam (tức 23:30 hôm trước theo UTC) vẫn phải có mặt.
-
-Trên web là trang `/admin/orders`, bấm vào đơn thì sang `/admin/orders/{mã}` (WEB-16). Trang đó gọi `GET /api/v1/admin/orders/{mã}`, nhận thêm mã vận đơn, ghi chú nội bộ và `nextSteps`: web vẽ đúng các nút này, không tự suy ra từ trạng thái.
-
-### Bước 3 — Đưa đơn đi tiếp
-
-`POST /api/v1/admin/orders/SS-2026-000123/transitions` · 📄 [TransitionOrderService.java:43](../backend/src/main/java/com/strideshop/ordering/application/service/TransitionOrderService.java#L43)
-
-```json
-{ "to": "PROCESSING" }
-{ "to": "SHIPPED", "trackingNo": "GHN123456" }
-{ "to": "DELIVERED" }
-{ "from": "SHIPPED", "to": "CANCELLED", "reason": "Khách từ chối nhận, hàng đã về kho" }
-```
+Mọi đường đi hợp lệ nằm trong **một** bảng. Nhảy cóc, ví dụ `PAID → DELIVERED`, là 409. Và đây là cửa duy nhất đọc bảng đó, trong `Order`:
 
 ```java
-Order order = access.openForStaff(command.orderNumber());      // ① 404 nếu không có
-if (command.to() == StaffTransition.CANCELLED) cancel(order, command, now);   // ②
-else advancer.advance(order.getId(), command, now);            // ③
+private void transitionTo(OrderStatus target, Instant now, String note, UUID by) {
+    if (!status.canTransitionTo(target)) throw new InvalidOrderTransitionException(status, target);
+    history.add(new StatusChange(status, target, now, note, by));   // ai, lúc nào, vì sao
+    status = target;
+}
 ```
 
-- ① Mã sai định dạng cũng là 404, như mã không có.
-- ② Hủy đi qua đúng `OrderCanceller` của mục 19: lưu đơn trước, hàng về kho, ghi nợ hoàn, gọi Stripe sau commit.
-- ③ 📄 [OrderAdvancer.java:33](../backend/src/main/java/com/strideshop/ordering/application/service/OrderAdvancer.java#L33): một transaction, đọc lại đơn, gọi `startProcessing` / `ship` / `deliver`, lưu. **Không đụng kho hay tiền**: hàng đã bán từ lúc đặt (COD) hoặc lúc tiền về (thẻ).
+### Vì sao…
 
-Thiếu `trackingNo` khi giao, hay thiếu `reason` khi hủy: 400 ngay ở request, chưa vào service. Mỗi lần chuyển thêm một dòng lịch sử với `changed_by` là id tài khoản của Bình, lấy từ access token, **không** từ body: không ai ghi được tên người khác vào lịch sử. Cột này không có FK sang `identity` (mỗi module một schema), và là NULL với việc do hệ thống hay khách vãng lai làm.
+- **Tên người làm lấy từ access token, không lấy từ body.** Lấy từ body thì ai cũng ghi được tên người khác vào lịch sử.
+- **Giao hàng không đụng kho.** Hàng đã trừ từ lúc đặt (COD) hoặc lúc tiền về (thẻ).
+- **Hủy phải gửi kèm `from`**, trạng thái Bình đang thấy trên màn hình. Màn hình của Bình đã cũ, còn Cường đã gửi hàng đi từ trước: không có `from` thì kho cộng lại đôi giày đang nằm trên xe.
 
-### Bước 4 — Hủy đơn đang xử lý, hoặc giao thất bại
+### Nhân viên hủy đơn
 
-| Đơn đang ở | Nhân viên hủy được? | Kho | Tiền |
-|---|---|---|---|
-| `PAID`, `CONFIRMED_COD` | Được | Cộng lại | Thẻ: hoàn. COD: không có gì để hoàn |
-| `PROCESSING` | Được (khách thì không) | Cộng lại | Như trên |
-| `SHIPPED` | Được, **khi hàng đã về tới kho** (BD-17) | Cộng ngay | Như trên. COD đã gửi đi vẫn chưa thu đồng nào |
-| `PENDING_PAYMENT` | **Không** (409) | | Tiền có thể đang về. Chỉ khách hoặc job hết hạn đóng đơn này, sau khi hỏi Stripe |
+| Đơn đang ở | Nhân viên hủy được? |
+|---|---|
+| `CONFIRMED_COD`, `PAID`, `PROCESSING` | Được. Hàng về kho; đã trả thẻ thì hoàn tiền (chương 14) |
+| `SHIPPED` | Được, khi hàng **đã về tới kho** (khách từ chối nhận) |
+| `PENDING_PAYMENT` | Không: tiền có thể đang về |
 
-Hủy đơn `SHIPPED` là **một** bước: lần bấm hủy chính là Bình xác nhận hàng đã nằm lại trên kệ, nên kho cộng ngay. Không có trạng thái "đang trả về kho": thêm nó là thêm một chỗ để đơn mắc kẹt mà M4 chưa cần.
+### Học từ đoạn code này
 
-### Bước 5 — Ai gọi được, hai người cùng bấm
+- **State machine**: gom mọi chuyển trạng thái vào một bảng thay vì rải `if (status == …)` khắp nơi. Nhìn bảng là biết đơn sống thế nào.
+- **`EnumSet`** gọn và nhanh hơn `HashSet` cho tập các giá trị enum.
+- **Lịch sử không sửa được**: chỉ thêm dòng. Có tranh cãi thì xem lại được ai làm gì.
 
-- Khách vãng lai gọi `/admin/orders/**` → 401, khách có tài khoản → 403, `STAFF` và `ADMIN` → được (bảng "Người gác cổng" ở mục 17).
-- Bình và một đồng nghiệp cùng bấm "giao" một đơn: cả hai đọc cùng `version`, người ghi sau chờ ở khóa dòng rồi lỗi optimistic lock → 409. Đọc lại đơn rồi mới quyết.
-- Bình bấm hủy trên **màn hình đã cũ**: đơn hiện "Đang chuẩn bị hàng" nhưng đồng nghiệp đã gửi đi từ trước. `version` không bắt được vì hai lần ghi không chồng nhau, mà `SHIPPED → CANCELLED` lại hợp lệ. Vì vậy hủy phải gửi `from`, trạng thái Bình đang thấy; khác trạng thái thật thì 409, kho không cộng lại hàng đang trên đường (`TransitionOrderCommand.requireStillAt`).
-
-📄 [AdminOrderIT](../backend/src/test/java/com/strideshop/ordering/infrastructure/restapi/AdminOrderIT.java): đơn COD đi hết tới `DELIVERED` và mỗi bước ghi tên nhân viên; hủy đơn đang đóng gói thì hàng và tiền về; hủy đơn COD đã gửi mà giao thất bại thì hàng về, không có gì để hoàn; đơn còn chờ tiền là 409; nhảy cóc là 409; hai nhân viên cùng lúc thì một 409; lọc ngày theo giờ cửa hàng, tính cả hai đầu.
-
-### Tự thử
-
-Tài khoản nhân viên đầu tiên tạo lúc khởi động từ `BOOTSTRAP_STAFF_EMAIL`, `BOOTSTRAP_STAFF_PASSWORD` (M4 plan D-14). Đặt hai biến đó trong `backend/.env`, khởi động lại, rồi:
-
-```bash
-A=http://localhost:8081/api/v1
-T=$(curl -s -H 'Content-Type: application/json' -d '{"email":"binh@strideshop.local","password":"…"}' $A/auth/login | sed 's/.*"accessToken":"\([^"]*\)".*/\1/')
-curl -s -H "Authorization: Bearer $T" "$A/admin/orders?status=CONFIRMED_COD"
-curl -s -H "Authorization: Bearer $T" -H 'Content-Type: application/json' -d '{"to":"DELIVERED"}' $A/admin/orders/SS-2026-000123/transitions   # 409: chưa đóng gói
-curl -s -H "Authorization: Bearer $T" -H 'Content-Type: application/json' -d '{"to":"PROCESSING"}' $A/admin/orders/SS-2026-000123/transitions # 200
-```
-
-1. Vì sao `OrderAdvancer` không cần khóa SKU, còn hủy thì cần?
-2. Cho nhân viên hủy đơn `PENDING_PAYMENT` bằng cách gọi thẳng `OrderCanceller`. Khách trả tiền đúng lúc đó thì sao?
-3. Lấy `changed_by` từ body request thay vì từ token thì sai ở đâu?
+> **Hết tuần 1:** đơn `DELIVERED`, An có giày. Kho `8 | 0`
 
 ---
 
-## 21. Quên mật khẩu
+# Tuần 2: An thành khách quen
 
-An quên mật khẩu. Tệ hơn, An nghi có người đã đăng nhập được vào tài khoản mình trên một máy lạ. An cần ba thứ: đặt được mật khẩu mới **chỉ bằng email**, link trong email **chỉ dùng được một lần**, và đổi xong thì **mọi máy đang đăng nhập đều bị đá ra**, kể cả máy lạ kia.
+## Chương 9. An tạo tài khoản
 
-| Tên dễ nhớ | Tên thật | Sống | Nằm ở đâu |
-|---|---|---|---|
-| **Chìa dự phòng** | token trong link đặt lại mật khẩu | 30 phút, một lần | Email của An. Database chỉ giữ SHA-256 của nó |
+### Chuyện gì xảy ra
 
-### Bước 1 — 9:00, An xin link
+An thích đôi giày, quay lại bằng điện thoại và tạo tài khoản. Sau khi đăng nhập, An giữ hai thứ:
 
-`POST /api/v1/auth/password/forgot` `{ "email": "an@example.com" }` · 📄 [ForgotPasswordService.java:40](../backend/src/main/java/com/strideshop/identity/application/service/ForgotPasswordService.java#L40)
+| Tên dễ nhớ | Tên thật | Dùng để | Sống | Nằm ở đâu |
+|---|---|---|---|---|
+| **Vòng tay** | access token | Gọi API | 15 phút | Bộ nhớ của trang web |
+| **Phiếu đổi** | refresh token | Đổi lấy vòng tay mới, **dùng một lần** | 7 ngày | Cookie JavaScript không đọc được |
 
-```java
-Optional<Account> found = accounts.findByEmail(email);
-if (found.isEmpty()) return;                                          // ①
-String token = SecretTokens.newToken();                               // ②
-resets.replace(PasswordReset.issue(id, SecretTokens.hash(token), now)); // ③ tự commit
-mail.sendResetLink(account.getEmail(), token);                        // ④ @Async
-```
+### Code: đăng ký
 
-- ① Email không có tài khoản: không làm gì, nhưng **vẫn trả 202**, như khi có. Trả 404 thì ai cũng dò được email nào là khách của shop.
-- ② 32 byte ngẫu nhiên, không đoán được. Bản gốc chỉ đi vào email.
-- ③ Ghi **bản băm** vào `identity.password_reset`. Bảng này mỗi tài khoản **một dòng** (khóa chính `account_id`): An bấm "gửi lại" thì dòng cũ bị ghi đè bằng `INSERT … ON CONFLICT`, nên link trong email trước chết. Service cố ý không có `@Transactional`: câu ghi tự commit **trước** khi gửi mail. Gửi trước khi commit thì An có thể bấm link khi database chưa biết nó.
-- ④ Gửi mail trên thread khác, response không chờ. Gửi SMTP mất hàng trăm ms; nếu chờ thì email có tài khoản trả lời chậm hẳn, **bấm giờ** là biết email nào có tài khoản, dù câu trả lời giống nhau.
-
-Email có link `http://localhost:3000/reset-password#token=…`. Hai chi tiết:
-
-- Địa chỉ `http://localhost:3000` lấy từ cấu hình `WEB_BASE_URL`, **không** từ header `Host` của request. Nếu lấy từ `Host`, kẻ xấu gửi yêu cầu cho email của An kèm `Host: trang-gia.com`, và An nhận một email **thật** của shop dẫn tới trang giả. Bấm vào là chìa dự phòng rơi vào tay kẻ xấu.
-- Token nằm sau dấu `#`. Trình duyệt **không bao giờ** gửi phần sau `#` lên server, nên token không lọt vào log của web hay header `Referer`. Trang web đọc nó bằng JavaScript rồi xóa khỏi thanh địa chỉ.
-
-| `password_reset` của An | Sau 9:00 | An bấm "gửi lại" lúc 9:02 |
-|---|---|---|
-| `token_hash` | hash(T1) | hash(T2): **T1 chết** |
-| `expires_at` | 9:30 | 9:32 |
-| `used_at` | NULL | NULL |
-
-### Bước 2 — 9:10, An gõ mật khẩu mới
-
-`POST /api/v1/auth/password/reset` `{ "token": "T2", "password": "…" }` · 📄 [ResetPasswordService.java:45](../backend/src/main/java/com/strideshop/identity/application/service/ResetPasswordService.java#L45)
+📄 [RegisterAccountService.java](../backend/src/main/java/com/strideshop/identity/application/service/RegisterAccountService.java)
 
 ```java
-boolean usable = resets.findByTokenHash(hash).filter(r -> r.isUsable(now)).isPresent(); // ①
-if (!usable) throw new ResetTokenInvalidException();                                    //   400
-if (commonPasswords.contains(command.newPassword())) throw new PasswordTooCommonException();
-lifecycle.complete(hash, passwordHasher.hash(command.newPassword()));                   // ② ③
+// KHÔNG có @Transactional
+if (commonPasswords.contains(command.password())) throw new PasswordTooCommonException(); // ①
+if (accounts.existsByEmail(command.email()))      throw new EmailTakenException();        // ②
+String hash = passwordHasher.hash(command.password());                                     // ③
+Account saved = accounts.save(Account.registerCustomer(command.email(), hash));           // ④
 ```
 
-- ① Xem trước link, đọc **không khóa**, chỉ để khỏi tốn công băm cho một link chắc chắn hỏng. Đây **không** phải chỗ chặn dùng hai lần: hai tab cùng lúc đều thấy "còn dùng được".
-- ② Băm mật khẩu mới bằng BCrypt, khoảng 250 ms CPU, **ngoài transaction**. Như lúc đăng ký: giữ kết nối database trong lúc băm thì vài người đổi mật khẩu cùng lúc là cạn pool, cả shop đứng chờ.
-- ③ Có bản băm rồi mới mở transaction ngắn, ở bước 3.
+- ① Chặn mật khẩu nằm trong danh sách phổ biến. Không bắt chữ hoa hay ký tự đặc biệt: luật đó chỉ đẩy người ta tới "Matkhau1!".
+- ② Chỉ để **khỏi băm vô ích**. Hai người đăng ký cùng email cùng lúc đều thấy "chưa có".
+- ③ BCrypt **cố ý chậm**, khoảng 250 ms, để kẻ trộm database khó dò mật khẩu. Vì chậm nên không được nằm trong transaction: giữ kết nối database suốt lúc đó thì vài chục người đăng ký là cạn kết nối.
+- ④ Ràng buộc `uk_account_email` mới là chỗ chống trùng thật.
 
-Một mã lỗi `RESET_TOKEN_INVALID` cho mọi lý do: không có, đã dùng, hết hạn, đã bị link mới thay. Lý do nào thì An cũng chỉ làm được một việc: xin link mới.
+### Code: đăng nhập
 
-### Bước 3 — Ba việc, một transaction, khóa theo thứ tự
+📄 [LoginService.java](../backend/src/main/java/com/strideshop/identity/application/service/LoginService.java)
 
-📄 [PasswordResetLifecycle.java:46](../backend/src/main/java/com/strideshop/identity/application/service/PasswordResetLifecycle.java#L46)
+```java
+Account account = accounts.findByEmail(command.email()).orElse(null);
+String hash = account == null ? null : account.getPasswordHash();
+if (!passwordHasher.matches(command.password(), hash))            // ①
+    throw new InvalidCredentialsException();
+String refreshToken = sessions.open(account.getId());             // ②
+return new SignedInView(accessTokens.issue(account), refreshToken, …);  // ③
+```
+
+- ① Email không có tài khoản **vẫn kiểm mật khẩu một lần** với bản băm giả. Bỏ qua thì trả lời nhanh hơn hẳn, chỉ cần bấm giờ là biết email nào là khách của shop.
+- ② Mở một **phiên** và phiếu đầu tiên. Database chỉ giữ bản băm của phiếu.
+- ③ Vòng tay ghi "id của An, CUSTOMER, hết hạn 8:15" rồi được **ký** bằng khóa riêng. Mỗi lần gọi API, server kiểm chữ ký, **không hỏi database**. Sửa `CUSTOMER` thành `ADMIN` thì chữ ký không còn khớp.
+
+### Code: đổi phiếu khi vòng tay hết hạn
+
+15 phút sau, API trả 401. Trình duyệt tự gọi `POST /auth/refresh`. Toàn bộ luật nằm ở 📄 [Session.java](../backend/src/main/java/com/strideshop/identity/domain/model/Session.java), method `use`:
+
+```java
+if (!isActive(now)) return TokenUse.SESSION_ENDED;               // ①
+if (!token.isUsed()) {                                            // ②
+    token.markUsed(now);
+    expiresAt = now.plus(LIFETIME);
+    return TokenUse.ACCEPTED;
+}
+if (token.usedWithin(RACE_WINDOW, now)) return TokenUse.RACED;    // ③ dưới 10 giây
+revoke(now);                                                      // ④
+return TokenUse.REUSED;
+```
+
+- ② Phiếu chưa dùng: An nhận **cả vòng tay mới lẫn phiếu mới**.
+- ③ An mở hai tab, cả hai cùng gửi một phiếu. Tab chậm nhận 409 "thử lại".
+- ④ Phiếu đã dùng từ lâu mà quay lại: **có hai người cùng giữ nó**. Không biết ai là An thật, nên hủy cả phiên, bắt đăng nhập lại.
+
+📄 [SessionLifecycle.java](../backend/src/main/java/com/strideshop/identity/application/service/SessionLifecycle.java), method `exchange`:
 
 ```java
 @Transactional
-public void complete(String tokenHash, String newPasswordHash) {
-    PasswordReset reset = resets.findByTokenHashForUpdate(tokenHash)…;  // ① khóa dòng link
-    reset.redeem(now);                                                  // ② đã dùng/hết hạn → lỗi
-    resets.save(reset);
-    account.changePassword(newPasswordHash);                            // ③
-    accounts.save(account);
-    sessions.revokeAll(account.getId(), now);                           // ④
+public Exchange exchange(String rawToken) {
+    RefreshToken token = sessions.findTokenForUpdate(hash)…;          // ① khóa dòng phiếu
+    Session session = sessions.findForUpdate(token.getSessionId())…;  //   rồi khóa dòng phiên
+    TokenUse use = session.use(token, now);
+    switch (use) {
+        case ACCEPTED -> { …; return new Exchange(use, accountId, issueToken(session)); }
+        case REUSED   -> sessions.save(session);                      // ② lưu việc hủy phiên
+        …
+    }
+    return Exchange.refused(use);                                     // ③ TRẢ VỀ, không ném lỗi
 }
 ```
 
-📄 [PasswordReset.java:73](../backend/src/main/java/com/strideshop/identity/domain/model/PasswordReset.java#L73)
+- ① Không khóa thì hai tab cùng thấy "chưa dùng" và cùng được cấp phiếu.
+- ③ Ném lỗi ở đây là rollback **cả việc hủy phiên** ở ②, kẻ trộm lại dùng tiếp được. Nên method trả kết quả, commit xong rồi service bên ngoài mới trả 401.
 
-```java
-public void redeem(Instant now) {
-    if (!isUsable(now)) throw new ResetTokenInvalidException();   // usedAt != null, hoặc now ≥ expiresAt
-    usedAt = now;
-}
+### Trình duyệt lo phần còn lại
+
+📄 [session.ts](../frontend/src/shared/lib/session.ts), hàm `renewToken`
+
+```ts
+if (accessToken !== null && accessToken !== rejected) return accessToken;  // request khác vừa đổi xong
+if (!hasSessionCookie()) return becomeGuest();
+renewing ??= exclusively(exchange).finally(() => { renewing = null; });    // một lần đổi cho mọi request
+return renewing;
 ```
 
-- ① `SELECT … FOR UPDATE` dòng link. Đây mới là chỗ quyết định ai thắng.
-- ② Ghi `used_at`: từ giờ link chết.
-- ③ Đổi `password_hash`.
-- ④ `UPDATE identity.session SET revoked_at = now WHERE account_id = …`: **mọi** phiên của An kết thúc, cả máy lạ kia. Phiếu đổi của máy đó (phần 17) giờ nhận 401 `SESSION_ENDED`.
+Năm request cùng nhận 401 thì chỉ **một** lần đổi, bốn cái kia chờ chung. `exclusively` dùng `navigator.locks` để các tab cũng xếp hàng với nhau.
 
-Ba việc phải cùng thành hoặc cùng không. Thiếu ② thì link dùng lại được trong 30 phút. Thiếu ④ thì đổi mật khẩu vô ích: kẻ đang ở trong tài khoản vẫn ở lại.
+### Ai gọi được gì
 
-**Hai tab cùng bấm "Đổi mật khẩu" với cùng một link** (An bấm hai lần, hoặc kẻ xấu cũng có email):
+📄 [SecurityConfig.java](../backend/src/main/java/com/strideshop/identity/infrastructure/security/SecurityConfig.java)
 
-| # | Tab 1 | Tab 2 |
-|---|---|---|
-| 1 | ① xem trước: còn dùng được, băm mật khẩu A | ① xem trước: còn dùng được, băm mật khẩu B |
-| 2 | `FOR UPDATE` dòng link: lấy được khóa | `FOR UPDATE` cùng dòng: **đứng chờ** |
-| 3 | `redeem`, đổi mật khẩu thành A, hủy phiên, commit | |
-| 4 | | chạy tiếp, đọc lại dòng: `used_at` đã có → `redeem` ném lỗi → rollback → 400 |
+| API | Vãng lai | CUSTOMER | STAFF | ADMIN |
+|---|---|---|---|---|
+| Xem hàng, giỏ, đặt đơn | ✅ | ✅ | ✅ | ✅ |
+| `/me/**`, `/orders/**`, `/cart/merge` | 401 | ✅ | ✅ | ✅ |
+| `/admin/orders/**` | 401 | 403 | ✅ | ✅ |
+| `/admin/**` còn lại | 401 | 403 | 403 | ✅ |
 
-Mật khẩu là A, không bị B ghi đè. `PasswordResetIT` cho 8 tab cùng gửi một link: đúng một 204, bảy 400.
+**401** là "bạn là ai?", **403** là "biết bạn rồi, nhưng không được phép". URL không khai báo thì phải đăng nhập: quên khai báo là bị chặn, không phải bị hở.
 
-**Thứ tự khóa: link → tài khoản → phiên.** Đổi phiếu (phần 17) khóa phiếu → phiên. Hai luồng chỉ gặp nhau ở **phiên** và đều khóa nó cuối cùng, nên không deadlock. Nếu máy lạ đang đổi phiếu đúng lúc đó: nó khóa phiên trước thì `UPDATE` chờ nó xong rồi hủy; `UPDATE` khóa trước thì nó tới sau, thấy phiên đã hủy.
+### Học từ đoạn code này
 
-### Bước 4 — Trên trình duyệt
-
-📄 [password-reset-forms.tsx](../frontend/src/features/identity/components/password-reset-forms.tsx)
-
-- Trang `/reset-password` đọc token sau `#` **một lần**, rồi xóa nó khỏi thanh địa chỉ (`history.replaceState`), để token không nằm lại trong lịch sử trình duyệt.
-- API trả 204 và xóa cookie phiên của trình duyệt này. Trang **tải lại** `/login?reset=1`, không chỉ chuyển trang: nếu tab này đang đăng nhập thì vòng tay vẫn nằm trong bộ nhớ, tải lại là quên sạch. Trang đăng nhập thấy `reset=1` thì báo "Đã đổi mật khẩu, hãy đăng nhập".
-- **Không đăng nhập luôn** sau khi đổi: ai cầm được email cũng vẫn phải tự gõ mật khẩu mới.
-
-| Chuyện xảy ra | An thấy gì |
-|---|---|
-| Link đã dùng, quá 30 phút, hay đã có link mới hơn | "Link … đã hết hạn …" và nút "Xin link mới" |
-| Mật khẩu mới nằm trong danh sách phổ biến | Lỗi ngay dưới ô mật khẩu; link **vẫn dùng được** |
-| Email gõ không có tài khoản | Vẫn "Nếu email có tài khoản, link đã được gửi…" |
-
-**Chưa chặn**: vòng tay cũ còn dùng được tới 15 phút (như đăng xuất); ai cũng bấm "gửi lại" được nhiều lần vào email người khác (rate limit ở M7).
-
-### Tự thử
-
-Chạy `docker compose -f infra/docker/docker-compose.yml up -d` (có Mailpit), rồi trong Git Bash:
-
-```bash
-A=http://localhost:8081/api/v1/auth
-curl -s -o /dev/null -w '%{http_code}\n' -H 'Content-Type: application/json' -d '{"email":"an@example.com"}' $A/password/forgot      # 202
-curl -s -o /dev/null -w '%{http_code}\n' -H 'Content-Type: application/json' -d '{"email":"khong.co@example.com"}' $A/password/forgot # cũng 202
-# mở http://localhost:8025, chép phần sau #token= trong email vào T
-T=...
-curl -s -o /dev/null -w '%{http_code}\n' -H 'Content-Type: application/json' -d "{\"token\":\"$T\",\"password\":\"giay chay bo moi\"}" $A/password/reset  # 204
-curl -s -H 'Content-Type: application/json' -d "{\"token\":\"$T\",\"password\":\"mot mat khau khac\"}" $A/password/reset   # 400 RESET_TOKEN_INVALID
-```
-
-1. Trong `PasswordResetLifecycle.complete`, bỏ dòng `resets.save(reset)`: test nào đỏ? (Gợi ý: `usedLink_cannotBeUsedAgain`, và cả test 8 tab.)
-2. `findByTokenHashForUpdate` có `propagation = MANDATORY`. Đổi thành mặc định thì khóa ① được giữ tới khi nào?
-3. Vì sao bước ① ở bước 2 đọc không khóa mà hệ thống vẫn đúng?
+- **Access token ngắn + refresh token dùng một lần**: nhanh vì không hỏi database mỗi request, mà vẫn phát hiện được kẻ trộm. Cái giá: đăng xuất rồi thì vòng tay cũ còn sống tối đa 15 phút.
+- **Ném lỗi là rollback.** Muốn giữ lại thay đổi thì phải trả kết quả.
+- **Kiểm trong code để báo lỗi đẹp, ràng buộc trong database để chắc chắn.** Luôn cần cả hai.
 
 ---
 
-## 22. Giá đổi và hai tab cùng đặt
+## Chương 10. Giỏ đi theo An
 
-Hai chuyện nhỏ của bước đặt hàng, đều làm khách mất tiền mà không biết:
+### Chuyện gì xảy ra
 
-1. An xem tóm tắt đơn thấy **1.830.000 ₫** (2 đôi). Trong lúc An gõ địa chỉ, giá tăng lên 950.000 ₫/đôi. An bấm "Đặt hàng". Server luôn tự tính tiền (FR-CHK-09), nên trước ORD-11 đơn ra **1.930.000 ₫**: con số An chưa từng thấy.
-2. An mở thanh toán ở hai tab, chọn COD, bấm "Đặt hàng" ở cả hai gần như cùng lúc. Trước ORD-11 ra **hai đơn**, 4 đôi bị trừ kho (TD-18). Đơn thẻ không bị vì đã có `uk_orders_pending_cart` (phần 14, REV-02); đơn COD thì chưa.
+Trên điện thoại (đã đăng nhập), An bỏ **1 đôi** vào giỏ. Tối về mở laptop, chưa đăng nhập, An bỏ thêm **1 đôi** cùng size. Giờ An đăng nhập trên laptop. Phải thấy **2 đôi**.
 
-| Tên dễ nhớ | Tên thật | Nằm ở đâu |
-|---|---|---|
-| **Con số An đã đồng ý** | `expectedTotal` trong body đặt đơn | Web lấy từ `total` của `/checkout/quote` đang hiện |
-| **Số hiệu của giỏ** | `cart.cart.version` | Tăng mỗi lần giỏ đổi (thêm, sửa, xóa dòng). Đơn chép lại vào `orders.cart_version` |
+Cộng 1 + 1 thì dễ. Khó là: mạng chậm khiến trình duyệt gửi lại, hoặc An đăng nhập ở hai tab cùng lúc, vẫn phải ra 2, **không phải 3**.
 
-### Bước 1 — Đọc giỏ: các dòng và số hiệu trong một câu SQL
+### Code
 
-📄 [CartJpaRepository.java:22](../backend/src/main/java/com/strideshop/cart/infrastructure/persistence/repository/CartJpaRepository.java#L22)
+📄 [CartMerger.java](../backend/src/main/java/com/strideshop/cart/application/service/CartMerger.java)
 
 ```java
-@EntityGraph(attributePaths = "lines")                   // ①
-Optional<CartJpaEntity> findWithLinesById(UUID id);
-```
-
-```sql
-select c.…, c.version, l.sku_id, l.quantity
-from cart.cart c left join cart.cart_line l on c.id = l.cart_id   -- ②
-where c.id = ?
-```
-
-- ① Bảo Hibernate lấy luôn các dòng giỏ trong cùng câu. `findById` thường đọc bằng **hai** câu: `cart` trước, `cart_line` sau.
-- ② PostgreSQL mặc định (READ COMMITTED) cho **mỗi câu** SQL một ảnh chụp database: một câu SELECT thấy mọi thứ ở cùng một thời điểm. Với hai câu, dù cùng một transaction, giữa câu 1 và câu 2 tab khác có thể sửa giỏ và commit: số hiệu đọc ở câu 1 là v5, các dòng đọc ở câu 2 lại là của v6. Đơn sẽ ghi "đã mua giỏ v5" trong khi thực ra mua v6, và luật ở bước 3 không còn đúng.
-
-`QuoteCheckoutService` đưa số hiệu này vào báo giá (`CheckoutQuoteView.cartVersion`). Response của `/checkout/quote` **không** có nó: chỉ bước đặt đơn cần.
-
-### Bước 2 — So con số An đã đồng ý
-
-📄 [OrderPlacer.java:110](../backend/src/main/java/com/strideshop/ordering/application/service/OrderPlacer.java#L110), trong transaction đặt đơn, ngay sau khi tính tiền:
-
-```java
-Money total = money(quote.total(), currency);                  // ①
-if (!total.equals(command.expectedTotal())) {                  // ②
-    throw new PriceChangedException(command.expectedTotal(), total);
-}
-// … chỉ sau đây mới nhả đơn chờ cũ (BD-09), giữ hàng, lưu đơn          ③
-```
-
-- ① Tổng server **vừa** tính từ giá hiện tại. Không dùng số của client để tính, chỉ để so.
-- ② `Money.equals` so cả số tiền lẫn loại tiền: 1.830.000 VND khác 1.830.000 USD.
-- ③ So **trước** mọi việc ghi. Lỗi ở đây thì transaction rollback, nhưng thật ra chưa có gì để rollback: không đơn, không lượt giữ hàng, đơn chờ cũ của giỏ vẫn nguyên.
-
-An nhận:
-
-```json
-409 { "code": "PRICE_CHANGED",
-      "expectedTotal": { "amount": 1830000, "currency": "VND" },
-      "total":         { "amount": 1930000, "currency": "VND" } }
-```
-
-Vì sao không âm thầm đặt luôn với giá mới, hay âm thầm giữ giá cũ? Đặt với giá mới là tính tiền An chưa đồng ý. Giữ giá cũ thì ai cũng gửi được `expectedTotal` tùy ý để mua rẻ. Chỉ có một cách đúng: dừng lại và hỏi An.
-
-### Bước 3 — Hai tab, một giỏ: để database chặn
-
-Cả hai tab đều đi hết bước 1 và 2 với **cùng** số hiệu v5: giỏ chưa đổi, vì hàng đã mua chỉ rời giỏ **sau** commit (phần 8, TD-10). Mọi câu `if` trong Java đều thấy "được đặt". Thứ duy nhất cả hai cùng phải đi qua là bảng `orders`:
-
-```sql
--- V22__order_cart_version.sql
-CREATE UNIQUE INDEX uk_orders_cart_version ON ordering.orders (cart_id, cart_version)
-  WHERE status NOT IN ('CANCELLED', 'EXPIRED');
-```
-
-| Thời điểm | Tab 1 | Tab 2 |
-|---|---|---|
-| t1 | đọc giỏ v5, tổng khớp, giữ 2 đôi | đọc giỏ v5, tổng khớp |
-| t2 | `INSERT` đơn (giỏ, v5) | chờ khóa dòng tồn kho của tab 1 (phần 0.4) |
-| t3 | trừ kho, **commit** | lấy được khóa, giữ 2 đôi |
-| t4 | (sau commit) bỏ 2 đôi khỏi giỏ → v6 | `INSERT` đơn (giỏ, v5) → **vấp index** → rollback cả lượt giữ hàng |
-| | 201, đơn `CONFIRMED_COD` | 409 `CART_ALREADY_ORDERED` |
-
-📄 [OrderPersistenceAdapter.java:76](../backend/src/main/java/com/strideshop/ordering/infrastructure/adapter/OrderPersistenceAdapter.java#L76) đổi lỗi vi phạm index thành `CartAlreadyOrderedException` (409).
-
-- **Vì sao không khóa dòng giỏ** (`SELECT … FOR UPDATE`) như TD-18 định làm lúc đầu? Tab 2 sẽ chờ tab 1 commit, rồi đọc giỏ: lúc đó giỏ **vẫn còn** 2 đôi, vì việc bỏ hàng khỏi giỏ chạy sau commit trên thread khác. Tab 2 lại đặt tiếp. Khóa chỉ làm hai lần đặt nối đuôi nhau, không chặn được lần thứ hai.
-- **Index một phần**: đơn đã hủy hoặc hết hạn thì không còn "giữ" số hiệu giỏ. An hủy đơn COD khi hàng vẫn trong giỏ (v5) thì đặt lại v5 được ngay.
-- **Đơn thẻ**: hai tab đặt thẻ cùng v5 thì vi phạm cả `uk_orders_pending_cart` lẫn index mới. PostgreSQL kiểm index theo thứ tự đã tạo, nên lỗi vẫn là `CHECKOUT_IN_PROGRESS` như phần 14, web không phải đổi gì.
-- **Đặt lại đơn thẻ** (phần 14): đơn chờ cũ (v5) bị chuyển `CANCELLED` và ghi xuống **trước** khi `INSERT` đơn mới (v5), nên không vấp index.
-
-| `ordering.orders` | Tab 1 | Tab 2 (không lưu được) |
-|---|---|---|
-| `cart_id` | C | C |
-| `cart_version` | 5 | 5 → trùng |
-| `status` | `CONFIRMED_COD` | |
-
-### Bước 4 — Trên trình duyệt
-
-📄 [checkout-flow.tsx:90](../frontend/src/features/ordering/components/checkout-flow.tsx#L90)
-
-```tsx
-const submit = form.handleSubmit((values) => {
-  if (!quote.data) return;
-  placeOrder.mutate(toPlaceOrderRequest(checkoutSchema.parse(values), quote.data.total)); // ①
-});
-<Button disabled={placeOrder.isPending || !quote.data || quote.isFetching}>               // ②
-```
-
-- ① Gửi đúng con số **đang hiện** ở tóm tắt bên phải: đó là con số An đồng ý khi bấm.
-- ② Báo giá đang tải lại (ví dụ An vừa quay lại tab) thì khóa nút: con số trên màn hình sắp đổi, chưa nên cho đồng ý.
-
-| Chuyện xảy ra | An thấy gì |
-|---|---|
-| `PRICE_CHANGED` | Ở lại bước 3, form còn nguyên. Tóm tắt tải lại thành 1.930.000 ₫, dưới nút có câu "Tổng tiền đã đổi từ 1.830.000 ₫ thành 1.930.000 ₫…". Bấm lại là đồng ý giá mới |
-| `CART_ALREADY_ORDERED` | Toast "Giỏ này vừa được đặt thành đơn ở một tab khác…", về `/cart` |
-
-Bấm lại sau `PRICE_CHANGED` không bị 422 `IDEMPOTENCY_KEY_REUSED`: body đã có tổng mới, mà `Idempotency-Key` gắn với body (phần 7), nên tự thành key mới.
-
-**Chưa chặn**: An sửa giỏ ở tab này **đúng lúc** tab kia đang đặt (khoảng vài chục ms). Đó là hai số hiệu khác nhau (v5 và v6), hai giỏ khác nhau theo luật này, nên ra hai đơn. Hiếm, và staff gọi xác nhận đơn COD trước khi giao.
-
-### Tự thử
-
-```bash
-A=http://localhost:8081/api/v1
-J='Content-Type: application/json'
-# thêm 1 đôi vào giỏ (cookie cart_id lưu vào c.txt), xem tổng
-curl -s -c c.txt -b c.txt -H "$J" -d '{"skuId":"<sku>","quantity":1}' $A/cart/items > /dev/null
-curl -s -b c.txt -H "$J" -d '{"shippingMethod":"STANDARD"}' $A/checkout/quote          # "total":{"amount":…}
-O='{"email":"an@example.com","shippingAddress":{"fullName":"An","phone":"0900000000","line1":"1 Le Loi","province":"Ha Noi"},"shippingMethod":"STANDARD","paymentMethod":"COD","expectedTotal":{"amount":1,"currency":"VND"}}'
-curl -s -b c.txt -H "$J" -H "Idempotency-Key: $(uuidgen)" -d "$O" $A/checkout/orders   # 409 PRICE_CHANGED
-```
-
-1. Trong `OrderPlacer`, chuyển đoạn so tổng xuống **sau** bước giữ hàng. Kết quả cho An có đổi không? Còn cho người khác đang mua cùng size thì sao?
-2. Bỏ `@EntityGraph` để `findContents` đọc bằng hai câu. Viết ra một thứ tự thời gian làm đơn ghi sai số hiệu giỏ.
-3. Vì sao index loại `CANCELLED`, `EXPIRED` mà không loại `DELIVERED`?
-
-## 23. Giỏ báo trước dòng thiếu hàng
-
-An bỏ 3 đôi size 42 vào giỏ từ hôm qua. Giỏ **không giữ hàng** (BD-01), nên trong lúc đó người khác mua mất, kho chỉ còn 2. Trước CART-03, An chỉ biết khi bấm "Đặt hàng" ở bước cuối và nhận 409 `INSUFFICIENT_STOCK`. Giờ trang giỏ báo ngay.
-
-| Tên dễ nhớ | Tên thật | Nằm ở đâu |
-|---|---|---|
-| **Cờ của dòng** | `stock`: `IN_STOCK`, `SHORT`, `OUT` | Mỗi dòng trong response giỏ |
-| **Câu hỏi cho kho** | `CheckStockUseCase.coverageOf({ sku → số lượng })` | Port của `inventory`, `cart` gọi |
-
-### Bước 1 — Kho trả lời "đủ / thiếu / hết", không trả con số
-
-📄 [StockItem.java](../backend/src/main/java/com/strideshop/inventory/domain/model/StockItem.java), hàm `coverage`:
-
-```java
-public StockCoverage coverage(int quantity) {
-    requirePositive(quantity);                                    // ①
-    int a = available();                                          // ②
-    if (a == 0) {
-        return StockCoverage.OUT;
+@Transactional
+public MergedCartView merge(MergeCartCommand command) {
+    Cart guest = finder.find(CartOwner.guest(command.guestCartId())).orElse(null);
+    Cart mine = carts.findByCustomerId(command.customerId()).orElse(null);
+    if (guest == null) return view(mine, List.of());          // ① không có gì để cộng
+    if (mine == null) {                                       // ② tài khoản chưa có giỏ
+        guest.claimBy(command.customerId(), now);             //    ghi tên An lên giỏ vãng lai
+        return view(carts.save(guest), List.of());
     }
-    return a < quantity ? StockCoverage.SHORT : StockCoverage.IN_STOCK;   // ③
+    List<UUID> capped = mine.mergeFrom(guest, now);           // ③ cộng, tối đa 5 mỗi dòng
+    carts.delete(guest);                                      // ④ xóa giỏ vãng lai
+    return view(carts.save(mine), capped);
 }
 ```
 
-- ① Hỏi "có đủ 0 đôi không" là câu hỏi vô nghĩa; giỏ không bao giờ có dòng 0.
-- ② `available = onHand - reserved`: đôi đang được giữ cho đơn chờ trả tiền không tính là còn.
-- ③ `<` chứ không phải `<=`: còn đúng 3 mà An muốn 3 là **đủ**. Biên này có test riêng (`"3, 0, 3, IN_STOCK"`).
+④ là chìa khóa. Giỏ vãng lai giống **phiếu dùng một lần**: cộng xong là xé. Gửi lại lần nữa thì rơi vào ①, không còn gì để cộng.
 
-Vì sao không trả "còn 2"? Đối thủ hay bot thêm 1 SKU vào giỏ rồi đọc là biết chính xác kho ([08 §4](08-security.md#4-threat-model-stride--luồng-checkout)). Với cờ, họ chỉ biết "ít hơn số mình đang chọn". An giảm số lượng thì nhận cờ mới ngay (bước 2), tối đa 4 lần vì mỗi SKU ≤ 5.
-
-### Bước 2 — Giỏ hỏi kho một lần cho cả giỏ
-
-📄 [CartViewAssembler.java](../backend/src/main/java/com/strideshop/cart/application/service/CartViewAssembler.java)
+**Hai tab cùng gộp một lúc:** cả hai đọc khi phiếu chưa xé, cả hai định cộng. Tab B tới lượt xóa thì giỏ vãng lai không còn, nên lỗi và **hủy hết**, kể cả phép cộng. 📄 [MergeCartService.java](../backend/src/main/java/com/strideshop/cart/application/service/MergeCartService.java) thử lại từ đầu:
 
 ```java
-Map<UUID, String> coverage = stock.coverageOf(stillSold(lines, skus));     // ①
-...
-CartLineView view = CartLineView.of(sku, line.quantity(), coverage.get(line.skuId()));   // ②
+// KHÔNG có @Transactional
+for (int attempt = 1; ; attempt++) {
+    try {
+        return merger.merge(command);              // mỗi lần thử là một transaction mới
+    } catch (ConcurrencyFailureException e) {
+        if (attempt == MAX_ATTEMPTS) throw e;
+    }
+}
 ```
 
-- ① Một câu SQL cho mọi dòng (`findBySkuIds`), không phải mỗi dòng một câu. Dòng đã ngừng bán (không có trong `skus`) không hỏi: không có gì để mua, cờ là `null`.
-- ② Assembler dùng chung cho `GET /cart`, thêm, sửa, xóa, gộp. An đổi 3 → 2, response của `PATCH` đã có cờ `IN_STOCK`, web không cần gọi thêm.
+Lần thử thứ hai không thấy giỏ vãng lai, nên không cộng. Kết quả vẫn là 2.
 
-`cart` chỉ thấy chuỗi `"SHORT"`, không thấy enum `StockCoverage`: module khác chỉ được dùng `application` của `inventory`, không dùng `domain` (ArchUnit).
+### Vì sao…
 
-### Bước 3 — Web khóa nút
+- **Vòng thử lại nằm ngoài transaction.** Nằm trong thì lần thử sau vẫn ở transaction đã hỏng.
+- **Giỏ đã có chủ thì cookie không mở được nữa** (📄 [CartFinder.java](../backend/src/main/java/com/strideshop/cart/application/service/CartFinder.java)). Nếu không, An đăng xuất ở máy chung, người ngồi sau gửi lại cookie cũ là thấy giỏ của An.
 
-📄 [cart-summary.tsx](../frontend/src/features/cart/components/cart-summary.tsx)
+### Học từ đoạn code này
 
-```tsx
-const hasShortage = cart.lines.some((line) => line.stock === 'SHORT' || line.stock === 'OUT');
-const canCheckout = !hasUnavailable && !hasShortage;
-```
+- **Cộng và xóa nguồn trong cùng transaction** biến phép cộng thành thao tác gọi lại an toàn, không cần thêm mã nào.
+- **Thử lại chỉ an toàn khi lần thất bại không để lại gì.** Transaction bảo đảm điều đó.
 
-Cờ là ảnh chụp lúc đọc. An thấy `IN_STOCK`, bấm thanh toán, mà người khác mua mất ngay lúc đó thì vẫn 409 `INSUFFICIENT_STOCK` ở bước đặt (phần 9). Web đưa An về giỏ, giỏ tải lại và lần này có cờ `SHORT`. Chốt chặn thật vẫn là câu `UPDATE` có điều kiện lúc giữ hàng; cờ chỉ để An biết sớm.
+---
 
-### Tự thử
+## Chương 11. Sổ địa chỉ
 
-```bash
-A=http://localhost:8081/api/v1
-J='Content-Type: application/json'
-curl -s -c c.txt -b c.txt -H "$J" -d '{"skuId":"<sku>","quantity":3}' $A/cart/items > /dev/null
-# giảm kho của SKU đó xuống 2 (psql: UPDATE inventory.stock_item SET on_hand = 2 WHERE sku_id = '<sku>')
-curl -s -b c.txt $A/cart                                    # "stock":"SHORT"
-curl -s -b c.txt -X PATCH -H "$J" -d '{"quantity":2}' $A/cart/items/<sku>   # "stock":"IN_STOCK"
-```
+### Chuyện gì xảy ra
 
-1. Đổi ③ thành `<=`. Test nào đỏ? An còn đặt được 3 đôi khi kho có đúng 3 không?
-2. Vì sao assembler không hỏi kho từng dòng một, dù code ngắn hơn?
-3. Giả sử trả thêm "còn N" chỉ khi `SHORT`. Người ngoài dò được gì, và cần bao nhiêu request?
+An lưu địa chỉ nhà để khỏi gõ lại. Sổ chứa tối đa **10** địa chỉ, luôn có **đúng một** cái mặc định nếu sổ không rỗng.
 
-## 24. Sổ địa chỉ
-
-An đã có tài khoản. Lần nào thanh toán cũng gõ lại tên, số điện thoại, địa chỉ. Giờ An lưu được tối đa **10 địa chỉ**, một cái là **mặc định**, và bước thanh toán điền sẵn cái đó.
-
-Sổ địa chỉ nằm ở module mới `customer`, không nằm ở `identity`: `identity` lo "anh là ai, có được vào không", `customer` lo "anh là khách thế nào" ([ADR-0011](adr/0011-bounded-contexts.md)).
-
-| Tên dễ nhớ | Tên thật | Nằm ở đâu |
-|---|---|---|
-| **Sổ** | `AddressBook` (aggregate, id = `accountId`) | `customer.address_book`, một dòng mỗi tài khoản |
-| **Một địa chỉ** | `Address` (entity con trong sổ) | `customer.address` |
-| **Mặc định** | `defaultAddressId` của sổ | Cột `default_address_id` |
-
-### Bước 1 — Luật nằm trong sổ, không nằm trong từng địa chỉ
+### Code: luật nằm trong sổ
 
 📄 [AddressBook.java](../backend/src/main/java/com/strideshop/customer/domain/model/AddressBook.java)
 
 ```java
 public Address add(AddressDetails details, boolean makeDefault, Instant now) {
-    if (addresses.size() >= MAX_ADDRESSES) {                       // ①
-        throw new AddressBookFullException(MAX_ADDRESSES);
-    }
+    if (addresses.size() >= MAX_ADDRESSES) throw new AddressBookFullException(MAX_ADDRESSES);
     Address address = Address.create(details, now);
     addresses.add(address);
-    if (makeDefault || defaultAddressId == null) {                 // ②
-        defaultAddressId = address.getId();
-    }
+    if (makeDefault || defaultAddressId == null) defaultAddressId = address.getId();   // cái đầu tiên tự thành mặc định
     …
-}
-
-public void remove(UUID addressId, Instant now) {
-    …
-    if (address.getId().equals(defaultAddressId)) {               // ③
-        defaultAddressId = addresses.isEmpty() ? null : addresses.getFirst().getId();
-    }
 }
 ```
 
-- ① "Tối đa 10" là luật trên **cả sổ**, nên sổ là aggregate. Nếu mỗi địa chỉ là aggregate riêng, không ai đứng ra đếm.
-- ② Địa chỉ đầu tiên luôn thành mặc định, An không cần tích ô. Sửa địa chỉ với `makeDefault: false` **không** bỏ mặc định: sổ không bao giờ rơi vào cảnh có địa chỉ mà không có mặc định.
-- ③ Xóa địa chỉ mặc định thì cái cũ nhất còn lại lên thay. Xóa hết thì không còn mặc định.
+"Tối đa 10" là luật trên **cả sổ**, nên phải có một object đại diện cho cả sổ. Để từng `Address` đứng riêng thì không ai đứng ra đếm. Object như `AddressBook` gọi là **aggregate**.
 
-Mặc định là **một cột trên sổ**, không phải cờ `is_default` trên từng địa chỉ. Một cột thì không thể có hai mặc định. Kế hoạch ban đầu định dùng partial unique index trên cờ, nhưng đổi mặc định là hai câu `UPDATE` (tắt cái cũ, bật cái mới) mà Hibernate có thể chạy theo thứ tự ngược lại, index không hoãn được nên báo trùng giữa chừng ([05](05-database-design.md)).
+Mặc định là **một cột trên sổ**, không phải cờ `is_default` trên từng địa chỉ. Một cột thì không thể có hai mặc định.
 
-### Bước 2 — Hai request cùng thêm: khóa dòng sổ
+### Code: hai tab cùng thêm địa chỉ thứ 10
 
-📄 [AddAddressService.java](../backend/src/main/java/com/strideshop/customer/application/service/AddAddressService.java), [AddressBookPersistenceAdapter.java](../backend/src/main/java/com/strideshop/customer/infrastructure/adapter/AddressBookPersistenceAdapter.java)
+📄 [AddressBookPersistenceAdapter.java](../backend/src/main/java/com/strideshop/customer/infrastructure/adapter/AddressBookPersistenceAdapter.java)
 
 ```java
-// service, trong @Transactional
-AddressBook book = books.lockOrOpen(command.accountId(), now);     // ①
-Address added = book.add(command.details(), command.makeDefault(), now);
-AddressBook saved = books.save(book);
-
-// adapter
 public AddressBook lockOrOpen(UUID accountId, Instant now) {
-    books.insertIfAbsent(accountId, now);    // ② INSERT … ON CONFLICT (account_id) DO NOTHING
-    books.lockRow(accountId);                // ③ SELECT … FOR UPDATE
-    return books.findById(accountId).map(this::toDomain).orElseThrow();   // ④
+    books.insertIfAbsent(accountId, now);    // ① chưa có sổ thì tạo; ON CONFLICT DO NOTHING
+    books.lockRow(accountId);                // ② SELECT … FOR UPDATE
+    return books.findById(accountId).map(this::toDomain).orElseThrow();   // ③ đọc SAU khi khóa
 }
 ```
 
-- ① An mở hai tab, cả hai thêm địa chỉ thứ 10. Không khóa thì cả hai cùng đọc "có 9", cùng thêm, sổ có 11.
-- ② Sổ chưa có (lần đầu An lưu địa chỉ) thì tạo. `ON CONFLICT DO NOTHING`: hai request cùng tạo thì một cái tạo, cái kia không làm gì, không ai lỗi.
-- ③ Giữ dòng sổ tới hết transaction. Request thứ hai đứng chờ ở đây cho tới khi request đầu commit.
-- ④ Đọc **sau** khi đã khóa, nên request thứ hai thấy "có 10" và nhận 409 `ADDRESS_BOOK_FULL`.
+Không khóa thì cả hai tab đọc "có 9", cùng thêm, sổ có 11. Khóa dòng sổ thì tab sau chờ, đọc thấy "có 10", nhận 409. Hai tài khoản khác nhau khóa hai dòng khác nhau, không chờ nhau.
 
-Giống giữ hàng ở [phần 0](#0-nền-cần-có-trước-khi-đọc): khóa một dòng "cha" để xếp hàng mọi ghi trên cùng một sổ. Hai tài khoản khác nhau khóa hai dòng khác nhau, không chờ nhau. `AddressBookIT` thử cả hai: 20 request cùng thêm vào một sổ → đúng 10 cái 201, 10 cái 409, một mặc định; nhiều tài khoản cùng lúc (nhiều hơn số kết nối trong pool) → tất cả 201.
+Lúc đặt hàng, địa chỉ được **chép** vào đơn. An sửa sổ sau đó, đơn cũ không đổi. Cùng ý với chép giá ở chương 5.
 
-Đọc sổ (`GET`) không gọi `lockOrOpen`: An chưa có sổ thì trả sổ rỗng, không ghi gì vào database.
+### Học từ đoạn code này
 
-### Bước 3 — Database chặn lần cuối
+Giờ bạn đã gặp đủ **ba cách** chống hai người ghi cùng lúc:
 
-📄 [V23__customer_address_book.sql](../backend/src/main/resources/db/migration/V23__customer_address_book.sql)
-
-```sql
-CONSTRAINT uk_address_account_id UNIQUE (account_id, id),             -- ①
-CONSTRAINT ck_address_phone CHECK (phone ~ '^0[0-9]{9,10}$')           -- ②
-
-ALTER TABLE customer.address_book
-  ADD CONSTRAINT fk_address_book_default FOREIGN KEY (account_id, default_address_id)
-  REFERENCES customer.address (account_id, id) DEFERRABLE INITIALLY DEFERRED;   -- ③
-```
-
-- ① Đích cho khóa ngoại ③. Index của nó cũng dùng cho "các địa chỉ của tài khoản này".
-- ② Số điện thoại lưu dạng đã chuẩn hóa (`0901234567`, không có `+84`, dấu cách, gạch).
-- ③ FK **hai cột**: mặc định phải là địa chỉ **của chính sổ này**, không thể trỏ sang địa chỉ của Bình. `DEFERRED`: đổi hay xóa mặc định là vài câu (`UPDATE` sổ, `INSERT`/`DELETE` địa chỉ) trong một transaction. Kiểm lúc commit thì đúng hay sai chỉ phụ thuộc kết quả cuối, không phụ thuộc thứ tự Hibernate gửi từng câu.
-
-### Bước 4 — Một luật số điện thoại cho cả sổ và đơn
-
-📄 [PhoneNumber.java](../backend/src/main/java/com/strideshop/common/domain/model/PhoneNumber.java), [address-fields.ts](../frontend/src/shared/lib/address-fields.ts)
-
-Địa chỉ trong sổ sẽ được điền vào form thanh toán. Nếu sổ nhận `+84 901 234 567` mà đơn hàng chê, An lưu xong lại bị báo lỗi lúc đặt. Nên luật chuẩn hóa số điện thoại chuyển lên `common.PhoneNumber`, `ShippingAddress` (đơn) và `AddressDetails` (sổ) cùng dùng. Phía web cũng vậy: `shared/lib/address-fields.ts` là schema chung cho form thanh toán và form sổ.
-
-### Bước 5 — Thanh toán điền sẵn
-
-📄 [saved-address-picker.tsx](../frontend/src/features/customer/components/saved-address-picker.tsx)
-
-- Đã đăng nhập và có sổ: bước liên hệ hiện danh sách địa chỉ đã lưu. Form còn trống thì điền sẵn địa chỉ mặc định (đứng đầu danh sách), **một lần**; An đã gõ gì thì không ghi đè.
-- Chọn địa chỉ khác thì điền lại cả form. Địa chỉ đang được chọn suy ra từ chính giá trị form (mọi ô khớp), không giữ state riêng: An sửa một ô thì tự thành "địa chỉ khác".
-- Khách chưa đăng nhập: không gọi API sổ, không hiện gì.
-
-Đơn hàng **chép** địa chỉ vào `ordering` lúc đặt. An sửa hay xóa địa chỉ trong sổ sau đó, đơn cũ không đổi.
-
-### Tự thử
-
-```bash
-A=http://localhost:8081/api/v1
-J='Content-Type: application/json'
-T="Authorization: Bearer <access token>"
-D='{"fullName":"An","phone":"+84 901 234 567","line1":"1 Lê Lợi","province":"TP.HCM"}'
-curl -s -H "$T" $A/me/addresses                               # {"data":{"addresses":[],"maxAddresses":10}}
-curl -s -H "$T" -H "$J" -d "$D" $A/me/addresses               # 201, phone "0901234567", isDefault true
-for i in $(seq 2 11); do curl -s -o /dev/null -w '%{http_code} ' -H "$T" -H "$J" -d "$D" $A/me/addresses; done
-# 201 … 201 409   (cái thứ 11: ADDRESS_BOOK_FULL)
-curl -s -X DELETE -H "$T" $A/me/addresses/<id mặc định>       # cái cũ nhất còn lại thành mặc định
-```
-
-1. Bỏ ③ ở bước 2 (không `FOR UPDATE`). Test nào trong `AddressBookIT` đỏ, và sổ có thể có bao nhiêu địa chỉ?
-2. Vì sao FK mặc định phải có `account_id`, chỉ `default_address_id → address(id)` thì sao?
-3. Bỏ `DEFERRABLE INITIALLY DEFERRED`. Thứ tự Hibernate gửi `INSERT`/`UPDATE`/`DELETE` lúc flush giờ quan trọng ra sao? Câu nào phải chạy trước câu nào khi An xóa địa chỉ mặc định?
+| Cách | Ở đâu | Hợp khi |
+|---|---|---|
+| Điều kiện trong câu ghi | Giữ hàng (chương 5) | Luật gói được trong một câu SQL |
+| Cột `version` | Sửa giỏ (chương 3), đơn (chương 14) | Ít khi đụng nhau; đụng thì báo lại người dùng |
+| Khóa trước bằng `FOR UPDATE` | Sổ địa chỉ, phiếu đổi (chương 9) | Phải đọc, tính trong Java, rồi mới ghi |
 
 ---
 
-## 25. Hai admin cùng sửa một sản phẩm
+## Chương 12. An trả bằng thẻ
 
-Bình và Cường cùng mở trang "Aero Runner" lúc 9:00. Bình đổi giá, lưu. Cường vẫn nhìn giá cũ trên màn hình, sửa tên rồi lưu. Không xử lý thì form của Cường ghi đè giá của Bình mà không ai biết.
+### Chuyện gì xảy ra
 
-**Luật:** màn hình gửi kèm số `version` nó đã đọc. Số đó không còn đúng thì từ chối, 409 `CONCURRENT_MODIFICATION`.
+An đặt tiếp 2 đôi trong giỏ, lần này trả thẻ. Tổng 2.400.000 ₫. Cùng request, cùng `OrderPlacer` như chương 5, chỉ khác vài chỗ:
 
-### Bước 1 — Giành quyền sửa bằng một câu UPDATE
+| | COD (chương 5) | Thẻ |
+|---|---|---|
+| Trạng thái đơn | `CONFIRMED_COD` | `PENDING_PAYMENT` |
+| Kho | Bán luôn, `8\|0` | **Chỉ giữ 15 phút**, `8\|2` |
+| Giỏ | Dọn ngay | Giữ nguyên tới khi trả xong |
 
-📄 [ProductJpaRepository.java](../backend/src/main/java/com/strideshop/catalog/infrastructure/persistence/repository/ProductJpaRepository.java), hàm `claim`:
+Lúc đặt đơn **chưa hề gọi Stripe**. Stripe sập thì An vẫn đặt được.
 
-```java
-@Modifying(flushAutomatically = true, clearAutomatically = true)
-@Query("UPDATE ProductJpaEntity e SET e.version = e.version + 1, …, e.updatedBy = :editorId"   // ①
-        + " WHERE e.id = :id AND e.version = :version")                                          // ②
-int claim(UUID id, long version, UUID editorId);                                                 // ③
+```
+An bấm đặt ─► đơn SS-2026-000140, kho 8|2
+     │
+     ▼ mở trang nhập thẻ
+Backend ──① tạo PaymentIntent──► Stripe
+     ◄──── clientSecret ────────
+     │
+Trình duyệt ──② gửi số thẻ THẲNG cho Stripe──► Stripe trừ tiền
+                                                  │
+Backend ◄──③ webhook "đã thu 2.400.000"───────────┘
+     │
+     ▼ một transaction: thanh toán PAID + đơn PAID + kho 6|0
 ```
 
-- ① Tăng số trước cả khi sửa gì. Đồng thời ghi ai sửa, để màn hình của người thua nói được "Bình vừa sửa".
-- ② `version` là số Cường **đã nhìn thấy**, không phải số vừa đọc lại từ DB.
-- ③ Trả số dòng đổi được. 1 là được sửa; 0 là có người sửa trước.
+**PaymentIntent** là "một lần định thu tiền" bên Stripe. `clientSecret` là chìa khóa để trình duyệt gửi số thẻ thẳng cho Stripe. Server của mình **không bao giờ thấy số thẻ**.
 
-Hai người bấm đúng cùng lúc: PostgreSQL khóa dòng cho Bình, Cường chờ. Bình commit, PostgreSQL xét lại ② trên số mới, không khớp, Cường nhận 0.
+### Code ①: mở ô nhập thẻ
 
-**Vì sao `@Version` của JPA chưa đủ?** Nó so số lúc *nạp* với số lúc *ghi*, cả hai trong cùng một request. Request của Cường nạp bản mới của Bình rồi ghi đè, `@Version` thấy khớp. Nó cũng không biết gì khi chỉ sửa phối màu hay size, vì đó là dòng của bảng khác.
-
-### Bước 2 — Mọi lần sửa đi qua một cửa
-
-📄 [ProductEditor.java](../backend/src/main/java/com/strideshop/catalog/application/service/ProductEditor.java)
+📄 [StartPaymentAttemptService.java](../backend/src/main/java/com/strideshop/payment/application/service/StartPaymentAttemptService.java)
 
 ```java
-@Transactional(propagation = Propagation.MANDATORY)                          // ①
+// KHÔNG có @Transactional
+List<PaymentAttempt> open = payment.openAttempts();
+if (!open.isEmpty()) return …resumeAttempt(…);                              // ① tải lại trang: dùng lại lần cũ
+ProviderAttemptView created = provider.createAttempt(new ProviderAttemptRequest(
+        payment.getId() + "-" + payment.nextAttemptPosition(), …));         // ② gọi Stripe, kèm mã chống trùng
+Recorded recorded = record(orderId, created);                               // ③ transaction ngắn
+if (!recorded.accepting()) {                                                // ④
+    cancelLateAttempt(…);
+    throw new PaymentClosedException(…);
+}
+```
+
+- ② Stripe cũng có idempotency key. Hai tab cùng mở thì gửi cùng mã, Stripe trả **cùng một** PaymentIntent.
+- ④ Trong lúc chờ Stripe, đơn có thể vừa hết hạn. Khi đó hủy ngay PaymentIntent vừa tạo, để An không trả tiền cho một đơn đã chết.
+
+**Vì sao không mở transaction khi gọi Stripe?** Transaction giữ kết nối và khóa dòng. Stripe chậm 2 giây là mọi người đang cần dòng đó đứng chờ 2 giây. Đây là luật xuyên suốt dự án.
+
+### Code ③: Stripe báo đã thu tiền
+
+Stripe gọi `POST /api/v1/webhooks/stripe`. Địa chỉ này công khai, nên việc đầu tiên là kiểm chữ ký. 📄 [StripeWebhookVerifier.java](../backend/src/main/java/com/strideshop/payment/infrastructure/restapi/StripeWebhookVerifier.java)
+
+```java
+event = Webhook.constructEvent(payload, signatureHeader, secret, toleranceSeconds);  // sai → 400
+```
+
+📄 [PaymentRecorder.java](../backend/src/main/java/com/strideshop/payment/application/service/PaymentRecorder.java), method `confirm`
+
+```java
+@Transactional
+public PaymentConfirmation confirm(String providerRef, ProviderEventCommand event) {
+    Payment payment = byRef(providerRef);
+    if (event != null && payment.isAcceptingAttempts()
+            && !processedEvents.markProcessed(event.eventId(), …))         // ① Stripe gửi trùng thì bỏ qua
+        return PaymentConfirmation.ALREADY_CONFIRMED;
+    PaymentConfirmation confirmation = payment.confirm(providerRef, now);  // ② AWAITING → PAID
+    if (confirmation != ALREADY_CONFIRMED) payments.save(payment);
+    events.publishAll(payment.pullDomainEvents());                         // ③ PaymentSucceededEvent
+    return confirmation;
+}
+```
+
+③ được module `ordering` nghe **ngay trong transaction này**:
+
+```java
+@EventListener                                           // PaymentEventsListener
+public void onSucceeded(PaymentSucceededEvent event) {
+    markOrderPaid.markPaid(event.orderId(), event.providerRef());
+}
+
+@Transactional(propagation = Propagation.MANDATORY)      // MarkOrderPaidService
+public void markPaid(UUID orderId, String paymentRef) {
+    …
+    order.markPaid(paymentRef, now);                     // PENDING_PAYMENT → PAID
+    commitReservation.commit(order.getId());             // kho 8|2 → 6|0
+    orders.save(order);
+    events.publishAll(order.pullDomainEvents());         // OrderPaidEvent → outbox → chương 6
+}
+```
+
+📄 [PaymentEventsListener.java](../backend/src/main/java/com/strideshop/ordering/infrastructure/event/PaymentEventsListener.java) · [MarkOrderPaidService.java](../backend/src/main/java/com/strideshop/ordering/application/service/MarkOrderPaidService.java)
+
+### Hai cách nghe sự kiện, chỗ dễ lẫn nhất
+
+| | `PaymentEventsListener` | `PurchasedItemsConsumer` (chương 6) |
+|---|---|---|
+| Kiểu | `@EventListener` | `EventConsumer`, qua outbox và RabbitMQ |
+| Chạy khi | **Ngay**, trong cùng transaction | Sau commit, thread khác |
+| Nếu nó lỗi | **Hủy hết**, thanh toán cũng rollback | Đơn vẫn nguyên, việc này được gọi lại |
+| Dùng cho | Việc phải đúng cùng nhau: tiền, đơn, kho | Việc phụ |
+
+### Vì sao…
+
+- **Không để trình duyệt báo "em trả rồi":** ai cũng giả được, và An có thể đóng tab ngay sau khi trả.
+- **`payment` phát event thay vì gọi thẳng `ordering`:** `ordering` đã gọi `payment` rồi. Gọi ngược lại thì hai module phụ thuộc vòng. `ArchitectureTest` chặn điều đó.
+
+Trang xác nhận hỏi lại server mỗi 2 giây, tối đa 30 giây, tới khi thấy `PAID`. Thẻ bị từ chối thì server chỉ ghi log, An thử thẻ khác ngay trên trang đó.
+
+### Học từ đoạn code này
+
+- **Webhook**: luôn kiểm chữ ký, luôn chịu được gửi trùng, luôn trả lỗi 5xx khi chưa xử lý xong để bên kia gửi lại.
+- **Đừng gọi mạng trong transaction.** Chia thành: đọc → gọi mạng → transaction ngắn để ghi → kiểm xem thế giới có đổi trong lúc chờ không.
+
+> **Kho:** lúc chờ tiền `8 | 2`, tiền về `6 | 0`. Đơn `SS-2026-000140` là `PAID`
+
+---
+
+## Chương 13. Khi việc trả tiền trục trặc
+
+Chương 12 là đường đẹp. Chương này kể năm chuyện **có thể đã xảy ra** với An. Mỗi chuyện là một nhánh riêng, bắt đầu từ trước khi An trả tiền.
+
+### Chuyện A: giá đổi lúc An đang gõ địa chỉ
+
+An thấy 2.400.000 ₫. Trong lúc An gõ, Bình tăng giá lên 1.250.000 ₫/đôi. An bấm "Đặt hàng".
+
+```java
+if (!total.equals(command.expectedTotal()))                        // 2.500.000 ≠ 2.400.000
+    throw new PriceChangedException(command.expectedTotal(), total);   // 409 PRICE_CHANGED
+```
+
+Trình duyệt gửi **con số đang hiện trên màn hình**. Server không dùng nó để tính, chỉ để so. Khác thì dừng, web tải lại tóm tắt và nói rõ giá đã đổi; An bấm lại là đồng ý giá mới.
+
+Vì sao không âm thầm chọn một giá? Lấy giá mới là thu số tiền An chưa đồng ý. Lấy giá cũ thì ai cũng gửi được số tùy ý để mua rẻ.
+
+### Chuyện B: hai tab cùng bấm "Đặt hàng"
+
+Mỗi tab có `Idempotency-Key` riêng, nên chương 5 không chặn được. Cả hai đều đọc cùng một giỏ. Chốt nằm ở database:
+
+```sql
+-- V22: mỗi phiên bản của giỏ chỉ thành một đơn
+CREATE UNIQUE INDEX uk_orders_cart_version ON ordering.orders (cart_id, cart_version)
+  WHERE status NOT IN ('CANCELLED', 'EXPIRED');
+-- V13: mỗi giỏ chỉ một đơn chờ trả tiền
+CREATE UNIQUE INDEX uk_orders_pending_cart ON ordering.orders (cart_id)
+  WHERE status = 'PENDING_PAYMENT';
+```
+
+Giỏ có số hiệu (`version`) tăng mỗi lần đổi, đơn chép lại số đó. Tab chậm vấp index, rollback cả lượt giữ hàng, nhận 409. Đơn đã hủy thì không tính (`WHERE`), nên hủy xong đặt lại được.
+
+**Vì sao không khóa dòng giỏ?** Tab 2 sẽ chờ tab 1 xong rồi đọc giỏ, mà lúc đó giỏ **vẫn còn** 2 đôi, vì dọn giỏ chạy sau commit (chương 6). Khóa chỉ làm hai lần đặt nối đuôi nhau.
+
+### Chuyện C: An quay lại, sửa địa chỉ, đặt lần nữa
+
+Đơn thẻ cũ chưa trả, đang giữ 2 đôi. Không xử lý thì kho giữ 4 đôi cho người mua 2. Luật: **đơn mới thay đơn cũ.**
+
+📄 [PlaceOrderService.java](../backend/src/main/java/com/strideshop/ordering/application/service/PlaceOrderService.java)
+
+```java
+// KHÔNG có @Transactional: settle() có thể gọi Stripe
+for (Order previous : orders.findPendingByCartId(command.cartId())) {
+    switch (settlePayment.settle(previous.getId())) {                         // hỏi Stripe về đơn cũ
+        case CLOSABLE  -> superseded.add(previous.getId());                   // chắc chắn chưa trả: thay được
+        case PAID      -> throw new PreviousOrderPaidException(…);            // thật ra đã trả rồi
+        case UNDECIDED -> throw new PreviousOrderPaymentPendingException(…);  // chưa rõ: thử lại sau
+    }
+}
+return placer.place(command, superseded);
+```
+
+Rồi trong transaction của `OrderPlacer`, đơn cũ nhả hàng **trước**, đơn mới giữ **sau**. Nhờ vậy kho còn đúng 2 đôi thì đơn mới vẫn giữ được. Đơn mới lỗi thì rollback, đơn cũ vẫn như trước.
+
+### Chuyện D: An bỏ đi, không trả
+
+2 đôi đang bị giữ phải được nhả. Không ai bấm gì, nên một job chạy mỗi phút. 📄 [ReservationExpiryJob.java](../backend/src/main/java/com/strideshop/ordering/infrastructure/scheduler/ReservationExpiryJob.java) · [ExpireOverdueOrdersService.java](../backend/src/main/java/com/strideshop/ordering/application/service/ExpireOverdueOrdersService.java)
+
+```java
+for (UUID orderId : overdueHolds.overdueOrderIds(now, limit)) {    // tối đa 50 đơn quá hạn
+    try {
+        switch (expireOne(orderId, now)) { … }
+    } catch (RuntimeException e) {                                 // ① một đơn lỗi không chặn đơn khác
+        failed++;
+        deferQuietly(orderId, now);
+    }
+}
+
+// expireOne:
+return switch (settlePayment.settle(orderId)) {                    // ② hỏi Stripe trước
+    case PAID      -> Result.PAID;
+    case UNDECIDED -> Result.POSTPONED;                            // 5 phút sau xem lại
+    case CLOSABLE  -> closer.expire(orderId, now) ? Result.EXPIRED : Result.POSTPONED;
+};
+```
+
+② là luật quan trọng: **chỉ cho đơn hết hạn khi chắc chắn tiền không thể về nữa.** An có thể vừa trả xong mà webhook chưa tới. `settle` hỏi trạng thái PaymentIntent; chưa trả thì **hủy nó** để không trả được nữa:
+
+```java
+status = provider.status(orderNumber, ref);
+if (status == ProviderPaymentStatus.OPEN) status = provider.cancel(orderNumber, ref);
+```
+
+Chắc chắn rồi mới đóng đơn. 📄 [PendingOrderCloser.java](../backend/src/main/java/com/strideshop/ordering/application/service/PendingOrderCloser.java), một transaction:
+
+```java
+if (order.getStatus() != OrderStatus.PENDING_PAYMENT) return …;   // ③ kiểm LẠI
+lockStock.lock(…);                                                // ④ khóa kho trước
+PaymentClosing payment = closePayment.close(order.getId());       //    rồi mới tới thanh toán
+if (payment != PaymentClosing.CLOSED) return …;
+releaseReservation.release(order.getId());                        // kho 8|2 → 8|0
+transition.accept(order);                                         // đơn → EXPIRED
+orders.save(order);
+```
+
+- ③ Vì sao kiểm lại điều vừa biết? Giữa lúc hỏi Stripe và lúc mở transaction, webhook có thể chen vào. **Mọi điều biết được ở ngoài transaction đều có thể đã cũ khi vào trong.**
+- ④ Từng có deadlock thật ở đây: An hủy đơn chờ ở tab 1 đúng lúc đặt lại cùng giỏ ở tab 2. Tab 1 khóa thanh toán rồi chờ kho, tab 2 khóa kho rồi chờ thanh toán. Giờ mọi đường đều khóa **kho trước, thanh toán sau**.
+
+### Chuyện E: tiền về muộn
+
+Đơn đã hết hạn, hàng có thể đã bán cho người khác, rồi Stripe mới báo thu được tiền. Hiếm, nhưng phải có đường xử lý. Trong 📄 [Payment.java](../backend/src/main/java/com/strideshop/payment/domain/model/Payment.java):
+
+```java
+if (status != PaymentStatus.AWAITING) return PaymentConfirmation.REFUND_REQUIRED;
+```
+
+và 📄 [HandleProviderEventService.java](../backend/src/main/java/com/strideshop/payment/application/service/HandleProviderEventService.java):
+
+```java
+if (recorder.confirm(command.providerRef(), command) == PaymentConfirmation.REFUND_REQUIRED)
+    refunder.refund(command.providerRef());          // hoàn toàn bộ, ngoài transaction
+```
+
+**Không mở lại đơn**: hàng có thể không còn, mở lại là hứa điều chưa chắc làm được. Hoàn tiền lỗi thì webhook trả lỗi, Stripe gửi lại sau. Vì vậy trường hợp này cố ý **không** ghi "đã xử lý sự kiện": ghi rồi thì lần gửi lại bị bỏ qua và An mất tiền. Lý do đầy đủ ở [ADR-0010](adr/0010-late-payment.md).
+
+### Học từ đoạn code này
+
+- **Unique index một phần** (`WHERE …`): để database giữ luật "mỗi X chỉ một Y đang sống".
+- **`switch` trên enum trả về giá trị** (Java 21): thêm một kết quả mới mà quên xử lý thì code **không biên dịch**.
+- **Có ba câu trả lời, không phải hai**: được, không được, và **chưa biết**. Gọi mạng thì luôn phải tính tới câu thứ ba.
+
+---
+
+## Chương 14. An hủy đơn
+
+### Chuyện gì xảy ra
+
+Quay lại đường chính: đơn `SS-2026-000140` đã `PAID`, kho `6 | 0`. An đổi ý, bấm "Hủy đơn hàng". Phải ra đúng ba điều, **mỗi điều đúng một lần**: đơn bị hủy, 2 đôi về kho, 2.400.000 ₫ về thẻ. Kể cả khi Stripe đang lỗi, An bấm hai lần, hoặc Bình đúng lúc đó bấm "chuẩn bị hàng".
+
+### Cái khó
+
+Đơn và kho nằm trong database của mình, còn tiền nằm ở Stripe. Không có transaction nào bao được cả hai.
+
+| Gọi Stripe hoàn tiền… | Hỏng ở đâu |
+|---|---|
+| **trong** transaction hủy | Transaction rollback sau đó: tiền đã hoàn mà đơn chưa hủy |
+| **trước** transaction | Stripe lỗi thì không hủy được đơn |
+| **sau** commit, không ghi lại gì | App tắt đúng lúc đó: đơn đã hủy mà không ai nhớ còn nợ An tiền |
+
+Cách làm: **ghi nợ** trong transaction hủy, gọi Stripe **sau** commit, lỗi thì job trả nợ mỗi phút ([ADR-0013](adr/0013-refund-on-cancel.md)).
+
+### Code: ba khúc, không khúc nào giữ transaction khi gọi mạng
+
+📄 [CancelOrderService.java](../backend/src/main/java/com/strideshop/ordering/application/service/CancelOrderService.java)
+
+```java
+// KHÔNG có @Transactional
+Order order = access.open(orderNumber, viewer);                      // quyền xem như chương 7
+if (!cancelledWhilePending(order)) {                                 // đơn chờ tiền: hỏi Stripe như chương 13
+    boolean paid = canceller.cancelForCustomer(order.getId(), now);  // ① một transaction
+    if (paid) refunds.refundAfterCommit(order);                      // ② gọi Stripe, sau commit
+}
+```
+
+### Code ①: một transaction, đơn → kho → ghi nợ
+
+📄 [OrderCanceller.java](../backend/src/main/java/com/strideshop/ordering/application/service/OrderCanceller.java)
+
+```java
+Order order = orders.findById(orderId)…;          // ⓐ đọc lại, trong transaction này
+cancellation.accept(order);                       // ⓑ order.cancelByCustomer(now)
+orders.save(order);                               // ⓒ ghi đơn TRƯỚC
+restock.restock(orderId);                         // ⓓ kho 6|0 → 8|0
+if (order.isRefundRequired())
+    requestRefund.requestRefund(orderId);         // ⓔ chỉ GHI nợ, chưa gọi Stripe
+events.publishAll(order.pullDomainEvents());      // outbox: trừ lại số đã bán
+```
+
+- ⓑ Khách chỉ tự hủy được khi đơn **chưa vào kho xử lý**. Đang đóng gói hay đang giao thì chỉ nhân viên hủy được.
+- ⓒ Lưu đơn là **bước ghi đầu tiên**. Từ lúc này dòng đơn bị khóa, ai muốn đổi cùng đơn phải chờ.
+- ⓓ Lượt giữ hàng đổi `COMMITTED → RETURNED`. Đã `RETURNED` mà gọi lần nữa thì lỗi, nên kho **không bao giờ cộng hai lần**.
+- ⓔ Ghi `payment.refund_requested_at`. Đó là **cuốn sổ nợ**: chừng nào còn `PAID` mà có cột này, shop còn nợ An tiền.
+
+### Code ②: trả nợ
+
+📄 [RefundPaymentService.java](../backend/src/main/java/com/strideshop/payment/application/service/RefundPaymentService.java)
+
+```java
+if (!payment.isRefundPending()) return;                              // hết nợ thì thôi
+providers.forAttempt(attempt).refund(payment.getOrderNumber(), paidRef);   // mã chống trùng: refund-<PaymentIntent>
+recorder.refunded(paidRef);                                          // transaction ngắn: REFUNDED
+```
+
+| Giờ | Chuyện gì xảy ra | An thấy |
+|---|---|---|
+| 10:00:00 | Transaction hủy commit, nợ được ghi | |
+| 10:00:01 | Gọi Stripe: lỗi mạng. Chỉ ghi log, vì đơn đã hủy thật | "Đã hủy · Đang hoàn tiền" |
+| 10:01:00 | 📄 [RefundRetryJob](../backend/src/main/java/com/strideshop/payment/infrastructure/scheduler/RefundRetryJob.java) thấy còn nợ, gọi lại: được | "Đã hoàn tiền" |
+
+Stripe ngừng ba ngày cũng không mất khoản nào: nợ nằm trong database.
+
+### An hủy đúng lúc Bình bấm "chuẩn bị hàng"
+
+| # | An | Bình |
+|---|---|---|
+| 1 | đọc đơn: `PAID`, version 3 | đọc đơn: `PAID`, version 3 |
+| 2 | `UPDATE orders … WHERE version = 3`: khóa dòng | |
+| 3 | nhập kho, ghi nợ | `UPDATE … WHERE version = 3`: **đứng chờ** |
+| 4 | commit, version thành 4 | chạy tiếp: **0 dòng** → rollback → 409 |
+
+Vì lưu đơn là bước ghi đầu tiên, bên thua dừng **trước khi đụng tới kho hay tiền**.
+
+### Học từ đoạn code này
+
+- **Ghi ý định vào database trước, gọi hệ thống ngoài sau, có job làm nốt.** Cùng ý với outbox ở chương 6; hoàn tiền làm trước khi có outbox nên đi đường riêng.
+- **Xếp bước dễ thua lên đầu**: bên thua dừng sớm, ít phải hủy.
+- **Nhiều lớp chống trùng cho tiền**: trạng thái đơn, trạng thái thanh toán, và mã chống trùng phía Stripe.
+
+> **Sau chương 14:** đơn `CANCELLED`, thanh toán `REFUNDED`, kho về `8 | 0`
+
+---
+
+## Chương 15. An quên mật khẩu
+
+### Chuyện gì xảy ra
+
+An quên mật khẩu, và còn nghi có người đăng nhập được vào tài khoản mình trên một máy lạ. An cần: đặt mật khẩu mới **chỉ bằng email**, link **chỉ dùng một lần**, đổi xong thì **mọi máy đang đăng nhập bị đá ra**.
+
+### Code: xin link
+
+📄 [ForgotPasswordService.java](../backend/src/main/java/com/strideshop/identity/application/service/ForgotPasswordService.java)
+
+```java
+// KHÔNG có @Transactional
+Optional<Account> found = accounts.findByEmail(email);
+if (found.isEmpty()) return;                                             // ① vẫn trả 202
+String token = SecretTokens.newToken();
+resets.replace(PasswordReset.issue(id, SecretTokens.hash(token), now));  // ② tự commit
+mail.sendResetLink(account.getEmail(), token);                           // ③ @Async
+```
+
+- ① Trả 404 thì ai cũng dò được email nào là khách của shop.
+- ② Mỗi tài khoản **một dòng**: xin link mới thì link cũ chết. Commit **trước** khi gửi mail, kẻo An bấm link khi database chưa biết nó.
+- ③ Chạy ở thread khác. Nếu chờ máy chủ mail thì email có tài khoản trả lời chậm hơn hẳn, **bấm giờ** là dò ra.
+
+**Vì sao ở đây `@Async` mà không dùng outbox?** An đang ngồi chờ thư; không thấy thì An tự xin lại. Còn dọn giỏ ở chương 6, An không hề biết có việc đó để mà bấm lại.
+
+Link trong mail: `http://localhost:3000/reset-password#token=…`
+
+- Địa chỉ web lấy từ **cấu hình**, không từ header `Host` của request. Lấy từ `Host` thì kẻ xấu làm cho An nhận một email *thật* của shop dẫn tới trang giả.
+- Token nằm sau dấu `#`. Trình duyệt không bao giờ gửi phần đó lên server, nên token không lọt vào log.
+
+### Code: đổi mật khẩu
+
+📄 [PasswordResetLifecycle.java](../backend/src/main/java/com/strideshop/identity/application/service/PasswordResetLifecycle.java)
+
+```java
+@Transactional
+public void complete(String tokenHash, String newPasswordHash) {
+    PasswordReset reset = resets.findByTokenHashForUpdate(tokenHash)…;  // ① khóa dòng link
+    reset.redeem(now);                                                  // ② đã dùng / hết 30 phút → lỗi
+    resets.save(reset);
+    account.changePassword(newPasswordHash);                            // ③
+    accounts.save(account);
+    sessions.revokeAll(account.getId(), now);                           // ④ đá mọi máy ra
+}
+```
+
+Ba việc ②③④ phải cùng xong. Thiếu ② thì link dùng lại được. Thiếu ④ thì đổi mật khẩu vô ích: kẻ đang ở trong vẫn ở lại.
+
+Mật khẩu mới được băm **trước** khi gọi method này, ngoài transaction, vì băm mất khoảng 250 ms (như chương 9). Hai tab cùng gửi một link: tab sau chờ ở ①, đọc lại thấy đã dùng, nhận 400.
+
+Sau khi đổi, trang **không** đăng nhập luôn: An phải tự gõ mật khẩu mới.
+
+### Học từ đoạn code này
+
+- **Trả lời giống nhau và nhanh như nhau** cho "có" và "không có", mỗi khi sự tồn tại là thông tin riêng tư.
+- **Kiểm nhanh không khóa trước, kiểm thật có khóa sau.** Service xem trước link để khỏi băm vô ích; chốt thật là ①.
+
+---
+
+# Hậu trường
+
+## Chương 16. Công việc của admin
+
+### Bình và Cường cùng sửa một sản phẩm
+
+Cả hai mở trang Evo Runner lúc 9:00. Bình đổi giá, lưu. Cường vẫn nhìn giá cũ, sửa tên rồi lưu. Không xử lý thì form của Cường **ghi đè giá của Bình** mà không ai biết.
+
+Màn hình gửi kèm số `version` nó đã đọc. 📄 [ProductJpaRepository.java](../backend/src/main/java/com/strideshop/catalog/infrastructure/persistence/repository/ProductJpaRepository.java), method `claim`:
+
+```java
+@Query("UPDATE ProductJpaEntity e SET e.version = e.version + 1, …, e.updatedBy = :editorId"
+        + " WHERE e.id = :id AND e.version = :version")
+int claim(UUID id, long version, UUID editorId);      // 1: được sửa. 0: có người sửa trước
+```
+
+`version` là số Cường **đã nhìn thấy**, không phải số vừa đọc lại từ database. Không khớp thì 409, màn hình báo ai vừa sửa.
+
+**Vì sao `@Version` của JPA chưa đủ?** Nó so số lúc *nạp* với số lúc *ghi*, cả hai trong cùng một request. Request của Cường nạp bản mới của Bình rồi ghi đè, `@Version` thấy khớp.
+
+Mọi lần sửa đi qua một cửa. 📄 [ProductEditor.java](../backend/src/main/java/com/strideshop/catalog/application/service/ProductEditor.java)
+
+```java
+@Transactional(propagation = Propagation.MANDATORY)
 public AdminProductView edit(UUID productId, long version, UUID adminId, String action, Consumer<Product> change) {
-    Product product = products.claimForEdit(productId, version, adminId)     // ②
-            .orElseThrow(() -> new ProductNotFoundException(productId));
-    change.accept(product);                                                  // ③
+    Product product = products.claimForEdit(productId, version, adminId)…;   // giành trước
+    change.accept(product);                                                  // sửa sau
     return AdminProductView.of(products.save(product));
 }
 ```
 
-- ① Bắt buộc đang trong transaction của service gọi nó. Bước ③ lỗi thì số `version` đã tăng cũng quay lại.
-- ② Giành trước, đọc sau: bản đọc được chắc chắn là bản mới nhất.
-- ③ Sửa tên, phối màu, size, ảnh, đưa ra bán đều là một `change` khác nhau. Không chỗ nào quên kiểm `version`.
+Sửa tên, màu, size, ảnh, đưa ra bán đều là một `change` khác nhau. Không chỗ nào quên kiểm `version`.
 
-### Tự thử
+### Bình chỉnh kho trong lúc khách đang mua
 
-1. Cường sửa **size**, Bình sửa **tên**, hai việc không đụng nhau. Vẫn 409. Vì sao chấp nhận được?
-2. Đổi ② ở bước 1 thành chỉ `e.id = :id`. Chuyện gì xảy ra với giá của Bình? Test nào trong `AdminCatalogIT` đỏ?
-
----
-
-## 26. Admin chỉnh kho trong lúc khách đang mua
-
-Kho có 10 đôi, 3 đôi đang giữ cho đơn chờ trả tiền. Bình kiểm kho thấy hỏng 8 đôi, bớt 8. Nếu cho, kho còn 2 mà đã hứa 3: có khách trả tiền xong không có hàng.
-
-### Bước 1 — Kiểm và trừ trong cùng một câu
+Kho `8 | 3`: có 8 đôi, 3 đôi đang giữ cho đơn chờ trả tiền. Bình thấy hỏng 6 đôi, bớt 6. Nếu cho, kho còn 2 mà đã hứa 3.
 
 📄 [StockAdjustmentJdbcAdapter.java](../backend/src/main/java/com/strideshop/inventory/infrastructure/adapter/StockAdjustmentJdbcAdapter.java)
 
 ```sql
 UPDATE inventory.stock_item
-SET on_hand = on_hand + :delta, version = version + 1     -- ①
-WHERE sku_id = :skuId AND on_hand + :delta >= reserved    -- ②
-RETURNING on_hand, reserved                               -- ③
+SET on_hand = on_hand + :delta, version = version + 1     -- cộng thêm, không gán số mới
+WHERE sku_id = :skuId AND on_hand + :delta >= reserved    -- 8 − 6 = 2 < 3 → 0 dòng → 409
+RETURNING on_hand, reserved
 ```
 
-- ① Cộng thêm, không gán số mới. `SET on_hand = 2` sẽ xóa mất đôi vừa bán giữa lúc Bình nhìn và lúc bấm.
-- ② `10 - 8 = 2`, nhỏ hơn 3 đang giữ: 0 dòng, không đổi gì. Khách đang giữ hàng đúng lúc này thì câu lệnh chờ họ commit rồi mới xét lại.
-- ③ Trả số vừa ghi, khỏi đọc lần nữa.
+Đúng mẫu của chương 5: điều kiện nằm trong câu ghi. "Cộng thêm" chứ không gán, vì `SET on_hand = 2` sẽ xóa mất đôi vừa bán giữa lúc Bình nhìn và lúc bấm. Cũng vì là cộng thêm, API này bắt buộc có `Idempotency-Key`: bấm hai lần không thành nhập hai lần. Mỗi lần chỉnh ghi vào sổ kho ai làm, bao nhiêu, vì sao.
 
-Viết thành hai bước (đọc, so trong Java, rồi ghi) thì khách chen vào giữa được. `StockAdjustmentConcurrencyIT` thử đúng tình huống đó.
+### Ngừng bán
 
-### Bước 2 — Sổ kho
+`archive()` chỉ đổi trạng thái, **không xóa gì**:
 
-Đổi được thì ghi một dòng `inventory_movement`: bao nhiêu, vì sao, ai, ghi chú. Cùng transaction (`MANDATORY`), nên số tồn và sổ luôn cùng có hoặc cùng không.
+| Chỗ | Chuyện xảy ra |
+|---|---|
+| Danh sách, trang chi tiết | Biến mất, link cũ trả 404 |
+| Giỏ đang có đôi đó | Dòng báo ngừng bán; phải bỏ đi mới tính tiền được |
+| Đơn đã đặt | Không đổi, vì đơn giữ bản chép (chương 5) |
 
-### Bước 3 — Mạng chập chờn, Bình bấm hai lần
+### Danh mục
 
-Nhập 50 đôi, mạng đứt trước khi có trả lời, Bình bấm lại. Cộng thêm thì gọi hai lần là 100. API này bắt buộc `Idempotency-Key` và dùng lại đúng filter ở [§7](#7-chống-đặt-trùng): lần hai nhận lại câu trả lời của lần một.
+Hiện chỉ có API, chưa có màn hình. 📄 [Category.java](../backend/src/main/java/com/strideshop/catalog/domain/model/Category.java)
 
-### Tự thử
+```java
+.slug(parent.slug + "-" + segment)      // men-shoes-running, dùng trong URL
+.path(parent.path + "/" + segment)      // men/shoes/running, dùng để lấy cả cây con
+```
 
-1. Đổi ② thành `on_hand + :delta >= 0`. Với ví dụ ở đầu phần, ai là người chịu thiệt, và khi nào mới lộ ra?
-2. Sửa tên sản phẩm (§25) không cần `Idempotency-Key`. Vì sao nhập kho thì cần?
+Lấy mọi thứ trong "Giày nam" là `path = 'men/shoes'` hoặc `path LIKE 'men/shoes/%'`, không cần đệ quy. Đổi tên thì `slug` và `path` **giữ nguyên**, vì chúng nằm trong URL đã chia sẻ. Ẩn danh mục thì cả cây con rời menu, sản phẩm bên trong vẫn bán.
+
+### Học từ đoạn code này
+
+- **Lost update** (ghi đè thay đổi của người khác mà không biết) xảy ra ở mọi màn hình sửa. Cách chữa: gửi lại version đã **nhìn thấy**.
+- **Nhận một hàm làm tham số** (`Consumer<Product> change`): phần chung viết một lần, phần khác nhau truyền vào.
+- **Không xóa cứng** thứ mà đơn cũ còn nhắc tới.
 
 ---
 
-## 27. Admin tải ảnh sản phẩm
+## Chương 17. Ban đêm, hệ thống tự dọn
 
-Ảnh 4 MB. Đi qua backend thì backend giữ kết nối và bộ nhớ suốt lúc tải. Nên trình duyệt gửi **thẳng lên kho ảnh**, backend chỉ cấp giấy phép.
+Bảng cứ lớn lên dù không ai bấm gì. Bốn job xóa phần không còn dùng:
 
-```
-trình duyệt ──① xin phép──────────► backend
-            ◄─② địa chỉ có chữ ký──
-            ──③ PUT file──────────► kho ảnh (R2)
-            ──④ gắn ảnh vào màu───► backend ──⑤ kiểm file──► kho ảnh
-```
-
-### Bước 1 — Cấp giấy phép (①②)
-
-📄 [RequestImageUploadService.java](../backend/src/main/java/com/strideshop/catalog/application/service/RequestImageUploadService.java)
+| Job | Chạy lúc (giờ VN) | Xóa gì | Giữ lại gì |
+|---|---|---|---|
+| 📄 [AbandonedCartCleanupJob](../backend/src/main/java/com/strideshop/cart/infrastructure/scheduler/AbandonedCartCleanupJob.java) | 03:23 | Giỏ vãng lai 30 ngày không đổi | Giỏ của tài khoản; giỏ có đơn chờ trả tiền |
+| 📄 [EndedSessionCleanupJob](../backend/src/main/java/com/strideshop/identity/infrastructure/scheduler/EndedSessionCleanupJob.java) | 03:43 | Phiên đã kết thúc quá 30 ngày | Phiên còn sống, **kể cả phiếu đã dùng**: cần nó để phát hiện trộm (chương 9) |
+| 📄 [OutboxJobs](../backend/src/main/java/com/strideshop/common/messaging/outbox/OutboxJobs.java) | 04:03 | Sự kiện đã gửi quá 7 ngày và dấu "đã làm" của chúng | Sự kiện chưa gửi hoặc đã bỏ cuộc |
+| 📄 [IdempotencyKeyCleanupJob](../backend/src/main/java/com/strideshop/common/job/IdempotencyKeyCleanupJob.java) | phút 17 mỗi giờ | `Idempotency-Key` quá 24 giờ | Mã còn hạn |
 
 ```java
-ImageKey key = ImageKey.generate(ImageFormat.ofContentType(command.contentType()));   // ①
-PresignedUpload upload = storage.presignUpload(key, command.sizeBytes());             // ②
+@Scheduled(cron = "${strideshop.cart.cleanup.cron:0 23 20 * * *}", zone = "UTC")   // 20:23 UTC = 03:23 VN
+@SchedulerLock(name = "abandoned-cart-cleanup", lockAtMostFor = "PT30M")            // nhiều máy chủ: một máy chạy
+public PurgeRun run() { … }
 ```
 
-- ① Backend đặt tên file bằng UUID. Người gửi không chọn được tên, nên không ghi đè được ảnh khác.
-- ② Chữ ký sống 10 phút, gắn với đúng tên, loại và số byte. Không ghi gì vào DB: ảnh chưa thuộc về ai.
+**Một khách vãng lai quay lại đúng 03:23 thì sao?** Job tìm giỏ trước, xóa sau, nên có khe hở ở giữa. Câu xóa vì thế kiểm lại:
 
-### Bước 2 — Gắn ảnh (④⑤)
-
-📄 [ChangeColorwayImagesService.java](../backend/src/main/java/com/strideshop/catalog/application/service/ChangeColorwayImagesService.java)
-
-```java
-command.images().stream().filter(url -> !attached.contains(url))
-        .forEach(this::requireUploadedImage);                        // ①
-return transaction.execute(status -> editor.edit(… , command.version(), …));   // ②
+```sql
+DELETE FROM cart.cart
+WHERE id IN (:ids) AND customer_id IS NULL AND updated_at < :before
 ```
 
-`requireUploadedImage` hỏi kho: file có đó không, có quá 5 MB không, và **vài byte đầu có đúng là ảnh loại đó không**. Trình duyệt khai `image/png` nhưng gửi file khác thì lộ ở đây.
+Khách vừa thêm hàng thì `updated_at` là mới, điều kiện không khớp, giỏ được giữ. Lại là mẫu của chương 5.
 
-- ① Hỏi kho **trước** khi mở transaction. Hỏi qua mạng, kho chậm 5 giây mà đang giữ kết nối DB thì vài admin là hết pool.
-- ② Giữa ① và ② có người khác sửa thì `version` không khớp nữa, 409 như [§25](#25-hai-admin-cùng-sửa-một-sản-phẩm).
+### Học từ đoạn code này
 
-Backend chỉ nhận URL dạng `/media/products/<uuid>.<đuôi>` của chính nó. Nếu nhận URL bất kỳ rồi tải về kiểm, người gửi có thể bắt backend gọi vào địa chỉ nội bộ (SSRF).
+- **Xóa từng lô nhỏ** (500 giỏ), mỗi lô tự commit: không giữ khóa lâu, một lô lỗi không mất các lô đã xong.
+- **ShedLock**: khóa bằng một dòng trong database để nhiều máy chủ không cùng chạy một job.
 
-### Bước 3 — Khách thấy ngay
+---
 
-Trang danh sách và chi tiết nằm trong cache của Next. Lưu xong, trang admin gọi `POST /admin/products/{id}/refresh-shop` để bỏ bản cũ. E2E-06 cho khách mở danh sách *trước* khi đưa ra bán, để chắc bước này có làm việc.
+# Tổng kết
 
-### Tự thử
+## Chương 18. Nhìn lại cả câu chuyện
 
-1. Đưa ① ở bước 2 vào trong `transaction.execute`. Bình thường vẫn chạy đúng. Khi nào thì hỏng?
-2. Admin tải ảnh lên rồi đóng trình duyệt, không gắn. File đó đi đâu? Vì sao chấp nhận được lúc này?
+### Kho của Evo Runner, size 42
+
+| Chương | Chuyện | Kho |
+|---|---|---|
+| 1 | Bình nhập 10 đôi | `10 \| 0` |
+| 5 | An đặt COD: giữ rồi bán ngay | `10 \| 2` → `8 \| 0` |
+| 12 | An đặt thẻ, đang chờ tiền | `8 \| 2` |
+| 12 | Stripe báo đã thu | `6 \| 0` |
+| 14 | An hủy, hàng về | `8 \| 0` |
+
+### Sáu ý lặp lại khắp hệ thống
+
+| Ý | Chống chuyện gì | Chương |
+|---|---|---|
+| **Việc phải đúng cùng nhau thì chung transaction** | Có đơn mà không có hàng | 5, 12, 14 |
+| **Điều kiện nằm trong câu ghi** | Bán hai lần đôi cuối | 5, 16, 17 |
+| **Mỗi việc một mã, làm rồi thì bỏ qua** | Bấm hai lần, tin gửi trùng | 5, 6, 12, 14 |
+| **Không gọi mạng khi đang mở transaction** | Stripe chậm làm cả shop đứng | 1, 12, 13, 14 |
+| **Ghi ý định trước, làm sau, có job làm nốt** | App chết giữa chừng là mất việc | 6, 14 |
+| **Không tin client** | Sửa giá, giả "đã trả", mạo tên | 4, 8, 12 |
+
+### Hai việc xảy ra cùng lúc
+
+| Tình huống | Cái gì chặn | Kết quả |
+|---|---|---|
+| Hai người mua đôi cuối | `UPDATE … WHERE on_hand - reserved >= qty` | Một người được, người kia 409 |
+| An bấm "Đặt hàng" hai lần | Khóa chính `common.idempotency_key` | Một đơn |
+| Hai tab cùng đặt một giỏ | `uk_orders_cart_version`, `uk_orders_pending_cart` | Một đơn, tab kia 409 |
+| Hai đơn mua {A, B} và {B, A} | Khóa SKU theo thứ tự | Xếp hàng, không deadlock |
+| Stripe gửi trùng sự kiện | Khóa chính `payment.processed_provider_event` | Xử lý một lần |
+| RabbitMQ giao trùng tin | Khóa chính `common.processed_event` | Làm một lần |
+| Webhook và job hết hạn cùng đụng một đơn | Cột `version` | Một bên thắng, bên kia rollback |
+| An hủy đúng lúc Bình đóng gói | Lưu đơn trước + cột `version` | Một bên thắng, kia 409 |
+| Lần hoàn tiền và job chạy chồng nhau | Mã chống trùng `refund-…` của Stripe | Hoàn một lần |
+| Hai tab cùng gộp giỏ | Xóa giỏ vãng lai cùng transaction | Cộng một lần |
+| Hai tab cùng đổi một phiếu | `FOR UPDATE` dòng phiếu | Một tab được, kia thử lại |
+| Hai admin cùng sửa sản phẩm | `claim` với version đã nhìn thấy | Người sau 409 |
+| Nhiều máy chủ cùng tới giờ chạy job | ShedLock | Một máy chạy |
+
+Nhìn cột giữa: gần như mọi dòng đều do **database** hoặc Stripe quyết định, không phải một câu `if` trong Java. Câu `if` chỉ đúng khi chạy một mình.
+
+### Muốn tìm code của một luồng
+
+1. Tìm URL trong `*/infrastructure/restapi/*Controller.java`.
+2. Controller gọi `XxxUseCase` → mở `XxxService` cùng tên ở `application/service`.
+3. Trong service, nhìn `@Transactional` trước: nó cho biết những gì cùng xong hoặc cùng hủy. Không có `@Transactional` thường là **cố ý**; đọc comment ở đầu class để biết vì sao.
+4. Luật nằm ở `domain/model`, SQL nằm ở `infrastructure/adapter`.
+5. Test `…IT` cùng tên cho thấy các tình huống đã nghĩ tới.
+
+---
+
+## Chương 19. Tự kiểm tra
+
+Trả lời trước khi mở đáp án. Trả lời được hết là bạn đã hiểu phần cốt lõi.
+
+1. Vì sao `PlaceOrderService` không có `@Transactional` còn `OrderPlacer` thì có?
+2. Bỏ `AND on_hand - reserved >= :qty` khỏi câu giữ hàng thì hỏng ở đâu?
+3. Dọn giỏ chạy chung transaction với đơn, rồi dọn giỏ lỗi: chuyện gì xảy ra với An?
+4. Đổi `PaymentEventsListener` sang chạy sau commit thì có thể sinh ra dữ liệu sai nào?
+5. Ghi `published_at` **trước** khi gửi lên RabbitMQ thì hỏng ở đâu? Ghi sau thì vì sao giỏ vẫn không bị trừ hai lần?
+6. An trả tiền ở giây 899, job hết hạn chạy ở giây 901, webhook tới ở giây 905. Kể lại từng bước.
+7. Trong `SessionLifecycle`, trường hợp `REUSED` mà ném lỗi thay vì trả kết quả thì sao?
+8. Chuyển `requestRefund` ra sau commit, cạnh lệnh gọi Stripe. App tắt đúng giữa hai bước thì sao?
+9. Bỏ `carts.delete(guest)` trong `CartMerger`. An đăng nhập lại lần nữa thì thấy mấy đôi?
+10. Email xác nhận đơn hàng thật (NOTI-01) nên dùng `@Async` hay outbox? Vì sao không giống email quên mật khẩu?
+
+<details><summary>Gợi ý trả lời</summary>
+
+1. Nó có thể phải gọi Stripe để hỏi về đơn cũ, mà gọi mạng không được nằm trong transaction. Phải là hai class vì `@Transactional` chỉ có tác dụng khi gọi từ bean khác.
+2. Không còn biết "thiếu hàng" qua số dòng trúng. Bảng còn ràng buộc `ck_stock_item_available` nên không bán quá, nhưng khách nhận lỗi 500 thay vì "hết hàng". Ràng buộc là lưới an toàn cuối, điều kiện trong câu `UPDATE` mới là đường chính.
+3. Lỗi bay ra làm rollback cả đơn: An mất đơn chỉ vì không dọn được giỏ.
+4. Thanh toán `PAID` đã commit mà đơn vẫn `PENDING_PAYMENT`, nếu bước sau lỗi hoặc app chết.
+5. Chết ở giữa thì giấy đã đánh dấu mà chưa gửi: mất việc. Ghi sau thì có thể gửi hai lần, nhưng dấu trong `processed_event` đã commit cùng việc trừ giỏ nên lần hai bị bỏ qua.
+6. Job thấy quá hạn, hỏi Stripe; Stripe nói đã thu, nên ghi `PAID` và bán kho. Webhook tới sau thấy đã ghi nhận, trả 200, không làm gì thêm.
+7. Ném lỗi là rollback cả việc hủy phiên. Kẻ trộm dùng tiếp được.
+8. Đơn đã hủy, hàng đã về kho, nhưng không còn dấu vết nào cho biết shop nợ An tiền. Job không có gì để làm nốt.
+9. Giỏ vãng lai vẫn còn nên bị cộng lần nữa: 3 đôi thay vì 2.
+10. Outbox. An không biết có thư đó để mà bấm gửi lại, nên mất là mất luôn. Với quên mật khẩu, An đang chờ và tự xin lại được.
+
+</details>
+
+### Tự thử bằng tay
+
+Chạy `docker compose -f infra/docker/docker-compose.yml up -d`, rồi backend với profile `local` (lệnh ở [README](../README.md)). Các lệnh dưới chạy trong Git Bash; backend chạy cổng khác thì sửa dòng `A=`.
+
+```bash
+A=http://localhost:8080/api/v1
+J='Content-Type: application/json'
+```
+
+**Đóng vai kẻ trộm phiếu** (chương 9), với một tài khoản đã đăng ký:
+
+```bash
+curl -s -c an.txt -H "$J" -d '{"email":"an@example.com","password":"giay chay bo 42"}' $A/auth/login
+cp an.txt trom.txt                                    # kẻ trộm chép phiếu
+curl -s -b an.txt -c an.txt -X POST $A/auth/refresh   # An đổi phiếu: được
+sleep 11
+curl -s -b trom.txt -X POST $A/auth/refresh           # phiếu cũ quay lại: 401, hủy cả phiên
+curl -s -b an.txt -X POST $A/auth/refresh             # An cũng 401, phải đăng nhập lại
+```
+
+**Đặt với giá sai** (chương 13, chuyện A). Thay `<sku>` bằng một id còn hàng:
+
+```bash
+curl -s -c c.txt -b c.txt -H "$J" -d '{"skuId":"<sku>","quantity":1}' $A/cart/items > /dev/null
+O='{"email":"an@example.com","shippingAddress":{"fullName":"An","phone":"0900000000","line1":"1 Le Loi","province":"Ha Noi"},"shippingMethod":"STANDARD","paymentMethod":"COD","expectedTotal":{"amount":1,"currency":"VND"}}'
+curl -s -b c.txt -H "$J" -H "Idempotency-Key: $(node -p 'crypto.randomUUID()')" -d "$O" $A/checkout/orders   # 409 PRICE_CHANGED, kèm tổng đúng
+```
+
+**Tắt RabbitMQ rồi đặt đơn** (chương 6):
+
+```bash
+docker compose -f infra/docker/docker-compose.yml stop rabbitmq
+# sửa "amount" ở biến O thành tổng đúng, đặt lại bằng lệnh trên: vẫn 201, giỏ chưa được dọn
+docker compose -f infra/docker/docker-compose.yml start rabbitmq
+curl -s -b c.txt $A/cart                               # vài giây tới nửa phút sau: giỏ trống
+```

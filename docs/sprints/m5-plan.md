@@ -257,7 +257,7 @@ Khác với roadmap và SRS:
 
 - Như REL-05. Chạy tay trên **staging** với Stripe test mode, gõ thẻ vào ô nhập thẻ thật (R-7). Cập nhật docs/17 cho các use case mới.
 - Chạy trên staging ngày 2026-12-17, bằng script điều khiển trình duyệt Edge thật, không phải gõ tay: admin tạo sản phẩm, tải ảnh lên R2, nhập 7 đôi, đưa ra bán; khách thấy ngay, ảnh tải được; thẻ `4000…0002` gõ vào ô Stripe bị từ chối và báo đúng; trả lại bằng `4242…` → webhook → "Đã thanh toán"; nhân viên giao tới "Đã giao hàng" (đơn `SS-2026-001504`). Cookie phiên có `Secure`, `navigator.locks` có trên trang (R-2).
-- docs/17 thêm phần 25–27: hai admin cùng sửa, chỉnh kho, tải ảnh.
+- docs/17 thêm phần hai admin cùng sửa, chỉnh kho (nay là chương 16) và tải ảnh (chương 1).
 
 ### Co giãn (5 SP, nếu kịp)
 

@@ -6,13 +6,13 @@
 | **Lịch** | **4 sprint** × 2 tuần (Sprint 21–24). Roadmap ghi 3 sprint cho phạm vi lớn hơn nhiều; xem Q-1 |
 | **Velocity dùng để lập kế hoạch** | 16 SP/sprint (M4: 69 SP, M5: 66 SP, mỗi mốc 4 sprint) |
 | **Phiên bản** | `0.6.0` → tag `v0.7.0` khi xong M6 |
-| **Trạng thái** | 📋 **Đã chốt** (2026-12-17, §2.1), EVT-01 xong; REPO-01 còn bước chuyển sang public (chủ dự án để sau). Đầu vào: [retro M5](m5-plan.md#9-retro-m5), nợ kỹ thuật hẹn M6 ở [13 §5](../13-roadmap-backlog.md#5-nợ-kỹ-thuật-tech-debt-register), các yêu cầu gắn M6 ở [02](../02-srs.md) |
+| **Trạng thái** | 📋 **Đã chốt** (2026-12-17, §2.1), EVT-01, EVT-02 xong; REPO-01 còn bước chuyển sang public (chủ dự án để sau). Đầu vào: [retro M5](m5-plan.md#9-retro-m5), nợ kỹ thuật hẹn M6 ở [13 §5](../13-roadmap-backlog.md#5-nợ-kỹ-thuật-tech-debt-register), các yêu cầu gắn M6 ở [02](../02-srs.md) |
 
 ## 1. Tiêu chí hoàn thành M6 (Exit criteria)
 
 - [ ] Tắt app bằng `kill -9` ngay sau khi đơn commit: bật lại thì email vẫn được gửi và giỏ vẫn được dọn. Có test (TD-02, TD-16).
 - [x] Một sự kiện tới hai lần chỉ gây **một** lần dọn giỏ. Email có thể trùng trong trường hợp hiếm (D-4), có ghi rõ.
-- [ ] Sự kiện xử lý lỗi mãi không chặn các sự kiện sau, và thấy được ở một chỗ.
+- [x] Sự kiện xử lý lỗi mãi không chặn các sự kiện sau, và thấy được ở một chỗ.
 - [ ] Khách nhận email khi đơn được xác nhận, gửi đi, giao xong, hủy (FR-CHK-07, FR-ORD-08). Staging vẫn gửi vào Mailpit.
 - [ ] Khách vãng lai tra cứu đơn bằng mã đơn + email, thông tin được che bớt; đoán mò không biết được đơn có tồn tại không (FR-ORD-05, BD-15).
 - [ ] Tìm theo tên, dòng, màu; gõ sai nhẹ vẫn ra (FR-SRCH-05). Bộ lọc hiện số kết quả (FR-SRCH-06). Gợi ý khi gõ, dưới 200 ms (FR-SRCH-07).
@@ -47,7 +47,7 @@ Cần để ý: **tín dụng Azure hết hạn 2027-02-04** ([hướng dẫn §
 | D-3 | Job đọc outbox thế nào? | ✅ Lấy **từng sự kiện** (đề xuất ban đầu: từng lô) bằng `FOR UPDATE SKIP LOCKED`, gửi xong mới đánh dấu: một sự kiện lỗi không kéo cả lô lùi lại. Chạy ngay sau commit, job mỗi giây là lưới an toàn. Chết giữa chừng thì gửi lại: **ít nhất một lần**, không phải đúng một lần | ADR-0014 |
 | D-4 | Nhận trùng thì sao? | ✅ Bên nhận ghi `event_id` đã xử lý cùng transaction với việc nó làm. Dọn giỏ: đúng một lần. Email: gửi xong mà chết trước khi ghi thì gửi lại một lần; SMTP không có cách tránh, chấp nhận | ADR-0014 |
 | D-5 | Thứ tự sự kiện | ✅ Không hứa thứ tự. Email đọc trạng thái lúc sự kiện xảy ra từ chính sự kiện, không đọc lại đơn | ADR-0014 |
-| D-6 | Lỗi mãi | Thử lại 5 lần, lùi dần, rồi vào hàng chờ lỗi. Có số đo và cách chạy lại ở runbook | 10, runbook |
+| D-6 | Lỗi mãi | ✅ Thử 5 lần, lùi dần (5 giây, 30 giây, 5 phút, 30 phút), rồi vào hàng chờ lỗi riêng của bên nhận. Có số đo và cách chạy lại ở runbook. RabbitMQ tắt thì không tính là lần hỏng | ADR-0015, 11, runbook |
 | D-7 | Email nằm ở đâu? | Module `notification` ([ADR-0011](../adr/0011-bounded-contexts.md)), không phải bounded context. Nghe sự kiện của `ordering`, có mẫu email riêng. `OrderNotificationPort` (ghi log) bỏ đi | 04, 14 |
 | D-8 | Chống dò đơn ở tra cứu | Sai mã hay sai email đều trả cùng một 404. Chưa có rate limit (M7), nên kết quả che số điện thoại, địa chỉ và không cho thao tác gì | 08 |
 | D-9 | Facet đếm thế nào? | Đếm của một bộ lọc **bỏ qua chính nó**, giữ các bộ lọc khác: chọn "Đen" rồi vẫn thấy "Trắng (12)" | 06, ADR-0015 |
@@ -116,6 +116,7 @@ Khác với roadmap và SRS:
 - Q-2. Job outbox đẩy lên exchange, chờ broker xác nhận rồi mới đánh dấu; mỗi bên nhận một queue, thử lại lùi dần, hàng chờ lỗi (D-6).
 - Thêm vào compose dev, staging và E2E, giới hạn RAM. Test bằng Testcontainers.
 - Acceptance: tắt broker, đặt 10 đơn, bật lại → đủ 10 email, đặt đơn không bị ảnh hưởng; sự kiện hỏng vào hàng chờ lỗi và chạy lại được theo runbook.
+- **Kết quả** ✅ (2026-12-17): [ADR-0015](../adr/0015-rabbitmq-after-outbox.md). Outbox gửi lên `strideshop.events` và chờ broker xác nhận; mỗi bên nhận một queue, queue chờ 5 giây tới 30 phút, queue `.failed` riêng. Acceptance đã thử cả bằng test (`OutboxIT`) lẫn app thật ([perf/outbox.md §4](../perf/outbox.md#4-rabbitmq-evt-02)); "10 email" hiện là 10 dòng log xác nhận, email thật ở NOTI-01. Số đo `outbox_lag_seconds`, `events_failed_total`. **Còn lại trên staging**: thêm `RABBITMQ_PASSWORD` và chép compose mới ([runbook §4](../runbooks/staging.md#thêm-rabbitmq-vào-máy-chủ-đã-dựng-trước-evt-02)), rồi đo lại k6 cùng lúc phát hành.
 
 ## 5. Sprint 22 — "Khách được báo, tiền chắc hơn"
 

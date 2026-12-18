@@ -1,9 +1,16 @@
-// Dựng PostgreSQL trống và kho ảnh, đóng gói backend rồi chạy jar (Playwright gọi file này, xem
+// Dựng PostgreSQL trống, RabbitMQ và kho ảnh, đóng gói backend rồi chạy jar (Playwright gọi file này, xem
 // playwright.config.ts). Chạy jar thay vì spring-boot:run: tắt là tắt hẳn, không còn tiến trình con.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { run } from './run.mjs';
-import { BACKEND_PORT, DATABASE, FRONTEND_URL, IMAGES, WEBHOOK_SECRET } from './stack.mjs';
+import {
+  BACKEND_PORT,
+  DATABASE,
+  FRONTEND_URL,
+  IMAGES,
+  RABBITMQ_PORT,
+  WEBHOOK_SECRET,
+} from './stack.mjs';
 
 const e2e = fileURLToPath(new URL('..', import.meta.url));
 const backend = fileURLToPath(new URL('../../backend', import.meta.url));
@@ -30,6 +37,10 @@ await run('java', ['-jar', `target/strideshop-backend-${version}.jar`], {
     SPRING_DATASOURCE_URL: `jdbc:postgresql://${DATABASE.host}:${DATABASE.port}/${DATABASE.database}`,
     SPRING_DATASOURCE_USERNAME: DATABASE.user,
     SPRING_DATASOURCE_PASSWORD: DATABASE.password,
+    RABBITMQ_HOST: 'localhost',
+    RABBITMQ_PORT: String(RABBITMQ_PORT),
+    RABBITMQ_USERNAME: 'app',
+    RABBITMQ_PASSWORD: 'app',
     SPRING_PROFILES_ACTIVE: '',
     // khóa ký access token chỉ cho lượt chạy này (AUTH-02)
     STRIDESHOP_AUTH_GENERATEMISSINGKEY: 'true',

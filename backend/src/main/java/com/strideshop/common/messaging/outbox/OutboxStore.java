@@ -99,6 +99,15 @@ class OutboxStore {
                 == 1;
     }
 
+    /** Sự kiện chờ lâu nhất được ghi lúc nào (docs/11 §2). */
+    Optional<Instant> oldestWaiting() {
+        return jdbc.sql(
+                        "SELECT created_at FROM common.outbox_event WHERE published_at IS NULL"
+                                + " AND failed_at IS NULL ORDER BY created_at LIMIT 1")
+                .query((rs, n) -> rs.getTimestamp("created_at").toInstant())
+                .optional();
+    }
+
     int deletePublishedBefore(Instant before) {
         return jdbc.sql("DELETE FROM common.outbox_event WHERE published_at < ?")
                 .param(Timestamp.from(before))

@@ -25,7 +25,8 @@ class EventDelivery {
 
     /**
      * Dấu "đã xử lý" và việc của bên nhận cùng commit hoặc cùng rollback. Nhờ vậy sự kiện tới hai
-     * lần chỉ gây một lần thay đổi trong DB (D-4).
+     * lần chỉ gây một lần thay đổi trong DB (D-4): vòng giao gửi trùng, hoặc RabbitMQ giao lại, đều
+     * dừng ở đây.
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void deliver(Subscription to, DomainEvent event) {

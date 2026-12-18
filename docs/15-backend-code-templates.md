@@ -612,7 +612,7 @@ public class PurchasedItemsConsumer implements EventConsumer {
 
     @Override
     public String name() {
-        return "cart-cleanup"; // nằm trong DB: đổi tên là thành bên nhận mới
+        return "cart-cleanup"; // nằm trong DB và là tên queue: đổi tên là thành bên nhận mới
     }
 
     @Override
@@ -626,7 +626,7 @@ public class PurchasedItemsConsumer implements EventConsumer {
 }
 ```
 
-Không viết `@Async`, `@Transactional` hay đoạn chống trùng: outbox đã mở transaction, ghi dấu và gọi lại khi lỗi. Use case được gọi phải **tham gia** transaction đó; mở `REQUIRES_NEW` thì việc và dấu chống trùng không còn cùng commit.
+Không viết `@RabbitListener`, `@Transactional` hay đoạn chống trùng: phần dùng chung đã tạo queue, mở transaction, ghi dấu và gọi lại khi lỗi ([ADR-0015](adr/0015-rabbitmq-after-outbox.md)). Use case được gọi phải **tham gia** transaction đó; mở `REQUIRES_NEW` thì việc và dấu chống trùng không còn cùng commit.
 
 Khi phản ứng **phải** commit cùng việc chính (thanh toán thành công thì đơn `PAID` và trừ kho, không được có thanh toán `PAID` mà đơn vẫn chờ), dùng listener **đồng bộ**: chạy ngay trong `publishAll`, cùng transaction của bên phát; lỗi thì cả hai rollback. Use case nó gọi đòi transaction có sẵn (`MANDATORY`) để không lỡ chạy riêng ([ADR-0012](adr/0012-payment-module.md)):
 

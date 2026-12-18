@@ -23,11 +23,30 @@ services:
       timeout: 3s
       retries: 10
 
+  # Đưa sự kiện từ outbox tới các bên nhận (EVT-02)
+  rabbitmq:
+    image: rabbitmq:4.3-management-alpine
+    # thư mục dữ liệu đặt theo tên máy: để tên ngẫu nhiên thì container mới nào cũng bắt đầu từ trống
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: app
+      RABBITMQ_DEFAULT_PASS: app
+    volumes:
+      - ./rabbitmq/enabled_plugins:/etc/rabbitmq/enabled_plugins:ro
+      - rabbitmq:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+
   backend:
     build: ../../backend
     image: strideshop-backend:local
     depends_on:
       postgres: { condition: service_healthy }
+      # chờ để lần bật đầu đỡ log; không có RabbitMQ thì cửa hàng vẫn chạy
+      rabbitmq: { condition: service_healthy }
     environment:
       SPRING_PROFILES_ACTIVE: seed
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/strideshop
@@ -37,6 +56,7 @@ services:
       STRIDESHOP_AUTH_GENERATEMISSINGKEY: "true"
       AUTH_ALLOWED_ORIGINS: http://localhost:${STACK_PORT:-8088}
       WEB_BASE_URL: http://localhost:${STACK_PORT:-8088}
+      RABBITMQ_HOST: rabbitmq
       MAIL_HOST: mailpit
       MAIL_PORT: "1025"
       # trống → cổng thanh toán giả; đặt key test của mình để thử thẻ thật
@@ -95,3 +115,4 @@ services:
 volumes:
   pgdata:
   images:
+  rabbitmq:
