@@ -10,8 +10,8 @@
 
 ## 1. Tiêu chí hoàn thành M6 (Exit criteria)
 
-- [ ] Tắt app bằng `kill -9` ngay sau khi đơn commit: bật lại thì email vẫn được gửi và giỏ vẫn được dọn. Có test (TD-02, TD-16).
-- [x] Một sự kiện tới hai lần chỉ gây **một** lần dọn giỏ. Email có thể trùng trong trường hợp hiếm (D-4), có ghi rõ.
+- [ ] Tắt app bằng `kill -9` ngay sau khi đơn commit: bật lại thì email vẫn được gửi. Giỏ đổi cùng commit với đơn nên không còn việc phải làm nốt (REV-07, [ADR-0016](../adr/0016-cart-leaves-at-order.md)). Có test (TD-02, TD-16).
+- [x] Một sự kiện tới hai lần chỉ được làm **một** lần (`sales-count`; trước REV-07 là dọn giỏ). Email có thể trùng trong trường hợp hiếm (D-4), có ghi rõ.
 - [x] Sự kiện xử lý lỗi mãi không chặn các sự kiện sau, và thấy được ở một chỗ.
 - [ ] Khách nhận email khi đơn được xác nhận, gửi đi, giao xong, hủy (FR-CHK-07, FR-ORD-08). Staging vẫn gửi vào Mailpit.
 - [ ] Khách vãng lai tra cứu đơn bằng mã đơn + email, thông tin được che bớt; đoán mò không biết được đơn có tồn tại không (FR-ORD-05, BD-15).
@@ -42,7 +42,7 @@ Cần để ý: **tín dụng Azure hết hạn 2027-02-04** ([hướng dẫn §
 
 | # | Câu hỏi | Đề xuất | Ghi ở |
 |---|---|---|---|
-| D-1 | Sự kiện nào qua outbox? | ✅ Chỉ **phản ứng phụ**: email, dọn giỏ. `PaymentSucceededEvent` → đơn `PAID` vẫn đồng bộ trong cùng transaction ([ADR-0012](../adr/0012-payment-module.md)): tiền và đơn không được lệch nhau | ADR-0014 |
+| D-1 | Sự kiện nào qua outbox? | ✅ Chỉ **phản ứng phụ**: email, dọn giỏ (REV-07: dọn giỏ chuyển vào transaction đặt đơn, ADR-0016). `PaymentSucceededEvent` → đơn `PAID` vẫn đồng bộ trong cùng transaction ([ADR-0012](../adr/0012-payment-module.md)): tiền và đơn không được lệch nhau | ADR-0014 |
 | D-2 | Ghi outbox ở đâu? | ✅ Cùng transaction với aggregate, sau `DomainEventPublisher`. Service nghiệp vụ không đổi dòng nào: `SpringDomainEventPublisher` thêm đường ghi bảng `outbox_event` | ADR-0014, 05 |
 | D-3 | Job đọc outbox thế nào? | ✅ Lấy **từng sự kiện** (đề xuất ban đầu: từng lô) bằng `FOR UPDATE SKIP LOCKED`, gửi xong mới đánh dấu: một sự kiện lỗi không kéo cả lô lùi lại. Chạy ngay sau commit, job mỗi giây là lưới an toàn. Chết giữa chừng thì gửi lại: **ít nhất một lần**, không phải đúng một lần | ADR-0014 |
 | D-4 | Nhận trùng thì sao? | ✅ Bên nhận ghi `event_id` đã xử lý cùng transaction với việc nó làm. Dọn giỏ: đúng một lần. Email: gửi xong mà chết trước khi ghi thì gửi lại một lần; SMTP không có cách tránh, chấp nhận | ADR-0014 |
@@ -50,19 +50,19 @@ Cần để ý: **tín dụng Azure hết hạn 2027-02-04** ([hướng dẫn §
 | D-6 | Lỗi mãi | ✅ Thử 5 lần, lùi dần (5 giây, 30 giây, 5 phút, 30 phút), rồi vào hàng chờ lỗi riêng của bên nhận. Có số đo và cách chạy lại ở runbook. RabbitMQ tắt thì không tính là lần hỏng | ADR-0015, 11, runbook |
 | D-7 | Email nằm ở đâu? | Module `notification` ([ADR-0011](../adr/0011-bounded-contexts.md)), không phải bounded context. Nghe sự kiện của `ordering`, có mẫu email riêng. `OrderNotificationPort` (ghi log) bỏ đi | 04, 14 |
 | D-8 | Chống dò đơn ở tra cứu | Sai mã hay sai email đều trả cùng một 404. Chưa có rate limit (M7), nên kết quả che số điện thoại, địa chỉ và không cho thao tác gì | 08 |
-| D-9 | Facet đếm thế nào? | Đếm của một bộ lọc **bỏ qua chính nó**, giữ các bộ lọc khác: chọn "Đen" rồi vẫn thấy "Trắng (12)" | 06, ADR-0015 |
-| D-10 | Tiếng Việt không dấu | Gõ "giay chay bo" phải ra "Giày chạy bộ": dùng `unaccent`, cả lúc lập index lẫn lúc tìm | ADR-0015 |
+| D-9 | Facet đếm thế nào? | Đếm của một bộ lọc **bỏ qua chính nó**, giữ các bộ lọc khác: chọn "Đen" rồi vẫn thấy "Trắng (12)" | 06, ADR-0017 |
+| D-10 | Tiếng Việt không dấu | Gõ "giay chay bo" phải ra "Giày chạy bộ": dùng `unaccent`, cả lúc lập index lẫn lúc tìm | ADR-0017 |
 
 ## 3. Tổng quan
 
 | Sprint | Mục tiêu | Story | SP |
 |---|---|---|---|
-| 21 | Sự kiện không mất | REPO-01, EVT-01, EVT-02 | 15 |
+| 21 | Sự kiện không mất | REPO-01, EVT-01, EVT-02, REV-07 | 15 + ~38 |
 | 22 | Khách được báo, tiền chắc hơn | NOTI-01, ORD-13, PAY-01 | 15 |
 | 23 | Tìm được hàng | SRCH-01, SRCH-02, SRCH-03 | 16 |
 | 24 | Wishlist, dọn nợ, phát hành `v0.7.0` | WEB-17, WISH-01, WEB-18, QA-05, REL-07 | 16 |
 
-Tổng **62 SP**. Co giãn: INF-12 (2 SP), CAT-09 (3 SP).
+Tổng **62 SP**, cộng ~38 SP REV-07 (sửa theo review, ngoài kế hoạch ban đầu; ước lượng ở [review §7](../reviews/2026-12-18-flow-and-tech.md#7-kế-hoạch-sửa)). Sprint 22–24 dời theo; cắt gì là việc của chủ dự án (thứ tự đề xuất ở §8). Co giãn: INF-12 (2 SP), CAT-09 (3 SP).
 
 ```
 REPO-01 (độc lập, nên làm đầu tiên)
@@ -118,6 +118,11 @@ Khác với roadmap và SRS:
 - Acceptance: tắt broker, đặt 10 đơn, bật lại → đủ 10 email, đặt đơn không bị ảnh hưởng; sự kiện hỏng vào hàng chờ lỗi và chạy lại được theo runbook.
 - **Kết quả** ✅ (2026-12-17): [ADR-0015](../adr/0015-rabbitmq-after-outbox.md). Outbox gửi lên `strideshop.events` và chờ broker xác nhận; mỗi bên nhận một queue, queue chờ 5 giây tới 30 phút, queue `.failed` riêng. Acceptance đã thử cả bằng test (`OutboxIT`) lẫn app thật ([perf/outbox.md §4](../perf/outbox.md#4-rabbitmq-evt-02)); "10 email" hiện là 10 dòng log xác nhận, email thật ở NOTI-01. Số đo `outbox_lag_seconds`, `events_failed_total`. **Còn lại trên staging**: thêm `RABBITMQ_PASSWORD` và chép compose mới ([runbook §4](../runbooks/staging.md#thêm-rabbitmq-vào-máy-chủ-đã-dựng-trước-evt-02)), rồi đo lại k6 cùng lúc phát hành.
 
+### REV-07 — Sửa theo review luồng và kỹ thuật (~38 SP, thêm giữa sprint)
+
+- Theo [review 2026-12-18](../reviews/2026-12-18-flow-and-tech.md): mỗi cơ chế cho đúng một bài toán, bỏ cơ chế thừa.
+- **Kết quả** ✅ (2026-12-18): [ADR-0016](../adr/0016-cart-leaves-at-order.md). Hàng rời giỏ ngay lúc đặt (COD và thẻ, cùng transaction); khóa lạc quan của giỏ là cơ chế duy nhất chống hai tab đặt trùng và bảo đảm "đơn đúng giỏ đang nhìn" (`expectedCartVersion`, `CART_CHANGED`). Bỏ BD-09, `uk_orders_pending_cart`, `uk_orders_cart_version`, cột `orders.cart_version` (V30), bốn mã lỗi, bên nhận `cart-cleanup` (queue xóa bằng `RetiredQueues`). Đơn chưa trả kết thúc thì hàng về giỏ; trang nhập thẻ có "Đổi cách thanh toán", "Hủy" (`POST /checkout/orders/{n}/cancel`). Web: đồng bộ giỏ giữa tab (`BroadcastChannel`), bản nháp checkout theo tab, checkout 2 bước, phí giao hàng lấy từ server (`GET /checkout/shipping-policy`), trang lỗi, phường/xã bắt buộc, giữ size khi đổi màu, giới hạn số lượng theo tồn (`maxQuantity`). Staff tìm đơn theo mã, email, số điện thoại. Queue chính có dead-letter, `processed_event` giữ 30 ngày. E2E-09, E2E-10. Để lại: A-2 (NOTI-01), A-6 (M7), A-7 (PAY-01).
+
 ## 5. Sprint 22 — "Khách được báo, tiền chắc hơn"
 
 ### NOTI-01 — Email đơn hàng (5 SP)
@@ -139,7 +144,7 @@ Khác với roadmap và SRS:
 
 ### SRCH-01 — Đo và chốt công cụ tìm kiếm (3 SP)
 
-- Seed 15.000 sản phẩm; đo facet và full-text bằng PostgreSQL, ghi `docs/perf/search.md`, ADR-0015.
+- Seed 15.000 sản phẩm; đo facet và full-text bằng PostgreSQL, ghi `docs/perf/search.md`, ADR-0017.
 - **Ngưỡng chốt trước khi đo**: p95 ở mức DB dưới 100 ms cho danh sách có đủ facet, dưới 50 ms cho gợi ý. Đạt thì dùng PostgreSQL; không đạt thì dừng lại, chủ dự án chọn giữa OpenSearch và giảm phạm vi.
 
 ### SRCH-02 — API tìm kiếm và facet (8 SP)

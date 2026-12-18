@@ -224,20 +224,19 @@ sequenceDiagram
     A-->>B: 201 (response cũ, không chạy lại)
   else chưa có
     A->>DB: ghi k1 = IN_PROGRESS (commit riêng, để request song song cùng key thấy)
-    A->>S: giỏ còn đơn thẻ chờ trả: hỏi cổng, hủy lần thử cũ (ngoài transaction)
-    Note over A,DB: BEGIN — từ đây tới COMMIT là một transaction (OrderPlacer)
-    A->>DB: đọc giỏ, tính giá; khác expectedTotal → 409 PRICE_CHANGED
-    A->>I: lock(mọi SKU của giỏ và của đơn cũ)
-    A->>DB: đóng đơn cũ cùng giỏ, nhả hàng của nó (BD-09)
+    Note over A,DB: BEGIN — từ đây tới COMMIT là một transaction (PlaceOrderService)
+    A->>DB: đọc giỏ, tính giá; khác expectedCartVersion → 409 CART_CHANGED; khác expectedTotal → 409 PRICE_CHANGED
+    A->>I: lock(mọi SKU của giỏ)
     A->>DB: lấy mã đơn (khóa bộ đếm của năm)
     A->>I: reserve(lines)
     I->>DB: UPDATE stock_item SET reserved = reserved + q WHERE sku_id = ? AND on_hand - reserved >= q
     alt thiếu hàng ở bất kỳ dòng nào
       I-->>A: StockShortageException(shortages)
-      Note over A,DB: ROLLBACK: không giữ hàng, không đơn, đơn cũ vẫn chờ
+      Note over A,DB: ROLLBACK: không giữ hàng, không đơn, giỏ nguyên
       A-->>B: 409 INSUFFICIENT_STOCK
     else đủ hàng
-      A->>DB: INSERT đơn; COD: trừ kho ngay; thẻ: INSERT payment.payment (AWAITING)
+      A->>DB: INSERT đơn; trừ hàng đã đặt khỏi giỏ (UPDATE cart … WHERE version = …: tab khác vừa đặt → 409 CART_CHANGED, ADR-0016)
+      A->>DB: COD: trừ kho ngay; thẻ: INSERT payment.payment (AWAITING)
       A->>DB: INSERT outbox_event; lưu response cho k1
       Note over A,DB: COMMIT
       A-->>B: 201 {orderNumber, reservationExpiresAt} + cookie order_access (khách vãng lai)
@@ -254,7 +253,7 @@ sequenceDiagram
   S->>A: webhook payment_intent.succeeded (ký HMAC)
   A->>A: payment: verify signature
   A->>DB: BEGIN; dedupe eventId; attempt SUCCEEDED, payment PAID → PaymentSucceededEvent → ordering (đồng bộ): order PAID, inventory commit; COMMIT
-  A->>A: sau commit: OrderPaidEvent → trừ hàng đã đặt khỏi giỏ, xác nhận, cộng số bán (qua outbox, ADR-0014)
+  A->>A: sau commit: OrderPaidEvent → xác nhận, cộng số bán (qua outbox, ADR-0014); giỏ đã đúng từ lúc đặt
   A-->>S: 200
 ```
 

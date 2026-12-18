@@ -120,8 +120,8 @@ HTTP status suy từ loại exception, không khai báo từng mã:
 | `ForbiddenException` | 403 | `FORBIDDEN`, `ORIGIN_NOT_ALLOWED` |
 | `ResourceNotFoundException` | 404 | `PRODUCT_NOT_FOUND`, `CATEGORY_NOT_FOUND`, `COLORWAY_NOT_FOUND`, `SKU_NOT_FOUND`, `CART_ITEM_NOT_FOUND`, `ORDER_NOT_FOUND`, `ADDRESS_NOT_FOUND` |
 | `UnprocessableException` | 422 | `IDEMPOTENCY_KEY_REUSED` |
-| `ResourceConflictException` | 409 | `REQUEST_IN_PROGRESS`, `PRODUCT_SLUG_TAKEN`, `CATEGORY_SLUG_TAKEN`, `DUPLICATE_COLORWAY`, `DUPLICATE_SIZE`, `PRODUCT_NOT_PUBLISHABLE`, `COLORWAY_NOT_READY`, `IMAGE_NOT_UPLOADED`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK`, `RESERVATION_NOT_ACTIVE`, `RESERVATION_NOT_COMMITTED`, `PROMO_CODE_EXHAUSTED`, `ORDER_INVALID_TRANSITION`, `ORDER_NOT_PAYABLE`, `PREVIOUS_ORDER_PAID`, `CHECKOUT_IN_PROGRESS`, `CART_EMPTY`, `CART_ITEM_UNAVAILABLE`, `CART_ALREADY_ORDERED`, `PRICE_CHANGED`, `PAYMENT_CLOSED`, `PAYMENT_INVALID_TRANSITION`, `RETURN_WINDOW_EXPIRED`, `CART_LINE_LIMIT_EXCEEDED`, `EMAIL_TAKEN`, `REFRESH_RACED`, `ADDRESS_BOOK_FULL` |
-| `ServiceUnavailableException` | 503 | `IMAGE_STORAGE_UNAVAILABLE` (kho ảnh), `PAYMENT_PROVIDER_UNAVAILABLE` (cổng thanh toán lỗi/quá giờ; gọi lại sau), `PREVIOUS_ORDER_PAYMENT_PENDING` (chưa chắc đơn cũ của giỏ còn nhận tiền hay không; gọi lại sau), `PAYMENT_NOT_SETTLED` (khách hủy đơn chờ mà chưa rõ tiền có về không) |
+| `ResourceConflictException` | 409 | `REQUEST_IN_PROGRESS`, `PRODUCT_SLUG_TAKEN`, `CATEGORY_SLUG_TAKEN`, `DUPLICATE_COLORWAY`, `DUPLICATE_SIZE`, `PRODUCT_NOT_PUBLISHABLE`, `COLORWAY_NOT_READY`, `IMAGE_NOT_UPLOADED`, `OUT_OF_STOCK`, `INSUFFICIENT_STOCK`, `RESERVATION_NOT_ACTIVE`, `RESERVATION_NOT_COMMITTED`, `PROMO_CODE_EXHAUSTED`, `ORDER_INVALID_TRANSITION`, `ORDER_NOT_PAYABLE`, `CART_EMPTY`, `CART_ITEM_UNAVAILABLE`, `CART_CHANGED`, `PRICE_CHANGED`, `PAYMENT_CLOSED`, `PAYMENT_INVALID_TRANSITION`, `RETURN_WINDOW_EXPIRED`, `CART_LINE_LIMIT_EXCEEDED`, `EMAIL_TAKEN`, `REFRESH_RACED`, `ADDRESS_BOOK_FULL` |
+| `ServiceUnavailableException` | 503 | `IMAGE_STORAGE_UNAVAILABLE` (kho ảnh), `PAYMENT_PROVIDER_UNAVAILABLE` (cổng thanh toán lỗi/quá giờ; gọi lại sau), `PAYMENT_NOT_SETTLED` (khách hủy đơn chờ mà chưa rõ tiền có về không) |
 
 Hai request cùng sửa một bản ghi (cột `version` không khớp, optimistic lock) → 409 `CONCURRENT_MODIFICATION`: client tải lại rồi thử lại (TD-08).
 
@@ -190,7 +190,7 @@ Bảng trên cùng đoạn "lỗi kỹ thuật" là toàn bộ danh mục mã, f
 Đã làm ở CART-01 (guest, M2):
 
 - Giỏ định danh bằng cookie `cart_id` (HttpOnly, `SameSite=Lax`, `Path=/`, 30 ngày, đặt lại ở mỗi lần thêm; `Secure` bật bằng `strideshop.web.cookie-secure`, dùng chung cho mọi cookie của server). Lần thêm đầu tạo giỏ; chưa có cookie, cookie sai hoặc giỏ đã mất → giỏ rỗng (BD-07). Mọi response `Cache-Control: no-store`.
-- `GET /cart`, `POST /cart/items`, `PATCH`, `DELETE` trả `{ "data": { "lines": [...], "totalQuantity": 3, "subtotal": { "amount": 8400000, "currency": "VND" }, "maxQuantityPerLine": 5 } }`; `maxQuantityPerLine` là giới hạn BD-06 để frontend không chép hằng số; mỗi dòng: `skuId`, `quantity`, `available`, `productSlug`, `productName`, `colorwayCode`, `colorName`, `sizeLabel`, `imageUrl`, `unitPrice` (giá hiệu lực hiện tại), `listPrice`, `lineTotal`. Sản phẩm bị gỡ: `available: false`, các trường thông tin `null`, không tính vào `subtotal`. Không trả id giỏ trong body.
+- `GET /cart`, `POST /cart/items`, `PATCH`, `DELETE` trả `{ "data": { "lines": [...], "totalQuantity": 3, "subtotal": { "amount": 8400000, "currency": "VND" }, "maxQuantityPerLine": 5 } }`; `maxQuantityPerLine` là giới hạn BD-06 để frontend không chép hằng số; mỗi dòng: `skuId`, `quantity`, `available`, `productSlug`, `productName`, `colorwayCode`, `colorName`, `sizeLabel`, `imageUrl`, `unitPrice` (giá hiệu lực hiện tại), `listPrice`, `lineTotal`, `stock` (`IN_STOCK`, `SHORT`, `OUT`), `maxQuantity` (REV-07: số chọn được, `min(5, còn bán)`, không bao giờ là số tồn thật; `0` khi hết hoặc không còn bán). Sản phẩm bị gỡ: `available: false`, các trường thông tin `null`, không tính vào `subtotal`. Không trả id giỏ trong body.
 - `GET /cart/count` → `{ "data": { "count": 3 } }` (tổng đơn vị).
 - Lỗi: 400 `VALIDATION_FAILED` (thiếu `skuId`, `quantity` ngoài 1–5), 404 `SKU_NOT_FOUND` (SKU không có/chưa publish), 404 `CART_ITEM_NOT_FOUND`, 409 `CART_LINE_LIMIT_EXCEEDED` (cộng dồn vượt 5, BD-06), 409 `OUT_OF_STOCK` (`POST /cart/items` với SKU đang hết hàng, FR-CAT-05; giỏ không giữ hàng nên còn hàng lúc thêm vẫn có thể thiếu lúc đặt → `INSUFFICIENT_STOCK`).
 
@@ -214,6 +214,8 @@ Bảng trên cùng đoạn "lỗi kỹ thuật" là toàn bộ danh mục mã, f
 | POST | `/checkout/orders` | Đặt hàng (reserve + tạo đơn, chỉ ghi DB). **Idempotency-Key bắt buộc** | Guest/Member |
 | POST | `/checkout/orders/{orderNumber}/payment` | Đơn thẻ: lấy `clientSecret` của PaymentIntent (tạo lần đầu, đọc lại các lần sau) | Chủ đơn, hoặc cookie `order_access` với đơn guest |
 | GET | `/checkout/orders/{orderNumber}` | Trang xác nhận của đơn vừa đặt (M3 plan D-10) | Chủ đơn, hoặc cookie `order_access` với đơn guest |
+| POST | `/checkout/orders/{orderNumber}/cancel` | Bỏ đơn **chưa trả** ("Đổi cách thanh toán", "Hủy"; REV-07): hàng về lại giỏ. Đơn đã trả hoặc COD: 409 | Chủ đơn, hoặc cookie `order_access` với đơn guest |
+| GET | `/checkout/shipping-policy` | Phí giao hàng và mức miễn phí, đúng con số server tính (REV-07, U-12); `Cache-Control: max-age=300, public` | Ai cũng gọi được |
 | GET | `/orders` | Lịch sử đơn | Member |
 | GET | `/orders/{orderNumber}` | Chi tiết đơn | Member (chủ đơn) |
 | POST | `/orders/{orderNumber}/cancel` | Hủy đơn | Member (chủ đơn) |
@@ -233,7 +235,7 @@ Bảng trên cùng đoạn "lỗi kỹ thuật" là toàn bộ danh mục mã, f
 
 **Staff xử lý đơn** (ORD-10, FR-ORD-07, FR-ORD-09). Chỉ `STAFF`, `ADMIN`; member 403, chưa đăng nhập 401.
 
-- `GET /admin/orders?status=PAID&from=2026-12-16&to=2026-12-16&page=1&pageSize=20` → `UIPageResponse`, mới nhất trước: `content: [ { "orderNumber", "status", "paymentMethod", "placedAt", "total", "email", "recipientName", "totalQuantity" } ]`. Mọi tham số lọc đều tùy chọn. `from`, `to` là ngày `yyyy-MM-dd` **theo giờ cửa hàng** (`Asia/Ho_Chi_Minh`), tính cả hai đầu. Trạng thái hay ngày sai định dạng: 400.
+- `GET /admin/orders?status=PAID&from=2026-12-16&to=2026-12-16&q=…&page=1&pageSize=20` → `UIPageResponse`, mới nhất trước: `content: [ { "orderNumber", "status", "paymentMethod", "placedAt", "total", "email", "recipientName", "totalQuantity" } ]`. Mọi tham số lọc đều tùy chọn. `from`, `to` là ngày `yyyy-MM-dd` **theo giờ cửa hàng** (`Asia/Ho_Chi_Minh`), tính cả hai đầu. `q` (REV-07, U-6) khớp **đúng** mã đơn, email hoặc số điện thoại (chuẩn hóa như lúc lưu đơn); chữ khác không khớp đơn nào. Trạng thái hay ngày sai định dạng: 400.
 - `GET /admin/orders/{orderNumber}` (WEB-16) → `{ "order": { …như GET /orders/{n} }, "trackingNo": "", "history": [ { "status", "at", "byStaff", "note" } ], "nextSteps": ["SHIPPED", "CANCELLED"] }`. `note` là ghi chú nội bộ (lý do hủy, mã thanh toán), không có ở API của khách. `nextSteps` là đúng những giá trị `to` mà `transitions` nhận từ trạng thái hiện tại; rỗng khi đơn chờ tiền hoặc đã kết thúc. Không có đơn, mã sai định dạng: 404 `ORDER_NOT_FOUND`.
 - `POST /admin/orders/{orderNumber}/transitions` body `{ "to": "PROCESSING" | "SHIPPED" | "DELIVERED" | "CANCELLED", "from": "PROCESSING", "trackingNo": "…", "reason": "…" }` → `200` cùng body chi tiết đơn như `GET /orders/{n}`. `SHIPPED` cần `trackingNo`, `CANCELLED` cần `reason` và `from` (thiếu: 400 `VALIDATION_FAILED`). `from` là trạng thái đang hiện trên màn hình (WEB-16): đơn đã đi tiếp thì 409 `CONCURRENT_MODIFICATION`, không hủy nhầm đơn vừa gửi đi; các bước khác gửi hay không cũng được. Hủy thì hàng về kho, đơn đã trả thẻ thì hoàn tiền như ORD-09 (`refundStatus`). Hủy đơn `SHIPPED` nghĩa là staff xác nhận hàng **đã về tới kho** (BD-17). Không gửi `Idempotency-Key`: gọi lại thì trạng thái đơn chặn. Lỗi:
   - 404 `ORDER_NOT_FOUND`.
@@ -262,8 +264,11 @@ Cache-Control: no-store
   "subtotal": { "amount": 1000000, "currency": "VND" },
   "discount": { "amount": 0, "currency": "VND" },
   "shippingFee": { "amount": 30000, "currency": "VND" },
-  "total": { "amount": 1030000, "currency": "VND" } } }
+  "total": { "amount": 1030000, "currency": "VND" },
+  "cartVersion": 7 } }
 ```
+
+`cartVersion` là phiên bản của giỏ đã ra các dòng trên (REV-07): đặt đơn gửi lại nó.
 
 - Giỏ lấy từ cookie (khách vãng lai) hoặc từ tài khoản, giá là giá hiện tại của catalog (giá sale nếu có), phí giao hàng theo `strideshop.pricing.shipping` (miễn phí từ 2.000.000 ₫, dưới đó 30.000 ₫ — M3 plan D-5). Thành viên đang đăng nhập được miễn phí giao hàng (FR-CHK-10). Chưa có mã giảm giá (⏳ M6b). Chỉ có `STANDARD`.
 - Lỗi: 400 `VALIDATION_FAILED` (thiếu/sai `shippingMethod`), 409 `CART_EMPTY` (không có giỏ hoặc giỏ rỗng), 409 `CART_ITEM_UNAVAILABLE` (giỏ có sản phẩm đã ngừng bán, BD-08).
@@ -278,14 +283,17 @@ Content-Type: application/json
 {
   "email": "guest@example.com",
   "shippingAddress": { "fullName": "Nguyen Van A", "phone": "0900000000",
-                       "line1": "1 Đường ABC", "ward": "…", "district": "…", "province": "…" },
+                       "line1": "1 Đường ABC", "ward": "…", "province": "…" },
   "shippingMethod": "STANDARD",
   "paymentMethod": "CARD",
-  "expectedTotal": { "amount": 2830000, "currency": "VND" }
+  "expectedTotal": { "amount": 2830000, "currency": "VND" },
+  "expectedCartVersion": 7
 }
 ```
 
-Lưu ý: **không gửi danh sách sản phẩm hay giá từng dòng** — server lấy từ giỏ và tự tính (FR-CHK-09). `expectedTotal` (bắt buộc, ORD-11) là `total` của `/checkout/quote` mà khách đang thấy lúc bấm đặt: server chỉ đem so với tổng tự tính, không dùng để tính (BD-12).
+Lưu ý: **không gửi danh sách sản phẩm hay giá từng dòng** — server lấy từ giỏ và tự tính (FR-CHK-09). `expectedTotal` (bắt buộc, ORD-11) là `total` của `/checkout/quote` mà khách đang thấy lúc bấm đặt: server chỉ đem so với tổng tự tính, không dùng để tính (BD-12). `expectedCartVersion` (bắt buộc, REV-07) là `cartVersion` của cùng báo giá: đơn đúng là giỏ khách đang nhìn. Hai điều kiện cho hai bài toán khác nhau: giỏ không lưu giá (BD-08), nên giá đổi không làm đổi phiên bản giỏ. Phường/xã bắt buộc: từ 01/07/2025 địa chỉ hành chính còn hai cấp; `district` vẫn nhận cho địa chỉ cũ.
+
+Đặt đơn bỏ đúng số đã đặt khỏi giỏ **trong cùng transaction**, cho cả COD lẫn thẻ ([ADR-0016](adr/0016-cart-leaves-at-order.md)): response về là giỏ đã đúng.
 
 ```json
 201 Created
@@ -318,7 +326,7 @@ Response đặt đơn:
 
 Lỗi của `POST /checkout/orders`:
 
-- 400 `VALIDATION_FAILED`: thiếu trường, email sai, số điện thoại không phải số Việt Nam 10–11 chữ số, trường dài quá 100 ký tự, `paymentMethod` không phải `CARD`/`COD`, thiếu `expectedTotal` hoặc `amount` âm, `currency` không phải mã ISO 4217.
+- 400 `VALIDATION_FAILED`: thiếu trường, email sai, số điện thoại không phải số Việt Nam 10–11 chữ số, trường dài quá 100 ký tự, `paymentMethod` không phải `CARD`/`COD`, thiếu `expectedTotal` hoặc `amount` âm, `currency` không phải mã ISO 4217, thiếu `expectedCartVersion` hoặc âm, thiếu phường/xã.
 - 409 `CART_EMPTY`, `CART_ITEM_UNAVAILABLE` (kèm `skuIds`) như `/checkout/quote`.
 - 409 `INSUFFICIENT_STOCK`: không SKU nào được giữ, không đơn nào được tạo (FR-CHK-03); body liệt kê mọi dòng thiếu:
 
@@ -329,11 +337,8 @@ Lỗi của `POST /checkout/orders`:
 ```
 
 - Một giỏ chỉ có một đơn chờ trả tiền (BD-09, ORD-07): đặt lại từ cùng giỏ thì đơn `PENDING_PAYMENT` cũ bị hủy (lần thử của nó hủy ở Stripe, thanh toán `CLOSED`, hàng được nhả) rồi mới giữ hàng cho đơn mới.
-- 409 `CHECKOUT_IN_PROGRESS` (REV-02): một lần đặt khác từ cùng giỏ (tab khác) vừa thành đơn chờ trả tiền trước; không tạo đơn, không giữ hàng. Client tải lại (xem đơn ở tab kia, hoặc đặt lại để thay nó).
-- 409 `PRICE_CHANGED` (BD-12, ORD-11): tổng server vừa tính khác `expectedTotal` (giá, khuyến mãi hay phí giao hàng đã đổi). Không đặt đơn, không giữ hàng, đơn chờ cũ của giỏ vẫn như trước. Body có cả hai con số: `{ …, "code": "PRICE_CHANGED", "expectedTotal": { "amount": 1830000, "currency": "VND" }, "total": { "amount": 1930000, "currency": "VND" } }`. Client tải lại `/checkout/quote` cho khách xem, khách đặt lại với tổng mới (body khác nên `Idempotency-Key` cũng mới).
-- 409 `CART_ALREADY_ORDERED` (ORD-11, TD-18): giỏ ở **đúng phiên bản này** đã thành một đơn còn hiệu lực, thường do tab khác vừa đặt (`uk_orders_cart_version`, docs/05). Không tạo đơn, không giữ hàng. Hàng đã mua tự rời giỏ sau khi đặt; giỏ đổi (thêm, sửa, xóa dòng) là phiên bản mới, đặt được. Đơn đã hủy hoặc hết hạn không tính. Hai lần đặt **thẻ** cùng lúc vẫn trả `CHECKOUT_IN_PROGRESS` như trên.
-- 409 `PREVIOUS_ORDER_PAID`: đơn cũ của giỏ vừa được trả tiền (Stripe báo `succeeded` mà webhook chưa tới); đơn cũ thành `PAID`, không tạo đơn mới.
-- 503 `PREVIOUS_ORDER_PAYMENT_PENDING` (trước ARCH-01 là `PAYMENT_PROVIDER_UNAVAILABLE`): chưa chắc đơn cũ không còn nhận tiền (Stripe đang `processing`, Stripe lỗi, hoặc khách vừa mở bước trả tiền của đơn cũ); không đổi gì, gửi lại với `Idempotency-Key` mới (lỗi 5xx nhả key nên key cũ cũng được).
+- 409 `PRICE_CHANGED` (BD-12, ORD-11): tổng server vừa tính khác `expectedTotal` (giá, khuyến mãi hay phí giao hàng đã đổi). Không đặt đơn, không giữ hàng. Body có cả hai con số: `{ …, "code": "PRICE_CHANGED", "expectedTotal": { "amount": 1830000, "currency": "VND" }, "total": { "amount": 1930000, "currency": "VND" } }`. Client tải lại `/checkout/quote` cho khách xem, khách đặt lại với tổng mới (body khác nên `Idempotency-Key` cũng mới).
+- 409 `CART_CHANGED` (REV-07, U-1): giỏ không còn ở `expectedCartVersion`: tab khác vừa thêm, xóa, đổi size, hoặc vừa đặt chính giỏ này (khóa lạc quan của giỏ trong transaction đặt đơn). Không đặt đơn, không giữ hàng. Client tải lại `/checkout/quote`, khách xem rồi bấm lại (body mới nên `Idempotency-Key` cũng mới). Hai tab không bao giờ ra hai đơn từ một giỏ.
 
 **Webhook Stripe** (ORD-06): `POST /api/v1/webhooks/stripe`, Stripe gọi, body là JSON sự kiện **nguyên văn** (chữ ký tính trên đúng chuỗi đó), header `Stripe-Signature: t=…,v1=…` ký bằng `STRIPE_WEBHOOK_SECRET`. Local: `stripe listen --forward-to localhost:8080/api/v1/webhooks/stripe` rồi chép secret nó in ra vào `backend/.env`.
 
@@ -378,7 +383,7 @@ Bản đang chạy (ORD-04, `common/web/idempotency/IdempotencyFilter`): module 
 | API | Thành công | Lỗi |
 |---|---|---|
 | `GET /me/addresses` | 200; chưa lưu gì thì `addresses: []` | 401 |
-| `POST /me/addresses` `{ fullName, phone, line1, line2?, ward?, district?, province, makeDefault? }` | 201. Địa chỉ đầu tiên luôn thành mặc định | 400 `VALIDATION_FAILED` (luật như `shippingAddress` khi đặt đơn); 409 `ADDRESS_BOOK_FULL` (đã 10) |
+| `POST /me/addresses` `{ fullName, phone, line1, line2?, ward, district?, province, makeDefault? }` | 201. Địa chỉ đầu tiên luôn thành mặc định | 400 `VALIDATION_FAILED` (luật như `shippingAddress` khi đặt đơn); 409 `ADDRESS_BOOK_FULL` (đã 10) |
 | `PUT /me/addresses/{id}` (body như trên) | 200. `makeDefault: true` đặt làm mặc định; `false` trên địa chỉ đang mặc định **không** bỏ được mặc định | 400; 404 `ADDRESS_NOT_FOUND` (không có, hoặc của người khác) |
 | `DELETE /me/addresses/{id}` | 200. Xoá địa chỉ mặc định thì địa chỉ cũ nhất còn lại thành mặc định | 404 `ADDRESS_NOT_FOUND` |
 
@@ -443,7 +448,7 @@ Số điện thoại lưu ở dạng đã chuẩn hoá (`+84 90…` → `090…`
 | POST | `/admin/media/presigned-upload` | ADMIN — xin địa chỉ tải ảnh thẳng lên kho (ADM-02) |
 | PUT | `/admin/colorways/{id}/images` | ADMIN — thay cả danh sách ảnh của phối màu (ADM-02) |
 | POST | `/admin/skus/{id}/stock-adjustments` | ADMIN — nhập hàng, chỉnh kho; **Idempotency-Key bắt buộc** (ADM-03) |
-| GET | `/admin/orders?status=&from=&to=&page=&pageSize=` | STAFF, ADMIN (ORD-10) |
+| GET | `/admin/orders?status=&from=&to=&q=&page=&pageSize=` | STAFF, ADMIN (ORD-10, REV-07) |
 | GET | `/admin/orders/{orderNumber}` | STAFF, ADMIN (WEB-16) |
 | POST | `/admin/orders/{orderNumber}/transitions` | STAFF, ADMIN — `{ "to": "SHIPPED", "trackingNo": "…" }`; hủy cần thêm `from`, `reason` (ORD-10, WEB-16) |
 | CRUD | `/admin/promotions` | ⏳ M6b, ADMIN |

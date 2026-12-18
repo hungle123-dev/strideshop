@@ -66,9 +66,10 @@ class IdempotencyIT {
             """
             {"email": "guest@example.com",
              "shippingAddress": {"fullName": "Nguyen Van A", "phone": "0900000000",
-                                 "line1": "1 Duong ABC", "province": "%s"},
+                                 "line1": "1 Duong ABC", "ward": "Phuong 1", "province": "%s"},
              "shippingMethod": "STANDARD", "paymentMethod": "CARD",
-             "expectedTotal": {"amount": 930000, "currency": "VND"}}
+             "expectedTotal": {"amount": 930000, "currency": "VND"},
+             "expectedCartVersion": %d}
             """;
     private static final String ENDPOINT = "POST /api/v1/checkout/orders";
 
@@ -83,6 +84,7 @@ class IdempotencyIT {
 
     private UUID sku;
     private Cookie cart;
+    private long quotedVersion;
 
     @BeforeEach
     void cartWithOnePair() {
@@ -104,6 +106,12 @@ class IdempotencyIT {
                         .content("{\"skuId\":\"" + sku + "\",\"quantity\":1}")
                         .exchange();
         cart = added.getResponse().getCookie("cart_id");
+        // what the checkout page quoted, once: a resend sends the very same body (REV-07)
+        quotedVersion =
+                jdbc.sql("SELECT version FROM cart.cart WHERE id = ?")
+                        .param(UUID.fromString(cart.getValue()))
+                        .query(Long.class)
+                        .single();
     }
 
     @AfterEach
@@ -313,7 +321,11 @@ class IdempotencyIT {
                                     "Ha Noi"),
                             ShippingMethod.STANDARD,
                             PaymentMethod.CARD,
-                            Money.ofMinor(930_000, VND)));
+                            Money.ofMinor(930_000, VND),
+                            jdbc.sql("SELECT version FROM cart.cart WHERE id = ?")
+                                    .param(UUID.fromString(cart.getValue()))
+                                    .query(Long.class)
+                                    .single()));
         } finally {
             RequestContextHolder.resetRequestAttributes();
         }
@@ -325,7 +337,7 @@ class IdempotencyIT {
                         .uri("/api/v1/checkout/orders")
                         .cookie(cart)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(ORDER.formatted(province));
+                        .content(ORDER.formatted(province, quotedVersion));
         if (key != null) {
             request = request.header("Idempotency-Key", key);
         }
@@ -333,9 +345,9 @@ class IdempotencyIT {
     }
 
     /** What the filter stores for {@code place(key, "Ha Noi")}. */
-    private static String sameBodyHash() {
+    private String sameBodyHash() {
         try {
-            byte[] body = ORDER.formatted("Ha Noi").getBytes(StandardCharsets.UTF_8);
+            byte[] body = ORDER.formatted("Ha Noi", quotedVersion).getBytes(StandardCharsets.UTF_8);
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(body));
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);

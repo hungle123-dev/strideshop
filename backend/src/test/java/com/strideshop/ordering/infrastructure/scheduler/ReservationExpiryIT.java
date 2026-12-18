@@ -48,7 +48,7 @@ import com.strideshop.payment.application.port.driven.PaymentProviderPort;
 import com.strideshop.payment.infrastructure.adapter.FakePaymentProvider;
 import com.strideshop.support.AsyncTasks;
 import com.strideshop.support.IntegrationTest;
-import com.strideshop.support.QuotedTotal;
+import com.strideshop.support.QuotedTerms;
 
 /**
  * ORD-07 acceptance on PostgreSQL: real card orders (fake provider, no secret key in tests), the
@@ -64,9 +64,9 @@ class ReservationExpiryIT {
             """
             {"email": "guest@example.com",
              "shippingAddress": {"fullName": "Nguyen Van A", "phone": "0900000000",
-                                 "line1": "1 Duong ABC", "province": "Ha Noi"},
+                                 "line1": "1 Duong ABC", "ward": "Phuong 1", "province": "Ha Noi"},
              "shippingMethod": "STANDARD", "paymentMethod": "%s",
-             "expectedTotal": %s}
+             %s}
             """;
 
     @Autowired MockMvcTester mvc;
@@ -275,99 +275,39 @@ class ReservationExpiryIT {
         }
     }
 
+    /**
+     * REV-07 (Q-1, B-7): the items leave the cart when the order is placed, card or cash. An unpaid
+     * order is a purchase not finished, not a cart; when it ends unpaid the items come back.
+     */
     @Nested
-    class SupersededOrder {
+    class UnpaidOrderEnds {
 
         @Test
-        void placingAgainFromTheSameCart_cancelsTheOldOrder_andHoldsOnlyForTheNewOne() {
+        void whileACardOrderWaits_theCartIsEmpty_soNothingCanBeOrderedTwice() {
             Cookie cart = cartWithOneUnit();
-            CardOrder old = placeCardOrder(cart, true);
+            CardOrder waiting = placeCardOrder(cart, true);
 
             MvcTestResult again = place(cart, "COD");
 
+            assertThat(again).hasStatus(HttpStatus.CONFLICT);
+            assertThat(again).bodyJson().extractingPath("$.code").isEqualTo("CART_EMPTY");
+            assertThat(orderStatus(waiting)).isEqualTo("PENDING_PAYMENT");
+            assertThat(stock()).isEqualTo("5|1");
+        }
+
+        @Test
+        void expired_putsItsUnitBackInTheCart_andTheShopperCanOrderItAgain() {
+            Cookie cart = cartWithOneUnit();
+            CardOrder expired = placeCardOrder(cart, true);
+            assertThat(cartUnits(cart)).isZero();
+
+            expireOverdue(PAST_THE_HOLD);
+
+            assertThat(orderStatus(expired)).isEqualTo("EXPIRED");
+            assertThat(cartUnits(cart)).isOne();
+            MvcTestResult again = place(cart, "COD");
             assertThat(again).hasStatus(HttpStatus.CREATED);
-            assertThat(orderStatus(old)).isEqualTo("CANCELLED");
-            assertThat(attemptStatus(old)).isEqualTo("CANCELED");
-            assertThat(paymentStatus(old)).isEqualTo("CLOSED");
-            assertThat(holdStatus(old)).isEqualTo("RELEASED");
-            assertThat(lastNote(old)).isEqualTo("superseded by a new order");
-            // COD takes the unit at once; the old hold is gone
             assertThat(stock()).isEqualTo("4|0");
-            assertThat(fake().status(null, old.ref())).isEqualTo(ProviderPaymentStatus.CANCELED);
-        }
-
-        @Test
-        void placingAnotherCardOrder_keepsOneHoldPerCart() {
-            Cookie cart = cartWithOneUnit();
-            CardOrder old = placeCardOrder(cart, false);
-
-            CardOrder replacement = placeCardOrder(cart, false);
-
-            assertThat(orderStatus(old)).isEqualTo("CANCELLED");
-            assertThat(paymentStatus(old)).isEqualTo("CLOSED");
-            assertThat(orderStatus(replacement)).isEqualTo("PENDING_PAYMENT");
-            assertThat(paymentStatus(replacement)).isEqualTo("AWAITING");
-            assertThat(stock()).isEqualTo("5|1");
-        }
-
-        @Test
-        void oldOrderPaidMeanwhile_isA409_andTheOldOrderIsPaid() {
-            Cookie cart = cartWithOneUnit();
-            CardOrder old = placeCardOrder(cart, true);
-            fake().setStatus(old.ref(), ProviderPaymentStatus.SUCCEEDED);
-
-            MvcTestResult again = place(cart, "COD");
-
-            assertThat(again).hasStatus(HttpStatus.CONFLICT);
-            assertThat(again).bodyJson().extractingPath("$.code").isEqualTo("PREVIOUS_ORDER_PAID");
-            assertThat(orderStatus(old)).isEqualTo("PAID");
-            assertThat(stock()).isEqualTo("4|0");
-            assertThat(count("ordering.orders")).isOne();
-        }
-
-        @Test
-        void oldOrderProcessing_isA503_andNothingChanges() {
-            Cookie cart = cartWithOneUnit();
-            CardOrder old = placeCardOrder(cart, true);
-            fake().setStatus(old.ref(), ProviderPaymentStatus.PROCESSING);
-
-            MvcTestResult again = place(cart, "COD");
-
-            assertThat(again).hasStatus(HttpStatus.SERVICE_UNAVAILABLE);
-            assertThat(again)
-                    .bodyJson()
-                    .extractingPath("$.code")
-                    .isEqualTo("PREVIOUS_ORDER_PAYMENT_PENDING");
-            assertThat(orderStatus(old)).isEqualTo("PENDING_PAYMENT");
-            assertThat(paymentStatus(old)).isEqualTo("AWAITING");
-            assertThat(attemptStatus(old)).isEqualTo("OPEN");
-            assertThat(stock()).isEqualTo("5|1");
-        }
-
-        @Test
-        void newOrderShortOfStock_rollsBack_oldOrderWaitsWithADeadAttempt_andTheJobCleansIt() {
-            Cookie cart = cartWithOneUnit();
-            CardOrder old = placeCardOrder(cart, true);
-            jdbc.sql("UPDATE inventory.stock_item SET on_hand = 3 WHERE sku_id = ?")
-                    .param(sku)
-                    .update();
-            jdbc.sql("UPDATE cart.cart_line SET quantity = 5").update();
-
-            MvcTestResult again = place(cart, "COD");
-
-            assertThat(again).hasStatus(HttpStatus.CONFLICT);
-            assertThat(again).bodyJson().extractingPath("$.code").isEqualTo("INSUFFICIENT_STOCK");
-            assertThat(orderStatus(old)).isEqualTo("PENDING_PAYMENT");
-            assertThat(holdStatus(old)).isEqualTo("ACTIVE");
-            assertThat(stock()).isEqualTo("3|1");
-            // the attempt was canceled before the transaction; closing the payment rolled back
-            assertThat(attemptStatus(old)).isEqualTo("CANCELED");
-            assertThat(paymentStatus(old)).isEqualTo("AWAITING");
-
-            assertThat(expireOverdue(PAST_THE_HOLD).expired()).isOne();
-            assertThat(orderStatus(old)).isEqualTo("EXPIRED");
-            assertThat(paymentStatus(old)).isEqualTo("CLOSED");
-            assertThat(stock()).isEqualTo("3|0");
         }
     }
 
@@ -379,6 +319,13 @@ class ReservationExpiryIT {
 
     private FakePaymentProvider fake() {
         return (FakePaymentProvider) provider;
+    }
+
+    private long cartUnits(Cookie cart) {
+        return jdbc.sql("SELECT coalesce(sum(quantity), 0) FROM cart.cart_line WHERE cart_id = ?")
+                .param(UUID.fromString(cart.getValue()))
+                .query(Long.class)
+                .single();
     }
 
     private Cookie cartWithOneUnit() {
@@ -405,7 +352,7 @@ class ReservationExpiryIT {
                 .header("Idempotency-Key", UUID.randomUUID().toString())
                 .cookie(cart)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(CARD_ORDER.formatted(paymentMethod, QuotedTotal.of(quote)))
+                .content(CARD_ORDER.formatted(paymentMethod, QuotedTerms.of(quote)))
                 .exchange();
     }
 

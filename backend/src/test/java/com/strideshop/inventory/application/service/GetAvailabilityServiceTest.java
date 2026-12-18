@@ -10,6 +10,7 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 
+import com.strideshop.inventory.application.dto.Availability;
 import com.strideshop.inventory.application.port.driven.StockItemRepositoryPort;
 import com.strideshop.inventory.domain.model.StockItem;
 
@@ -31,8 +32,8 @@ class GetAvailabilityServiceTest {
 
         assertThat(service.levelsOf(asked))
                 .containsExactly(
-                        Map.entry(unknown, "OUT"),
-                        Map.entry(inStock, "IN_STOCK"),
-                        Map.entry(allReserved, "OUT"));
+                        Map.entry(unknown, Availability.OUT),
+                        Map.entry(inStock, Availability.IN_STOCK),
+                        Map.entry(allReserved, Availability.OUT));
     }
 }

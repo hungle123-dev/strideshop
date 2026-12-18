@@ -125,8 +125,13 @@ class OrderingSchemaIT {
         }
     }
 
+    /**
+     * V30 (REV-07, B-4): no index guards "one order per cart" any more. Placing takes the items out
+     * of the cart in the same transaction, so the cart's own optimistic lock stops a second order
+     * of the same cart state (CheckoutConcurrencyIT); the table itself allows any number.
+     */
     @Test
-    void oneWaitingOrderPerCart_otherStatusesAreFree() {
+    void ordersOfOneCart_areNotLimitedByTheTable_theCartsLockIsTheGuard() {
         UUID cart = UUID.randomUUID();
         jdbc.sql("UPDATE ordering.orders SET cart_id = ? WHERE id = ?")
                 .params(cart, orderId)
@@ -139,14 +144,15 @@ class OrderingSchemaIT {
                         + " ship_line1, ship_province, currency, subtotal, shipping_fee, total,"
                         + " payment_method, ?, placed_at FROM ordering.orders WHERE id = ?";
 
-        jdbc.sql(copy).params("SS-2026-000002", "CANCELLED", orderId).update();
-        assertThatThrownBy(
-                        () ->
-                                jdbc.sql(copy)
-                                        .params("SS-2026-000003", "PENDING_PAYMENT", orderId)
-                                        .update())
-                .isInstanceOf(DataIntegrityViolationException.class)
-                .hasMessageContaining("uk_orders_pending_cart");
+        jdbc.sql(copy).params("SS-2026-000002", "PENDING_PAYMENT", orderId).update();
+        jdbc.sql(copy).params("SS-2026-000003", "PENDING_PAYMENT", orderId).update();
+
+        assertThat(
+                        jdbc.sql("SELECT count(*) FROM ordering.orders WHERE cart_id = ?")
+                                .param(cart)
+                                .query(Long.class)
+                                .single())
+                .isEqualTo(3);
     }
 
     /** Each row breaks exactly one rule; the error must name the constraint that caught it. */

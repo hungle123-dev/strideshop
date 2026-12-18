@@ -93,10 +93,18 @@ export default function ({ tokens, skus, run }) {
     '/checkout/orders',
     {
       email: `load-${run}@example.com`,
-      shippingAddress: { fullName: 'Load Test', phone: '0901234567', line1: '1 Test', province: 'Ha Noi' },
+      shippingAddress: {
+        fullName: 'Load Test',
+        phone: '0901234567',
+        line1: '1 Test',
+        ward: 'Phuong 1',
+        province: 'Ha Noi',
+      },
       shippingMethod: 'STANDARD',
       paymentMethod: turn % 2 ? 'CARD' : 'COD', // đặt đơn thẻ chưa gọi Stripe; chỉ bước trả tiền mới gọi
       expectedTotal: quote.json('data.total'),
+      // REV-07: the cart the buyer was quoted
+      expectedCartVersion: quote.json('data.cartVersion'),
     },
     { 'Idempotency-Key': crypto.randomUUID() },
     cookies,

@@ -96,6 +96,19 @@ public class Cart extends AggregateRoot<UUID> {
     }
 
     /**
+     * Đưa lại hàng của một đơn kết thúc mà chưa trả tiền (REV-07): cộng vào số đang có, tối đa
+     * {@link CartLine#MAX_QUANTITY} mỗi SKU như khi gộp giỏ. Trả về {@code true} nếu bị cắt bớt.
+     */
+    public boolean putBack(UUID skuId, int quantity, Instant now) {
+        if (quantity < 1) {
+            throw new IllegalArgumentException("Quantity must be positive: " + quantity);
+        }
+        int wanted = quantityOf(skuId) + quantity;
+        put(new CartLine(skuId, Math.min(wanted, CartLine.MAX_QUANTITY)), now);
+        return wanted > CartLine.MAX_QUANTITY;
+    }
+
+    /**
      * Giỏ khách vãng lai thành giỏ của tài khoản. Giữ nguyên id: đơn thẻ đang chờ trả tiền của giỏ
      * vẫn nhận ra giỏ này (BD-09).
      */

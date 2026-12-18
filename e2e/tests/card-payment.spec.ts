@@ -6,7 +6,7 @@ import {
   paymentFailed,
   paymentSucceeded,
 } from '../support/payments.ts';
-import { addToCart, fillContact, placeOrder } from '../support/shop.ts';
+import { addToCart, cartLink, fillContact, placeOrder } from '../support/shop.ts';
 
 /**
  * E2E-04 (docs/09 §5), bản chạy ở CI: Stripe là helper ký webhook (M4 plan D-11). Bản nhập thẻ
@@ -26,6 +26,8 @@ test('E2E-04: thẻ bị từ chối thì đơn vẫn chờ, hàng vẫn giữ; 
     await expect(page).toHaveURL(new RegExp(`/checkout/payment/${number}$`));
     // cổng giả: web không hiện ô nhập thẻ, Stripe trong test này là helper
     await expect(page.getByText(/Thanh toán thẻ chưa được cấu hình/)).toBeVisible();
+    // REV-07 Q-1: đặt đơn là chốt mua, dù trả bằng gì: đôi giày đã ở trong đơn, không còn trong giỏ
+    await expect(cartLink(page, 0)).toBeVisible();
     return number;
   });
 

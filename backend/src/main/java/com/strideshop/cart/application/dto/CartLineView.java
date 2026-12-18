@@ -2,8 +2,10 @@ package com.strideshop.cart.application.dto;
 
 import java.util.UUID;
 
+import com.strideshop.cart.domain.model.CartLine;
 import com.strideshop.catalog.application.dto.SkuSummaryView;
 import com.strideshop.common.application.dto.MoneyView;
+import com.strideshop.inventory.application.dto.StockCheckView;
 
 import lombok.Builder;
 
@@ -15,6 +17,8 @@ import lombok.Builder;
  * @param listPrice giá gốc, để hiện giá gạch khi đang sale
  * @param stock kho có đủ cho {@code quantity} không: {@code IN_STOCK}, {@code SHORT} (còn nhưng ít
  *     hơn), {@code OUT} (FR-CART-05); {@code null} khi dòng không còn bán
+ * @param maxQuantity số lượng tối đa chọn được cho dòng này: {@code min(5, còn bán)} (REV-07, Q-4).
+ *     Trên 5 thì vẫn là 5, nên số tồn thật không lộ; {@code 0} khi hết hàng hoặc không còn bán
  */
 @Builder
 public record CartLineView(
@@ -30,13 +34,14 @@ public record CartLineView(
         MoneyView unitPrice,
         MoneyView listPrice,
         MoneyView lineTotal,
-        String stock) {
+        String stock,
+        int maxQuantity) {
 
     public static CartLineView unavailable(UUID skuId, int quantity) {
         return CartLineView.builder().skuId(skuId).quantity(quantity).available(false).build();
     }
 
-    public static CartLineView of(SkuSummaryView sku, int quantity, String stock) {
+    public static CartLineView of(SkuSummaryView sku, int quantity, StockCheckView stock) {
         MoneyView unit = sku.effectivePrice();
         return CartLineView.builder()
                 .skuId(sku.skuId())
@@ -52,7 +57,8 @@ public record CartLineView(
                 .listPrice(sku.listPrice())
                 .lineTotal(
                         new MoneyView(Math.multiplyExact(unit.amount(), quantity), unit.currency()))
-                .stock(stock)
+                .stock(stock.coverage().name())
+                .maxQuantity(Math.min(CartLine.MAX_QUANTITY, stock.orderable()))
                 .build();
     }
 }

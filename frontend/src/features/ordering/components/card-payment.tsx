@@ -1,7 +1,6 @@
 'use client';
 
 import { Elements, PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
 import { ApiError } from '@/shared/lib/api-client';
@@ -9,7 +8,7 @@ import { t } from '@/shared/i18n';
 import { formatMoney } from '@/shared/lib/money';
 import { routes } from '@/shared/lib/routes';
 import { Button } from '@/shared/ui/button';
-import { useCardPayment, useOrderDetail } from '../hooks/use-checkout';
+import { useCancelUnpaidOrder, useCardPayment, useOrderDetail } from '../hooks/use-checkout';
 import { getStripe } from '../lib/stripe';
 import type { OrderDetail } from '../lib/types';
 import { OrderSummary } from './order-summary';
@@ -80,6 +79,8 @@ export function CardPayment({
         ) : (
           <p className="text-muted-foreground">{c.loading}</p>
         )}
+        {/* chỉ khi đọc được đơn: không có quyền xem thì cũng không bỏ được */}
+        {!ended && order.data && <UnpaidOrderActions orderNumber={orderNumber} />}
       </section>
       <OrderSummary quote={order.data} isError={order.isError} />
     </div>
@@ -87,12 +88,28 @@ export function CardPayment({
 }
 
 function Notice({ text }: { text: string }) {
+  return <p role="alert">{text}</p>;
+}
+
+/**
+ * Đơn đã đặt nhưng chưa trả (REV-07, U-7): khách đổi ý về cách trả, hoặc thôi mua. Cả hai đều bỏ
+ * đơn này; hàng về lại giỏ ngay (B-7). "Đổi cách thanh toán" mở checkout để đặt lại với cách khác.
+ */
+export function UnpaidOrderActions({ orderNumber }: { orderNumber: string }) {
+  const change = useCancelUnpaidOrder(orderNumber, 'checkout');
+  const abandon = useCancelUnpaidOrder(orderNumber, 'order');
+  const busy = change.isPending || abandon.isPending;
   return (
-    <div className="space-y-4">
-      <p role="alert">{text}</p>
-      <Button asChild variant="outline">
-        <Link href={routes.cart}>{t.checkout.backToCart}</Link>
-      </Button>
+    <div className="space-y-2 border-t pt-6">
+      <div className="flex flex-wrap gap-3">
+        <Button variant="outline" disabled={busy} onClick={() => change.mutate()}>
+          {change.isPending ? c.abandoning : c.changeMethod}
+        </Button>
+        <Button variant="ghost" disabled={busy} onClick={() => abandon.mutate()}>
+          {abandon.isPending ? c.abandoning : c.abandon}
+        </Button>
+      </div>
+      <p className="text-sm text-muted-foreground">{c.changeMethodHint}</p>
     </div>
   );
 }

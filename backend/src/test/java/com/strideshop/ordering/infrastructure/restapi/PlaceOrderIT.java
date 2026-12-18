@@ -37,7 +37,7 @@ import com.strideshop.inventory.infrastructure.adapter.StockItemPersistenceAdapt
 import com.strideshop.ordering.application.port.driving.MarkOrderPaidUseCase;
 import com.strideshop.support.AsyncTasks;
 import com.strideshop.support.IntegrationTest;
-import com.strideshop.support.QuotedTotal;
+import com.strideshop.support.QuotedTerms;
 
 /**
  * ORD-03, ORD-05 end to end on PostgreSQL, through HTTP: cart → {@code POST /checkout/orders}. Not
@@ -52,9 +52,9 @@ class PlaceOrderIT {
             """
             {"email": "guest@example.com",
              "shippingAddress": {"fullName": "Nguyen Van A", "phone": "0900000000",
-                                 "line1": "1 Duong ABC", "province": "Ha Noi"},
+                                 "line1": "1 Duong ABC", "ward": "Phuong 1", "province": "Ha Noi"},
              "shippingMethod": "STANDARD", "paymentMethod": "%s",
-             "expectedTotal": %s}
+             %s}
             """;
 
     @Autowired MockMvcTester mvc;
@@ -162,8 +162,9 @@ class PlaceOrderIT {
         assertThat(result).bodyJson().extractingPath("$.data.reservationExpiresAt").isNotNull();
         assertThat(stock(size42)).isEqualTo("5|1");
         assertThat(holdStatus(number)).isEqualTo("ACTIVE");
-        asyncTasks.awaitIdle();
-        assertThat(cartCount(cart)).isEqualTo(1);
+        // REV-07 Q-1: an order is a decision, however it is paid. The pair left the cart in the
+        // same transaction; it comes back only if the order ends unpaid.
+        assertThat(cartCount(cart)).isZero();
         // ADR-0012: the payment is opened with the order, in the same transaction
         assertThat(
                         jdbc.sql(
@@ -314,7 +315,7 @@ class PlaceOrderIT {
     @Test
     void priceRisesAfterTheSummary_placesNothing_untilTheNewTotalIsAgreedTo() {
         Cookie cart = addToCart(null, size42, 2);
-        String seen = QuotedTotal.of(quote(cart));
+        String seen = QuotedTerms.of(quote(cart));
         jdbc.sql("UPDATE catalog.colorway SET list_price = 950000").update();
 
         MvcTestResult refused = place(cart, "COD", seen);
@@ -330,7 +331,8 @@ class PlaceOrderIT {
         assertThat(stock(size42)).isEqualTo("5|0");
         assertThat(cartCount(cart)).isEqualTo(2);
 
-        MvcTestResult agreed = place(cart, "COD", QuotedTotal.money(1_930_000, "VND"));
+        // agreeing = the web shows the new summary, the customer presses "Place order" again
+        MvcTestResult agreed = place(cart, "COD", QuotedTerms.of(quote(cart)));
 
         assertThat(agreed).hasStatus(HttpStatus.CREATED);
         assertThat(agreed).bodyJson().extractingPath("$.data.total.amount").isEqualTo(1_930_000);
@@ -346,7 +348,10 @@ class PlaceOrderIT {
                         .header("Idempotency-Key", UUID.randomUUID().toString())
                         .cookie(cart)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(ORDER.formatted("COD", "null"))
+                        .content(
+                                ORDER.formatted(
+                                        "COD",
+                                        "\"expectedTotal\": null, \"expectedCartVersion\": 0"))
                         .exchange();
 
         assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
@@ -379,16 +384,16 @@ class PlaceOrderIT {
 
     /** Places the order for the total the summary shows right now, as the web does (BD-12). */
     private MvcTestResult place(Cookie cart, String paymentMethod) {
-        return place(cart, paymentMethod, QuotedTotal.of(quote(cart)));
+        return place(cart, paymentMethod, QuotedTerms.of(quote(cart)));
     }
 
-    private MvcTestResult place(Cookie cart, String paymentMethod, String expectedTotal) {
+    private MvcTestResult place(Cookie cart, String paymentMethod, String terms) {
         var request =
                 mvc.post()
                         .uri("/api/v1/checkout/orders")
                         .header("Idempotency-Key", UUID.randomUUID().toString())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(ORDER.formatted(paymentMethod, expectedTotal));
+                        .content(ORDER.formatted(paymentMethod, terms));
         if (cart != null) {
             request = request.cookie(cart);
         }

@@ -1,12 +1,18 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { toast } from 'sonner';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderWithQueryClient } from '@tests/render';
 import { AccountOrder } from '../components/account-order';
 import type { OrderDetail } from '../lib/types';
 import { ORDER_NUMBER, json, order, problem } from './order-fixtures';
 
-vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams() }));
+const push = vi.fn();
+vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ push }),
+}));
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const cancelled = (base: OrderDetail, refundStatus: OrderDetail['refundStatus']): OrderDetail => ({
   ...base,
@@ -138,17 +144,38 @@ describe('Hủy đơn (WEB-14)', () => {
     expect(screen.getByRole('button', { name: 'Hủy đơn hàng' })).toBeEnabled();
   });
 
-  it('tiền của đơn thẻ còn chờ chưa rõ (503): mời thử lại sau, đơn không đổi', async () => {
+  /**
+   * REV-07: đơn còn chờ trả không dùng nút hủy của đơn đã bán; nó có "Đổi cách thanh toán" và
+   * "Hủy đơn" (bỏ việc mua dở, hàng về giỏ) qua `/checkout/orders/{n}/cancel`.
+   */
+  it('đơn thẻ chưa trả: hủy là bỏ việc mua dở, hàng về giỏ, ở lại xem đơn đã hủy', async () => {
+    const pending = order('PENDING_PAYMENT');
+    const fetch = stubApi([pending], () => json(cancelled(pending, 'NONE')));
+    renderWithQueryClient(<AccountOrder orderNumber={ORDER_NUMBER} />);
+
+    expect(await screen.findByRole('button', { name: 'Đổi cách thanh toán' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Hủy đơn hàng' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Hủy đơn' }));
+
+    await waitFor(() =>
+      expect(push).toHaveBeenCalledWith(`/checkout/confirmation/${ORDER_NUMBER}`),
+    );
+    expect(posts(fetch)[0][0]).toBe(`/api/v1/checkout/orders/${ORDER_NUMBER}/cancel`);
+  });
+
+  it('tiền của đơn thẻ còn chờ chưa rõ (503): báo thử lại sau, ở lại trang', async () => {
     stubApi([order('PENDING_PAYMENT')], () => problem(503, 'PAYMENT_NOT_SETTLED'));
     renderWithQueryClient(<AccountOrder orderNumber={ORDER_NUMBER} />);
 
-    await confirmCancel();
+    await userEvent.click(await screen.findByRole('button', { name: 'Hủy đơn' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Cổng thanh toán chưa xác nhận khoản thanh toán',
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        expect.stringContaining('Cổng thanh toán chưa xác nhận khoản thanh toán'),
+      ),
     );
+    expect(push).not.toHaveBeenCalled();
     expect(screen.getByText('Chờ thanh toán')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Hủy đơn hàng' })).toBeEnabled();
   });
 
   it('lỗi khác: báo chưa hủy được', async () => {

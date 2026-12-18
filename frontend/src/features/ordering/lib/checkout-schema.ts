@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { addressFields, emptyAddress, normalizePhone } from '@/shared/lib/address-fields';
 import { emailField } from '@/shared/lib/email-field';
-import type { PlaceOrderRequest } from './types';
+import type { CheckoutQuote, PlaceOrderRequest } from './types';
 
 /**
  * Luật form checkout, cùng luật với backend (`PlaceOrderRequest`, `ShippingAddress`, `Email`) để
@@ -25,13 +25,14 @@ export const emptyCheckout: CheckoutValues = {
 };
 
 /**
- * Giá trị form (đã qua Zod: đã trim) → body `POST /checkout/orders`. `expectedTotal` là tổng đang
- * hiện ở tóm tắt đơn (BD-12): server tự tính lại, khác con số này thì trả 409 `PRICE_CHANGED` chứ
- * không tính khách một số tiền họ chưa thấy.
+ * Giá trị form (đã qua Zod: đã trim) → body `POST /checkout/orders`, kèm hai điều kiện khách đang
+ * thấy ở tóm tắt đơn: tổng tiền (BD-12) và phiên bản giỏ (REV-07, U-1). Server tự tính lại; khác
+ * tổng thì 409 `PRICE_CHANGED`, khác giỏ (tab khác vừa đổi size, xóa món…) thì 409 `CART_CHANGED`,
+ * chứ không đặt một đơn khách chưa thấy.
  */
 export function toPlaceOrderRequest(
   values: z.output<typeof checkoutSchema>,
-  expectedTotal: PlaceOrderRequest['expectedTotal'],
+  quote: Pick<CheckoutQuote, 'total' | 'cartVersion'>,
 ): PlaceOrderRequest {
   return {
     email: values.email,
@@ -46,6 +47,7 @@ export function toPlaceOrderRequest(
     },
     shippingMethod: values.shippingMethod,
     paymentMethod: values.paymentMethod,
-    expectedTotal: { amount: expectedTotal.amount, currency: expectedTotal.currency },
+    expectedTotal: { amount: quote.total.amount, currency: quote.total.currency },
+    expectedCartVersion: quote.cartVersion,
   };
 }

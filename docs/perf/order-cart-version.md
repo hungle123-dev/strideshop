@@ -1,5 +1,7 @@
 # Index chặn hai đơn từ cùng một giỏ: đo chi phí ghi (ORD-11)
 
+> **Đã bỏ ở V30 (REV-07, [ADR-0016](../adr/0016-cart-leaves-at-order.md))**: đặt đơn trừ hàng khỏi giỏ trong cùng transaction, nên khóa lạc quan của giỏ đã chặn hai tab đặt cùng một giỏ. Số đo dưới đây giữ lại làm lịch sử.
+
 | | |
 |---|---|
 | **Câu hỏi** | `uk_orders_cart_version (cart_id, cart_version) WHERE status NOT IN ('CANCELLED', 'EXPIRED')` (V22, [m4-plan D-10](../sprints/m4-plan.md#22-quyết-định-kỹ-thuật)) không phục vụ câu đọc nào: nó chỉ để database từ chối đơn thứ hai của cùng một trạng thái giỏ. Vậy mỗi lần đặt đơn phải trả thêm bao nhiêu, và index chiếm bao nhiêu chỗ? |

@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Logo } from '@/shared/components/logo';
 import { t } from '@/shared/i18n';
 import { routes } from '@/shared/lib/routes';
+import { shippingTerms } from '@/shared/lib/shipping-policy.server';
 
 const f = t.site.footer;
 
@@ -23,8 +24,12 @@ const COLUMNS = [
   },
 ];
 
-/** Chân trang: chỉ link tới trang đã có, không để link chết. */
-export function ShopFooter() {
+/**
+ * Chân trang: chỉ link tới trang đã có, không để link chết. Có chỗ liên hệ (REV-07, U-8): nhiều câu
+ * của shop bảo khách "liên hệ cửa hàng". Phí giao hàng lấy từ server (U-12).
+ */
+export async function ShopFooter() {
+  const terms = await shippingTerms();
   return (
     <footer className="mt-24 border-t">
       <div className="shell grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1.5fr]">
@@ -54,8 +59,15 @@ export function ShopFooter() {
           <ul className="mt-3 space-y-3 text-sm text-muted-foreground">
             <li>{t.checkout.payment.COD}</li>
             <li>{t.checkout.payment.CARD}</li>
-            <li>{f.shipping}</li>
+            <li>{f.shipping(terms?.fee ?? null)}</li>
           </ul>
+          <h2 className="mt-6 text-sm font-medium">{f.support}</h2>
+          <p className="mt-3 text-sm text-muted-foreground">
+            <a href={`mailto:${f.supportEmail}`} className="underline underline-offset-4">
+              {f.supportEmail}
+            </a>
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">{f.supportNote}</p>
         </div>
       </div>
       <div className="border-t">

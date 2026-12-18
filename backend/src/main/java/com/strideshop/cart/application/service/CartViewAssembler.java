@@ -15,6 +15,7 @@ import com.strideshop.cart.domain.model.CartLine;
 import com.strideshop.catalog.application.dto.SkuSummaryView;
 import com.strideshop.catalog.application.port.driving.SkuSummaryQueryUseCase;
 import com.strideshop.common.application.dto.MoneyView;
+import com.strideshop.inventory.application.dto.StockCheckView;
 import com.strideshop.inventory.application.port.driving.CheckStockUseCase;
 
 import lombok.RequiredArgsConstructor;
@@ -40,7 +41,7 @@ class CartViewAssembler {
     /** Khi bên gọi đã hỏi catalog rồi: {@code skus} phải gồm mọi SKU đang bán của giỏ. */
     CartView toView(Cart cart, Map<UUID, SkuSummaryView> skus) {
         List<CartLine> lines = cart.getLines();
-        Map<UUID, String> coverage = stock.coverageOf(stillSold(lines, skus));
+        Map<UUID, StockCheckView> coverage = stock.coverageOf(stillSold(lines, skus));
 
         List<CartLineView> views = new ArrayList<>(lines.size());
         MoneyView subtotal = null;

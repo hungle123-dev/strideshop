@@ -39,7 +39,7 @@ test('E2E-01: khách vãng lai tìm giày, lọc, thêm vào giỏ và đặt đ
     await expect(page.getByRole('link', { name: 'Giỏ hàng, 1 sản phẩm' })).toBeVisible();
   });
 
-  await test.step('Giỏ → thông tin giao hàng → giao hàng → thanh toán', async () => {
+  await test.step('Giỏ → thông tin giao hàng → thanh toán', async () => {
     await page.getByRole('link', { name: 'Giỏ hàng, 1 sản phẩm' }).click();
     await page.getByRole('link', { name: 'Thanh toán' }).click();
 
@@ -47,11 +47,10 @@ test('E2E-01: khách vãng lai tìm giày, lọc, thêm vào giỏ và đặt đ
     await page.getByLabel('Họ và tên').fill('Nguyen Van An');
     await page.getByLabel('Số điện thoại').fill('0901234567');
     await page.getByLabel('Địa chỉ', { exact: true }).fill('1 Duong ABC');
+    await page.getByLabel('Phường/Xã').fill('Phuong Ben Nghe');
     await page.getByLabel('Tỉnh/Thành phố').fill('Ha Noi');
     await page.getByRole('button', { name: 'Tiếp tục' }).click();
-
-    await expect(page.getByRole('radio', { name: /Giao hàng tiêu chuẩn/ })).toBeChecked();
-    await page.getByRole('button', { name: 'Tiếp tục' }).click();
+    await expect(page).toHaveURL(/step=2/);
 
     await page.getByRole('radio', { name: /Thanh toán khi nhận hàng/ }).click();
     await page.getByRole('button', { name: 'Đặt hàng', exact: true }).click();

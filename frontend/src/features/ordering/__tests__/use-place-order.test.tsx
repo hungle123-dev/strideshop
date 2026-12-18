@@ -4,7 +4,6 @@ import { onlineManager } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithQueryClient } from '@tests/render';
-import { useAddToCart } from '@/features/cart';
 import { usePlaceOrder } from '../hooks/use-checkout';
 import type { PlaceOrderRequest } from '../lib/types';
 
@@ -19,13 +18,14 @@ const request: PlaceOrderRequest = {
     phone: '0901234567',
     line1: '1 Duong ABC',
     line2: '',
-    ward: '',
+    ward: 'Phuong 1',
     district: '',
     province: 'Ha Noi',
   },
   shippingMethod: 'STANDARD',
   paymentMethod: 'COD',
   expectedTotal: { amount: 930000, currency: 'VND' },
+  expectedCartVersion: 3,
 };
 
 const placed =
@@ -74,13 +74,11 @@ function PlaceButton() {
       <button onClick={() => place.mutate({ ...request, email: 'other@example.com' })}>
         Đặt với email khác
       </button>
+      <button onClick={() => place.mutate({ ...request, expectedCartVersion: 4 })}>
+        Đặt giỏ mới
+      </button>
     </>
   );
-}
-
-function AddButton() {
-  const add = useAddToCart();
-  return <button onClick={() => add.mutate({ skuId: 'sku-1' })}>Thêm</button>;
 }
 
 async function clickPlace() {
@@ -167,31 +165,37 @@ describe('usePlaceOrder (Idempotency-Key, WEB-10)', () => {
     expect(keys[1]).not.toBe(keys[0]);
   });
 
-  it('mất mạng, khách thêm hàng vào giỏ rồi đặt lại: key mới, không nhận kết quả của giỏ cũ (REV-03)', async () => {
-    const keys = stubOrders(
-      networkDown,
-      () =>
-        Response.json({
-          data: { lines: [], totalQuantity: 2, subtotal: null, maxQuantityPerLine: 5 },
-        }),
-      placedCod,
-    );
-    renderWithQueryClient(
-      <>
-        <PlaceButton />
-        <AddButton />
-      </>,
-    );
+  /**
+   * Mất mạng, khách sửa giỏ rồi đặt lại: báo giá mới mang phiên bản giỏ mới, body khác, nên key mới
+   * (REV-07: thay cho `cart-revision`), không nhận lại kết quả của giỏ cũ.
+   */
+  it('giỏ đổi sau lần mất mạng: body mang phiên bản mới, key mới', async () => {
+    const keys = stubOrders(networkDown, placedCod);
+    renderWithQueryClient(<PlaceButton />);
 
     await clickPlace();
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
-    await userEvent.click(screen.getByRole('button', { name: 'Thêm' }));
-    await waitFor(() => expect(toast.success).toHaveBeenCalled());
-    await clickPlace();
+    await userEvent.click(screen.getByRole('button', { name: 'Đặt giỏ mới' }));
     await waitFor(() => expect(push).toHaveBeenCalled());
 
-    expect(keys[2]).toMatch(/^[0-9a-f-]{36}$/);
-    expect(keys[2]).not.toBe(keys[0]);
+    expect(keys[1]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(keys[1]).not.toBe(keys[0]);
+  });
+
+  it('đặt xong: hàng đã rời giỏ cùng đơn, đọc lại giỏ và báo các tab khác (REV-07)', async () => {
+    stubOrders(placedCod);
+    const heard = vi.fn();
+    const other = new BroadcastChannel('strideshop.cart');
+    other.onmessage = heard;
+    const { client } = renderWithQueryClient(<PlaceButton />);
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+
+    await clickPlace();
+
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ['cart'] }));
+    await waitFor(() => expect(heard).toHaveBeenCalled());
+    expect(sessionStorage.getItem('strideshop.checkout.placed')).toBe('SS-2026-000123');
+    other.close();
   });
 
   it('thiếu hàng: bỏ lượt, tải lại giỏ và về giỏ', async () => {
@@ -249,29 +253,18 @@ describe('usePlaceOrder (Idempotency-Key, WEB-10)', () => {
     expect(keys[1]).not.toBe(keys[0]); // server đã lưu 409 theo key cũ
   });
 
-  it('tab khác vừa đặt đúng giỏ này (ORD-11): báo rõ và về giỏ', async () => {
-    stubOrders(() => problem(409, 'CART_ALREADY_ORDERED'));
-    renderWithQueryClient(<PlaceButton />);
-
-    await clickPlace();
-
-    await waitFor(() => expect(push).toHaveBeenCalledWith('/cart'));
-    expect(toast.error).toHaveBeenCalledWith(
-      'Giỏ này vừa được đặt thành đơn ở một tab khác, nên không đặt thêm.',
-    );
-  });
-
-  it('đơn trước từ giỏ vừa được trả: báo rõ thay vì lỗi chung', async () => {
-    stubOrders(() => problem(409, 'PREVIOUS_ORDER_PAID'));
-    renderWithQueryClient(<PlaceButton />);
+  /** REV-07 U-1: giỏ khác với giỏ khách đang nhìn; như giá đổi, ở lại và tải lại tóm tắt. */
+  it('giỏ vừa đổi (CART_CHANGED): không rời trang, không toast, tải lại báo giá', async () => {
+    stubOrders(() => problem(409, 'CART_CHANGED'));
+    const { client } = renderWithQueryClient(<PlaceButton />);
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
 
     await clickPlace();
 
     await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith(
-        'Đơn trước từ giỏ này vừa được thanh toán xong, nên không đặt thêm đơn mới.',
-      ),
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ['checkout', 'quote'] }),
     );
     expect(push).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
   });
 });

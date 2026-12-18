@@ -30,6 +30,7 @@ import com.strideshop.catalog.domain.model.ProductLine;
 import com.strideshop.catalog.domain.model.Size;
 import com.strideshop.common.application.dto.MoneyView;
 import com.strideshop.common.domain.model.Money;
+import com.strideshop.inventory.application.dto.Availability;
 import com.strideshop.inventory.application.port.driving.GetAvailabilityUseCase;
 
 class ProductQueryServiceTest {
@@ -47,9 +48,20 @@ class ProductQueryServiceTest {
     private Colorway white;
 
     @BeforeEach
+    @SuppressWarnings("unchecked")
     void setUp() {
         products = mock(ProductRepositoryPort.class);
         availability = mock(GetAvailabilityUseCase.class);
+        // the contract: every SKU asked about is in the answer
+        when(availability.levelsOf(anyList()))
+                .thenAnswer(
+                        call ->
+                                ((java.util.List<UUID>) call.getArgument(0))
+                                        .stream()
+                                                .collect(
+                                                        java.util.stream.Collectors.toMap(
+                                                                id -> id,
+                                                                id -> Availability.IN_STOCK)));
         service = new ProductQueryService(products, availability, TEN_DAYS_LATER);
 
         product =
@@ -79,7 +91,14 @@ class ProductQueryServiceTest {
         UUID size40TwoThirds = white.findSku("40 2/3").orElseThrow().getId();
         UUID size41 = white.findSku("41").orElseThrow().getId();
         when(availability.levelsOf(anyList()))
-                .thenReturn(Map.of(size40, "OUT", size40TwoThirds, "IN_STOCK", size41, "IN_STOCK"));
+                .thenReturn(
+                        Map.of(
+                                size40,
+                                Availability.OUT,
+                                size40TwoThirds,
+                                Availability.IN_STOCK,
+                                size41,
+                                Availability.IN_STOCK));
 
         ProductDetailView view = service.getByColorwayCode("TC75806");
 

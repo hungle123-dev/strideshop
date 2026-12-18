@@ -1,24 +1,48 @@
+'use client';
+
 import Image from 'next/image';
 import Link from 'next/link';
-import { routes } from '@/shared/lib/routes';
+import { useSearchParams } from 'next/navigation';
+import { Suspense } from 'react';
+import { routes, withQuery } from '@/shared/lib/routes';
 import { t } from '@/shared/i18n';
 import { cn } from '@/shared/lib/utils';
+import { SIZE_PARAM } from './purchase-panel';
 import type { ColorwaySummary } from '../lib/types';
 
 /**
  * Các colorway của sản phẩm (OBS-15): mỗi màu là một link tới PDP của màu đó. `next/link` điều
- * hướng phía client nên đổi màu không tải lại cả trang; header, giỏ giữ nguyên.
+ * hướng phía client nên đổi màu không tải lại cả trang; header, giỏ giữ nguyên. Link mang theo size
+ * đang chọn (REV-07, U-13): khách đổi màu không phải chọn lại size.
  */
-export function ColorSwatches({
-  slug,
-  current,
-  others,
-}: {
+interface SwatchesProps {
   slug: string;
   current: ColorwaySummary;
   others: ColorwaySummary[];
-}) {
+}
+
+/**
+ * Đọc URL trong `Suspense` riêng: trang vẫn được dựng sẵn đầy đủ ở server (link chưa mang size), chỉ
+ * link được cập nhật khi trình duyệt chạy.
+ */
+export function ColorSwatches(props: SwatchesProps) {
+  return (
+    <Suspense fallback={<SwatchList {...props} size={null} />}>
+      <SwatchesWithSize {...props} />
+    </Suspense>
+  );
+}
+
+function SwatchesWithSize(props: SwatchesProps) {
+  return <SwatchList {...props} size={useSearchParams().get(SIZE_PARAM)} />;
+}
+
+function SwatchList({ slug, current, others, size }: SwatchesProps & { size: string | null }) {
   const all = [current, ...others].sort((a, b) => a.code.localeCompare(b.code));
+  const hrefOf = (code: string) =>
+    size
+      ? withQuery(routes.product(slug, code), new URLSearchParams({ [SIZE_PARAM]: size }))
+      : routes.product(slug, code);
   return (
     <div>
       <p className="text-sm">
@@ -30,7 +54,7 @@ export function ColorSwatches({
           return (
             <li key={c.code}>
               <Link
-                href={routes.product(slug, c.code)}
+                href={hrefOf(c.code)}
                 scroll={false}
                 aria-label={c.colorName}
                 aria-current={selected ? 'true' : undefined}

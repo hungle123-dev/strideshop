@@ -250,7 +250,7 @@ class AddressBookIT {
     private static String body(String name, boolean makeDefault) {
         return """
         {"fullName":"%s","phone":"0901234567","line1":"1 Le Loi","district":"Quan 1",
-         "province":"HCM","makeDefault":%s}
+         "ward":"Phuong 1","province":"HCM","makeDefault":%s}
         """
                 .formatted(name, makeDefault);
     }

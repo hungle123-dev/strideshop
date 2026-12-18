@@ -79,7 +79,6 @@ export function AddressForm({
             <Field name="line2" label={f.line2} autoComplete="address-line2" />
           </div>
           <Field name="ward" label={f.ward} />
-          <Field name="district" label={f.district} autoComplete="address-level2" />
           <Field name="province" label={f.province} autoComplete="address-level1" />
         </div>
         {canChooseDefault && !initial.makeDefault && (

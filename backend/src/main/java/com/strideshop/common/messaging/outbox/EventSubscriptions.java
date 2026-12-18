@@ -38,6 +38,11 @@ public class EventSubscriptions implements SmartInitializingSingleton {
                 .forEach(
                         consumer -> {
                             registering = consumer.name();
+                            // Queue của tên đã bỏ bị xóa mỗi lần nối broker (RetiredQueues).
+                            if (RetiredQueues.CONSUMERS.contains(registering)) {
+                                throw new IllegalStateException(
+                                        "Consumer name " + registering + " is retired");
+                            }
                             consumer.subscribe(this);
                         });
     }

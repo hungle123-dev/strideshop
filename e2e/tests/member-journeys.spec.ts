@@ -33,6 +33,7 @@ test('E2E-03: lưu địa chỉ, mua lúc chưa đăng nhập, đăng nhập th�
     // gõ kiểu nào cũng được, sổ lưu dạng chuẩn để đặt đơn được
     await form.getByLabel('Số điện thoại').fill('+84 912 345 678');
     await form.getByLabel('Địa chỉ', { exact: true }).fill('12 Tran Hung Dao');
+    await form.getByLabel('Phường/Xã').fill('Phuong Phu Hoi');
     await form.getByLabel('Tỉnh/Thành phố').fill('Hue');
     await form.getByRole('button', { name: 'Lưu địa chỉ' }).click();
 
@@ -66,6 +67,7 @@ test('E2E-03: lưu địa chỉ, mua lúc chưa đăng nhập, đăng nhập th�
     await expect(page.getByLabel('Họ và tên')).toHaveValue('Pham Thi Mai');
     await expect(page.getByLabel('Số điện thoại')).toHaveValue('0912345678');
     await expect(page.getByLabel('Địa chỉ', { exact: true })).toHaveValue('12 Tran Hung Dao');
+    await expect(page.getByLabel('Phường/Xã')).toHaveValue('Phuong Phu Hoi');
     await expect(page.getByLabel('Tỉnh/Thành phố')).toHaveValue('Hue');
     await placeOrder(page, 'COD');
   });

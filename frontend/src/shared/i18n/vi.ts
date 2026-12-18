@@ -6,7 +6,10 @@ export const vi = {
     footerNote: '© StrideShop — project cá nhân, dữ liệu sản phẩm là dữ liệu giả.',
     footerDisclaimer: 'Không liên kết với thương hiệu nào.',
     home: 'Trang chủ',
-    announcement: 'Miễn phí giao hàng cho thành viên và đơn từ 2.000.000\u00a0₫',
+    announcement: (freeFrom: string | null) =>
+      freeFrom
+        ? `Miễn phí giao hàng cho thành viên và đơn từ ${freeFrom}`
+        : 'Miễn phí giao hàng cho thành viên',
     footer: {
       shop: 'Mua sắm',
       men: 'Đồ nam',
@@ -16,7 +19,11 @@ export const vi = {
       orders: 'Đơn hàng của tôi',
       addresses: 'Sổ địa chỉ',
       payment: 'Thanh toán và giao hàng',
-      shipping: 'Giao hàng toàn quốc, phí 30.000\u00a0₫',
+      shipping: (fee: string | null) =>
+        fee ? `Giao hàng toàn quốc, phí ${fee}` : 'Giao hàng toàn quốc',
+      support: 'Hỗ trợ',
+      supportEmail: 'hotro@strideshop.example',
+      supportNote: 'Hỏi về đơn hàng, hủy đơn đã thanh toán: gửi email kèm mã đơn.',
     },
     breadcrumb: 'Breadcrumb',
   },
@@ -92,7 +99,11 @@ export const vi = {
     heroSecondary: 'Xem hàng mới',
     benefitsTitle: 'Vì sao mua ở StrideShop',
     benefits: {
-      shipping: { title: 'Miễn phí giao hàng', text: 'Cho thành viên và đơn từ 2.000.000\u00a0₫' },
+      shipping: {
+        title: 'Miễn phí giao hàng',
+        text: (freeFrom: string | null) =>
+          freeFrom ? `Cho thành viên và đơn từ ${freeFrom}` : 'Cho thành viên',
+      },
       payment: { title: 'Trả tiền khi nhận', text: 'Hoặc thanh toán bằng thẻ' },
       tracking: { title: 'Theo dõi từng bước', text: 'Xem trạng thái đơn trong tài khoản' },
       cancel: { title: 'Tự hủy đơn', text: 'Khi đơn chưa được chuẩn bị' },
@@ -161,9 +172,12 @@ export const vi = {
     fewSizesLeft: 'Chỉ còn vài size',
     sizeRequired: 'Vui lòng chọn size',
     addToBag: 'Thêm vào giỏ',
-    shippingFee: 'Phí giao hàng 30.000\u00a0₫, miễn phí cho thành viên và đơn từ 2.000.000\u00a0₫',
+    shippingFee: (fee: string, freeFrom: string) =>
+      `Phí giao hàng ${fee}, miễn phí cho thành viên và đơn từ ${freeFrom}`,
+    shippingFeeUnknown: 'Miễn phí giao hàng cho thành viên',
     payOnDelivery: 'Trả tiền khi nhận hàng hoặc bằng thẻ',
-    selfCancel: 'Tự hủy được khi đơn chưa được chuẩn bị',
+    // U-8: khách vãng lai chỉ tự hủy được đơn chưa thanh toán (BD-15)
+    selfCancel: 'Thành viên tự hủy được khi đơn chưa được chuẩn bị',
     specs: 'Thông số',
     related: 'Có thể bạn cũng thích',
   },
@@ -270,13 +284,13 @@ export const vi = {
     },
     checkout: 'Thanh toán',
     stock: {
-      SHORT: 'Không đủ hàng cho số lượng này, hãy giảm số lượng.',
+      SHORT: (left: number) => `Chỉ còn ${left} đôi size này, hãy giảm số lượng.`,
       OUT: 'Sản phẩm này đã hết hàng, hãy xóa khỏi giỏ.',
     },
   },
   checkout: {
     title: 'Thanh toán',
-    steps: { 1: 'Thông tin giao hàng', 2: 'Giao hàng', 3: 'Thanh toán' } as Record<number, string>,
+    steps: { 1: 'Thông tin giao hàng', 2: 'Thanh toán' } as Record<number, string>,
     stepOf: (step: number, total: number) => `Bước ${step}/${total}`,
     progress: 'Các bước thanh toán',
     next: 'Tiếp tục',
@@ -290,8 +304,7 @@ export const vi = {
       line1: 'Địa chỉ',
       line1Placeholder: 'Số nhà, tên đường',
       line2: 'Địa chỉ bổ sung (không bắt buộc)',
-      ward: 'Phường/Xã (không bắt buộc)',
-      district: 'Quận/Huyện (không bắt buộc)',
+      ward: 'Phường/Xã',
       province: 'Tỉnh/Thành phố',
     },
     validation: {
@@ -299,6 +312,7 @@ export const vi = {
         fullName: 'họ và tên',
         phone: 'số điện thoại',
         line1: 'địa chỉ',
+        ward: 'phường/xã',
         province: 'tỉnh/thành phố',
       },
       phone: 'Số điện thoại Việt Nam gồm 10–11 chữ số, ví dụ 0901234567.',
@@ -306,7 +320,6 @@ export const vi = {
     shipping: {
       title: 'Phương thức giao hàng',
       STANDARD: 'Giao hàng tiêu chuẩn',
-      standardHint: 'Miễn phí cho thành viên và đơn từ 2.000.000 ₫.',
       free: 'Miễn phí',
     },
     payment: {
@@ -319,7 +332,14 @@ export const vi = {
       deliverTo: 'Giao tới',
     },
     placeOrder: 'Đặt hàng',
+    continueToCard: 'Tiếp tục tới thanh toán',
     placing: 'Đang đặt hàng…',
+    memberPerk: 'Thành viên được miễn phí giao hàng.',
+    signInForFreeShipping: 'Đăng nhập',
+    cartChanged:
+      'Giỏ hàng vừa thay đổi ở nơi khác. Tóm tắt bên cạnh đã cập nhật, hãy xem lại rồi bấm lần nữa.',
+    justPlaced: (orderNumber: string) => `Bạn vừa đặt đơn ${orderNumber}. Giỏ hàng giờ đang trống.`,
+    viewPlacedOrder: 'Xem đơn vừa đặt',
     priceChanged: (before: string, now: string) =>
       `Tổng tiền đã đổi từ ${before} thành ${now}. Hãy xem lại đơn hàng rồi bấm Đặt hàng lần nữa.`,
     summary: {
@@ -341,13 +361,11 @@ export const vi = {
       CART_ITEM_UNAVAILABLE: 'Giỏ có sản phẩm đã ngừng bán. Hãy xóa khỏi giỏ.',
       REQUEST_IN_PROGRESS: 'Đơn đang được xử lý, vui lòng chờ vài giây rồi thử lại.',
       VALIDATION_FAILED: 'Thông tin chưa hợp lệ, vui lòng kiểm tra lại.',
-      CHECKOUT_IN_PROGRESS: 'Giỏ này đang được đặt ở một tab khác. Hãy hoàn tất ở tab đó.',
-      CART_ALREADY_ORDERED: 'Giỏ này vừa được đặt thành đơn ở một tab khác, nên không đặt thêm.',
+      CART_CHANGED: 'Giỏ hàng vừa thay đổi. Hãy xem lại tóm tắt rồi bấm lần nữa.',
       PRICE_CHANGED: 'Tổng tiền vừa thay đổi. Hãy xem lại rồi bấm Đặt hàng lần nữa.',
-      PREVIOUS_ORDER_PAID:
-        'Đơn trước từ giỏ này vừa được thanh toán xong, nên không đặt thêm đơn mới.',
-      PREVIOUS_ORDER_PAYMENT_PENDING:
-        'Đơn trước từ giỏ này đang được cổng thanh toán xử lý. Vui lòng thử lại sau ít phút.',
+      INVALID_ORDER_TRANSITION: 'Đơn vừa đổi trạng thái. Trang đã tải lại để bạn xem.',
+      PAYMENT_NOT_SETTLED:
+        'Cổng thanh toán chưa xác nhận khoản thanh toán của đơn này. Hãy thử lại sau ít phút.',
       generic: 'Chưa đặt được đơn. Vui lòng thử lại — bạn sẽ không bị đặt trùng.',
     } as Record<string, string>,
   },
@@ -360,11 +378,15 @@ export const vi = {
     payAmount: (amount: string) => `Thanh toán ${amount}`,
     paying: 'Đang thanh toán…',
     notConfigured:
-      'Thanh toán thẻ chưa được cấu hình trên môi trường này. Đơn vẫn được giữ, bạn có thể đặt lại bằng COD từ giỏ hàng.',
+      'Thanh toán thẻ chưa được cấu hình trên môi trường này. Bấm Đổi cách thanh toán để trả khi nhận hàng.',
+    changeMethod: 'Đổi cách thanh toán',
+    changeMethodHint: 'Hàng về lại giỏ, bạn chọn cách trả khác.',
+    abandon: 'Hủy đơn',
+    abandoning: 'Đang hủy…',
     providerUnavailable: 'Cổng thanh toán chưa trả lời. Vui lòng thử lại sau vài giây.',
     retry: 'Thử lại',
     notFound:
-      'Không mở được đơn này để thanh toán. Nếu bạn đặt đơn bằng tài khoản, hãy đăng nhập lại. Nếu không, hãy đặt lại từ giỏ hàng.',
+      'Không mở được đơn này để thanh toán. Nếu bạn đặt đơn bằng tài khoản, hãy đăng nhập lại. Nếu không, đơn sẽ tự hủy sau 15 phút và hàng về lại giỏ.',
     declined: 'Thanh toán chưa thành công. Kiểm tra lại thẻ hoặc dùng thẻ khác.',
     generic: 'Chưa thanh toán được. Vui lòng thử lại — bạn sẽ không bị trừ tiền hai lần.',
   },
@@ -499,6 +521,9 @@ export const vi = {
       trackingNo: 'Mã vận đơn',
       reason: 'Lý do hủy',
       reasonWas: (reason: string) => `Lý do: ${reason}`,
+      cancelledByCustomer: 'Khách tự hủy',
+      search: 'Tìm đơn',
+      searchPlaceholder: 'Mã đơn, email hoặc số điện thoại',
       byStaff: 'nhân viên',
       awaitingPayment:
         'Đơn đang chờ khách trả tiền nên chưa xử lý được. Quá hạn thì hệ thống tự đóng đơn.',
@@ -772,6 +797,13 @@ export const vi = {
     pickerDefault: (label: string) => `${label} (mặc định)`,
     manage: 'Quản lý sổ địa chỉ',
   },
+  /** REV-07 U-5: server lỗi lúc dựng trang. */
+  errorPage: {
+    title: 'Trang này đang gặp sự cố',
+    description: 'Hệ thống chưa trả lời được. Giỏ hàng và đơn của bạn vẫn an toàn.',
+    retry: 'Thử lại',
+    home: 'Về trang chủ',
+  },
   confirmation: {
     title: 'Cảm ơn bạn đã đặt hàng',
     titles: {
@@ -779,13 +811,15 @@ export const vi = {
       EXPIRED: 'Đơn hàng đã hết hạn',
       CANCELLED: 'Đơn hàng đã hủy',
     } as Record<string, string>,
-    email: (email: string) => `Thông tin đơn hàng gửi tới ${email}.`,
+    email: (email: string) => `Email đặt hàng: ${email}. Hãy giữ lại mã đơn để tra cứu.`,
     awaitingPayment: 'Đang chờ cổng thanh toán xác nhận…',
     paymentNotConfirmed:
       'Chưa nhận được xác nhận thanh toán. Nếu bạn đã trả, hãy tải lại trang sau ít phút.',
     payNow: 'Nhập thẻ để thanh toán',
+    // REV-07 B-7: đơn kết thúc mà chưa trả thì hàng về lại giỏ
     closed:
-      'Hàng đã được nhả, giỏ của bạn vẫn còn để đặt lại. Nếu thẻ đã bị trừ tiền, khoản đó được hoàn tự động.',
+      'Đơn chưa được thanh toán nên đã đóng, hàng đã về lại giỏ của bạn. Nếu thẻ lỡ bị trừ tiền, khoản đó được hoàn tự động.',
+    cancelledPaid: 'Đơn đã hủy. Số tiền bạn đã trả được hoàn về thẻ.',
     loading: 'Đang tải đơn hàng…',
     unavailable:
       'Không hiển thị được chi tiết đơn. Nếu bạn đặt đơn bằng tài khoản, hãy đăng nhập để xem. Nếu không, hãy giữ lại mã đơn.',

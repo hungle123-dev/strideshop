@@ -19,7 +19,6 @@ final class OrderFixtures {
     static final UUID STAFF = UUID.fromString("5a000000-0000-4000-8000-000000000001");
 
     static final UUID CART = UUID.fromString("c0000000-0000-4000-8000-000000000001");
-    static final long CART_VERSION = 3;
 
     private OrderFixtures() {}
 
@@ -64,7 +63,6 @@ final class OrderFixtures {
                 spec.number(),
                 spec.customerId(),
                 CART,
-                CART_VERSION,
                 spec.email(),
                 spec.shippingAddress(),
                 spec.lines(),

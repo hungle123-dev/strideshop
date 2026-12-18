@@ -98,7 +98,8 @@ function StatusTabs({ filter }: { filter: StaffOrderFilter }) {
 function Filters({ filter }: { filter: StaffOrderFilter }) {
   const router = useRouter();
   const [wrongOrder, setWrongOrder] = useState(false);
-  const filtering = filter.status !== '' || filter.from !== '' || filter.to !== '';
+  const filtering =
+    filter.status !== '' || filter.from !== '' || filter.to !== '' || filter.q !== '';
 
   const apply = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -115,6 +116,17 @@ function Filters({ filter }: { filter: StaffOrderFilter }) {
       <div className="flex flex-wrap items-end gap-3">
         {/* đổi ngày thì vẫn ở tab đang xem */}
         <input type="hidden" name="status" value={filter.status} />
+        <div className="space-y-1.5">
+          <Label htmlFor="staff-orders-q">{s.search}</Label>
+          <Input
+            id="staff-orders-q"
+            name="q"
+            type="search"
+            defaultValue={filter.q}
+            placeholder={s.searchPlaceholder}
+            className="w-64"
+          />
+        </div>
         <DayField name="from" label={s.from} value={filter.from} invalid={wrongOrder} />
         <DayField name="to" label={s.to} value={filter.to} invalid={wrongOrder} />
         <Button type="submit" variant="outline" className="admin:h-10">

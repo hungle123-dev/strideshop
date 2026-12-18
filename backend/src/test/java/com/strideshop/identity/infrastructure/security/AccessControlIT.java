@@ -65,6 +65,10 @@ class AccessControlIT {
                             Map.entry(
                                     "POST /api/v1/checkout/orders/{orderNumber}/payment",
                                     EVERYBODY),
+                            // REV-07: whoever may see the order may abandon it while unpaid
+                            Map.entry(
+                                    "POST /api/v1/checkout/orders/{orderNumber}/cancel", EVERYBODY),
+                            Map.entry("GET /api/v1/checkout/shipping-policy", EVERYBODY),
                             Map.entry("GET /api/v1/orders", SIGNED_IN),
                             Map.entry("GET /api/v1/orders/{orderNumber}", SIGNED_IN),
                             Map.entry("POST /api/v1/orders/{orderNumber}/cancel", SIGNED_IN),
@@ -274,9 +278,10 @@ class AccessControlIT {
                         """
                         {"email": "guest@example.com",
                          "shippingAddress": {"fullName": "Nguyen Van A", "phone": "0900000000",
-                                             "line1": "1 Duong ABC", "province": "Ha Noi"},
+                                             "line1": "1 Duong ABC", "ward": "Phuong 1", "province": "Ha Noi"},
                          "shippingMethod": "STANDARD", "paymentMethod": "COD",
-                         "expectedTotal": {"amount": 0, "currency": "VND"}}
+                         "expectedTotal": {"amount": 0, "currency": "VND"},
+                         "expectedCartVersion": 0}
                         """)
                 .exchange();
     }

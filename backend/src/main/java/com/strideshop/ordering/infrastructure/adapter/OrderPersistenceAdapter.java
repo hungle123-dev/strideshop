@@ -5,16 +5,12 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.strideshop.common.domain.model.Email;
 import com.strideshop.common.domain.model.Money;
-import com.strideshop.common.jpa.ConstraintViolations;
 import com.strideshop.ordering.application.port.driven.OrderRepositoryPort;
-import com.strideshop.ordering.domain.exception.CartAlreadyOrderedException;
-import com.strideshop.ordering.domain.exception.CheckoutInProgressException;
 import com.strideshop.ordering.domain.model.Order;
 import com.strideshop.ordering.domain.model.OrderCharges;
 import com.strideshop.ordering.domain.model.OrderLine;
@@ -35,9 +31,6 @@ import lombok.RequiredArgsConstructor;
 @Component
 @RequiredArgsConstructor
 public class OrderPersistenceAdapter implements OrderRepositoryPort {
-
-    private static final String PENDING_CART_CONSTRAINT = "uk_orders_pending_cart";
-    private static final String CART_VERSION_CONSTRAINT = "uk_orders_cart_version";
 
     private final OrderJpaRepository orders;
 
@@ -65,19 +58,7 @@ public class OrderPersistenceAdapter implements OrderRepositoryPort {
                                     change.note(),
                                     change.by()));
         }
-        try {
-            // Flush ngay: thay đơn (BD-09) UPDATE đơn cũ rồi INSERT đơn mới trong một transaction,
-            // còn Hibernate để tới commit thì INSERT trước UPDATE và vấp uk_orders_pending_cart.
-            return toDomain(orders.saveAndFlush(entity));
-        } catch (DataIntegrityViolationException e) {
-            if (ConstraintViolations.isViolationOf(e, PENDING_CART_CONSTRAINT)) {
-                throw new CheckoutInProgressException(order.getCartId());
-            }
-            if (ConstraintViolations.isViolationOf(e, CART_VERSION_CONSTRAINT)) {
-                throw new CartAlreadyOrderedException(order.getCartId());
-            }
-            throw e;
-        }
+        return toDomain(orders.saveAndFlush(entity));
     }
 
     @Override
@@ -92,19 +73,12 @@ public class OrderPersistenceAdapter implements OrderRepositoryPort {
         return orders.findById(id).map(this::toDomain);
     }
 
-    @Override
-    @Transactional(readOnly = true)
-    public List<Order> findPendingByCartId(UUID cartId) {
-        return orders.findPendingByCartId(cartId).stream().map(this::toDomain).toList();
-    }
-
     /** Những gì cố định từ lúc đặt: mã, khách, địa chỉ, tiền, dòng hàng, quyền xem của guest. */
     private static void copyPlacedFields(Order order, OrderJpaEntity entity) {
         entity.setId(order.getId());
         entity.setOrderNumber(order.getNumber().value());
         entity.setCustomerId(order.getCustomerId());
         entity.setCartId(order.getCartId());
-        entity.setCartVersion(order.getCartVersion());
         entity.setEmail(order.getEmail().value());
         ShippingAddress address = order.getShippingAddress();
         entity.setShipFullName(address.fullName());
@@ -145,7 +119,6 @@ public class OrderPersistenceAdapter implements OrderRepositoryPort {
                 .number(new OrderNumber(entity.getOrderNumber()))
                 .customerId(entity.getCustomerId())
                 .cartId(entity.getCartId())
-                .cartVersion(entity.getCartVersion())
                 .email(new Email(entity.getEmail()))
                 .shippingAddress(
                         new ShippingAddress(

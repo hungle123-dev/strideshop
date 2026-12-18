@@ -4,14 +4,16 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Bỏ hàng đã mua khỏi giỏ khi đơn đã chắc chắn (COD xác nhận, thẻ đã trả — M3 plan D-6). Chỉ trừ
- * đúng số lượng trong đơn, món khách vừa thêm vẫn còn (TD-17). Giỏ không có thì thôi, không lỗi.
- * Chạy trong transaction của bên gọi nếu có.
+ * Bỏ hàng vừa đặt ra đơn khỏi giỏ, <b>trong transaction đặt đơn</b> (REV-07, Q-2): "đặt xong" và
+ * "giỏ không còn món đó" cùng đúng hoặc cùng sai. Chỉ trừ đúng số lượng trong đơn (TD-17).
  */
 public interface RemovePurchasedItemsUseCase {
 
     /**
-     * @param purchased số lượng đã mua theo SKU
+     * @param quotedVersion phiên bản giỏ lúc báo giá ra các dòng của đơn
+     * @param purchased số lượng đã đặt theo SKU
+     * @throws org.springframework.dao.OptimisticLockingFailureException giỏ không còn ở phiên bản
+     *     đó: tab khác vừa sửa, hoặc vừa đặt chính giỏ này
      */
-    void remove(UUID cartId, Map<UUID, Integer> purchased);
+    void remove(UUID cartId, long quotedVersion, Map<UUID, Integer> purchased);
 }

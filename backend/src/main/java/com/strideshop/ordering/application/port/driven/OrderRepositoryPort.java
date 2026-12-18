@@ -1,6 +1,5 @@
 package com.strideshop.ordering.application.port.driven;
 
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -15,7 +14,4 @@ public interface OrderRepositoryPort {
     Optional<Order> findByNumber(OrderNumber number);
 
     Optional<Order> findById(UUID id);
-
-    /** Đơn thẻ còn chờ trả tiền của giỏ {@code cartId} (BD-09); thường không quá một. */
-    List<Order> findPendingByCartId(UUID cartId);
 }

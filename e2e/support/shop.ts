@@ -48,17 +48,22 @@ export async function fillContact(page: Page, email?: string) {
   await page.getByLabel('Họ và tên').fill('Nguyen Van An');
   await page.getByLabel('Số điện thoại').fill('0901234567');
   await page.getByLabel('Địa chỉ', { exact: true }).fill('1 Duong ABC');
+  await page.getByLabel('Phường/Xã').fill('Phuong Ben Nghe');
   await page.getByLabel('Tỉnh/Thành phố').fill('Ha Noi');
 }
 
-/** Từ bước 1 đã điền xong: giao hàng tiêu chuẩn, chọn cách trả, bấm "Đặt hàng". Trả mã đơn. */
+/**
+ * Từ bước 1 đã điền xong: sang bước thanh toán (REV-07: hai bước), chọn cách trả, bấm đặt. Chờ sang
+ * đúng bước rồi mới bấm tiếp: bấm "Tiếp tục" lúc bước 1 còn đang kiểm form thì lần bấm sau rơi
+ * vào bước 1 (U-15). Trả mã đơn.
+ */
 export async function placeOrder(page: Page, method: 'COD' | 'CARD'): Promise<string> {
   await page.getByRole('button', { name: 'Tiếp tục' }).click();
-  await expect(page.getByRole('radio', { name: /Giao hàng tiêu chuẩn/ })).toBeChecked();
-  await page.getByRole('button', { name: 'Tiếp tục' }).click();
+  await expect(page).toHaveURL(/step=2/);
   const label = method === 'COD' ? /Thanh toán khi nhận hàng/ : /Thẻ tín dụng/;
   await page.getByRole('radio', { name: label }).click();
-  await page.getByRole('button', { name: 'Đặt hàng', exact: true }).click();
+  const submit = method === 'COD' ? 'Đặt hàng' : 'Tiếp tục tới thanh toán';
+  await page.getByRole('button', { name: submit, exact: true }).click();
   // đơn thẻ sang trang nhập thẻ, đơn COD sang trang xác nhận; cả hai kết thúc bằng mã đơn
   await expect(page).toHaveURL(/\/checkout\/(payment|confirmation)\/SS-\d{4}-\d{6}$/);
   return page.url().split('/').at(-1)!;

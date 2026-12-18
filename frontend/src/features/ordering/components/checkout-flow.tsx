@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { FormProvider, useForm, useWatch } from 'react-hook-form';
-import { useSession } from '@/features/identity';
+import { authLink, useSession } from '@/features/identity';
 import { ApiError } from '@/shared/lib/api-client';
 import { t } from '@/shared/i18n';
 import { formatMoney } from '@/shared/lib/money';
@@ -14,6 +14,7 @@ import { routes, withQuery } from '@/shared/lib/routes';
 import { cn } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
 import { useCheckoutQuote, usePlaceOrder } from '../hooks/use-checkout';
+import { lastPlacedOrder, readDraft, saveDraft } from '../lib/checkout-draft';
 import {
   checkoutSchema,
   emptyCheckout,
@@ -27,24 +28,25 @@ import {
   parseStep,
   type CheckoutStep,
 } from '../lib/checkout-steps';
-import { priceChangeOf } from '../lib/ordering-errors';
+import { isSummaryOutdated, priceChangeOf } from '../lib/ordering-errors';
 import { ContactStep } from './contact-step';
 import { OrderSummary } from './order-summary';
 import { PaymentStep } from './payment-step';
-import { ShippingStep } from './shipping-step';
 
 /**
- * Trang `/checkout` (WEB-10, M3 plan D-11): một form React Hook Form + Zod cho cả 3 bước, bước
- * hiện tại ở `?step=`. Dữ liệu form chỉ sống trong trang: tải lại trang hoặc mở thẳng `?step=3`
- * khi chưa qua bước trước thì quay về bước đầu tiên chưa hoàn thành.
+ * Trang `/checkout` (WEB-10, M3 plan D-11, REV-07): một form React Hook Form + Zod cho cả 2 bước,
+ * bước hiện tại ở `?step=`. Bản nháp nằm trong `sessionStorage` của tab (Q-3): tải lại trang thì về
+ * đúng bước với các ô đã gõ; mở thẳng `?step=2` khi chưa qua bước 1 thì quay về bước 1.
  */
 export function CheckoutFlow({ stripeKey }: { stripeKey: string | null }) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const requested = parseStep(params.get('step'));
-  // Bước xa nhất đã được phép vào (mọi bước trước đã hợp lệ).
+  // Bước xa nhất đã được phép vào (mọi bước trước đã hợp lệ). Bản nháp chỉ đọc được sau khi trang
+  // đã chạy ở trình duyệt, nên lúc đầu là 1 rồi mới khôi phục.
   const [unlocked, setUnlocked] = useState<CheckoutStep>(1);
+  const [restored, setRestored] = useState(false);
   const step = Math.min(requested, unlocked) as CheckoutStep;
 
   const form = useForm<CheckoutValues>({
@@ -52,18 +54,39 @@ export function CheckoutFlow({ stripeKey }: { stripeKey: string | null }) {
     defaultValues: emptyCheckout,
     mode: 'onTouched',
   });
+
+  // Khôi phục bản nháp một lần (U-4). `sessionStorage` chỉ có ở trình duyệt, sau khi trang đã khớp
+  // với HTML của server: đọc sớm hơn thì hai bên vẽ khác nhau. Như `password-reset-forms`, đây là
+  // đồng bộ một lần từ hệ thống ngoài React, nên đặt state ngay trong effect là chủ ý.
+  useEffect(() => {
+    const draft = readDraft();
+    if (draft) {
+      form.reset({ ...emptyCheckout, ...draft.values });
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setUnlocked(parseStep(String(draft.unlocked)));
+    }
+    setRestored(true);
+  }, [form]);
+
+  // Mỗi lần gõ thì lưu lại, kèm bước đã vào được.
+  const values = useWatch({ control: form.control });
+  useEffect(() => {
+    if (restored) saveDraft({ values: { ...emptyCheckout, ...values }, unlocked });
+  }, [values, unlocked, restored]);
+
   // Đang đăng nhập thì điền sẵn email tài khoản (WEB-13). Trang vừa mở chưa biết là ai nên điền sau;
-  // khách đã tự gõ email khác thì giữ nguyên.
+  // khách đã tự gõ email khác (hoặc bản nháp có email) thì giữ nguyên.
   const session = useSession();
   const accountEmail = session.status === 'signed-in' ? session.account.email : '';
   const prefilled = useRef('');
   useEffect(() => {
-    if (form.getValues('email') !== prefilled.current) return;
+    if (!restored || form.getValues('email') !== prefilled.current) return;
     prefilled.current = accountEmail;
-    form.resetField('email', { defaultValue: accountEmail });
-  }, [accountEmail, form]);
+    form.setValue('email', accountEmail);
+  }, [accountEmail, form, restored]);
 
   const shippingMethod = useWatch({ control: form.control, name: 'shippingMethod' });
+  const paymentMethod = useWatch({ control: form.control, name: 'paymentMethod' });
   const quote = useCheckoutQuote(shippingMethod);
   const placeOrder = usePlaceOrder();
 
@@ -74,11 +97,11 @@ export function CheckoutFlow({ stripeKey }: { stripeKey: string | null }) {
   };
 
   useEffect(() => {
-    if (requested > unlocked) {
+    if (restored && requested > unlocked) {
       const url = withQuery(pathname, unlocked === 1 ? '' : `step=${unlocked}`);
       router.replace(url, { scroll: false });
     }
-  }, [requested, unlocked, pathname, router]);
+  }, [requested, unlocked, pathname, router, restored]);
 
   const next = async () => {
     if (!(await form.trigger(STEP_FIELDS[step], { shouldFocus: true }))) return;
@@ -87,21 +110,32 @@ export function CheckoutFlow({ stripeKey }: { stripeKey: string | null }) {
     goTo(target);
   };
 
-  // Gửi đúng tổng đang hiện ở tóm tắt (BD-12). Đang tải lại báo giá thì chưa cho bấm: con số khách
-  // sắp đồng ý có thể đang đổi.
-  const submit = form.handleSubmit((values) => {
+  // Gửi đúng tổng và đúng giỏ đang hiện ở tóm tắt (BD-12, REV-07 U-1). Đang tải lại báo giá thì chưa
+  // cho bấm: thứ khách sắp đồng ý có thể đang đổi.
+  const submit = form.handleSubmit((checked) => {
     if (!quote.data) return;
-    placeOrder.mutate(toPlaceOrderRequest(checkoutSchema.parse(values), quote.data.total));
+    placeOrder.mutate(toPlaceOrderRequest(checkoutSchema.parse(checked), quote.data));
   });
   const priceChange = priceChangeOf(placeOrder.error);
+  const cartChanged =
+    placeOrder.error instanceof ApiError && placeOrder.error.code === 'CART_CHANGED';
 
   if (quote.error instanceof ApiError && quote.error.code === 'CART_EMPTY') {
+    // Thường là vừa đặt xong rồi bấm Back (U-2): hàng đã rời giỏ cùng lúc với đơn.
+    const placed = lastPlacedOrder();
     return (
       <div className="space-y-4 py-12 text-center">
-        <p className="text-lg">{t.checkout.emptyCart}</p>
-        <Button asChild>
-          <Link href={routes.cart}>{t.checkout.backToCart}</Link>
-        </Button>
+        <p className="text-lg">{placed ? t.checkout.justPlaced(placed) : t.checkout.emptyCart}</p>
+        <div className="flex flex-wrap justify-center gap-3">
+          {placed && (
+            <Button asChild>
+              <Link href={routes.orderConfirmation(placed)}>{t.checkout.viewPlacedOrder}</Link>
+            </Button>
+          )}
+          <Button asChild variant={placed ? 'outline' : 'default'}>
+            <Link href={routes.cart}>{t.checkout.backToCart}</Link>
+          </Button>
+        </div>
       </div>
     );
   }
@@ -146,9 +180,20 @@ export function CheckoutFlow({ stripeKey }: { stripeKey: string | null }) {
             {t.checkout.steps[step]}
           </h2>
 
+          {step === 1 && session.status === 'guest' && (
+            // U-9: thành viên được miễn phí giao hàng; đăng nhập xong quay lại đúng đây
+            <p className="rounded-2xl bg-muted p-4 text-sm">
+              {t.checkout.memberPerk}{' '}
+              <Link
+                href={authLink(routes.login, routes.checkout)}
+                className="font-medium underline underline-offset-4"
+              >
+                {t.checkout.signInForFreeShipping}
+              </Link>
+            </p>
+          )}
           {step === 1 && <ContactStep />}
-          {step === 2 && <ShippingStep quote={quote.data} />}
-          {step === 3 && <PaymentStep stripeKey={stripeKey} onEditAddress={() => goTo(1)} />}
+          {step === 2 && <PaymentStep stripeKey={stripeKey} onEditAddress={() => goTo(1)} />}
 
           <div className="flex justify-between gap-4">
             {step > 1 ? (
@@ -175,16 +220,23 @@ export function CheckoutFlow({ stripeKey }: { stripeKey: string | null }) {
                 size="lg"
                 disabled={placeOrder.isPending || !quote.data || quote.isFetching}
               >
-                {placeOrder.isPending ? t.checkout.placing : t.checkout.placeOrder}
+                {placeOrder.isPending
+                  ? t.checkout.placing
+                  : paymentMethod === 'CARD'
+                    ? t.checkout.continueToCard
+                    : t.checkout.placeOrder}
               </Button>
             )}
           </div>
-          {step === LAST_STEP && priceChange && (
+          {step === LAST_STEP && isSummaryOutdated(placeOrder.error) && (
             <p role="alert" className="text-sm font-medium text-sale">
-              {t.checkout.priceChanged(
-                formatMoney(priceChange.expectedTotal),
-                formatMoney(priceChange.total),
-              )}
+              {cartChanged
+                ? t.checkout.cartChanged
+                : priceChange &&
+                  t.checkout.priceChanged(
+                    formatMoney(priceChange.expectedTotal),
+                    formatMoney(priceChange.total),
+                  )}
             </p>
           )}
         </form>

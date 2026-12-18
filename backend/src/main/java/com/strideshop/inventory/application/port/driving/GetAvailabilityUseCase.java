@@ -4,6 +4,8 @@ import java.util.Collection;
 import java.util.Map;
 import java.util.UUID;
 
+import com.strideshop.inventory.application.dto.Availability;
+
 /**
  * Module khác (catalog) hỏi SKU nào còn hàng. Trả mức dạng chuỗi ({@code IN_STOCK}, {@code OUT})
  * thay vì enum của domain để module gọi không phụ thuộc {@code inventory.domain}; con số chính xác
@@ -12,5 +14,5 @@ import java.util.UUID;
 public interface GetAvailabilityUseCase {
 
     /** Mỗi SKU được hỏi đều có trong kết quả; SKU chưa có tồn kho là {@code OUT}. */
-    Map<UUID, String> levelsOf(Collection<UUID> skuIds);
+    Map<UUID, Availability> levelsOf(Collection<UUID> skuIds);
 }

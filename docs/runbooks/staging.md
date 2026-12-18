@@ -317,14 +317,14 @@ dc exec -T rabbitmq rabbitmqctl -q list_queues name messages consumers
 | Queue `events.….failed` khác 0 | Bên nhận hỏng 5 lần | Log `event.delivery.gave-up` có `id` và lỗi. Sửa xong thì *Chuyển về queue cũ* |
 | `consumers` là 0 | Backend không nối được tới RabbitMQ | `dc logs backend`, tìm `ListenerContainer` |
 
-**Chuyển về queue cũ**, ví dụ `cart-cleanup`. Lệnh chuyển hết tin đang có rồi tự dừng; mỗi tin lại được thử đủ 5 lần:
+**Chuyển về queue cũ**, ví dụ `sales-count`. Chỉ chạy lại tin chưa quá 30 ngày: dấu chống lặp chỉ giữ chừng đó (REV-07, A-5). Lệnh chuyển hết tin đang có rồi tự dừng; mỗi tin lại được thử đủ 5 lần:
 
 ```bash
-c=cart-cleanup
+c=sales-count
 dc exec -T rabbitmq rabbitmqctl -q set_parameter shovel rerun "{\"src-protocol\":\"amqp091\",\"src-uri\":\"amqp:///%2f\",\"src-queue\":\"events.$c.failed\",\"src-predeclared\":true,\"src-delete-after\":\"queue-length\",\"dest-protocol\":\"amqp091\",\"dest-uri\":\"amqp:///%2f\",\"dest-queue\":\"events.$c\",\"dest-predeclared\":true}"
 ```
 
-**Bỏ hẳn** tin không cứu được: `dc exec -T rabbitmq rabbitmqctl purge_queue events.cart-cleanup.failed`.
+**Bỏ hẳn** tin không cứu được: `dc exec -T rabbitmq rabbitmqctl purge_queue events.sales-count.failed`.
 
 **Gửi lại từ outbox**, khi RabbitMQ mất dữ liệu hoặc sự kiện đã bỏ cuộc. Outbox giữ 7 ngày; bên đã làm xong tự bỏ qua:
 
@@ -332,5 +332,3 @@ dc exec -T rabbitmq rabbitmqctl -q set_parameter shovel rerun "{\"src-protocol\"
 UPDATE common.outbox_event SET published_at = NULL, failed_at = NULL, attempts = 0, next_attempt_at = now()
 WHERE created_at > now() - interval '1 day';
 ```
-
-`last_error` là `unreadable: …` nghĩa là bản app đang chạy không biết loại sự kiện này, thường do vừa quay về bản cũ. Đưa bản mới lên lại rồi chạy câu trên.

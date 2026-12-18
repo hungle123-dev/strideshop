@@ -41,7 +41,7 @@ class AddressBookControllerTest {
     private static final Principal CALLER = ACCOUNT::toString;
     private static final String BODY =
             """
-            {"fullName":"An","phone":"+84 90 123 4567","line1":"1 Le Loi","province":"HCM"%s}
+            {"fullName":"An","phone":"+84 90 123 4567","line1":"1 Le Loi","ward":"Phuong 1","province":"HCM"%s}
             """;
 
     @Autowired MockMvcTester mvc;
@@ -82,7 +82,7 @@ class AddressBookControllerTest {
                         new AddAddressCommand(
                                 ACCOUNT,
                                 new AddressDetails(
-                                        "An", "0901234567", "1 Le Loi", "", "", "", "HCM"),
+                                        "An", "0901234567", "1 Le Loi", "", "Phuong 1", "", "HCM"),
                                 true));
     }
 
@@ -103,7 +103,7 @@ class AddressBookControllerTest {
                                 ACCOUNT,
                                 ADDRESS,
                                 new AddressDetails(
-                                        "An", "0901234567", "1 Le Loi", "", "", "", "HCM"),
+                                        "An", "0901234567", "1 Le Loi", "", "Phuong 1", "", "HCM"),
                                 false));
     }
 
@@ -119,11 +119,13 @@ class AddressBookControllerTest {
     @ParameterizedTest
     @ValueSource(
             strings = {
-                "{\"phone\":\"0901234567\",\"line1\":\"x\",\"province\":\"HCM\"}",
-                "{\"fullName\":\"An\",\"phone\":\"12345\",\"line1\":\"x\",\"province\":\"HCM\"}",
+                "{\"phone\":\"0901234567\",\"line1\":\"x\",\"ward\":\"Phuong"
+                        + " 1\",\"province\":\"HCM\"}",
+                "{\"fullName\":\"An\",\"phone\":\"12345\",\"line1\":\"x\",\"ward\":\"Phuong"
+                        + " 1\",\"province\":\"HCM\"}",
                 "{\"fullName\":\"An\",\"phone\":\"0901234567\",\"line1\":\"x\"}",
-                "{\"fullName\":\"An\",\"phone\":\"0901234567\",\"line1\":\"x\",\"province\":\"HCM\","
-                    + "\"ward\":\"%s\"}"
+                "{\"fullName\":\"An\",\"phone\":\"0901234567\",\"line1\":\"x\",\"ward\":\"Phuong"
+                        + " 1\",\"province\":\"HCM\",\"ward\":\"%s\"}"
             })
     void invalidAddress_is400_andReachesNoUseCase(String body) {
         assertThat(

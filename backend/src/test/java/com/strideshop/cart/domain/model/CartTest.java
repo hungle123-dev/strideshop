@@ -338,4 +338,58 @@ class CartTest {
         assertThat(cart.getLines()).containsExactly(new CartLine(b, 2), new CartLine(a, 1));
         assertThat(cart.totalQuantity()).isEqualTo(3);
     }
+
+    /** REV-07 B-7: the items of an order that ended unpaid come back, capped like a merge. */
+    @Nested
+    class PutBack {
+
+        private final UUID sku = UUID.randomUUID();
+
+        @Test
+        void addsToWhatIsThere() {
+            Cart cart = Cart.forGuest(NOW);
+            cart.addItem(sku, 1, NOW);
+
+            boolean capped = cart.putBack(sku, 2, NOW.plusSeconds(60));
+
+            assertThat(capped).isFalse();
+            assertThat(cart.quantityOf(sku)).isEqualTo(3);
+            assertThat(cart.getUpdatedAt()).isEqualTo(NOW.plusSeconds(60));
+        }
+
+        @Test
+        void startsALineForASkuNoLongerInTheCart() {
+            Cart cart = Cart.forGuest(NOW);
+
+            assertThat(cart.putBack(sku, 5, NOW)).isFalse();
+            assertThat(cart.getLines()).containsExactly(new CartLine(sku, 5));
+        }
+
+        @Test
+        void stopsAtTheLimitPerSize_andSaysSo() {
+            Cart cart = Cart.forGuest(NOW);
+            cart.addItem(sku, 4, NOW);
+
+            assertThat(cart.putBack(sku, 2, NOW)).isTrue();
+            assertThat(cart.quantityOf(sku)).isEqualTo(CartLine.MAX_QUANTITY);
+        }
+
+        @Test
+        void exactlyAtTheLimit_isNotCapped() {
+            Cart cart = Cart.forGuest(NOW);
+            cart.addItem(sku, 3, NOW);
+
+            assertThat(cart.putBack(sku, 2, NOW)).isFalse();
+            assertThat(cart.quantityOf(sku)).isEqualTo(5);
+        }
+
+        @Test
+        void nothingOrLess_isAProgrammingError() {
+            Cart cart = Cart.forGuest(NOW);
+
+            assertThatThrownBy(() -> cart.putBack(sku, 0, NOW))
+                    .isInstanceOf(IllegalArgumentException.class);
+            assertThat(cart.getLines()).isEmpty();
+        }
+    }
 }

@@ -8,6 +8,11 @@ export interface StaffOrderFilter {
   /** `yyyy-MM-dd` theo giờ Việt Nam, tính cả ngày đó; rỗng là không lọc. */
   from: string;
   to: string;
+  /**
+   * Mã đơn, email hoặc số điện thoại khách đọc qua điện thoại (REV-07, U-6); server khớp đúng một
+   * trong ba. Rỗng là không lọc.
+   */
+  q: string;
   page: number;
 }
 
@@ -21,13 +26,15 @@ export function parseStaffFilter(params: { get(name: string): string | null }): 
     status: ORDER_STATUSES.includes(status) ? status : '',
     from: parseDay(params.get('from')),
     to: parseDay(params.get('to')),
+    q: (params.get('q') ?? '').trim().slice(0, 100),
     page: parsePage(params.get('page')),
   };
 }
 
 /** Query cho cả URL trang lẫn API (cùng tên tham số); bỏ phần trống và trang 1. */
-export function staffFilterQuery({ status, from, to, page }: StaffOrderFilter): string {
+export function staffFilterQuery({ status, from, to, q, page }: StaffOrderFilter): string {
   const query = new URLSearchParams();
+  if (q) query.set('q', q);
   if (status) query.set('status', status);
   if (from) query.set('from', from);
   if (to) query.set('to', to);

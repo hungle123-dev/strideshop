@@ -21,6 +21,7 @@ import com.strideshop.cart.domain.exception.SkuOutOfStockException;
 import com.strideshop.cart.domain.model.Cart;
 import com.strideshop.catalog.application.dto.SkuSummaryView;
 import com.strideshop.catalog.application.port.driving.SkuSummaryQueryUseCase;
+import com.strideshop.inventory.application.dto.Availability;
 import com.strideshop.inventory.application.port.driving.GetAvailabilityUseCase;
 
 import lombok.RequiredArgsConstructor;
@@ -36,8 +37,6 @@ import lombok.extern.slf4j.Slf4j;
 @Service
 @RequiredArgsConstructor
 public class AddCartItemService implements AddCartItemUseCase {
-
-    private static final String OUT = "OUT";
 
     private final CartRepositoryPort carts;
     private final CartFinder finder;
@@ -64,7 +63,8 @@ public class AddCartItemService implements AddCartItemUseCase {
         if (!skus.containsKey(command.skuId())) {
             throw new SkuNotFoundException(command.skuId());
         }
-        if (OUT.equals(availability.levelsOf(List.of(command.skuId())).get(command.skuId()))) {
+        if (availability.levelsOf(List.of(command.skuId())).get(command.skuId())
+                == Availability.OUT) {
             throw new SkuOutOfStockException(command.skuId());
         }
         cart.addItem(command.skuId(), command.quantity(), now);

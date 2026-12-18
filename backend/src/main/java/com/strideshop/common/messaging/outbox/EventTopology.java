@@ -32,6 +32,8 @@ import org.springframework.util.backoff.ExponentialBackOff;
  *                                                        ▼
  *                                         events.cart-cleanup.failed   (chờ người xem)
  * </pre>
+ *
+ * <p>Tên trong hình là ví dụ (bên nhận này đã bỏ ở REV-07, xem {@link RetiredQueues}).
  */
 @Configuration
 @EnableConfigurationProperties(OutboxProperties.class)
@@ -67,7 +69,7 @@ class EventTopology {
                 .eventTypesByConsumer()
                 .forEach(
                         (consumer, types) -> {
-                            // Listener ném lỗi: broker chuyển tin sang queue lỗi, không giao
+                            // Listener ném lỗi (A-4): broker chuyển tin sang queue lỗi, không giao
                             // lại ngay thành vòng lặp nóng.
                             Queue queue =
                                     QueueBuilder.durable(queueOf(consumer))

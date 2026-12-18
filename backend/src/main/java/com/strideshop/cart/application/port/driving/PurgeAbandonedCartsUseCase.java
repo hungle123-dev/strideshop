@@ -13,8 +13,7 @@ public interface PurgeAbandonedCartsUseCase {
 
     /**
      * @param deleted giỏ đã xóa
-     * @param kept giỏ quá hạn nhưng đang có đơn thẻ chờ trả, giữ lại
      * @param failedBatches lô xóa lỗi, xem log; lần chạy sau thử lại
      */
-    record PurgeRun(int deleted, int kept, int failedBatches) {}
+    record PurgeRun(int deleted, int failedBatches) {}
 }

@@ -5,6 +5,7 @@ import { JsonLd } from '@/shared/components/json-ld';
 import { PriceTag } from '@/shared/components/price-tag';
 import { badgeLabel, t } from '@/shared/i18n';
 import { routes } from '@/shared/lib/routes';
+import { shippingTerms } from '@/shared/lib/shipping-policy.server';
 import { siteUrl } from '@/shared/lib/site';
 import { getCategoryTree, getProduct } from '../api/catalog.server';
 import { findCategoryById, trailBreadcrumb } from '../lib/category-tree';
@@ -13,12 +14,23 @@ import { ColorSwatches } from './color-swatches';
 import { ProductGallery } from './product-gallery';
 import { PurchasePanel } from './purchase-panel';
 
-/** Phí và cách trả tiền nằm ngay dưới nút mua: khách biết trước tổng phải trả. */
-const SERVICES = [
-  { icon: Truck, text: t.productDetail.shippingFee },
-  { icon: Banknote, text: t.productDetail.payOnDelivery },
-  { icon: Undo2, text: t.productDetail.selfCancel },
-];
+/**
+ * Phí và cách trả tiền nằm ngay dưới nút mua: khách biết trước tổng phải trả. Con số lấy từ server
+ * (REV-07, U-12), không chép sang web.
+ */
+async function services() {
+  const terms = await shippingTerms();
+  return [
+    {
+      icon: Truck,
+      text: terms
+        ? t.productDetail.shippingFee(terms.fee, terms.freeFrom)
+        : t.productDetail.shippingFeeUnknown,
+    },
+    { icon: Banknote, text: t.productDetail.payOnDelivery },
+    { icon: Undo2, text: t.productDetail.selfCancel },
+  ];
+}
 
 const facetTitles: Record<string, string> = t.listing.facetTitles;
 
@@ -34,6 +46,7 @@ export async function ProductDetailView({ slug, code }: { slug: string; code: st
   // slug sai (gõ tay, slug đã đổi) → URL đúng, để mỗi sản phẩm chỉ có một địa chỉ (docs/07 §6)
   if (slug !== product.productSlug) permanentRedirect(path);
   const trail = findCategoryById(await getCategoryTree(), product.categoryId) ?? [];
+  const SERVICES = await services();
 
   return (
     <div className="shell py-6">

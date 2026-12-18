@@ -14,6 +14,7 @@ const valid: CheckoutValues = {
   fullName: 'Nguyen Van A',
   phone: '+84 90 123 4567',
   line1: '1 Duong ABC',
+  ward: 'Phuong Ben Nghe',
   province: 'Ha Noi',
 };
 
@@ -63,23 +64,28 @@ describe('checkoutSchema (cùng luật với backend)', () => {
     expect(errorsOf({ line2: 'x'.repeat(100) }).line2).toBeUndefined();
   });
 
-  it('dựng body đặt hàng: không gửi giá từng dòng, chỉ tổng đã thấy; số điện thoại đã chuẩn hóa', () => {
-    const total = { amount: 930000, currency: 'VND' };
-    expect(toPlaceOrderRequest(checkoutSchema.parse(valid), total)).toEqual({
+  it('dựng body đặt hàng: không gửi giá từng dòng, chỉ tổng và giỏ đã thấy; số điện thoại đã chuẩn hóa', () => {
+    const quote = { total: { amount: 930000, currency: 'VND' }, cartVersion: 7 };
+    expect(toPlaceOrderRequest(checkoutSchema.parse(valid), quote)).toEqual({
       email: 'guest@example.com',
       shippingAddress: {
         fullName: 'Nguyen Van A',
         phone: '0901234567',
         line1: '1 Duong ABC',
         line2: '',
-        ward: '',
+        ward: 'Phuong Ben Nghe',
         district: '',
         province: 'Ha Noi',
       },
       shippingMethod: 'STANDARD',
       paymentMethod: 'COD',
       expectedTotal: { amount: 930000, currency: 'VND' },
+      expectedCartVersion: 7,
     });
+  });
+
+  it('phường/xã bắt buộc: địa chỉ còn hai cấp từ 01/07/2025 (REV-07, U-11)', () => {
+    expect(errorsOf({ ward: ' ' }).ward).toBe('Vui lòng nhập phường/xã.');
   });
 });
 
@@ -87,8 +93,7 @@ describe('parseStep', () => {
   it.each([
     [null, 1],
     ['2', 2],
-    ['3', 3],
-    ['4', 1],
+    ['3', 1],
     ['abc', 1],
   ])('?step=%s → bước %i', (raw, step) => {
     expect(parseStep(raw)).toBe(step);
