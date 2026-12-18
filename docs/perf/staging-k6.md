@@ -45,7 +45,7 @@ Lấy mẫu vài giây một lần bằng `docker stats`, chỉ để biết c�
 | Thành viên, chờ trả | 50 | 375 chiếc |
 | Thành viên, đã bị đơn sau thay thế | 325 | 0, đã nhả |
 
-Đơn thẻ chưa trả thì giỏ vẫn còn, nên mỗi lần cùng thành viên đặt lại, đơn mới thay đơn cũ và gom thêm một món ([17 §14](../17-usecase-walkthrough.md#14-đặt-lại-từ-cùng-giỏ)). Vì vậy đơn thẻ của thành viên có 1–8 dòng và kèm việc hủy đơn cũ: số đo của thành viên nặng hơn đơn một món của khách vãng lai.
+Đơn thẻ chưa trả thì giỏ vẫn còn, nên mỗi lần cùng thành viên đặt lại, đơn mới thay đơn cũ và gom thêm một món ([17 chương 13](../17-usecase-walkthrough.md#chương-13-khi-việc-trả-tiền-trục-trặc)). Vì vậy đơn thẻ của thành viên có 1–8 dòng và kèm việc hủy đơn cũ: số đo của thành viên nặng hơn đơn một món của khách vãng lai.
 
 Cộng các lượt giữ còn hiệu lực theo từng SKU thì khớp `stock_item.reserved` ở mọi SKU. Không SKU nào `on_hand < reserved`, log không có dòng `ERROR`.
 

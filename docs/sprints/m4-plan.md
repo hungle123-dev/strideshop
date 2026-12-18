@@ -141,7 +141,7 @@ Bài học: domain viết sớm ở M0, trước khi biết DB sẽ làm gì, l�
 - Acceptance: IT cho từng nhánh: sai mật khẩu, hết hạn, dùng lại sau 10 giây → thu hồi cả phiên, đua trong 10 giây → 409 mà phiên còn. Token giả, token ký bằng khóa khác, `alg: none` → 401. **Bảng kiểm mọi endpoint × mọi vai trò.**
 - **Phần cốt lõi**: luồng xoay vòng refresh token, chủ dự án tự viết hoặc giải thích lại được từng dòng.
 - *Chốt thêm với chủ dự án*: mỗi lần đổi token thì tính lại 7 ngày, nên khách vào shop đều không phải đăng nhập lại.
-- *Làm*: luật xoay vòng nằm trọn ở `Session.use` (Java thuần); `SessionLifecycle` lo khóa dòng và transaction, **trả kết quả thay vì ném lỗi** để việc hủy phiên được commit. Giải thích từng bước ở [docs/17 §17](../17-usecase-walkthrough.md#17-đăng-nhập-và-giữ-phiên).
+- *Làm*: luật xoay vòng nằm trọn ở `Session.use` (Java thuần); `SessionLifecycle` lo khóa dòng và transaction, **trả kết quả thay vì ném lỗi** để việc hủy phiên được commit. Giải thích từng bước ở [docs/17 chương 9](../17-usecase-walkthrough.md#chương-9-an-tạo-tài-khoản).
 - *Khác kế hoạch*: khóa JWT tự sinh theo cấu hình `generate-missing-key` (bật ở `local` và test) thay vì theo tên profile, vì bộ E2E chạy không có profile. Cookie phụ `signed_in` (D-5) để WEB-12.
 - *Phát hiện khi làm*: `IdempotencyFilter` phải chạy sau lớp bảo mật, nếu không 401 vì token hết hạn bị lưu theo key và khách không đặt lại được đơn bằng key đó.
 - *Kiểm test*: cố ý ném lỗi trong cùng transaction, bỏ khóa dòng, đảo thứ tự filter: mỗi lần đều có đúng một test đỏ.
@@ -162,7 +162,7 @@ Bài học: domain viết sớm ở M0, trước khi biết DB sẽ làm gì, l�
 - Đăng nhập, đăng xuất → xóa cache của TanStack Query, để người sau không thấy dữ liệu người trước.
 - `?next=` chỉ nhận đường dẫn nội bộ, chặn chuyển hướng ra trang lạ.
 - Acceptance: test hai tab, test 5 request cùng nhận 401 → một lần làm mới.
-- *Làm*: token và luật làm mới ở `shared/lib/session.ts`, `apiFetch` tự dùng nên `cart`, `ordering` không phải sửa. Đăng nhập, đăng xuất xếp hàng chung khóa với làm mới token, nếu không kết quả đổi token của phiên cũ về sau sẽ ghi đè cookie của phiên mới. Giải thích ở [docs/17 §17](../17-usecase-walkthrough.md#17-đăng-nhập-và-giữ-phiên), bước 6.
+- *Làm*: token và luật làm mới ở `shared/lib/session.ts`, `apiFetch` tự dùng nên `cart`, `ordering` không phải sửa. Đăng nhập, đăng xuất xếp hàng chung khóa với làm mới token, nếu không kết quả đổi token của phiên cũ về sau sẽ ghi đè cookie của phiên mới. Giải thích ở [docs/17 chương 9](../17-usecase-walkthrough.md#chương-9-an-tạo-tài-khoản), mục "Trình duyệt lo phần còn lại".
 - *Khác kế hoạch*: đăng xuất thì **tải lại cả trang**, không chỉ xóa cache TanStack Query. Next.js giữ vài trang vừa xem (ẩn) cùng form đang gõ, nên xóa cache thôi thì người sau mở `/checkout` vẫn thấy địa chỉ của người trước. Các tab khác cũng tải lại theo (`BroadcastChannel`).
 - *Thêm khi review*: ô nhập lại mật khẩu ở đăng ký và nút hiện mật khẩu ở cả hai form. Chưa có quên mật khẩu (AUTH-03) nên gõ nhầm lúc đăng ký là mất tài khoản. Ẩn nút hiện mật khẩu có sẵn của Edge (`::-ms-reveal`) để không có hai con mắt. Lỗi từ server (email đã có tài khoản, mật khẩu quá phổ biến) hiện ngay dưới ô sai, gõ lại thì mất; ô bỏ trống nói rõ thiếu gì, cả ở checkout.
 - *Không gửi lại* request khi phiên đã hết hoặc token mới là của tài khoản khác: thao tác của người này không được chạy dưới tên người kia.
@@ -176,7 +176,7 @@ Bài học: domain viết sớm ở M0, trước khi biết DB sẽ làm gì, l�
 - SKU bị cắt còn 5 thì báo cho khách biết dòng nào.
 - TD-17: sau khi đặt, chỉ trừ số lượng **đã nằm trong đơn**, không xóa cả giỏ.
 - Acceptance: gộp hai lần song song không cộng đôi; đăng xuất rồi gửi lại `cart_id` cũ → giỏ rỗng; thêm món mới ngay sau khi đặt thì món đó còn.
-- *Làm*: `CartFinder` là chỗ duy nhất quyết định ai mở được giỏ nào. Cộng và xóa giỏ vãng lai nằm trong một transaction (`CartMerger`), thua request khác thì `MergeCartService` thử lại từ đầu. Web gộp giỏ trước khi báo cho trang là đã đăng nhập. Giải thích ở [docs/17 §18](../17-usecase-walkthrough.md#18-đăng-nhập-thì-giỏ-đi-theo).
+- *Làm*: `CartFinder` là chỗ duy nhất quyết định ai mở được giỏ nào. Cộng và xóa giỏ vãng lai nằm trong một transaction (`CartMerger`), thua request khác thì `MergeCartService` thử lại từ đầu. Web gộp giỏ trước khi báo cho trang là đã đăng nhập. Giải thích ở [docs/17 chương 10](../17-usecase-walkthrough.md#chương-10-giỏ-đi-theo-an).
 - *Phát hiện khi làm*: gộp giỏ và thêm hàng cùng lúc bị deadlock, vì Hibernate xóa `cart_line` trước `cart`, ngược với lúc thêm. Giờ khóa dòng `cart` trước khi xóa.
 - *Kiểm test*: phá lần lượt 7 cơ chế ở backend (xóa giỏ vãng lai, transaction, thử lại, khóa dòng giỏ, chặn cookie cũ…) và 4 ở web: lần nào cũng có test đỏ. Vừa gộp vừa thêm hàng được lặp 20 lần ở mỗi lượt chạy. E2E thêm vào `account.spec.ts`.
 - *Còn lại*: đơn thẻ đang chờ của giỏ vãng lai khi tài khoản đã có giỏ (TD-21). E2E còn làm lộ một lỗi có từ M2: khách mới bấm thêm hai lần thật nhanh thì mất một món (TD-22).
@@ -267,7 +267,7 @@ Story khó nhất mốc: đụng cả đơn, kho và tiền.
 - *Làm*: `ResetPasswordService` không mở transaction: xem trước link (đọc không khóa, chỉ để khỏi băm vô ích), chặn mật khẩu phổ biến, băm, rồi `PasswordResetLifecycle.complete` trong một transaction khóa link → tài khoản → phiên: đánh dấu link đã dùng, đổi `password_hash`, `UPDATE` hủy mọi phiên. `ForgotPasswordService` cũng không mở transaction: ghi link (tự commit) rồi mới gọi `SmtpPasswordResetMailAdapter` (`@Async`). Token đặt sau `#` trong link nên không vào log truy cập hay `Referer`; trang web xóa nó khỏi thanh địa chỉ khi đọc. Reset xong xóa luôn cookie phiên của trình duyệt đó. Mã lỗi mới 400 `RESET_TOKEN_INVALID`, một mã cho mọi lý do. IT dùng `SentMails` thay máy chủ SMTP (mã hóa MIME thật, chỉ bỏ bước gửi). Tắt health check mail: máy chủ mail ngừng thì shop vẫn bán được.
 - *Không thêm index* `session.account_id` cho câu hủy mọi phiên: `EXPLAIN (ANALYZE, BUFFERS)` trên 200.000 phiên quét cả bảng ~17 ms, chỉ chạy khi đặt lại mật khẩu (docs/05).
 - *Còn lại*: chưa giới hạn số email gửi tới một địa chỉ, ai cũng làm đầy hộp thư người khác được: rate limit ở M7 (Q-3). Chấp nhận: lần đăng nhập đã kiểm đúng mật khẩu cũ ngay trước khi đổi vẫn mở được phiên sau đó (khe vài trăm ms), access token cũ sống tới 15 phút. E2E cho luồng này không thuộc QA-03.
-- *Phá tay*: bỏ `resets.save(reset)` trong `PasswordResetLifecycle` → `PasswordResetServicesTest` đỏ, và 3 IT đỏ (dùng lại link, 8 tab cùng một link, log). PIT: 433 đột biến, giết 97%; `PasswordReset`, `Account` 100%. Thêm phần 21 vào [docs/17](../17-usecase-walkthrough.md#21-quên-mật-khẩu).
+- *Phá tay*: bỏ `resets.save(reset)` trong `PasswordResetLifecycle` → `PasswordResetServicesTest` đỏ, và 3 IT đỏ (dùng lại link, 8 tab cùng một link, log). PIT: 433 đột biến, giết 97%; `PasswordReset`, `Account` 100%. Giải thích ở chương 15 của [docs/17](../17-usecase-walkthrough.md#chương-15-an-quên-mật-khẩu).
 
 ### CART-03 — Cảnh báo ở giỏ (3 SP) ✅
 
@@ -286,7 +286,7 @@ Story khó nhất mốc: đụng cả đơn, kho và tiền.
 - *Làm*: `V22__order_cart_version.sql`: cột `orders.cart_version`, `uk_orders_cart_version (cart_id, cart_version) WHERE status NOT IN ('CANCELLED', 'EXPIRED')`. Giỏ trả phiên bản cùng các dòng trong **một** câu SELECT (`CartQueryUseCase.contents`, `@EntityGraph` → `LEFT JOIN cart_line`), để phiên bản đúng là của chính các dòng đó. `OrderPlacer` so tổng ngay sau khi tính, trước khi nhả đơn cũ hay giữ hàng; `Order.place` nhận `cartVersion` (đi cùng `cartId`). Vi phạm index → 409 `CART_ALREADY_ORDERED`; hai đơn thẻ cùng phiên bản vẫn ra `CHECKOUT_IN_PROGRESS` vì PostgreSQL kiểm `uk_orders_pending_cart` trước. Web gửi `total` của báo giá đang hiện, khóa nút lúc báo giá đang tải lại. IT gửi tổng lấy từ `/checkout/quote` như web (`support/QuotedTotal`).
 - *Đo*: index không phục vụ câu đọc nào; mỗi đơn mới tốn thêm 3 buffer, 17 MB cho 500.000 đơn ([perf/order-cart-version.md](../perf/order-cart-version.md)).
 - *Còn lại*: khách sửa giỏ ở tab này đúng lúc tab kia đang đặt thì là hai trạng thái giỏ khác nhau, ra hai đơn, phần hàng chung bị đặt hai lần; cần sửa giỏ trong khoảng một lần đặt đơn (vài chục ms), staff gọi xác nhận đơn COD. Khi giá đổi mà giỏ có đơn thẻ chờ, lần thử thanh toán của đơn đó đã bị hủy ở cổng trước khi so tổng (như mọi lỗi khác của bước đặt); đơn cũ vẫn chờ tới hết hạn, khách đặt lại với tổng mới thì đơn mới thay nó.
-- *Phá tay*: bỏ dòng `throw new PriceChangedException` trong `OrderPlacer` → 2 test `OrderPlacerTest` và 1 test `PlaceOrderIT` đỏ; bỏ `uk_orders_cart_version` khỏi V22 → `OrderPersistenceAdapterIT` đỏ và test 8 tab của `CheckoutConcurrencyIT` đỏ cả 3 lần lặp. Thêm phần 22 vào [docs/17](../17-usecase-walkthrough.md#22-giá-đổi-và-hai-tab-cùng-đặt).
+- *Phá tay*: bỏ dòng `throw new PriceChangedException` trong `OrderPlacer` → 2 test `OrderPlacerTest` và 1 test `PlaceOrderIT` đỏ; bỏ `uk_orders_cart_version` khỏi V22 → `OrderPersistenceAdapterIT` đỏ và test 8 tab của `CheckoutConcurrencyIT` đỏ cả 3 lần lặp. Giải thích ở chương 13 của [docs/17](../17-usecase-walkthrough.md#chương-13-khi-việc-trả-tiền-trục-trặc).
 
 ### QA-03 — E2E cho tài khoản và hủy đơn (3 SP) ✅
 
@@ -303,7 +303,7 @@ Story khó nhất mốc: đụng cả đơn, kho và tiền.
 
 - FR-ACC-05: module `customer`, tối đa 10 địa chỉ, một mặc định (index UNIQUE một phần); chọn địa chỉ ở checkout. Trễ thì dời đầu M5.
 - *Chốt* (2026-12-15; module `customer` theo ADR-0011 do chủ dự án chốt, còn lại Claude chọn theo hướng dễ dùng): API đúng dòng đã định ở docs/06 (`/me/addresses[/{id}]`, GET/POST/PUT/DELETE), đặt mặc định bằng `makeDefault` trong body chứ không thêm endpoint. Mọi API trả cả sổ, mặc định đứng đầu. **Mặc định là cột `default_address_id` trên sổ**, không phải index UNIQUE một phần như dòng trên: hai mặc định không ghi được, và không vướng việc đổi mặc định cần hai câu UPDATE mà index UNIQUE không hoãn được (docs/05). Địa chỉ đầu tiên tự thành mặc định; xoá mặc định thì địa chỉ cũ nhất còn lại thay. Checkout điền sẵn địa chỉ mặc định khi các ô còn trống, đơn vẫn chép địa chỉ. Luật số điện thoại chuyển vào `common.PhoneNumber` (như `Email`) và frontend `shared/lib/address-fields`, để địa chỉ đã lưu luôn đặt đơn được.
-- *Làm*: `V23__customer_address_book.sql`; aggregate `AddressBook` (≤ 10, đúng một mặc định) với `Address`, `AddressDetails`; mỗi lần ghi `lockOrOpen` (`INSERT … ON CONFLICT DO NOTHING` rồi `SELECT … FOR UPDATE`) nên các lần ghi vào một sổ chạy lần lượt. Web: feature `customer` (trang quản lý, `SavedAddressPicker` ở bước 1 checkout), mục "Sổ địa chỉ" trong menu tài khoản. `AddressBookIT`: 20 lần thêm cùng lúc vào một sổ → đúng 10 cái 201, 10 cái 409; nhiều sổ hơn cỡ pool cùng lúc → tất cả 201; DB chặn mặc định trỏ sang sổ khác và số điện thoại chưa chuẩn hoá. `AccessControlIT` thêm 4 endpoint (chỉ người đã đăng nhập). Đi từng bước ở [17 §24](../17-usecase-walkthrough.md#24-sổ-địa-chỉ).
+- *Làm*: `V23__customer_address_book.sql`; aggregate `AddressBook` (≤ 10, đúng một mặc định) với `Address`, `AddressDetails`; mỗi lần ghi `lockOrOpen` (`INSERT … ON CONFLICT DO NOTHING` rồi `SELECT … FOR UPDATE`) nên các lần ghi vào một sổ chạy lần lượt. Web: feature `customer` (trang quản lý, `SavedAddressPicker` ở bước 1 checkout), mục "Sổ địa chỉ" trong menu tài khoản. `AddressBookIT`: 20 lần thêm cùng lúc vào một sổ → đúng 10 cái 201, 10 cái 409; nhiều sổ hơn cỡ pool cùng lúc → tất cả 201; DB chặn mặc định trỏ sang sổ khác và số điện thoại chưa chuẩn hoá. `AccessControlIT` thêm 4 endpoint (chỉ người đã đăng nhập). Đi từng bước ở [17 chương 11](../17-usecase-walkthrough.md#chương-11-sổ-địa-chỉ).
 - *Còn lại*: checkout chưa có ô "lưu địa chỉ này vào sổ"; khách lưu ở trang sổ địa chỉ.
 
 **Demo cuối sprint**: chạy E2E-01..05 trước người xem.
@@ -351,7 +351,7 @@ Không làm ở M4: đăng nhập Google, xác thực email, khóa tài khoản,
 - Roadmap ghi M4 là 2 sprint, thực tế 4. Ước lượng ban đầu bỏ sót staff xử lý đơn, hoàn tiền và việc M3 chuyển sang.
 - CI không bao giờ dựng form Stripe: E2E thẻ dùng cổng giả và webhook tự ký, nên ô nhập thẻ chỉ được kiểm khi chạy tay.
 - Máy dev thiếu bộ nhớ làm Docker treo giữa CUS-01, mất thời gian chờ thay vì làm.
-- *(Chủ dự án bổ sung: phần cốt lõi nào đã tự viết hoặc tự giải thích lại được sau khi đọc [docs/17](../17-usecase-walkthrough.md) phần 17–24.)*
+- *(Chủ dự án bổ sung: phần cốt lõi nào đã tự viết hoặc tự giải thích lại được sau khi đọc [docs/17](../17-usecase-walkthrough.md) chương 9–15.)*
 
 ### 9.4. Mang sang M5
 

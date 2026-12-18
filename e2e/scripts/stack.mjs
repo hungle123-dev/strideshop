@@ -10,6 +10,8 @@ export const DATABASE = {
   user: 'app',
   password: 'app',
 };
+/** RabbitMQ của lượt chạy (docker-compose.yml). */
+export const RABBITMQ_PORT = 55672;
 /** Kho ảnh của lượt chạy (SeaweedFS, docker-compose.yml); khóa khớp `infra/docker/seaweedfs/s3.json`. */
 export const IMAGES = {
   endpoint: 'http://localhost:8340',

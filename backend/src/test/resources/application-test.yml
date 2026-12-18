@@ -21,3 +21,6 @@ strideshop:
   scheduling:
     # ORD-07: timers off so jobs never fire in the middle of an IT; ITs call the jobs directly
     enabled: false
+  outbox:
+    # EVT-02: the same four waits as production, just short
+    retry-delays: PT0.1S, PT0.2S, PT0.3S, PT0.4S

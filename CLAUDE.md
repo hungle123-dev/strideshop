@@ -13,7 +13,7 @@ Làm theo mốc (M0…M9) và sprint. Trạng thái hiện tại xem ở README 
 Chạy từ `backend/` (trừ docker compose chạy từ gốc repo). Docker phải đang chạy: integration test dùng Testcontainers.
 
 ```bash
-docker compose -f infra/docker/docker-compose.yml up -d    # PostgreSQL 16 ở localhost:55432, Mailpit ở :1025 (SMTP) / :8025 (web), SeaweedFS (kho ảnh S3) ở :8333
+docker compose -f infra/docker/docker-compose.yml up -d    # PostgreSQL 16 ở localhost:55432, Mailpit ở :1025 (SMTP) / :8025 (web), SeaweedFS (kho ảnh S3) ở :8333, RabbitMQ ở :5672 / :15672 (web)
 ./mvnw verify                 # mọi thứ CI chạy ở job verify: format, unit, IT, ArchUnit, JaCoCo ≥ 80%
 ./mvnw spotless:apply         # format (google-java-format AOSP); verify đỏ nếu quên
 ./mvnw test -Dtest=MoneyTest -Djacoco.skip=true                              # một unit test

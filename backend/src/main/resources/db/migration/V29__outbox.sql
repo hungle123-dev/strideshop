@@ -8,9 +8,9 @@ CREATE TABLE common.outbox_event (
   payload         jsonb       NOT NULL,
   request_id      text,                            -- log correlation with the request that caused it
   created_at      timestamptz NOT NULL,
-  attempts        int         NOT NULL DEFAULT 0,  -- deliveries that failed
+  attempts        int         NOT NULL DEFAULT 0,  -- sendings no queue took
   next_attempt_at timestamptz NOT NULL,
-  published_at    timestamptz,                     -- every consumer is done
+  published_at    timestamptz,                     -- RabbitMQ has it (EVT-02)
   failed_at       timestamptz,                     -- given up after the last attempt; a person decides
   last_error      text,
   CONSTRAINT pk_outbox_event PRIMARY KEY (id),

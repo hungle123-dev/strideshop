@@ -54,7 +54,7 @@ flowchart LR
     pg[(PostgreSQL 16)]
     redis[(Redis<br/>rate limit M7, hàng đợi Drop M8)]
     s3[(Object storage<br/>S3 API: SeaweedFS ở dev/test, R2 ở staging)]
-    mq[[RabbitMQ<br/>M6]]
+    mq[[RabbitMQ]]
   end
   user --> cdn --> web
   cdn -->|/api/*| api
@@ -63,7 +63,7 @@ flowchart LR
   api --> s3
   web -->|/media/*| s3
   api -.-> redis
-  api -.->|outbox| mq
+  api <-->|outbox, queue| mq
 ```
 
 | Container | Công nghệ | Vì sao |
@@ -75,9 +75,9 @@ flowchart LR
 | **Object storage** | S3 API: SeaweedFS (dev, test), Cloudflare R2 (staging, prod) | Ảnh sản phẩm, upload qua presigned URL (từ M5, ADM-02) |
 | **OpenSearch** (⏳ chỉ khi SRCH-01 ở M6 đo PostgreSQL không đạt) | — | Faceted search, fuzzy, autocomplete |
 | **agent-service** (từ AI-1) | Python | Gọi mô hình AI, RAG, agent; không chứa nghiệp vụ, gọi API qua công cụ MCP (AI-2) |
-| **Message broker** (⏳ M6) | RabbitMQ | Event bất đồng bộ, nhận từ outbox (outbox đã có từ EVT-01) |
+| **Message broker** | RabbitMQ 4 ([ADR-0015](adr/0015-rabbitmq-after-outbox.md)) | Nhận event từ outbox, mỗi bên nhận một queue, thử lại và queue lỗi riêng (EVT-02) |
 
-**Tiến hóa theo mốc**: M1–M4 chạy với `web + api + postgres` (+ Mailpit cho email); M5 thêm nginx và object storage; Redis tới M7 (rate limit) và M8 (Drop), cache hiện là cache của Next.js. Không thêm OpenSearch/MQ trước khi có nhu cầu đo được (YAGNI).
+**Tiến hóa theo mốc**: M1–M4 chạy với `web + api + postgres` (+ Mailpit cho email); M5 thêm nginx và object storage; M6 thêm RabbitMQ; Redis tới M7 (rate limit) và M8 (Drop), cache hiện là cache của Next.js. Không thêm OpenSearch trước khi có nhu cầu đo được (YAGNI). RabbitMQ là ngoại lệ có chủ đích, để học: outbox một mình đã đủ cho một app (M6 plan Q-2).
 
 ## 4. C4 — Level 3: Component (bên trong API)
 

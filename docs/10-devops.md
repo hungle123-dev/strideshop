@@ -19,9 +19,9 @@
 
 | Môi trường | Mục đích | Hạ tầng | Dữ liệu |
 |---|---|---|---|
-| `local` | Phát triển | App chạy trực tiếp (`spring-boot:run`, `pnpm dev`), PostgreSQL và Mailpit trong Docker Compose. Thử từ image: `docker-compose.stack.yml` (§3) | Seed giả |
+| `local` | Phát triển | App chạy trực tiếp (`spring-boot:run`, `pnpm dev`), PostgreSQL, RabbitMQ và Mailpit trong Docker Compose. Thử từ image: `docker-compose.stack.yml` (§3) | Seed giả |
 | `test` (CI) | Test tự động | GitHub Actions + Testcontainers | Tạo/xóa mỗi lần chạy |
-| `staging` (M5, INF-10) | Demo, E2E, load test nhẹ. Trang web đặt sau basic auth tới khi M7 có khóa đăng nhập và rate limit; `/api/v1/**` không qua basic auth (M5 plan D-7) | Một VPS nhỏ chạy Docker Compose, log JSON: nginx (HTTPS bằng certbot), backend và frontend kéo từ GHCR theo digest, PostgreSQL, Mailpit ở `/mail`. Ảnh ở Cloudflare R2 (ADM-02). Chưa có Redis (M7, M8). Cách dựng và vận hành: [runbook staging](runbooks/staging.md) | Seed giả |
+| `staging` (M5, INF-10) | Demo, E2E, load test nhẹ. Trang web đặt sau basic auth tới khi M7 có khóa đăng nhập và rate limit; `/api/v1/**` không qua basic auth (M5 plan D-7) | Một VPS nhỏ chạy Docker Compose, log JSON: nginx (HTTPS bằng certbot), backend và frontend kéo từ GHCR theo digest, PostgreSQL, RabbitMQ, Mailpit ở `/mail`. Ảnh ở Cloudflare R2 (ADM-02). Chưa có Redis (M7, M8). Cách dựng và vận hành: [runbook staging](runbooks/staging.md) | Seed giả |
 | `prod` (tùy chọn, chưa làm ở M5) | Portfolio công khai | Như staging; deploy **cùng digest đã chạy ở staging**, cần người bấm duyệt (GitHub Environment) | Seed giả |
 
 Cấu hình theo **12-factor**: mọi khác biệt giữa môi trường nằm trong biến môi trường (`SPRING_DATASOURCE_URL`, `STRIPE_SECRET_KEY`, `JWT_PRIVATE_KEY`, `STRIPE_PUBLISHABLE_KEY`…), cùng một image chạy mọi nơi.
@@ -48,6 +48,15 @@ Biến cho ảnh sản phẩm (ADM-02). Profile `local` đã trỏ vào SeaweedF
 
 Bucket cần: ai cũng đọc được file nhưng không liệt kê được, và CORS cho phép `PUT` từ origin của web.
 
+Biến cho RabbitMQ (EVT-02, [ADR-0015](adr/0015-rabbitmq-after-outbox.md)). Mặc định trỏ vào RabbitMQ của compose, nên máy dev không cần đặt gì:
+
+| Biến | Dùng để | Để trống |
+|---|---|---|
+| `RABBITMQ_HOST`, `RABBITMQ_PORT` | Địa chỉ broker | `localhost`, `5672` |
+| `RABBITMQ_USERNAME`, `RABBITMQ_PASSWORD` | Đăng nhập | `app`, `app` |
+
+Không nối được thì app vẫn khởi động, `/actuator/health` vẫn `UP`, khách vẫn đặt được đơn; việc sau đơn chờ trong outbox.
+
 Biến cho email quên mật khẩu (AUTH-03, M4 plan D-12). Mặc định trỏ vào Mailpit của compose, nên máy dev không cần đặt gì:
 
 | Biến | Dùng để | Để trống |
@@ -67,8 +76,8 @@ Hai file ở `infra/docker/`, chạy từ gốc repo (compose của staging nằ
 
 | File | Chạy gì | Dùng khi |
 |---|---|---|
-| [`docker-compose.yml`](../infra/docker/docker-compose.yml) | `postgres` (cổng máy `55432`), `mailpit` (SMTP `1025`, hộp thư http://localhost:8025), `seaweedfs` (kho ảnh S3 ở `8333`) | Dev thường ngày: backend chạy từ IDE hoặc `./mvnw spring-boot:run` (debug được), web chạy `pnpm dev` |
-| [`docker-compose.stack.yml`](../infra/docker/docker-compose.stack.yml) (INF-08) | `postgres`, `backend`, `frontend` từ image, `nginx` (http://localhost:8088), `mailpit`, `seaweedfs` (cổng `8334`) | Thử trên máy đúng cách staging chạy: image vừa build, trình duyệt chỉ thấy nginx |
+| [`docker-compose.yml`](../infra/docker/docker-compose.yml) | `postgres` (cổng máy `55432`), `mailpit` (SMTP `1025`, hộp thư http://localhost:8025), `seaweedfs` (kho ảnh S3 ở `8333`), `rabbitmq` (`5672`, xem queue ở http://localhost:15672, `app`/`app`) | Dev thường ngày: backend chạy từ IDE hoặc `./mvnw spring-boot:run` (debug được), web chạy `pnpm dev` |
+| [`docker-compose.stack.yml`](../infra/docker/docker-compose.stack.yml) (INF-08) | `postgres`, `backend`, `frontend` từ image, `nginx` (http://localhost:8088), `mailpit`, `seaweedfs` (cổng `8334`), `rabbitmq` | Thử trên máy đúng cách staging chạy: image vừa build, trình duyệt chỉ thấy nginx |
 
 ```bash
 docker compose -f infra/docker/docker-compose.stack.yml up -d --build   # lần đầu seed 1.500 sản phẩm
@@ -77,7 +86,9 @@ docker compose -f infra/docker/docker-compose.stack.yml down            # thêm 
 
 Trong compose stack, nginx ([`nginx/stack.conf`](../infra/docker/nginx/stack.conf)) chuyển `/api/v1/*` tới backend, còn lại tới web (M5 plan D-3); `/actuator`, Swagger không ra ngoài. DB không mở cổng ra máy. Cookie giữ mặc định `Secure` như staging (trình duyệt nhận cookie `Secure` từ `http://localhost`). Muốn thử thẻ Stripe thật thì đặt `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PUBLISHABLE_KEY` trong shell trước khi `up`. HTTPS, basic auth chỉ có ở staging; lưu ảnh (SeaweedFS) thêm ở ADM-02.
 
-Thêm dần theo mốc: RabbitMQ (M6); agent-service (AI-1); Redis khi có rate limit (M7); Prometheus, Grafana (M8).
+`hostname: rabbitmq` trong các file compose là bắt buộc: RabbitMQ đặt tên thư mục dữ liệu theo tên máy, để Docker sinh tên ngẫu nhiên thì container mới không thấy dữ liệu cũ.
+
+Thêm dần theo mốc: agent-service (AI-1); Redis khi có rate limit (M7); Prometheus, Grafana (M8).
 
 ## 4. Image (INF-08)
 

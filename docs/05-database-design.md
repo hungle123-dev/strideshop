@@ -316,10 +316,10 @@ EVT-01 (`V29__outbox.sql`, [ADR-0014](adr/0014-transactional-outbox.md)):
 
 | Bảng | Cột chính | Ràng buộc |
 |---|---|---|
-| `common.outbox_event` | `id` (= `eventId`), `event_type` (`OrderPlacedEvent`), `payload` (jsonb), `request_id`, `created_at`, `attempts` (số lần giao hỏng), `next_attempt_at`, `published_at` (mọi bên nhận đã xong), `failed_at` (đã bỏ cuộc), `last_error` (chỉ tên lỗi, không có dữ liệu cá nhân) | PK `id`; không vừa `published_at` vừa `failed_at`; index một phần `ix_outbox_event_due (next_attempt_at)` chỉ chứa dòng đang chờ ([perf/outbox.md](perf/outbox.md)) |
+| `common.outbox_event` | `id` (= `eventId`), `event_type` (`OrderPlacedEvent`), `payload` (jsonb), `request_id`, `created_at`, `attempts` (số lần gửi mà không queue nào nhận), `next_attempt_at`, `published_at` (RabbitMQ đã nhận, [ADR-0015](adr/0015-rabbitmq-after-outbox.md)), `failed_at` (đã bỏ cuộc), `last_error` (chỉ tên lỗi, không có dữ liệu cá nhân) | PK `id`; không vừa `published_at` vừa `failed_at`; index một phần `ix_outbox_event_due (next_attempt_at)` chỉ chứa dòng đang chờ ([perf/outbox.md](perf/outbox.md)) |
 | `common.processed_event` | `consumer` (`cart-cleanup`, `order-confirmation`, `sales-count`), `event_id`, `processed_at` | PK (`event_id`, `consumer`). Ghi cùng transaction với việc của bên nhận. Không FK sang `outbox_event`: vòng giao đang khóa dòng đó, kiểm tra khóa ngoại từ kết nối khác sẽ phải chờ chính nó |
 
-Job `outbox-cleanup` mỗi đêm xóa sự kiện đã giao quá 7 ngày cùng dấu của chúng. Sự kiện đã bỏ cuộc không bị xóa.
+Job `outbox-cleanup` mỗi đêm xóa sự kiện đã gửi quá 7 ngày cùng dấu của chúng. Sự kiện đã bỏ cuộc không bị xóa.
 
 ### Schema `cart` (CART-01, `V4__cart.sql`; CART-05, `V17__one_cart_per_customer.sql`)
 

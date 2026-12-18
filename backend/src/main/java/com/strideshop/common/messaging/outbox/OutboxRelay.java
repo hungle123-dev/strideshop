@@ -3,68 +3,57 @@ package com.strideshop.common.messaging.outbox;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import org.slf4j.MDC;
+import org.springframework.amqp.AmqpException;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import com.strideshop.common.domain.event.DomainEvent;
-import com.strideshop.common.messaging.outbox.EventSubscriptions.Subscription;
-import com.strideshop.common.web.RequestIdFilter;
+import com.strideshop.common.messaging.outbox.EventBroker.UnroutableEventException;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Đọc outbox và giao cho các bên nhận (EVT-01, ADR-0014). Mỗi sự kiện:
+ * Đọc outbox và gửi lên RabbitMQ (EVT-01, EVT-02; ADR-0014, ADR-0015). Mỗi sự kiện một transaction:
  *
  * <ol>
- *   <li>mở transaction, khóa một dòng tới hạn;
- *   <li>giao cho từng bên nhận, mỗi bên một transaction riêng ({@link EventDelivery});
- *   <li>mọi bên xong thì đánh dấu {@code published_at}, có bên lỗi thì hẹn lần sau; commit.
+ *   <li>khóa một dòng tới hạn;
+ *   <li>gửi lên broker, chờ broker xác nhận đã giữ ({@link EventBroker});
+ *   <li>đánh dấu {@code published_at}; commit.
  * </ol>
  *
  * <p><b>Ít nhất một lần.</b> Đánh dấu ở bước 3 đứng sau việc ở bước 2. App chết ở giữa thì sự kiện
- * được giao lại, không mất. Đảo lại (đánh dấu trước, làm sau) thì chết ở giữa là mất việc. Không có
- * thứ tự nào cho "đúng một lần"; bên nhận tự chặn lần lặp bằng {@code processed_event}.
+ * được gửi lại, không mất. Đảo lại (đánh dấu trước, gửi sau) thì chết ở giữa là mất sự kiện. Không
+ * có thứ tự nào cho "đúng một lần"; bên nhận tự chặn lần lặp bằng {@code processed_event}.
  *
- * <p><b>Một lượt chạy mỗi instance.</b> Giao một sự kiện cần hai kết nối DB cùng lúc (khóa dòng
- * outbox, và transaction của bên nhận). Mỗi đơn mở một lượt riêng thì khi đông, mọi lượt giữ một
- * kết nối và chờ kết nối thứ hai: cả pool treo, đúng lỗi của REV-03. Một lượt thì tối đa hai.
+ * <p><b>Một lượt chạy mỗi instance</b>: mỗi lượt giữ một kết nối DB trong lúc chờ broker. Broker
+ * chậm mà mỗi đơn mở một lượt riêng thì chúng chiếm hết pool, khách không đặt được đơn.
  */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class OutboxRelay {
 
-    /** Chờ sau lần hỏng thứ 1, 2, 3, 4. Hỏng lần thứ 5 thì thôi (D-6). */
-    static final List<Duration> BACKOFF =
-            List.of(
-                    Duration.ofSeconds(5),
-                    Duration.ofSeconds(30),
-                    Duration.ofMinutes(5),
-                    Duration.ofMinutes(30));
-
     private final OutboxStore store;
-    private final EventSubscriptions subscriptions;
-    private final EventDelivery delivery;
-    private final JsonMapper json;
+    private final EventBroker broker;
+    private final OutboxProperties properties;
     private final TransactionTemplate transaction;
     private final Clock clock;
 
     /** Số lần được gọi mà chưa phục vụ; 0 là không có lượt nào đang chạy. */
     private final AtomicInteger calls = new AtomicInteger();
 
+    /** Chỉ để ghi log lúc đổi trạng thái, không ghi lại mỗi giây. */
+    private volatile boolean brokerDown;
+
     /**
-     * Vừa commit xong một sự kiện thì giao ngay, khỏi chờ job mỗi giây. Chỉ để nhanh: app chết
-     * trước dòng này thì job vẫn thấy dòng trong bảng.
+     * Vừa commit xong một sự kiện thì gửi ngay, khỏi chờ job mỗi giây. Chỉ để nhanh: app chết trước
+     * dòng này thì job vẫn thấy dòng trong bảng.
      */
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
@@ -73,8 +62,8 @@ public class OutboxRelay {
     }
 
     /**
-     * Giao mọi sự kiện đã tới hạn. Đang có lượt khác chạy thì chỉ để lại lời nhắn rồi về: lượt đó
-     * sẽ quét thêm một vòng trước khi nghỉ, nên sự kiện vừa ghi không bị bỏ sót.
+     * Gửi mọi sự kiện đã tới hạn. Đang có lượt khác chạy thì chỉ để lại lời nhắn rồi về: lượt đó sẽ
+     * quét thêm một vòng trước khi nghỉ, nên sự kiện vừa ghi không bị bỏ sót.
      */
     public void drain() {
         if (calls.getAndIncrement() > 0) {
@@ -95,80 +84,56 @@ public class OutboxRelay {
     }
 
     /**
-     * @return {@code false} khi không còn gì tới hạn
+     * @return {@code false} khi không còn gì tới hạn, hoặc broker không trả lời
      */
     private boolean relayNext() {
         return Boolean.TRUE.equals(
                 transaction.execute(
                         status ->
                                 store.lockNextDue(Instant.now(clock))
-                                        .map(
-                                                event -> {
-                                                    relay(event);
-                                                    return true;
-                                                })
+                                        .map(this::relay)
                                         .orElse(false)));
     }
 
-    private void relay(OutboxEvent row) {
-        String callerRequestId = MDC.get(RequestIdFilter.MDC_KEY);
-        putRequestId(row.requestId());
+    private boolean relay(OutboxEvent row) {
         try {
-            List<String> errors = deliverToAll(row);
-            if (errors.isEmpty()) {
-                store.markPublished(row.id(), Instant.now(clock));
-            } else {
-                recordFailure(row, String.join("; ", errors));
+            broker.publish(row);
+        } catch (AmqpException e) {
+            // Lỗi của broker, không phải của sự kiện: không tính là một lần hỏng. Broker tắt cả
+            // ngày
+            // thì sự kiện chờ cả ngày. Gửi tiếp dòng sau cũng vô ích nên dừng, job giây sau thử
+            // lại.
+            if (!brokerDown) {
+                brokerDown = true;
+                log.warn("outbox.broker.down events wait in the outbox", e);
             }
-        } finally {
-            putRequestId(callerRequestId);
+            return false;
+        } catch (UnroutableEventException e) {
+            recordFailure(row, e);
+            return true;
         }
+        if (brokerDown) {
+            brokerDown = false;
+            log.info("outbox.broker.up");
+        }
+        store.markPublished(row.id(), Instant.now(clock));
+        return true;
     }
 
-    /** Bên nhận đầu lỗi thì các bên sau vẫn được giao (TD-16). */
-    private List<String> deliverToAll(OutboxEvent row) {
-        DomainEvent event;
-        try {
-            event = json.readValue(row.payload(), subscriptions.typeOf(row.type()));
-        } catch (RuntimeException e) {
-            log.warn("outbox.event.unreadable id={} type={}", row.id(), row.type(), e);
-            return List.of("unreadable: " + e.getClass().getSimpleName());
-        }
-        List<String> errors = new ArrayList<>();
-        for (Subscription to : subscriptions.of(row.type())) {
-            try {
-                delivery.deliver(to, event);
-            } catch (RuntimeException e) {
-                log.warn(
-                        "outbox.delivery.failed consumer={} type={} id={} attempt={}",
-                        to.consumer(),
-                        row.type(),
-                        row.id(),
-                        row.attempts() + 1,
-                        e);
-                // Chỉ tên lỗi: message có thể mang dữ liệu cá nhân, mà cột này ở lại trong DB.
-                errors.add(to.consumer() + ": " + e.getClass().getSimpleName());
-            }
-        }
-        return errors;
-    }
-
-    private void recordFailure(OutboxEvent row, String error) {
+    /**
+     * Không queue nào nhận: ai đó xóa queue, hoặc bản mới chưa kịp khai báo. Đừng chặn dòng sau.
+     */
+    private void recordFailure(OutboxEvent row, RuntimeException error) {
+        List<Duration> delays = properties.getRetryDelays();
         int attempts = row.attempts() + 1;
         Instant now = Instant.now(clock);
-        if (attempts > BACKOFF.size()) {
-            store.giveUp(row.id(), attempts, now, error);
-            log.error("outbox.event.gave-up id={} type={} {}", row.id(), row.type(), error);
+        String name = error.getClass().getSimpleName();
+        if (attempts > delays.size()) {
+            store.giveUp(row.id(), attempts, now, name);
+            log.error("outbox.event.gave-up id={} type={}", row.id(), row.type(), error);
         } else {
-            store.retryAt(row.id(), attempts, now.plus(BACKOFF.get(attempts - 1)), error);
-        }
-    }
-
-    private static void putRequestId(String requestId) {
-        if (requestId == null) {
-            MDC.remove(RequestIdFilter.MDC_KEY);
-        } else {
-            MDC.put(RequestIdFilter.MDC_KEY, requestId);
+            store.retryAt(row.id(), attempts, now.plus(delays.get(attempts - 1)), name);
+            log.warn("outbox.event.unroutable id={} type={}", row.id(), row.type(), error);
         }
     }
 }

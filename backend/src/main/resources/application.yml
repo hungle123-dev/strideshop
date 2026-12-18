@@ -44,6 +44,27 @@ spring:
       mail.smtp.connectiontimeout: 5000
       mail.smtp.timeout: 5000
       mail.smtp.writetimeout: 5000
+  # EVT-02: events go from the outbox to their consumers through RabbitMQ (ADR-0015). Defaults match
+  # docker compose. Without a broker the shop still starts and sells; events wait in the outbox.
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:app}
+    password: ${RABBITMQ_PASSWORD:app}
+    # the relay holds a database connection while it waits for the broker
+    connection-timeout: 2s
+    requested-heartbeat: 30s
+    # an event counts as sent only when the broker says it has it, and a queue took it
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+    listener:
+      simple:
+        prefetch: 10
+        # a listener that throws (its own retry failed too) must not get the message straight
+        # back in a hot loop. The broker dead-letters it to the consumer's .failed queue instead.
+        default-requeue-rejected: false
   jpa:
     # Flyway owns the schema; Hibernate only checks that entities match it.
     hibernate:
@@ -99,6 +120,9 @@ management:
   health:
     # The shop sells without email; a mail server being down must not take the instance out of service.
     mail:
+      enabled: false
+    # Nor must RabbitMQ: events wait in the outbox until it is back.
+    rabbit:
       enabled: false
   info:
     java:
@@ -170,9 +194,11 @@ strideshop:
       batch-size: 500
       max-batches: 200
   outbox:
-    # EVT-01: events go out right after the commit; this timer picks up what a crash left behind and
-    # the retries. Cleanup in UTC: 21:03 is 04:03 in Vietnam.
+    # EVT-01: events go out right after the commit; this timer picks up what a crash or a broker that
+    # was down left behind. Cleanup in UTC: 21:03 is 04:03 in Vietnam.
     relay-interval: PT1S
+    # a consumer failed: wait this long after failure 1, 2, 3, 4; failure 5 → its .failed queue
+    retry-delays: PT5S, PT30S, PT5M, PT30M
     cleanup-cron: "0 3 21 * * *"
   idempotency:
     # hourly: delete Idempotency-Key rows older than 24 h (M3 plan D-3)

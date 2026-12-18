@@ -27,7 +27,7 @@ Bộ tài liệu này đi theo đúng thứ tự một kỹ sư làm một sản
 | 14 | [Cấu trúc source BE & Coding convention](14-backend-structure-conventions.md) | Mỗi folder/file làm gì, đặt tên, quy tắc viết code | G1.08, G3.07, G4.03 |
 | 15 | [Template code backend](15-backend-code-templates.md) | File mẫu cho từng loại class | G3.07, G4.03 |
 | 16 | [Bản đồ bài học theo mốc](16-lesson-map.md) | Mỗi mốc, mỗi story áp dụng bài học nào, áp vào đâu | Toàn bộ G0–G10 |
-| 17 | [Đi theo từng use case](17-usecase-walkthrough.md) | Mỗi use case đã làm, từng bước, kèm code và dữ liệu trước/sau | G4.06, G4.07, G4.15 |
+| 17 | [Một câu chuyện, toàn bộ hệ thống](17-usecase-walkthrough.md) | Mọi luồng đã làm, kể theo một câu chuyện: code, vì sao làm thế, học được gì | G4.06, G4.07, G4.15 |
 | — | [Review — các case sai đã gặp](reviews/) | Lỗi nào đã lọt qua test, vì sao, sửa ra sao; danh sách soát trước PR | G5.01–G5.06, G10.03 |
 | — | [Runbook staging](runbooks/staging.md) | Dựng máy chủ, deploy, rollback, backup và khôi phục **từng lệnh** | G6.01–G6.03, G6.06 |
 | — | [ADR — Nhật ký quyết định kiến trúc](adr/) | **Vì sao** chọn cách này mà không chọn cách khác | G3.10, G10.03 |
@@ -57,7 +57,7 @@ Bộ tài liệu này đi theo đúng thứ tự một kỹ sư làm một sản
 |---|---|
 | Frontend | Next.js 16 (App Router, Cache Components), TypeScript, Tailwind CSS 4, shadcn/ui, TanStack Query, React Hook Form + Zod; Vitest |
 | Backend | Java 21, Spring Boot 4.x, Spring Web, Spring Data JPA, Spring Security, Bean Validation |
-| Dữ liệu | PostgreSQL 16, Flyway; (M6) RabbitMQ; (AI-1) pgvector; (M7) Redis |
+| Dữ liệu | PostgreSQL 16, Flyway, RabbitMQ; (AI-1) pgvector; (M7) Redis |
 | Thanh toán | Stripe (test mode), COD |
 | Lưu ảnh | Chuẩn S3: SeaweedFS ở local, Cloudflare R2 ở staging |
 | Kiểm thử | JUnit 6, AssertJ, Mockito, Testcontainers, Playwright, k6 |

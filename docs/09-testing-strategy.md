@@ -9,7 +9,7 @@
 ```
                  ▲   E2E (Playwright)              ~10 kịch bản luồng chính      chậm, đắt
                 ▲▲▲  API (MockMvcTester)                     mỗi endpoint
-              ▲▲▲▲▲▲ Integration (Testcontainers: PostgreSQL, SeaweedFS)  repository, transaction, concurrency
+              ▲▲▲▲▲▲ Integration (Testcontainers: PostgreSQL, SeaweedFS, RabbitMQ)  repository, transaction, concurrency
           ▲▲▲▲▲▲▲▲▲▲ Unit (JUnit 6 + AssertJ)  domain, pricing, state machine     nhanh, nhiều
    + Load test (k6) + Architecture test (ArchUnit) + Mutation test (PIT)
 ```
@@ -84,7 +84,7 @@ Test đua chỉ có giá trị khi nó **đỏ lúc bỏ phần sửa đi**; ki�
 
 ## 5. Kịch bản E2E (Playwright)
 
-Nằm ở [`e2e/`](../e2e), chạy mỗi PR (workflow `e2e`), không cần tài khoản Stripe. `playwright.config.ts` tự dựng PostgreSQL trống, kho ảnh SeaweedFS, backend (jar), frontend (bản production) ở cổng riêng; `support/fixtures.sql` nạp dữ liệu viết tay, cố định. Đã có: E2E-01 (bản COD), E2E-02, E2E-03, E2E-04 và E2E-05 (bản cổng giả), E2E-06, E2E-08, `account.spec.ts` (WEB-12: đăng ký, tải lại trang, nhiều tab, đăng xuất).
+Nằm ở [`e2e/`](../e2e), chạy mỗi PR (workflow `e2e`), không cần tài khoản Stripe. `playwright.config.ts` tự dựng PostgreSQL trống, kho ảnh SeaweedFS, backend (jar), frontend (bản production) ở cổng riêng; `support/fixtures.sql` nạp dữ liệu viết tay, cố định. Đã có: E2E-01 (bản COD), E2E-02, E2E-03, E2E-04 và E2E-05 (bản cổng giả), E2E-06, E2E-08, E2E-09, E2E-10, `account.spec.ts` (WEB-12: đăng ký, tải lại trang, nhiều tab, đăng xuất).
 
 Thanh toán thẻ trong E2E (M4 plan D-11): backend chạy cổng giả, bản build web có publishable key giả nên vẫn chọn được "Thẻ", nhưng trang nhập thẻ thấy `provider: FAKE` thì không dựng form Stripe. Phần Stripe làm thì [`support/payments.ts`](../e2e/support/payments.ts) làm thay: mở lần thử thanh toán như trang nhập thẻ, rồi gửi webhook `payment_intent.succeeded` / `payment_failed` ký bằng `STRIPE_WEBHOOK_SECRET` của lượt chạy. Đổi trạng thái đơn, trừ kho, hoàn tiền vẫn là code thật. Bản nhập thẻ thật của E2E-01 (`4242…`) và E2E-04 (`4000 0000 0000 0002`) chạy tay với Stripe test mode trước khi phát hành.
 

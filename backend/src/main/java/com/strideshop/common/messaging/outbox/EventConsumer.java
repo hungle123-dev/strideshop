@@ -9,7 +9,10 @@ package com.strideshop.common.messaging.outbox;
  */
 public interface EventConsumer {
 
-    /** Tên lưu trong {@code processed_event}: đổi tên là coi như một bên nhận mới. */
+    /**
+     * Tên lưu trong {@code processed_event} và là tên queue: đổi tên là coi như một bên nhận mới.
+     * Bỏ hay đổi tên một bên nhận thì phải xóa queue cũ trên RabbitMQ, không thì tin dồn mãi ở đó.
+     */
     String name();
 
     void subscribe(EventSubscriptions on);

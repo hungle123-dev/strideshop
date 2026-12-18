@@ -106,7 +106,7 @@ Module khác chỉ gọi nhau qua **`application`** (use case hoặc port), khô
 
 - Module A cần **hỏi** module B mà B đã gọi A (gọi ngược là vòng phụ thuộc): A khai báo port **driven** trong `A.application.port.driven`, B cài đặt nó bằng adapter trong `B.infrastructure.adapter`. Phụ thuộc vẫn một chiều B → A. Ví dụ CART-06: dọn giỏ cần biết giỏ nào đang có đơn thẻ chờ trả; `cart.application.port.driven.OpenCheckoutPort`, cài đặt ở `ordering.infrastructure.adapter.OpenCheckoutJdbcAdapter`. Port chỉ mang kiểu thường như DTO dưới đây.
 - DTO đi qua ranh giới module (Command, View của use case mà module khác gọi) cũng chỉ mang kiểu thường: `PaymentAttemptView.provider` là `String`, không phải enum `payment.domain.model.PaymentProvider`, vì `ordering.infrastructure` không được import `payment.domain.model`.
-- Phản ứng phụ của một event là một `EventConsumer` trong `infrastructure/event`, nhận qua **outbox** sau commit, ít nhất một lần ([ADR-0014](adr/0014-transactional-outbox.md)). Mỗi bên nhận làm đúng một việc và chạy trong transaction riêng có sẵn, cùng với dấu chống trùng; không tự viết `@TransactionalEventListener`. `name()` nằm trong DB nên không đổi. Ngoại lệ có chủ đích: khi phản ứng phải commit cùng việc chính (thanh toán thành công → đơn `PAID` + trừ kho), listener dùng `@EventListener` đồng bộ, chạy trong transaction của bên phát, và use case nó gọi đòi `Propagation.MANDATORY` (`PaymentEventsListener` → `MarkOrderPaidUseCase`, [ADR-0012](adr/0012-payment-module.md)).
+- Phản ứng phụ của một event là một `EventConsumer` trong `infrastructure/event`, nhận qua **outbox** rồi RabbitMQ, sau commit, ít nhất một lần ([ADR-0014](adr/0014-transactional-outbox.md), [ADR-0015](adr/0015-rabbitmq-after-outbox.md)). Queue được tạo tự động. Mỗi bên nhận làm đúng một việc và chạy trong transaction riêng có sẵn, cùng với dấu chống trùng; không tự viết `@TransactionalEventListener`. `name()` nằm trong DB và là tên queue nên không đổi. Ngoại lệ có chủ đích: khi phản ứng phải commit cùng việc chính (thanh toán thành công → đơn `PAID` + trừ kho), listener dùng `@EventListener` đồng bộ, chạy trong transaction của bên phát, và use case nó gọi đòi `Propagation.MANDATORY` (`PaymentEventsListener` → `MarkOrderPaidUseCase`, [ADR-0012](adr/0012-payment-module.md)).
 
 ### Một request chạy qua các file thế nào
 
@@ -136,7 +136,8 @@ common/
 │   └── util/          Preconditions, StringUtils, SecretTokens (token ngẫu nhiên + SHA-256)
 ├── jpa/               entity/AuditEntity (createdAt, updatedAt), ConstraintViolations (lỗi DB này có phải do constraint X không)
 ├── messaging/event/   SpringDomainEventPublisher (DomainEventPublisher → listener đồng bộ + outbox)
-├── messaging/outbox/  EventConsumer, EventSubscriptions (ai nhận gì), OutboxWriter, OutboxRelay, OutboxJobs (ADR-0014)
+├── messaging/outbox/  EventConsumer, EventSubscriptions (ai nhận gì), OutboxWriter, OutboxRelay, OutboxJobs (ADR-0014);
+│                      EventTopology (queue), EventBroker (gửi), EventReceiver (nhận, thử lại) (ADR-0015)
 └── web/               GlobalExceptionHandler (lỗi → problem+json), RequestIdFilter, CookieValues, SignedInAccount;
                        idempotency/ (IdempotencyFilter, ORD-04; IdempotentResponseRecorder, TD-14);
                        request/UIPageRequestInput (page đếm từ 1, kẹp pageSize), response/UIApiResponse, UIPageResponse

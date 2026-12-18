@@ -34,6 +34,28 @@ services:
       timeout: 3s
       retries: 10
 
+  # Đưa sự kiện từ outbox tới các bên nhận (EVT-02, ADR-0015). Tắt nó thì khách vẫn đặt được đơn, việc
+  # sau đơn chờ trong outbox. Backend không chờ nó lúc khởi động, vì lý do đó.
+  rabbitmq:
+    <<: *service
+    image: rabbitmq:4.3-alpine
+    mem_limit: 384m
+    # thư mục dữ liệu đặt theo tên máy: để tên ngẫu nhiên thì container mới nào cũng bắt đầu từ trống
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: app
+      # chỉ có tác dụng lúc tạo volume; đổi về sau: rabbitmqctl change_password
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?set in .env}
+    volumes:
+      - ./rabbitmq/enabled_plugins:/etc/rabbitmq/enabled_plugins:ro
+      - rabbitmq:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
   backend:
     <<: *service
     image: ${BACKEND_IMAGE:?set in images.env}
@@ -54,6 +76,8 @@ services:
       JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY:?set in .env}
       AUTH_ALLOWED_ORIGINS: https://${DOMAIN:?set in .env}
       WEB_BASE_URL: https://${DOMAIN}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
       MAIL_HOST: mailpit
       MAIL_PORT: "1025"
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
@@ -139,5 +163,6 @@ services:
 
 volumes:
   pgdata:
+  rabbitmq:
   letsencrypt:
   acme:

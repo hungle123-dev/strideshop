@@ -9,6 +9,7 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 ### Added
 
 - Việc sau khi đơn commit (dọn giỏ, xác nhận, số bán) đi qua outbox trong PostgreSQL (EVT-01, ADR-0014): app bị tắt đột ngột thì bật lại vẫn làm nốt, lỗi thì tự thử lại 5 lần, một việc lỗi không kéo theo việc khác. Migration V29. Cách xem và chạy lại sự kiện hỏng ở `docs/runbooks/staging.md` §8.
+- RabbitMQ đưa sự kiện từ outbox tới từng bên nhận (EVT-02, ADR-0015): mỗi bên một queue, lỗi thì thử lại giãn dần, hỏng 5 lần thì vào queue lỗi chờ người xem. RabbitMQ tắt thì khách vẫn đặt được đơn, việc sau đơn chờ và tự đi hết khi nó bật lại. Số đo `outbox_lag_seconds`, `events_failed_total`. **Staging cần thêm `RABBITMQ_PASSWORD`**, xem `docs/runbooks/staging.md` §4.
 
 ### Fixed
 

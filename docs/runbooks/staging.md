@@ -23,7 +23,7 @@ alias dc='docker compose --env-file .env --env-file images.env'    # chạy tron
 
 ## 1. Chuẩn bị
 
-1. **VPS** Ubuntu 24.04, 2 vCPU, 4 GB RAM, 40 GB đĩa, có IPv4. Lúc rảnh cả hệ thống dùng khoảng 530 MB, tổng giới hạn các container là 2,7 GB.
+1. **VPS** Ubuntu 24.04, 2 vCPU, 4 GB RAM, 40 GB đĩa, có IPv4. Lúc rảnh cả hệ thống dùng khoảng 650 MB (530 MB trước khi có RabbitMQ), tổng giới hạn các container là 3,1 GB.
 2. **Domain**, DNS ở Cloudflare: bản ghi `A` (`staging`, hoặc tên khác, miễn khớp `DOMAIN` trong `.env`) trỏ về IP của VPS, bật **Proxied** (mây cam) **ngay từ lúc tạo**: để DNS only dù chỉ một lúc thì IP đã có thể bị các trang lưu lịch sử DNS ghi lại.
    - **SSL/TLS → Full (strict)**. *Flexible* gây vòng lặp chuyển hướng, vì nginx luôn đưa cổng 80 sang HTTPS.
    - **Always Use HTTPS** của Cloudflare: tắt. nginx đã tự chuyển hướng, và Let's Encrypt cần vào được cổng 80.
@@ -128,6 +128,21 @@ dc up -d --wait --wait-timeout 180
 - Một instance nên API gián đoạn trong lúc backend khởi động lại (khoảng 15 giây ở máy dev).
 - Container cũ được tắt êm: làm nốt request đang chạy (tối đa 20 giây) và việc nền như gửi email (tối đa 10 giây), nên `dc up` có thể đứng chờ một lúc. `stop_grace_period` phải dài hơn tổng đó, nếu không Docker giết app giữa chừng.
 - Sửa file trong `nginx/` thì phải `dc up -d --force-recreate nginx`: compose không nhận ra nội dung file mount đã đổi.
+
+### Thêm RabbitMQ vào máy chủ đã dựng trước EVT-02
+
+Làm **một lần**, trước hay sau khi backend mới lên đều được: chưa có RabbitMQ thì khách vẫn đặt được đơn, sự kiện chờ trong outbox.
+
+```bash
+# 1. máy chủ, trong /opt/strideshop
+cp .env .env.bak && printf 'RABBITMQ_PASSWORD=%s\n' "$(openssl rand -hex 24)" >> .env
+# 2. máy dev: chép lại infra/staging như §3 (không đụng tới .env, images.env)
+# 3. máy chủ
+dc up -d --wait
+dc exec -T rabbitmq rabbitmqctl -q list_queues name messages consumers   # mỗi bên nhận 1 consumer
+```
+
+Thiếu `RABBITMQ_PASSWORD` thì mọi lệnh `dc` đều báo lỗi, kể cả deploy: đặt biến trước rồi mới chép file compose mới lên.
 
 ## 5. Job `deploy-staging`
 
@@ -281,26 +296,41 @@ grep 'http_server_requests_seconds_count' metrics.txt # số request theo route 
 | nginx không lên, `cannot load certificate` | Chưa chạy `init-cert.sh` |
 | Chứng chỉ sắp hết hạn | `dc logs certbot`; thử `dc exec certbot certbot renew --dry-run` |
 | Stripe báo webhook 400 | `STRIPE_WEBHOOK_SECRET` phải là của endpoint staging |
-| Giỏ không được dọn, khách không nhận xác nhận, hoặc log có `outbox.event.gave-up` | [Sự kiện giao không được](#sự-kiện-giao-không-được) |
+| Giỏ không được dọn, khách không nhận xác nhận, hoặc log có `gave-up` | [Sự kiện giao không được](#sự-kiện-giao-không-được) |
 | Đầy đĩa | `docker image prune -a --filter until=168h` (xóa image không dùng, cũ hơn 7 ngày) |
 
 ### Sự kiện giao không được
 
-Việc sau khi đơn commit (dọn giỏ, xác nhận, số bán) đi qua bảng `common.outbox_event` ([ADR-0014](../adr/0014-transactional-outbox.md)). Giao hỏng thì tự thử lại sau 5 giây, 30 giây, 5 phút, 30 phút; hỏng lần thứ 5 thì ghi `failed_at` và chờ người xem. Đơn, tiền, kho không bị ảnh hưởng.
+Việc sau khi đơn commit (dọn giỏ, xác nhận, số bán) đi qua hai chặng: outbox trong PostgreSQL, rồi RabbitMQ ([ADR-0014](../adr/0014-transactional-outbox.md), [ADR-0015](../adr/0015-rabbitmq-after-outbox.md)). Đơn, tiền, kho không bị ảnh hưởng. Xem nó kẹt ở chặng nào:
 
 ```bash
-dc exec -T postgres psql -U app -d strideshop <<'SQL'
--- đang chờ: bình thường là 0 hoặc vài dòng mới vài giây
-SELECT count(*), min(created_at) AS oldest FROM common.outbox_event WHERE published_at IS NULL AND failed_at IS NULL;
--- đã bỏ cuộc: bên nhận nào lỗi, lỗi gì
-SELECT id, event_type, created_at, failed_at, last_error, request_id FROM common.outbox_event WHERE failed_at IS NOT NULL ORDER BY failed_at;
-SQL
+# chặng 1: chưa gửi lên RabbitMQ. Bình thường waiting là 0 hoặc vài dòng mới vài giây
+dc exec -T postgres psql -U app -d strideshop -c "SELECT count(*) FILTER (WHERE failed_at IS NULL) AS waiting, count(failed_at) AS gave_up, min(created_at) AS oldest FROM common.outbox_event WHERE published_at IS NULL"
+# chặng 2: đã gửi, bên nhận làm không được. Queue .failed bình thường là 0
+dc exec -T rabbitmq rabbitmqctl -q list_queues name messages consumers
 ```
 
-Nguyên nhân nằm ở log `outbox.delivery.failed` cùng `id`. Sửa xong thì cho chạy lại; app nhận trong khoảng một giây. Bên nhận đã xong không làm lại, vì còn dấu ở `common.processed_event`:
+| Thấy gì | Nghĩa là | Làm gì |
+|---|---|---|
+| `waiting` tăng mãi, log có `outbox.broker.down` | RabbitMQ tắt hoặc sai mật khẩu | `dc ps rabbitmq`, `dc logs --tail 50 rabbitmq`. Bật lại là sự kiện tự đi hết, không phải làm gì thêm |
+| `gave_up` khác 0 | Không queue nào nhận loại sự kiện đó | Chạy câu *Gửi lại từ outbox* bên dưới sau khi queue đã có lại |
+| Queue `events.….failed` khác 0 | Bên nhận hỏng 5 lần | Log `event.delivery.gave-up` có `id` và lỗi. Sửa xong thì *Chuyển về queue cũ* |
+| `consumers` là 0 | Backend không nối được tới RabbitMQ | `dc logs backend`, tìm `ListenerContainer` |
+
+**Chuyển về queue cũ**, ví dụ `cart-cleanup`. Lệnh chuyển hết tin đang có rồi tự dừng; mỗi tin lại được thử đủ 5 lần:
+
+```bash
+c=cart-cleanup
+dc exec -T rabbitmq rabbitmqctl -q set_parameter shovel rerun "{\"src-protocol\":\"amqp091\",\"src-uri\":\"amqp:///%2f\",\"src-queue\":\"events.$c.failed\",\"src-predeclared\":true,\"src-delete-after\":\"queue-length\",\"dest-protocol\":\"amqp091\",\"dest-uri\":\"amqp:///%2f\",\"dest-queue\":\"events.$c\",\"dest-predeclared\":true}"
+```
+
+**Bỏ hẳn** tin không cứu được: `dc exec -T rabbitmq rabbitmqctl purge_queue events.cart-cleanup.failed`.
+
+**Gửi lại từ outbox**, khi RabbitMQ mất dữ liệu hoặc sự kiện đã bỏ cuộc. Outbox giữ 7 ngày; bên đã làm xong tự bỏ qua:
 
 ```sql
-UPDATE common.outbox_event SET failed_at = NULL, attempts = 0, next_attempt_at = now() WHERE id = '<id>';
+UPDATE common.outbox_event SET published_at = NULL, failed_at = NULL, attempts = 0, next_attempt_at = now()
+WHERE created_at > now() - interval '1 day';
 ```
 
 `last_error` là `unreadable: …` nghĩa là bản app đang chạy không biết loại sự kiện này, thường do vừa quay về bản cũ. Đưa bản mới lên lại rồi chạy câu trên.
