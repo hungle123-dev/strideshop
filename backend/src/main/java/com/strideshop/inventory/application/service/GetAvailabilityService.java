@@ -10,6 +10,7 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.strideshop.inventory.application.dto.Availability;
 import com.strideshop.inventory.application.port.driven.StockItemRepositoryPort;
 import com.strideshop.inventory.application.port.driving.GetAvailabilityUseCase;
 import com.strideshop.inventory.domain.model.StockItem;
@@ -28,15 +29,15 @@ public class GetAvailabilityService implements GetAvailabilityUseCase {
 
     @Override
     @Transactional(readOnly = true)
-    public Map<UUID, String> levelsOf(Collection<UUID> skuIds) {
+    public Map<UUID, Availability> levelsOf(Collection<UUID> skuIds) {
         Map<UUID, StockItem> stock =
                 stockItems.findBySkuIds(skuIds).stream()
                         .collect(Collectors.toMap(StockItem::getSkuId, Function.identity()));
-        Map<UUID, String> levels = new LinkedHashMap<>();
+        Map<UUID, Availability> levels = new LinkedHashMap<>();
         for (UUID skuId : skuIds) {
             StockItem item = stock.get(skuId);
             StockLevel level = item == null ? StockLevel.OUT : item.level(LOW_THRESHOLD);
-            levels.put(skuId, level.name());
+            levels.put(skuId, Availability.valueOf(level.name()));
         }
         return levels;
     }

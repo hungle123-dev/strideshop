@@ -53,11 +53,10 @@ import com.strideshop.inventory.domain.exception.ReservationNotActiveException;
 import com.strideshop.inventory.domain.exception.StockShortageException;
 import com.strideshop.inventory.domain.exception.StockShortageException.Shortage;
 import com.strideshop.inventory.domain.model.ReservationStatus;
-import com.strideshop.ordering.domain.exception.CheckoutInProgressException;
+import com.strideshop.ordering.domain.exception.CartChangedException;
 import com.strideshop.ordering.domain.exception.InvalidOrderTransitionException;
 import com.strideshop.ordering.domain.exception.OrderNotPayableException;
 import com.strideshop.ordering.domain.exception.OrderTotalMismatchException;
-import com.strideshop.ordering.domain.exception.PreviousOrderPaymentPendingException;
 import com.strideshop.ordering.domain.exception.ReturnWindowExpiredException;
 import com.strideshop.ordering.domain.model.OrderStatus;
 import com.strideshop.payment.domain.exception.PaymentClosedException;
@@ -142,16 +141,13 @@ class GlobalExceptionHandlerTest {
                         new PaymentProviderUnavailableException("SS-2026-000001", null),
                         HttpStatus.SERVICE_UNAVAILABLE),
                 Arguments.of(new PaymentClosedException("SS-2026-000001"), HttpStatus.CONFLICT),
-                Arguments.of(new CheckoutInProgressException(id), HttpStatus.CONFLICT),
+                Arguments.of(new CartChangedException(id), HttpStatus.CONFLICT),
                 Arguments.of(new InvalidCredentialsException(), HttpStatus.UNAUTHORIZED),
                 Arguments.of(new SessionEndedException(), HttpStatus.UNAUTHORIZED),
                 Arguments.of(new LoginRequiredException(), HttpStatus.UNAUTHORIZED),
                 Arguments.of(new AccessForbiddenException(), HttpStatus.FORBIDDEN),
                 Arguments.of(new OriginNotAllowedException(), HttpStatus.FORBIDDEN),
-                Arguments.of(new RefreshRacedException(), HttpStatus.CONFLICT),
-                Arguments.of(
-                        new PreviousOrderPaymentPendingException("SS-2026-000001"),
-                        HttpStatus.SERVICE_UNAVAILABLE));
+                Arguments.of(new RefreshRacedException(), HttpStatus.CONFLICT));
     }
 
     @ParameterizedTest(name = "{0} -> {1}")

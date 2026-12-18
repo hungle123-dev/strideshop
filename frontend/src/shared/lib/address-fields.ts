@@ -29,7 +29,9 @@ export const addressFields = {
   ),
   line1: required(names.line1),
   line2: optional(),
-  ward: optional(),
+  // Từ 01/07/2025 còn hai cấp: tỉnh và xã/phường (REV-07, U-11). Quận/huyện không hỏi nữa, chỉ giữ
+  // giá trị của địa chỉ cũ đã lưu để gửi lại nguyên vẹn.
+  ward: required(names.ward),
   district: optional(),
   province: required(names.province),
 };

@@ -9,6 +9,7 @@ import { Button } from '@/shared/ui/button';
 import { useAccountOrder } from '../hooks/use-orders';
 import type { OrderDetail } from '../lib/types';
 import { CancelOrder } from './cancel-order';
+import { UnpaidOrderActions } from './card-payment';
 import { OrderDetails, OrderFacts } from './order-details';
 import { OrderProgress } from './order-progress';
 
@@ -46,6 +47,7 @@ export function AccountOrder({ orderNumber }: { orderNumber: string }) {
               <Button asChild>
                 <Link href={routes.orderPayment(orderNumber)}>{t.confirmation.payNow}</Link>
               </Button>
+              <UnpaidOrderActions orderNumber={orderNumber} />
             </div>
           )}
           <CancelOrder orderNumber={orderNumber} order={order.data} />

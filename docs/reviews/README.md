@@ -8,6 +8,7 @@ Mỗi lần deep review một file. Ghi **cái sai** chứ không chỉ cái đ�
 | [2026-12-13 — đo tải đặt đơn](2026-12-13-checkout-load.md) | Đặt đơn khi nhiều người cùng lúc, `Idempotency-Key`, số trên mini-cart | REV-03 | 5 |
 | [2026-12-15 — M4](2026-12-15-m4.md) | Cả M4: phiên, quên mật khẩu, gộp giỏ, hủy đơn, staff, sổ địa chỉ, web | REV-05 (M5) | 3 + 4 ghi nhận |
 | [2026-12-17 — toàn dự án](2026-12-17-whole-project.md) | Code và tài liệu sau `v0.6.0` | REV-06 | 2, cùng dọn code và docs |
+| [2026-12-18 — luồng và kỹ thuật](2026-12-18-flow-and-tech.md) | Mọi trang shop và admin, outbox và RabbitMQ, ranh giới transaction; đối chiếu 19 bài toán với cơ chế giải; E2E và 7 kịch bản thăm dò | REV-07 | 15 luồng + 10 kỹ thuật + 7 bất đồng bộ + 6 quyết định |
 
 Lần trước đó (cuối Sprint 11) ghi ở [m3-plan REV-01](../sprints/m3-plan.md#rev-01--sửa-sau-deep-review-3-sp-): gọi Stripe trong transaction đặt đơn (ngược G4.06), tên thương hiệu thật trong seed, FR-CAT-05 chưa chặn ở API.
 

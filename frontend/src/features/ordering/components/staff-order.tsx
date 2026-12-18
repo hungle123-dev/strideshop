@@ -87,6 +87,10 @@ function History({ changes }: { changes: StaffOrderDetail['history'] }) {
             {change.status === 'CANCELLED' && change.byStaff && change.note && (
               <p className="break-words text-muted-foreground">{s.reasonWas(change.note)}</p>
             )}
+            {change.status === 'CANCELLED' && !change.byStaff && (
+              // REV-07: không phải nhân viên hủy thì là khách tự hủy (ghi chú máy ghi không hiện)
+              <p className="text-muted-foreground">{s.cancelledByCustomer}</p>
+            )}
           </li>
         ))}
       </ol>

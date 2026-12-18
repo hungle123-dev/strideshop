@@ -33,7 +33,8 @@ public record PlaceOrderRequest(
         @NotNull @Valid Address shippingAddress,
         @NotNull ShippingMethod shippingMethod,
         @NotNull PaymentMethod paymentMethod,
-        @NotNull @Valid ExpectedTotal expectedTotal) {
+        @NotNull @Valid ExpectedTotal expectedTotal,
+        @NotNull @PositiveOrZero Long expectedCartVersion) {
 
     /**
      * Cùng dạng với {@code total} của {@code /checkout/quote}: {@code { "amount", "currency" }}.
@@ -61,7 +62,10 @@ public record PlaceOrderRequest(
             @NotBlank @Size(max = 30) String phone,
             @NotBlank @Size(max = 100) String line1,
             @Size(max = 100) String line2,
-            @Size(max = 100) String ward,
+            // Từ 01/07/2025 địa chỉ hành chính còn hai cấp: tỉnh và xã/phường (REV-07, U-11). Bắt
+            // buộc ở đầu vào, không ở domain: đơn và địa chỉ cũ để trống phường vẫn đọc lại được.
+            @NotBlank @Size(max = 100) String ward,
+            // Cấp huyện không còn; giữ trường cho địa chỉ cũ, web không hỏi nữa.
             @Size(max = 100) String district,
             @NotBlank @Size(max = 100) String province) {
 
@@ -90,6 +94,7 @@ public record PlaceOrderRequest(
                 shippingAddress.toDomain(),
                 shippingMethod,
                 paymentMethod,
-                expectedTotal.toDomain());
+                expectedTotal.toDomain(),
+                expectedCartVersion);
     }
 }

@@ -40,11 +40,13 @@ import com.strideshop.ordering.application.dto.OrderViewer;
 import com.strideshop.ordering.application.dto.PlaceOrderCommand;
 import com.strideshop.ordering.application.dto.PlacedOrderView;
 import com.strideshop.ordering.application.dto.QuoteCheckoutCommand;
+import com.strideshop.ordering.application.port.driving.CancelOrderUseCase;
 import com.strideshop.ordering.application.port.driving.GetOrderUseCase;
 import com.strideshop.ordering.application.port.driving.PlaceOrderUseCase;
 import com.strideshop.ordering.application.port.driving.QuoteCheckoutUseCase;
 import com.strideshop.ordering.application.port.driving.StartCardPaymentUseCase;
 import com.strideshop.ordering.domain.exception.CartEmptyException;
+import com.strideshop.ordering.domain.exception.InvalidOrderTransitionException;
 import com.strideshop.ordering.domain.exception.OrderNotFoundException;
 import com.strideshop.ordering.domain.exception.OrderNotPayableException;
 import com.strideshop.ordering.domain.exception.PriceChangedException;
@@ -70,14 +72,16 @@ class CheckoutControllerTest {
     @MockitoBean CartQueryUseCase cartQuery;
     @MockitoBean GetOrderUseCase getOrder;
     @MockitoBean StartCardPaymentUseCase startCardPayment;
+    @MockitoBean CancelOrderUseCase cancelOrder;
 
     private static final String ORDER =
             """
             {"email": " Guest@Example.com ",
              "shippingAddress": {"fullName": "Nguyen Van A", "phone": "+84 900 000 000",
-                                 "line1": "1 Duong ABC", "province": "Ha Noi"},
+                                 "line1": "1 Duong ABC", "ward": "Phuong 1", "province": "Ha Noi"},
              "shippingMethod": "STANDARD", "paymentMethod": "%s",
-             "expectedTotal": {"amount": 1830000, "currency": "VND"}}
+             "expectedTotal": {"amount": 1830000, "currency": "VND"},
+             "expectedCartVersion": 7}
             """;
 
     @BeforeEach
@@ -108,6 +112,8 @@ class CheckoutControllerTest {
         json.extractingPath("$.data.shippingFee.amount").isEqualTo(30_000);
         json.extractingPath("$.data.total.amount").isEqualTo(1_830_000);
         json.extractingPath("$.data.total.currency").isEqualTo("VND");
+        // REV-07 U-1: the web sends it back when placing, so the order is the cart it showed
+        json.extractingPath("$.data.cartVersion").isEqualTo(7);
         assertThat(result.getResponse().getHeader(HttpHeaders.CACHE_CONTROL)).isEqualTo("no-store");
     }
 
@@ -188,6 +194,7 @@ class CheckoutControllerTest {
         assertThat(sent.getValue().paymentMethod()).isEqualTo(PaymentMethod.CARD);
         assertThat(sent.getValue().expectedTotal())
                 .isEqualTo(Money.ofMinor(1_830_000, Currency.getInstance("VND")));
+        assertThat(sent.getValue().expectedCartVersion()).isEqualTo(7);
     }
 
     @Test
@@ -302,6 +309,38 @@ class CheckoutControllerTest {
         json.extractingPath("$.data.refundStatus").isEqualTo("NONE");
     }
 
+    /** REV-07: "Đổi cách thanh toán" for a guest, with the access cookie like the payment page. */
+    @Test
+    void cancelUnpaid_readsTheAccessCookie_andShowsTheOrder() {
+        OrderViewer guest = new OrderViewer(null, "secret-token");
+        when(cancelOrder.cancelUnpaid("SS-2026-000123", guest)).thenReturn(detail());
+
+        var result =
+                mvc.post()
+                        .uri("/api/v1/checkout/orders/SS-2026-000123/cancel")
+                        .cookie(new Cookie("order_access", "secret-token"))
+                        .exchange();
+
+        assertThat(result).hasStatusOk();
+        assertThat(result)
+                .bodyJson()
+                .extractingPath("$.data.orderNumber")
+                .isEqualTo("SS-2026-000123");
+        assertThat(result.getResponse().getHeader(HttpHeaders.CACHE_CONTROL)).isEqualTo("no-store");
+    }
+
+    @Test
+    void cancelUnpaid_paidMeanwhile_is409() {
+        when(cancelOrder.cancelUnpaid(any(), any()))
+                .thenThrow(
+                        new InvalidOrderTransitionException(
+                                OrderStatus.PAID, OrderStatus.CANCELLED));
+
+        var result = mvc.post().uri("/api/v1/checkout/orders/SS-2026-000123/cancel").exchange();
+
+        assertThat(result).hasStatus(HttpStatus.CONFLICT);
+    }
+
     @Test
     void guestOrder_withoutCookie_isNotFound() {
         when(getOrder.get("SS-2026-000123", new OrderViewer(null, null)))
@@ -356,6 +395,11 @@ class CheckoutControllerTest {
                 "\"currency\": \"VND\"|\"currency\": \"XYZ\"",
                 "\"currency\": \"VND\"|\"currency\": \"VN\"",
                 "{\"amount\": 1830000, \"currency\": \"VND\"}|null",
+                // REV-07: the cart version the customer saw, likewise
+                "\"expectedCartVersion\": 7|\"expectedCartVersion\": null",
+                "\"expectedCartVersion\": 7|\"expectedCartVersion\": -1",
+                // U-11: two-level addresses since 2025-07-01, the ward is required
+                "\"ward\": \"Phuong 1\", |",
             })
     void placeOrder_invalidDetails_isBadRequest(String replacement) {
         String[] parts = replacement.split("\\|", -1);

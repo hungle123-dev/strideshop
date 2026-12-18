@@ -86,7 +86,7 @@ describe('useAddToCart (optimistic)', () => {
   });
 });
 
-describe('useAddToCart: bấm liên tục (REV-03)', () => {
+describe('useAddToCart: bấm liên tục (REV-07 T-4)', () => {
   beforeEach(() => vi.clearAllMocks());
   afterEach(() => vi.unstubAllGlobals());
 
@@ -112,40 +112,46 @@ describe('useAddToCart: bấm liên tục (REV-03)', () => {
     return { server, posts, added, refused };
   }
 
-  async function clickTwice(posts: unknown[]) {
+  async function clickTwice() {
     renderCart();
     await waitFor(() => expect(badge()).toHaveTextContent('1'));
     const button = screen.getByRole('button', { name: 'Thêm' });
     await userEvent.click(button);
     await userEvent.click(button);
-    await waitFor(() => expect(posts).toHaveLength(2));
-    expect(badge()).toHaveTextContent('3');
   }
 
-  it('lượt sau thành công trước, lượt đầu lỗi sau: số vẫn đúng như server', async () => {
-    const { server, posts, added, refused } = stubServer(1);
-    await clickTwice(posts);
-
-    server.count = 2; // chỉ lượt thứ hai vào giỏ
-    posts[1](added(2));
-    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1));
-    posts[0](refused());
-    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
-
-    await waitFor(() => expect(badge()).toHaveTextContent('2'));
-  });
-
-  it('cả hai thành công nhưng response cũ về sau: không bị số cũ ghi đè', async () => {
+  /**
+   * Lượt sau chỉ đi khi lượt trước đã có câu trả lời: response không thể về lẫn thứ tự, và lượt
+   * đầu của khách vãng lai đã kịp nhận cookie giỏ, nên lượt sau không tạo giỏ thứ hai (TD-22).
+   */
+  it('lượt sau chờ lượt trước; số cuối là số server trả về sau cùng', async () => {
     const { server, posts, added } = stubServer(1);
-    await clickTwice(posts);
+    await clickTwice();
 
+    expect(badge()).toHaveTextContent('3'); // cả hai lượt cộng ngay, chưa chờ server
+    expect(posts).toHaveLength(1);
+
+    server.count = 2;
+    posts[0](added(2));
+    await waitFor(() => expect(posts).toHaveLength(2));
     server.count = 3;
     posts[1](added(3));
-    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1));
-    posts[0](added(2));
-    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(2));
 
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(badge()).toHaveTextContent('3'));
+  });
+
+  it('lượt đầu bị từ chối: trả lại phần của nó, lượt sau vẫn chạy', async () => {
+    const { server, posts, added, refused } = stubServer(1);
+    await clickTwice();
+
+    posts[0](refused());
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(posts).toHaveLength(2));
+    server.count = 2;
+    posts[1](added(2));
+
+    await waitFor(() => expect(badge()).toHaveTextContent('2'));
   });
 });
 

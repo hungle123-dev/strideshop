@@ -1,15 +1,21 @@
 import { Banknote, PackageSearch, Truck, Undo2 } from 'lucide-react';
 import { t } from '@/shared/i18n';
+import { shippingTerms } from '@/shared/lib/shipping-policy.server';
 
-const BENEFITS = [
-  { icon: Truck, ...t.home.benefits.shipping },
-  { icon: Banknote, ...t.home.benefits.payment },
-  { icon: PackageSearch, ...t.home.benefits.tracking },
-  { icon: Undo2, ...t.home.benefits.cancel },
-];
+const b = t.home.benefits;
 
-/** Bốn điều shop đang làm thật; không hứa thứ chưa có (đổi trả, quà tặng). */
-export function HomeBenefits() {
+/**
+ * Bốn điều shop đang làm thật; không hứa thứ chưa có (đổi trả, quà tặng). Mức miễn phí giao hàng
+ * lấy từ server (REV-07, U-12).
+ */
+export async function HomeBenefits() {
+  const terms = await shippingTerms();
+  const BENEFITS = [
+    { icon: Truck, title: b.shipping.title, text: b.shipping.text(terms?.freeFrom ?? null) },
+    { icon: Banknote, ...b.payment },
+    { icon: PackageSearch, ...b.tracking },
+    { icon: Undo2, ...b.cancel },
+  ];
   return (
     <section aria-label={t.home.benefitsTitle} className="border-b">
       <ul className="shell grid grid-cols-2 gap-x-4 gap-y-6 py-8 lg:grid-cols-4">

@@ -238,7 +238,7 @@ ORD-05 (`V8__card_payment.sql`; `ordering.payment` bị bỏ ở V14, xem [Schem
 
 Không lưu `client_secret`: trình duyệt nhận nó từ `POST /checkout/orders/{n}/payment`, server đọc lại từ Stripe khi cần (REV-01); nó cũng không nằm trong response đặt đơn được lưu ở `common.idempotency_key`. Hai ràng buộc `UNIQUE` là luật dữ liệu (như `uk_orders_order_number`), không phải index thêm cho hiệu năng.
 
-Mã đơn (ORD-12, `V24__order_number_per_year.sql`, thay sequence của M3 plan D-2): bảng `ordering.order_number_counter(year, last_number)`, mỗi năm một dòng; năm lấy từ `Clock` theo giờ Việt Nam (`strideshop.ordering.business-zone`). Số tiếp theo lấy bằng `INSERT … ON CONFLICT (year) DO UPDATE SET last_number = last_number + 1 RETURNING last_number` **trong transaction đặt đơn**: dòng của năm bị khóa tới khi transaction kết thúc, nên hai checkout không bao giờ cùng số; đơn hỏng rollback cả lần tăng, nên số trong năm liền nhau, không lỗ. Mỗi năm đếm lại từ 1, tối đa 999.999 đơn một năm (`OrderNumber.MAX_SEQUENCE`; vượt thì đặt đơn lỗi và bộ đếm không đổi). `OrderPlacer` khóa dòng tồn kho **trước** khi lấy số: mọi checkout khóa theo thứ tự tồn kho → bộ đếm, nên không deadlock. Đổi lại, từ lúc lấy số tới commit các checkout xếp hàng một-một ở bộ đếm (phần đó chỉ còn ghi đơn, trừ kho / mở thanh toán). Migration khởi tạo bộ đếm từ số lớn nhất đã có trong từng năm, rồi bỏ `order_number_seq`.
+Mã đơn (ORD-12, `V24__order_number_per_year.sql`, thay sequence của M3 plan D-2): bảng `ordering.order_number_counter(year, last_number)`, mỗi năm một dòng; năm lấy từ `Clock` theo giờ Việt Nam (`strideshop.ordering.business-zone`). Số tiếp theo lấy bằng `INSERT … ON CONFLICT (year) DO UPDATE SET last_number = last_number + 1 RETURNING last_number` **trong transaction đặt đơn**: dòng của năm bị khóa tới khi transaction kết thúc, nên hai checkout không bao giờ cùng số; đơn hỏng rollback cả lần tăng, nên số trong năm liền nhau, không lỗ. Mỗi năm đếm lại từ 1, tối đa 999.999 đơn một năm (`OrderNumber.MAX_SEQUENCE`; vượt thì đặt đơn lỗi và bộ đếm không đổi). `PlaceOrderService` khóa dòng tồn kho **trước** khi lấy số: mọi checkout khóa theo thứ tự tồn kho → bộ đếm, nên không deadlock. Đổi lại, từ lúc lấy số tới commit các checkout xếp hàng một-một ở bộ đếm (phần đó chỉ còn ghi đơn, trừ kho / mở thanh toán). Migration khởi tạo bộ đếm từ số lớn nhất đã có trong từng năm, rồi bỏ `order_number_seq`.
 
 REV-01 (`V9__single_currency.sql`, `V10__neutral_catalog_names.sql`):
 
@@ -266,7 +266,7 @@ ORD-07, REV-02 (`V13__one_pending_order_per_cart.sql`):
 
 | Index | Cột chính | Ràng buộc |
 |---|---|---|
-| `uk_orders_pending_cart` | `UNIQUE ordering.orders (cart_id) WHERE status = 'PENDING_PAYMENT'` | Index một phần cho BD-09 (tìm đơn chờ của giỏ trước mỗi lần đặt), `UNIQUE` (REV-02) để hai lần đặt cùng lúc từ một giỏ không cùng thành đơn chờ: lần sau → 409 `CHECKOUT_IN_PROGRESS`. `status` phải là hằng trong câu SQL, không là tham số — đo ở [perf/superseded-order-lookup.md](perf/superseded-order-lookup.md) |
+| ~~`uk_orders_pending_cart`~~ | Bỏ ở V30 (REV-07, [ADR-0016](adr/0016-cart-leaves-at-order.md)) | BD-09 không còn: hàng rời giỏ lúc đặt đơn |
 
 ORD-08 (`V18__customer_orders_index.sql`):
 
@@ -278,8 +278,8 @@ ORD-11 (`V22__order_cart_version.sql`, M4 plan D-10, TD-18):
 
 | Cột / index | Cột chính | Ràng buộc |
 |---|---|---|
-| `ordering.orders.cart_version` | `cart.cart.version` lúc đọc ra các dòng hàng của đơn: cùng `cart_id` nó chỉ đúng **những gì đã mua**. NULL với đơn đặt trước V22 | CHECK `ck_orders_cart_version`: có `cart_version` thì phải có `cart_id`. Không FK (khác module) |
-| `uk_orders_cart_version` | `UNIQUE ordering.orders (cart_id, cart_version) WHERE status NOT IN ('CANCELLED', 'EXPIRED')` | Mỗi trạng thái của một giỏ chỉ ra một đơn còn hiệu lực. Hai tab cùng đặt COD đọc cùng một phiên bản giỏ và cùng qua mọi bước kiểm: hàng đã mua rời giỏ **sau** commit, nên khóa dòng giỏ cũng không chặn được tab thứ hai. Lần ghi sau chờ lần trước commit rồi vấp index → 409 `CART_ALREADY_ORDERED`. Đơn hủy/hết hạn không tính, nên giỏ đặt lại được. Hai đơn thẻ cùng phiên bản vấp `uk_orders_pending_cart` trước (PostgreSQL kiểm index theo thứ tự tạo) → vẫn `CHECKOUT_IN_PROGRESS`. Không câu đọc nào dùng index này; chi phí ghi đo ở [perf/order-cart-version.md](perf/order-cart-version.md) |
+| ~~`ordering.orders.cart_version`~~ | Bỏ ở V30 cùng CHECK `ck_orders_cart_version` | Phiên bản giỏ được kiểm ngay trong transaction đặt đơn (khóa lạc quan của giỏ) |
+| ~~`uk_orders_cart_version`~~ | Bỏ ở V30 (REV-07) | Cơ chế thứ hai cho cùng bài toán "hai tab đặt một giỏ"; nay chỉ còn khóa lạc quan của giỏ |
 
 Phiên bản giỏ và các dòng hàng được đọc trong **một** câu SELECT (`CartJpaRepository.findWithLinesById`, `LEFT JOIN cart_line`): đọc bằng hai câu thì giữa chúng, request khác có thể đã sửa giỏ và commit, phiên bản đọc được không còn khớp các dòng.
 
@@ -317,9 +317,9 @@ EVT-01 (`V29__outbox.sql`, [ADR-0014](adr/0014-transactional-outbox.md)):
 | Bảng | Cột chính | Ràng buộc |
 |---|---|---|
 | `common.outbox_event` | `id` (= `eventId`), `event_type` (`OrderPlacedEvent`), `payload` (jsonb), `request_id`, `created_at`, `attempts` (số lần gửi mà không queue nào nhận), `next_attempt_at`, `published_at` (RabbitMQ đã nhận, [ADR-0015](adr/0015-rabbitmq-after-outbox.md)), `failed_at` (đã bỏ cuộc), `last_error` (chỉ tên lỗi, không có dữ liệu cá nhân) | PK `id`; không vừa `published_at` vừa `failed_at`; index một phần `ix_outbox_event_due (next_attempt_at)` chỉ chứa dòng đang chờ ([perf/outbox.md](perf/outbox.md)) |
-| `common.processed_event` | `consumer` (`cart-cleanup`, `order-confirmation`, `sales-count`), `event_id`, `processed_at` | PK (`event_id`, `consumer`). Ghi cùng transaction với việc của bên nhận. Không FK sang `outbox_event`: vòng giao đang khóa dòng đó, kiểm tra khóa ngoại từ kết nối khác sẽ phải chờ chính nó |
+| `common.processed_event` | `consumer` (`order-confirmation`, `sales-count`; `cart-cleanup` đã bỏ ở REV-07), `event_id`, `processed_at` | PK (`event_id`, `consumer`). Ghi cùng transaction với việc của bên nhận. Không FK sang `outbox_event`: tin có thể tới bên nhận khi vòng giao còn khóa dòng đó, kiểm tra khóa ngoại sẽ phải chờ |
 
-Job `outbox-cleanup` mỗi đêm xóa sự kiện đã gửi quá 7 ngày cùng dấu của chúng. Sự kiện đã bỏ cuộc không bị xóa.
+Job `outbox-cleanup` mỗi đêm xóa sự kiện đã gửi quá 7 ngày, và dấu `processed_event` quá **30 ngày** (REV-07, A-5: một tin có thể có bản thứ hai nằm trong queue lỗi lâu hơn một tuần). Sự kiện đã bỏ cuộc không bị xóa.
 
 ### Schema `cart` (CART-01, `V4__cart.sql`; CART-05, `V17__one_cart_per_customer.sql`)
 
@@ -420,16 +420,16 @@ WHERE sku_id = :skuId AND on_hand - reserved >= :qty;
 - Isolation `READ COMMITTED` là đủ vì điều kiện được kiểm tra **bên trong** câu UPDATE (row lock được giữ tới commit).
 - `CHECK (on_hand - reserved >= 0)` là lưới an toàn cuối cùng ở DB.
 
-**Thứ tự khóa khi một transaction đụng nhiều bảng** (REV-02, ORD-12, REV-06):
+**Thứ tự khóa khi một transaction đụng nhiều bảng** (REV-02, ORD-12, REV-06, REV-07):
 
 | Đường đi | Thứ tự khóa |
 |---|---|
-| Đặt đơn (`OrderPlacer`), kể cả đóng đơn cũ cùng giỏ | tồn kho (mọi SKU, sắp theo id) → thanh toán cũ → đơn cũ → bộ đếm mã đơn → đơn mới |
-| Đóng đơn chờ: hết hạn, khách hủy (`PendingOrderCloser`) | tồn kho → thanh toán → đơn |
+| Đặt đơn (`PlaceOrderService`) | tồn kho (mọi SKU, sắp theo id) → bộ đếm mã đơn → đơn mới → **giỏ** |
+| Đóng đơn chờ: hết hạn, khách hủy, đổi cách thanh toán (`PendingOrderCloser`) | tồn kho → thanh toán → đơn → **giỏ** (hàng về giỏ) |
 | Webhook báo đã trả (`PaymentRecorder` → `MarkOrderPaidService`) | thanh toán → tồn kho → đơn |
 | Hủy đơn đã bán (`OrderCanceller`) | đơn → tồn kho → thanh toán |
 
-Hai dòng đầu chạm cùng một đơn chờ từ hai tab, nên **phải** cùng chiều: trước REV-06 đường đóng đơn khóa thanh toán trước và deadlock thật với đường đặt lại. Hai dòng sau khác chiều mà không vướng: chỉ đóng được thanh toán khi không còn lần thử `OPEN`, còn webhook báo thành công thì lần thử đó đang `OPEN`, nên hai bên không cùng ghi một thanh toán; đơn đã bán không bao giờ ở đường đóng đơn chờ. Thêm đường mới đụng đơn **chờ tiền** thì khóa tồn kho trước.
+Hai dòng đầu chạm cùng kho và cùng giỏ (khách hủy đơn chờ ở tab này trong lúc tab kia đặt đơn), nên **phải** cùng chiều: tồn kho trước, giỏ sau cùng. Trước REV-06 đường đóng đơn khóa thanh toán trước và deadlock thật với đường đặt lại; `OrderCancellationIT.cancelWhileACheckoutHoldsTheStock_waits_doesNotDeadlock` giữ chiều này. Hai dòng sau khác chiều mà không vướng: chỉ đóng được thanh toán khi không còn lần thử `OPEN`, còn webhook báo thành công thì lần thử đó đang `OPEN`, nên hai bên không cùng ghi một thanh toán; đơn đã bán không bao giờ ở đường đóng đơn chờ. Thêm đường mới đụng đơn **chờ tiền** thì khóa tồn kho trước.
 
 | Phương án | Ưu | Nhược | Dùng khi |
 |---|---|---|---|

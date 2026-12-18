@@ -6,7 +6,9 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Currency;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -19,7 +21,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 import com.strideshop.cart.application.dto.AddCartItemCommand;
@@ -35,15 +36,13 @@ import com.strideshop.catalog.infrastructure.adapter.CategoryPersistenceAdapter;
 import com.strideshop.catalog.infrastructure.adapter.ProductPersistenceAdapter;
 import com.strideshop.common.domain.model.Email;
 import com.strideshop.common.domain.model.Money;
-import com.strideshop.inventory.domain.exception.ReservationNotActiveException;
 import com.strideshop.inventory.domain.exception.StockShortageException;
 import com.strideshop.inventory.domain.model.StockItem;
 import com.strideshop.inventory.infrastructure.adapter.StockItemPersistenceAdapter;
 import com.strideshop.ordering.application.dto.PlaceOrderCommand;
 import com.strideshop.ordering.application.port.driving.PlaceOrderUseCase;
-import com.strideshop.ordering.domain.exception.CartAlreadyOrderedException;
+import com.strideshop.ordering.domain.exception.CartChangedException;
 import com.strideshop.ordering.domain.exception.CartEmptyException;
-import com.strideshop.ordering.domain.exception.CheckoutInProgressException;
 import com.strideshop.ordering.domain.model.PaymentMethod;
 import com.strideshop.ordering.domain.model.ShippingAddress;
 import com.strideshop.ordering.domain.model.ShippingMethod;
@@ -157,15 +156,18 @@ class CheckoutConcurrencyIT {
                 .isEqualTo(PAIRS); // the losers rolled back their payment with their order
     }
 
+    /**
+     * REV-07 (B-4): eight tabs place a card order from one cart at once. No unique index is left
+     * for this: the bought pair leaves the cart inside the placing transaction, so the cart's own
+     * optimistic lock lets one tab through and turns every other one into CART_CHANGED.
+     */
     @RepeatedTest(3)
-    void oneCart_placedFromEightTabsAtOnce_leavesOneWaitingOrder_andOneHold() throws Exception {
-        // REV-02: the cart's pending orders are looked up outside the placing transaction, so all
-        // tabs may see none; uk_orders_pending_cart makes every loser fail instead of holding twice
+    void oneCart_cardOrderFromEightTabsAtOnce_isOneWaitingOrder_andOneHold() throws Exception {
         UUID cart = addToCart.execute(new AddCartItemCommand(CartOwner.guest(null), sku, 1)).id();
 
         List<Outcome> outcomes = checkOutAtOnce(Collections.nCopies(8, cart), PaymentMethod.CARD);
 
-        assertThat(outcomes).contains(Outcome.PLACED).doesNotContain(Outcome.SHORT);
+        assertThat(outcomes).containsOnlyOnce(Outcome.PLACED).doesNotContain(Outcome.SHORT);
         assertThat(
                         count(
                                 "SELECT count(*) FROM ordering.orders WHERE status ="
@@ -176,9 +178,9 @@ class CheckoutConcurrencyIT {
     }
 
     /**
-     * ORD-11 acceptance (TD-18, D-10): eight tabs place a cash order from one cart at once. Every
-     * tab reads the same cart version and passes every check, so only uk_orders_cart_version stops
-     * the others; the purchased pair leaves the cart only after commit.
+     * ORD-11, REV-07 (B-4): eight tabs place a cash order from one cart at once. Every tab reads
+     * the same cart version and passes every check up to taking the pair out of the cart; there the
+     * cart's optimistic lock stops all but one.
      */
     @RepeatedTest(3)
     void oneCart_cashOrderFromEightTabsAtOnce_isOneOrder_andOnePairSold() throws Exception {
@@ -188,6 +190,7 @@ class CheckoutConcurrencyIT {
 
         assertThat(outcomes).containsOnlyOnce(Outcome.PLACED).doesNotContain(Outcome.SHORT);
         assertThat(count("SELECT count(*) FROM ordering.orders")).isOne();
+        assertThat(count("SELECT count(*) FROM cart.cart_line")).isZero();
         assertThat(stock()).isEqualTo((PAIRS - 1) + "|0");
         assertThat(
                         count(
@@ -198,9 +201,10 @@ class CheckoutConcurrencyIT {
 
     @Test
     void moreBuyersThanPooledConnections_everyOrderIsPlaced_andEveryCartEmptied() throws Exception {
-        // REV-03: an order holds its connection until its AFTER_COMMIT listeners return. While the
-        // listeners ran on the same thread and opened a second transaction, as many orders as the
-        // pool has connections waited for each other until the pool timed out.
+        // REV-03: an order must not need a second connection. While AFTER_COMMIT listeners ran on
+        // the same thread and opened another transaction, as many orders as the pool has
+        // connections waited for each other until the pool timed out. Since REV-07 the cart is
+        // emptied inside the placing transaction itself.
         int buyers = 5 * hikari.getMaximumPoolSize();
         jdbc.sql("UPDATE inventory.stock_item SET on_hand = ?").param(buyers).update();
         List<UUID> carts = new ArrayList<>();
@@ -214,7 +218,6 @@ class CheckoutConcurrencyIT {
         assertThat(outcomes).hasSize(buyers).containsOnly(Outcome.PLACED);
         assertThat(stock()).isEqualTo("0|0");
         assertOrderNumbersAreConsecutive();
-        asyncTasks.awaitIdle();
         assertThat(count("SELECT count(*) FROM cart.cart_line")).isZero();
     }
 
@@ -233,13 +236,18 @@ class CheckoutConcurrencyIT {
     private enum Outcome {
         PLACED,
         SHORT,
-        /** Lost to a concurrent placing from the same cart (409, the client reloads). */
+        /**
+         * Lost to a concurrent placing from the same cart (409 CART_CHANGED, or cart now empty).
+         */
         LOST_RACE
     }
 
     /** Every buyer starts at the same instant on a virtual thread; any other error fails. */
     private List<Outcome> checkOutAtOnce(List<UUID> carts, PaymentMethod paymentMethod)
             throws Exception {
+        // what each buyer saw on the checkout page, read before anybody places
+        Map<UUID, Long> versions = new HashMap<>();
+        carts.forEach(cart -> versions.put(cart, cartVersion(cart)));
         CountDownLatch go = new CountDownLatch(1);
         List<Future<Outcome>> futures = new ArrayList<>();
         try (ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
@@ -249,18 +257,14 @@ class CheckoutConcurrencyIT {
                                 () -> {
                                     go.await();
                                     try {
-                                        placeOrder.place(command(cart, paymentMethod));
+                                        placeOrder.place(
+                                                command(cart, versions.get(cart), paymentMethod));
                                         return Outcome.PLACED;
                                     } catch (StockShortageException e) {
                                         return Outcome.SHORT;
-                                    } catch (CheckoutInProgressException
-                                            | CartAlreadyOrderedException
-                                            | CartEmptyException
-                                            | OptimisticLockingFailureException
-                                            | ReservationNotActiveException e) {
-                                        // the same cart's tabs racing: insert blocked by a
-                                        // unique index, the winner already took the pair out
-                                        // of the cart, or two tabs superseding the same order
+                                    } catch (CartChangedException | CartEmptyException e) {
+                                        // the same cart's tabs racing: the winner took the pair
+                                        // out of the cart after this tab read it, or before
                                         return Outcome.LOST_RACE;
                                     }
                                 }));
@@ -274,7 +278,15 @@ class CheckoutConcurrencyIT {
         return outcomes;
     }
 
-    private static PlaceOrderCommand command(UUID cart, PaymentMethod paymentMethod) {
+    private long cartVersion(UUID cart) {
+        return jdbc.sql("SELECT version FROM cart.cart WHERE id = ?")
+                .param(cart)
+                .query(Long.class)
+                .single();
+    }
+
+    private static PlaceOrderCommand command(
+            UUID cart, long cartVersion, PaymentMethod paymentMethod) {
         return new PlaceOrderCommand(
                 null,
                 cart,
@@ -283,7 +295,8 @@ class CheckoutConcurrencyIT {
                         "Nguyen Van A", "0900000000", "1 Duong ABC", null, null, null, "Ha Noi"),
                 ShippingMethod.STANDARD,
                 paymentMethod,
-                TOTAL);
+                TOTAL,
+                cartVersion);
     }
 
     private String stock() {

@@ -53,7 +53,6 @@ import com.strideshop.ordering.application.port.driven.OrderRepositoryPort;
 import com.strideshop.ordering.application.port.driving.CancelOrderUseCase;
 import com.strideshop.ordering.application.port.driving.PlaceOrderUseCase;
 import com.strideshop.ordering.application.port.driving.StartCardPaymentUseCase;
-import com.strideshop.ordering.application.service.PendingOrderCloser;
 import com.strideshop.ordering.domain.model.Order;
 import com.strideshop.ordering.domain.model.OrderNumber;
 import com.strideshop.ordering.domain.model.PaymentMethod;
@@ -97,7 +96,6 @@ class OrderCancellationIT {
     @Autowired CancelOrderUseCase cancelOrder;
     @Autowired OrderRepositoryPort orders;
     @Autowired LockStockUseCase lockStock;
-    @Autowired PendingOrderCloser closer;
     @Autowired RefundRetryJob refundJob;
     @Autowired RetryPendingRefundsUseCase retryPendingRefunds;
     @Autowired PaymentProviderPort provider;
@@ -284,6 +282,8 @@ class OrderCancellationIT {
             assertThat(movements("RESTOCK")).isZero();
             assertThat(lastNote(order.number())).isEqualTo("cancelled by customer");
             assertThat(fake().status(null, order.ref())).isEqualTo(ProviderPaymentStatus.CANCELED);
+            // B-7: an order that ended unpaid gives its pair back to the cart it came from
+            assertThat(cartQuantity(lan)).isOne();
         }
 
         @Test
@@ -435,19 +435,20 @@ class OrderCancellationIT {
         }
 
         /**
-         * REV-06: the member cancels a waiting order in one tab while another tab places the cart
-         * again. Placing holds the stock rows, then closes the old payment; cancelling used to lock
-         * them the other way round, and PostgreSQL killed one of them (500). Deterministic: placing
-         * reaches the payment only once the cancel is seen waiting on a lock.
+         * REV-06, REV-07: the member cancels a waiting order in one tab while a checkout in another
+         * tab holds the same stock rows and then writes the member's cart. Both take stock first
+         * and the cart row last, so the cancel waits instead of deadlocking (PostgreSQL would kill
+         * one of them: a 500). Deterministic: the checkout writes the cart only once the cancel is
+         * seen waiting on a lock.
          */
         @Test
-        void cancelWhileTheCartIsPlacedAgain_doesNotDeadlock() throws Exception {
+        void cancelWhileACheckoutHoldsTheStock_waits_doesNotDeadlock() throws Exception {
             String number = unpaidOrder(lan);
             try (ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
                 Future<Integer> member =
                         transactions.execute(
                                 tx -> {
-                                    // the steps of OrderPlacer that touch the old order
+                                    // a checkout's order of locks: stock rows, …, then the cart
                                     lockStock.lock(List.of(sku));
                                     Future<Integer> cancelling =
                                             pool.submit(
@@ -456,17 +457,21 @@ class OrderCancellationIT {
                                                                     .getResponse()
                                                                     .getStatus());
                                     waitUntilSomebodyWaitsOnALock();
-                                    closer.supersede(load(number).getId(), Instant.now());
+                                    jdbc.sql(
+                                                    "UPDATE cart.cart SET updated_at = now()"
+                                                            + " WHERE customer_id = ?")
+                                            .param(lan)
+                                            .update();
                                     return cancelling;
                                 });
 
-                assertThat(member.get(30, TimeUnit.SECONDS)).isEqualTo(409);
+                assertThat(member.get(30, TimeUnit.SECONDS)).isEqualTo(200);
             }
             assertThat(orderStatus(number)).isEqualTo("CANCELLED");
             assertThat(paymentStatus(number)).isEqualTo("CLOSED");
             assertThat(stock()).isEqualTo(STOCK + "|0");
             assertThat(movements("RELEASE")).isOne();
-            assertThat(soldCount()).isZero();
+            assertThat(cartQuantity(lan)).isOne();
         }
 
         /** Either one may win; whichever does, the other is refused and stock adds up. */
@@ -599,8 +604,7 @@ class OrderCancellationIT {
     }
 
     /** Members get free delivery (FR-CHK-10): the total they saw is just the pairs (BD-12). */
-    private static PlaceOrderCommand command(
-            UUID account, UUID cart, PaymentMethod method, int pairs) {
+    private PlaceOrderCommand command(UUID account, UUID cart, PaymentMethod method, int pairs) {
         return new PlaceOrderCommand(
                 account,
                 cart,
@@ -609,7 +613,21 @@ class OrderCancellationIT {
                         "Tran Thi Lan", "0900000000", "1 Duong ABC", null, null, null, "Ha Noi"),
                 ShippingMethod.STANDARD,
                 method,
-                Money.ofMinor(900_000L * pairs, java.util.Currency.getInstance("VND")));
+                Money.ofMinor(900_000L * pairs, java.util.Currency.getInstance("VND")),
+                jdbc.sql("SELECT version FROM cart.cart WHERE id = ?")
+                        .param(cart)
+                        .query(Long.class)
+                        .single());
+    }
+
+    /** Units of the shoe in the account's cart. */
+    private long cartQuantity(UUID account) {
+        return jdbc.sql(
+                        "SELECT coalesce(sum(l.quantity), 0) FROM cart.cart_line l"
+                                + " JOIN cart.cart c ON c.id = l.cart_id WHERE c.customer_id = ?")
+                .param(account)
+                .query(Long.class)
+                .single();
     }
 
     private void staffStartsProcessing(String number) {

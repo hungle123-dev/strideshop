@@ -15,6 +15,7 @@ import com.strideshop.ordering.domain.model.ShippingMethod;
  * @param customerId tài khoản đang đăng nhập; {@code null} với khách vãng lai
  * @param cartId giỏ của khách, lấy từ {@code CartQueryUseCase.findId}; {@code null} khi chưa có
  * @param expectedTotal tổng tiền khách đã thấy (BD-12): chỉ để so, không dùng để tính
+ * @param expectedCartVersion phiên bản giỏ của báo giá khách đã thấy (REV-07, B-3)
  */
 public record PlaceOrderCommand(
         UUID customerId,
@@ -23,4 +24,5 @@ public record PlaceOrderCommand(
         ShippingAddress shippingAddress,
         ShippingMethod shippingMethod,
         PaymentMethod paymentMethod,
-        Money expectedTotal) {}
+        Money expectedTotal,
+        long expectedCartVersion) {}

@@ -1,14 +1,12 @@
 package com.strideshop.ordering.infrastructure.adapter;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 import java.time.Instant;
 import java.util.Currency;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicLong;
 
 import jakarta.persistence.EntityManager;
 
@@ -18,8 +16,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.strideshop.common.domain.model.Email;
 import com.strideshop.common.domain.model.Money;
-import com.strideshop.ordering.domain.exception.CartAlreadyOrderedException;
-import com.strideshop.ordering.domain.exception.CheckoutInProgressException;
 import com.strideshop.ordering.domain.model.Order;
 import com.strideshop.ordering.domain.model.OrderCharges;
 import com.strideshop.ordering.domain.model.OrderLine;
@@ -37,8 +33,6 @@ class OrderPersistenceAdapterIT {
     private static final Currency VND = Currency.getInstance("VND");
     private static final Instant NOW = Instant.parse("2026-12-11T10:00:00Z");
     private static final UUID CART = UUID.fromString("c0000000-0000-4000-8000-000000000002");
-    private static final AtomicLong NEXT_VERSION = new AtomicLong(1_000);
-
     @Autowired OrderPersistenceAdapter orders;
     @Autowired OrderNumberCounterAdapter orderNumbers;
     @Autowired EntityManager entityManager;
@@ -90,65 +84,12 @@ class OrderPersistenceAdapterIT {
         assertThat(second.value()).isGreaterThan(first.value()); // fixed width: text order works
     }
 
-    /**
-     * ORD-11, D-10: a second live order from the same state of a cart is refused by the database
-     * itself, whatever the code above it checked.
-     */
-    @Test
-    void secondLiveOrder_ofTheSameCartVersion_isCartAlreadyOrdered() {
-        orders.save(place(PaymentMethod.COD, 7));
-
-        Order again = place(PaymentMethod.COD, 7);
-        assertThatThrownBy(() -> orders.save(again))
-                .isInstanceOfSatisfying(
-                        CartAlreadyOrderedException.class,
-                        e -> assertThat(e.getCode()).isEqualTo("CART_ALREADY_ORDERED"));
-    }
-
-    @Test
-    void cancelledOrder_letsTheSameCartVersionBeOrderedAgain() {
-        Order first = orders.save(place(PaymentMethod.COD, 8));
-        first.cancelByCustomer(NOW.plusSeconds(60));
-        orders.save(first);
-
-        Order again = orders.save(place(PaymentMethod.COD, 8));
-
-        assertThat(again.getStatus()).isEqualTo(OrderStatus.CONFIRMED_COD);
-    }
-
-    @Test
-    void anotherCartVersion_isAnotherOrder() {
-        orders.save(place(PaymentMethod.COD, 9));
-
-        Order next = orders.save(place(PaymentMethod.COD, 10));
-
-        assertThat(next.getCartVersion()).isEqualTo(10);
-    }
-
-    /**
-     * Two card orders of one state break both unique indexes. PostgreSQL checks them in the order
-     * they were created, so the answer stays the REV-02 one the web already handles.
-     */
-    @Test
-    void twoPendingCardOrders_ofTheSameCartVersion_stayCheckoutInProgress() {
-        orders.save(place(PaymentMethod.CARD, 11));
-
-        Order again = place(PaymentMethod.CARD, 11);
-        assertThatThrownBy(() -> orders.save(again))
-                .isInstanceOf(CheckoutInProgressException.class);
-    }
-
     private Order place(PaymentMethod paymentMethod) {
-        return place(paymentMethod, NEXT_VERSION.incrementAndGet());
-    }
-
-    private Order place(PaymentMethod paymentMethod, long cartVersion) {
         Money unit = Money.ofMinor(900_000, VND);
         return Order.place(
                 orderNumbers.next(),
                 null,
                 CART,
-                cartVersion,
                 new Email("guest@example.com"),
                 new ShippingAddress(
                         "Nguyen Van A", "0900000000", "1 Duong ABC", "", "", "", "Ha Noi"),

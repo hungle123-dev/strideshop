@@ -14,6 +14,8 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 
+import com.strideshop.inventory.application.dto.StockCheckView;
+import com.strideshop.inventory.application.dto.StockCheckView.Coverage;
 import com.strideshop.inventory.application.port.driven.StockItemRepositoryPort;
 import com.strideshop.inventory.domain.model.StockItem;
 
@@ -46,10 +48,10 @@ class CheckStockServiceTest {
 
         assertThat(service.coverageOf(asked))
                 .containsExactly(
-                        Map.entry(unknown, "OUT"),
-                        Map.entry(enough, "IN_STOCK"),
-                        Map.entry(short_, "SHORT"),
-                        Map.entry(allReserved, "OUT"));
+                        Map.entry(unknown, new StockCheckView(Coverage.OUT, 0)),
+                        Map.entry(enough, new StockCheckView(Coverage.IN_STOCK, 2)),
+                        Map.entry(short_, new StockCheckView(Coverage.SHORT, 2)),
+                        Map.entry(allReserved, new StockCheckView(Coverage.OUT, 0)));
         verify(stockItems).findBySkuIds(asked.keySet());
     }
 

@@ -8,7 +8,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const vnd = (amount: number) => ({ amount, currency: 'VND' });
-const cart = (quantity: number, stock: 'IN_STOCK' | 'SHORT' | 'OUT') => ({
+const cart = (quantity: number, stock: 'IN_STOCK' | 'SHORT' | 'OUT', maxQuantity = 5) => ({
   data: {
     lines: [
       {
@@ -25,6 +25,7 @@ const cart = (quantity: number, stock: 'IN_STOCK' | 'SHORT' | 'OUT') => ({
         listPrice: vnd(900000),
         lineTotal: vnd(900000 * quantity),
         stock,
+        maxQuantity,
       },
     ],
     totalQuantity: quantity,
@@ -40,13 +41,13 @@ describe('Cảnh báo tồn kho ở giỏ (CART-03)', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (_url: string, init?: RequestInit) =>
-        Response.json(init?.method === 'PATCH' ? cart(1, 'IN_STOCK') : cart(2, 'SHORT')),
+        Response.json(init?.method === 'PATCH' ? cart(1, 'IN_STOCK', 1) : cart(2, 'SHORT', 1)),
       ),
     );
-    renderWithQueryClient(<CartContents />);
+    renderWithQueryClient(<CartContents shipping={null} />);
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Không đủ hàng cho số lượng này, hãy giảm số lượng.',
+      'Chỉ còn 1 đôi size này, hãy giảm số lượng.',
     );
     expect(
       screen.getByText('Có sản phẩm không đủ hàng, hãy sửa trước khi thanh toán.'),
@@ -59,29 +60,32 @@ describe('Cảnh báo tồn kho ở giỏ (CART-03)', () => {
     expect(screen.getByRole('link', { name: 'Thanh toán' })).toHaveAttribute('href', '/checkout');
   });
 
-  it('giảm rồi mà kho vẫn không đủ: vẫn khóa', async () => {
+  /** REV-07 Q-4: khách thấy giới hạn trước khi chọn; số đang có vẫn hiện nhưng không chọn lại được. */
+  it('ô số lượng chỉ cho chọn tới số còn bán', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (_url: string, init?: RequestInit) =>
-        Response.json(init?.method === 'PATCH' ? cart(2, 'SHORT') : cart(3, 'SHORT')),
-      ),
+      vi.fn(async () => Response.json(cart(3, 'SHORT', 2))),
     );
-    renderWithQueryClient(<CartContents />);
+    renderWithQueryClient(<CartContents shipping={null} />);
     await screen.findByRole('alert');
 
-    await userEvent.selectOptions(screen.getByLabelText('Số lượng'), '2');
-
-    await waitFor(() => expect(screen.getByLabelText('Số lượng')).toHaveValue('2'));
-    expect(screen.getByRole('alert')).toBeInTheDocument();
+    const options = Array.from(
+      (screen.getByLabelText('Số lượng') as HTMLSelectElement).options,
+    ).map((o) => [o.value, o.disabled]);
+    expect(options).toEqual([
+      ['1', false],
+      ['2', false],
+      ['3', true],
+    ]);
     expect(screen.getByRole('button', { name: 'Thanh toán' })).toBeDisabled();
   });
 
   it('hết hẳn hàng: mời xóa dòng', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => Response.json(cart(1, 'OUT'))),
+      vi.fn(async () => Response.json(cart(1, 'OUT', 0))),
     );
-    renderWithQueryClient(<CartContents />);
+    renderWithQueryClient(<CartContents shipping={null} />);
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Sản phẩm này đã hết hàng, hãy xóa khỏi giỏ.',
@@ -94,7 +98,7 @@ describe('Cảnh báo tồn kho ở giỏ (CART-03)', () => {
       'fetch',
       vi.fn(async () => Response.json(cart(2, 'IN_STOCK'))),
     );
-    renderWithQueryClient(<CartContents />);
+    renderWithQueryClient(<CartContents shipping={null} />);
 
     expect(await screen.findByRole('link', { name: 'Thanh toán' })).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();

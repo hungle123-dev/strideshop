@@ -52,7 +52,12 @@ public record CartResponse(
             @Schema(
                             nullable = true,
                             allowableValues = {"IN_STOCK", "SHORT", "OUT"})
-                    String stock) {
+                    String stock,
+            @Schema(
+                            description =
+                                    "Số lượng tối đa chọn được: min(5, còn bán); 0 khi hết hoặc"
+                                            + " không còn bán. Không bao giờ là số tồn thật")
+                    int maxQuantity) {
 
         static CartLineResponse from(CartLineView view) {
             return new CartLineResponse(
@@ -68,7 +73,8 @@ public record CartResponse(
                     view.unitPrice(),
                     view.listPrice(),
                     view.lineTotal(),
-                    view.stock());
+                    view.stock(),
+                    view.maxQuantity());
         }
     }
 }

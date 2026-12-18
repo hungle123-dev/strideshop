@@ -16,13 +16,11 @@ import type { CartLine } from '../lib/types';
  */
 export function CartLineItem({
   line,
-  maxQuantity,
   disabled,
   onQuantity,
   onRemove,
 }: {
   line: CartLine;
-  maxQuantity: number;
   disabled: boolean;
   onQuantity: (quantity: number) => void;
   onRemove: () => void;
@@ -78,9 +76,14 @@ export function CartLineItem({
         ) : (
           <p className="text-sm text-sale">{t.cart.unavailableLine}</p>
         )}
-        {(line.stock === 'SHORT' || line.stock === 'OUT') && (
+        {line.stock === 'SHORT' && (
           <p className="text-sm font-medium text-sale" role="alert">
-            {t.cart.stock[line.stock]}
+            {t.cart.stock.SHORT(line.maxQuantity)}
+          </p>
+        )}
+        {line.stock === 'OUT' && (
+          <p className="text-sm font-medium text-sale" role="alert">
+            {t.cart.stock.OUT}
           </p>
         )}
         <div className="mt-auto flex items-center gap-3 pt-2">
@@ -93,8 +96,8 @@ export function CartLineItem({
                 disabled={disabled}
                 onChange={(e) => onQuantity(Number(e.target.value))}
               >
-                {Array.from({ length: maxQuantity }, (_, i) => i + 1).map((n) => (
-                  <option key={n} value={n}>
+                {quantityChoices(line).map((n) => (
+                  <option key={n} value={n} disabled={n > Math.max(line.maxQuantity, 1)}>
                     {n}
                   </option>
                 ))}
@@ -115,4 +118,14 @@ export function CartLineItem({
       </div>
     </li>
   );
+}
+
+/**
+ * Chọn được tới số còn bán (REV-07, Q-4): khách biết giới hạn trước khi chọn, không phải sau. Số
+ * đang có trong giỏ mà vượt giới hạn vẫn hiện, để ô chọn không nói sai số khách đã chọn.
+ */
+function quantityChoices(line: CartLine): number[] {
+  const max = Math.max(line.maxQuantity, 1);
+  const choices = Array.from({ length: max }, (_, i) => i + 1);
+  return line.quantity > max ? [...choices, line.quantity] : choices;
 }

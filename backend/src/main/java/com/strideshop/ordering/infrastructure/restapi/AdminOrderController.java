@@ -55,7 +55,8 @@ public class AdminOrderController {
     @Operation(
             summary =
                     "Mọi đơn, mới nhất trước; lọc theo trạng thái và ngày đặt (from, to tính cả"
-                            + " hai đầu, theo giờ cửa hàng)")
+                            + " hai đầu, theo giờ cửa hàng); q khớp đúng mã đơn, email hoặc số"
+                            + " điện thoại")
     @GetMapping
     public ResponseEntity<UIPageResponse<StaffOrderSummaryResponse>> list(
             @RequestParam(required = false) OrderStatus status,
@@ -63,11 +64,13 @@ public class AdminOrderController {
                     LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
                     LocalDate to,
+            @RequestParam(required = false) String q,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "" + UIPageRequestInput.DEFAULT_SIZE) int pageSize) {
         UIPageRequestInput pr = UIPageRequestInput.of(page, pageSize);
         Page<StaffOrderSummaryView> found =
-                listOrders.list(new StaffOrderFilter(status, from, to), pr.getPage(), pr.getSize());
+                listOrders.list(
+                        StaffOrderFilter.of(status, from, to, q), pr.getPage(), pr.getSize());
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .body(

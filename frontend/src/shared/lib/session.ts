@@ -124,7 +124,24 @@ export async function signIn(
  */
 export async function signOut(): Promise<void> {
   await exclusively(() => post('/auth/logout'));
+  forgetWhatWasTyped();
   tellOtherTabs('signed-out');
+}
+
+/**
+ * Bản nháp checkout nằm trong `sessionStorage` của từng tab (REV-07, Q-3), và tải lại trang không
+ * xóa nó. Máy dùng chung: người sau không được thấy địa chỉ người trước vừa gõ, ở bất kỳ tab nào.
+ */
+const PERSONAL_DRAFTS = 'strideshop.checkout.';
+
+function forgetWhatWasTyped(): void {
+  try {
+    for (const key of Object.keys(sessionStorage)) {
+      if (key.startsWith(PERSONAL_DRAFTS)) sessionStorage.removeItem(key);
+    }
+  } catch {
+    // sessionStorage bị chặn: không có gì để xóa
+  }
 }
 
 /**
@@ -133,13 +150,19 @@ export async function signOut(): Promise<void> {
  */
 export function watchOtherTabs(reload: () => void): () => void {
   const onMessage = ({ data }: MessageEvent) => {
-    if (data === 'signed-out') return reload();
+    if (data === 'signed-out') {
+      forgetWhatWasTyped();
+      return reload();
+    }
     accessToken = null;
     renewToken(null).catch(() => {}); // lỗi mạng: request sau tự thử lại
   };
   // Đăng xuất rồi bấm Back: trình duyệt dựng lại nguyên trang cũ từ bộ nhớ, còn cả token và dữ liệu.
   const onPageShow = (event: PageTransitionEvent) => {
-    if (event.persisted && state.status === 'signed-in' && !hasSessionCookie()) reload();
+    if (event.persisted && state.status === 'signed-in' && !hasSessionCookie()) {
+      forgetWhatWasTyped();
+      reload();
+    }
   };
   const tabs = openChannel();
   tabs?.addEventListener('message', onMessage);

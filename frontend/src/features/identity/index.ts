@@ -7,4 +7,5 @@ export { ForgotPasswordForm, ResetPasswordForm } from './components/password-res
 export { SessionWatcher } from './components/session-watcher';
 export { AdminGate, StaffGate } from './components/staff-gate';
 export { StaffNav } from './components/staff-nav';
+export { authLink } from './lib/next-path';
 export { useSession } from './hooks/use-session';

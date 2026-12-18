@@ -19,8 +19,11 @@ import type { OrderDetail, OrderStatus } from '../lib/types';
 const o = t.orders;
 const c = t.orders.cancel;
 
-/** Khách tự hủy được khi đơn chưa vào kho xử lý (FR-ORD-06); server vẫn là nơi quyết định. */
-const CANCELLABLE: readonly OrderStatus[] = ['PENDING_PAYMENT', 'PAID', 'CONFIRMED_COD'];
+/**
+ * Khách tự hủy được khi đơn chưa vào kho xử lý (FR-ORD-06); server vẫn là nơi quyết định. Đơn còn
+ * chờ trả tiền có nút riêng (`UnpaidOrderActions`, REV-07): hủy nó là thôi mua, hàng về giỏ.
+ */
+const CANCELLABLE: readonly OrderStatus[] = ['PAID', 'CONFIRMED_COD'];
 
 /**
  * Nút hủy đơn của tài khoản (WEB-14): hỏi lại trước khi hủy. Không hủy được thì nói vì sao, dựa trên

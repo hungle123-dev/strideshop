@@ -30,6 +30,7 @@ import com.strideshop.ordering.application.dto.OrderViewer;
 import com.strideshop.ordering.application.port.driven.OrderRepositoryPort;
 import com.strideshop.ordering.application.port.driving.GetOrderUseCase;
 import com.strideshop.ordering.application.service.PendingOrderCloser.Closing;
+import com.strideshop.ordering.domain.exception.InvalidOrderTransitionException;
 import com.strideshop.ordering.domain.exception.OrderNotFoundException;
 import com.strideshop.ordering.domain.exception.PaymentNotSettledException;
 import com.strideshop.ordering.domain.model.Order;
@@ -197,6 +198,39 @@ class CancelOrderServiceTest {
         assertThat(CancelOrderService.class.getAnnotation(Transactional.class)).isNull();
         assertThat(Arrays.stream(CancelOrderService.class.getDeclaredMethods()))
                 .noneMatch(m -> m.isAnnotationPresent(Transactional.class));
+    }
+
+    /** REV-07 "Đổi cách thanh toán": the unpaid order ends and its items go back to the cart. */
+    @Test
+    void cancelUnpaid_pendingOrder_isClosedByTheCloser() {
+        givenOrder(OrderStatus.PENDING_PAYMENT);
+        when(settlePayment.settle(ORDER)).thenReturn(PaymentSettlement.CLOSABLE);
+        when(closer.cancel(ORDER, NOW)).thenReturn(Closing.CLOSED);
+
+        assertThat(service.cancelUnpaid(NUMBER.value(), OrderViewer.customer(LAN))).isSameAs(after);
+
+        verify(closer).cancel(ORDER, NOW);
+        verifyNoInteractions(canceller, refundPayment);
+    }
+
+    /** Paid meanwhile, or COD: not something to abandon here; the page shows the new status. */
+    @Test
+    void cancelUnpaid_paidAtTheProvider_isRefused_andNothingIsCancelled() {
+        givenOrder(OrderStatus.PENDING_PAYMENT);
+        when(settlePayment.settle(ORDER)).thenReturn(PaymentSettlement.PAID);
+
+        assertThatThrownBy(() -> service.cancelUnpaid(NUMBER.value(), OrderViewer.customer(LAN)))
+                .isInstanceOf(InvalidOrderTransitionException.class);
+        verifyNoInteractions(canceller, refundPayment);
+    }
+
+    @Test
+    void cancelUnpaid_codOrder_isRefused() {
+        givenOrder(OrderStatus.CONFIRMED_COD);
+
+        assertThatThrownBy(() -> service.cancelUnpaid(NUMBER.value(), OrderViewer.customer(LAN)))
+                .isInstanceOf(InvalidOrderTransitionException.class);
+        verifyNoInteractions(settlePayment, closer, canceller, refundPayment);
     }
 
     private void givenOrder(OrderStatus status) {

@@ -1,6 +1,6 @@
 # ADR-0014: Phản ứng phụ đi qua outbox trong PostgreSQL: ít nhất một lần, bên nhận tự chặn trùng
 
-- Trạng thái: Accepted (2026-12-17, EVT-01)
+- Trạng thái: Accepted (2026-12-17, EVT-01). Phần "bỏ hàng đã mua khỏi giỏ" superseded by [0016](0016-cart-leaves-at-order.md): việc đó giờ cùng transaction với đơn
 - Ngày: 2026-12-17
 - Liên quan: FR-CHK-05, FR-CHK-07, BD-13, M6 plan D-1 đến D-5, TD-02, TD-14, TD-16, [ADR-0012](0012-payment-module.md), [ADR-0013](0013-refund-on-cancel.md), G9.05 (outbox), G4.11 (message queue), G4.12 (idempotency)
 

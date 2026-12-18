@@ -47,6 +47,9 @@ import com.strideshop.cart.domain.model.CartLine;
 import com.strideshop.catalog.application.dto.SkuSummaryView;
 import com.strideshop.catalog.application.port.driving.SkuSummaryQueryUseCase;
 import com.strideshop.common.application.dto.MoneyView;
+import com.strideshop.inventory.application.dto.Availability;
+import com.strideshop.inventory.application.dto.StockCheckView;
+import com.strideshop.inventory.application.dto.StockCheckView.Coverage;
 import com.strideshop.inventory.application.port.driving.CheckStockUseCase;
 import com.strideshop.inventory.application.port.driving.GetAvailabilityUseCase;
 
@@ -67,6 +70,7 @@ class CartServicesTest {
     private ChangeCartItemService change;
     private RemoveCartItemService remove;
     private CartQueryService query;
+    private RestoreCartItemsService restore;
     private CartMerger merger;
 
     @BeforeEach
@@ -79,7 +83,9 @@ class CartServicesTest {
                         invocation -> {
                             Collection<UUID> ids = invocation.getArgument(0);
                             return ids.stream()
-                                    .collect(Collectors.toMap(id -> id, id -> "IN_STOCK"));
+                                    .collect(
+                                            Collectors.toMap(
+                                                    id -> id, id -> Availability.IN_STOCK));
                         });
         stock = mock(CheckStockUseCase.class);
         when(stock.coverageOf(anyMap()))
@@ -87,7 +93,9 @@ class CartServicesTest {
                         invocation -> {
                             Map<UUID, Integer> asked = invocation.getArgument(0);
                             return asked.keySet().stream()
-                                    .collect(Collectors.toMap(id -> id, id -> "IN_STOCK"));
+                                    .collect(
+                                            Collectors.toMap(
+                                                    id -> id, id -> check(Coverage.IN_STOCK, 100)));
                         });
         when(carts.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(skus.findPublished(anyCollection()))
@@ -108,6 +116,7 @@ class CartServicesTest {
         change = new ChangeCartItemService(carts, finder, assembler, CLOCK);
         remove = new RemoveCartItemService(carts, finder, assembler, CLOCK);
         query = new CartQueryService(carts, finder, assembler);
+        restore = new RestoreCartItemsService(carts, CLOCK);
         merger = new CartMerger(carts, finder, assembler, CLOCK);
     }
 
@@ -176,7 +185,8 @@ class CartServicesTest {
 
     @Test
     void add_outOfStockSku_isConflictAndNothingSaved() {
-        when(availability.levelsOf(List.of(PLAIN_SKU))).thenReturn(Map.of(PLAIN_SKU, "OUT"));
+        when(availability.levelsOf(List.of(PLAIN_SKU)))
+                .thenReturn(Map.of(PLAIN_SKU, Availability.OUT));
 
         assertThatThrownBy(
                         () ->
@@ -258,19 +268,86 @@ class CartServicesTest {
         verify(carts, never()).save(any());
     }
 
+    /** Q-2: placing an order takes out exactly what it bought, from the cart it quoted. */
     @Test
-    void purchasedItems_areTakenOut_whatWasAddedSinceStays() {
+    void purchasedItems_areTakenOut_otherLinesStay() {
         Cart cart = cartWith(PLAIN_SKU, 3);
         cart.addItem(SALE_SKU, 1, NOW);
+        atVersion(cart, 7);
         RemovePurchasedItemsService service = new RemovePurchasedItemsService(carts, CLOCK);
 
-        service.remove(cart.getId(), Map.of(PLAIN_SKU, 2));
-        service.remove(UUID.randomUUID(), Map.of(PLAIN_SKU, 1)); // no such cart
-        service.remove(null, Map.of(PLAIN_SKU, 1));
+        service.remove(cart.getId(), 7, Map.of(PLAIN_SKU, 2));
 
         assertThat(cart.getLines())
                 .containsExactly(new CartLine(PLAIN_SKU, 1), new CartLine(SALE_SKU, 1));
         verify(carts).save(cart);
+    }
+
+    /** U-1, B-4: another tab changed the cart, or ordered it, since the quote. */
+    @Test
+    void purchasedItems_fromAnotherVersionOfTheCart_changeNothing() {
+        Cart cart = cartWith(PLAIN_SKU, 3);
+        atVersion(cart, 8);
+        RemovePurchasedItemsService service = new RemovePurchasedItemsService(carts, CLOCK);
+
+        assertThatThrownBy(() -> service.remove(cart.getId(), 7, Map.of(PLAIN_SKU, 2)))
+                .isInstanceOf(OptimisticLockingFailureException.class);
+        assertThatThrownBy(() -> service.remove(UUID.randomUUID(), 7, Map.of(PLAIN_SKU, 2)))
+                .isInstanceOf(OptimisticLockingFailureException.class); // no such cart
+        assertThat(cart.getLines()).containsExactly(new CartLine(PLAIN_SKU, 3));
+        verify(carts, never()).save(any());
+    }
+
+    /** B-7: an order ended unpaid; its items come back to the account's cart, capped at 5. */
+    @Test
+    void restore_putsTheItemsBackInTheAccountsCart_cappedPerSize() {
+        Cart mine = Cart.forCustomer(CUSTOMER, NOW);
+        mine.addItem(PLAIN_SKU, 4, NOW);
+        when(carts.findByCustomerId(CUSTOMER)).thenReturn(Optional.of(mine));
+
+        restore.restore(CUSTOMER, UUID.randomUUID(), Map.of(PLAIN_SKU, 2, SALE_SKU, 1));
+
+        assertThat(mine.getLines())
+                .containsExactlyInAnyOrder(new CartLine(PLAIN_SKU, 5), new CartLine(SALE_SKU, 1));
+        verify(carts).save(mine);
+    }
+
+    @Test
+    void restore_forAMemberWithoutACart_startsOne() {
+        when(carts.findByCustomerId(CUSTOMER)).thenReturn(Optional.empty());
+
+        restore.restore(CUSTOMER, null, Map.of(PLAIN_SKU, 2));
+
+        ArgumentCaptor<Cart> saved = ArgumentCaptor.forClass(Cart.class);
+        verify(carts).save(saved.capture());
+        assertThat(saved.getValue().getCustomerId()).isEqualTo(CUSTOMER);
+        assertThat(saved.getValue().getLines()).containsExactly(new CartLine(PLAIN_SKU, 2));
+    }
+
+    @Test
+    void restore_forAGuest_usesTheOrdersCart() {
+        Cart guest = cartWith(SALE_SKU, 1);
+
+        restore.restore(null, guest.getId(), Map.of(PLAIN_SKU, 1));
+
+        assertThat(guest.getLines())
+                .containsExactly(new CartLine(SALE_SKU, 1), new CartLine(PLAIN_SKU, 1));
+        verify(carts).save(guest);
+    }
+
+    /**
+     * The guest cart is gone, or became an account's cart when they signed in: nobody to give to.
+     */
+    @Test
+    void restore_forAGuestWhoseCartIsGoneOrClaimed_isSkipped() {
+        Cart claimed = cartWith(SALE_SKU, 1);
+        claimed.claimBy(CUSTOMER, NOW);
+
+        restore.restore(null, UUID.randomUUID(), Map.of(PLAIN_SKU, 1));
+        restore.restore(null, claimed.getId(), Map.of(PLAIN_SKU, 1));
+        restore.restore(null, null, Map.of(PLAIN_SKU, 1));
+
+        verify(carts, never()).save(any());
     }
 
     @Test
@@ -380,14 +457,22 @@ class CartServicesTest {
         cart.addItem(PLAIN_SKU, 1, NOW);
         cart.addItem(withdrawn, 1, NOW);
         when(stock.coverageOf(Map.of(SALE_SKU, 3, PLAIN_SKU, 1)))
-                .thenReturn(Map.of(SALE_SKU, "SHORT", PLAIN_SKU, "OUT"));
+                .thenReturn(
+                        Map.of(
+                                SALE_SKU,
+                                check(Coverage.SHORT, 2),
+                                PLAIN_SKU,
+                                check(Coverage.OUT, 0)));
 
         CartView view = query.get(CartOwner.guest(cart.getId()));
 
+        // Q-4: the quantity picker stops at what can be bought, never shows the real stock
         assertThat(view.lines())
-                .extracting(CartLineView::skuId, CartLineView::stock)
+                .extracting(CartLineView::skuId, CartLineView::stock, CartLineView::maxQuantity)
                 .containsExactly(
-                        tuple(SALE_SKU, "SHORT"), tuple(PLAIN_SKU, "OUT"), tuple(withdrawn, null));
+                        tuple(SALE_SKU, "SHORT", 2),
+                        tuple(PLAIN_SKU, "OUT", 0),
+                        tuple(withdrawn, null, 0));
         // One question for the whole cart; a withdrawn line has nothing to buy, so it is not asked
         verify(stock).coverageOf(Map.of(SALE_SKU, 3, PLAIN_SKU, 1));
     }
@@ -395,7 +480,8 @@ class CartServicesTest {
     @Test
     void change_flagsTheLine_forItsNewQuantity() {
         Cart cart = cartWith(SALE_SKU, 4);
-        when(stock.coverageOf(Map.of(SALE_SKU, 2))).thenReturn(Map.of(SALE_SKU, "SHORT"));
+        when(stock.coverageOf(Map.of(SALE_SKU, 2)))
+                .thenReturn(Map.of(SALE_SKU, check(Coverage.SHORT, 1)));
 
         CartView view =
                 change.execute(
@@ -411,6 +497,15 @@ class CartServicesTest {
 
         assertThat(query.get(CartOwner.guest(cart.getId())).subtotal()).isNull();
         verify(skus).findPublished(List.of(cart.getLines().getFirst().skuId()));
+    }
+
+    private static StockCheckView check(Coverage coverage, int orderable) {
+        return new StockCheckView(coverage, orderable);
+    }
+
+    private void atVersion(Cart cart, long version) {
+        when(carts.findContents(cart.getId()))
+                .thenReturn(Optional.of(new CartContentsView(version, List.of())));
     }
 
     private Cart cartWith(UUID skuId, int quantity) {

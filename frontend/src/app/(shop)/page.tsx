@@ -18,7 +18,9 @@ export default function HomePage() {
   return (
     <>
       <HomeHero />
-      <HomeBenefits />
+      <Suspense fallback={null}>
+        <HomeBenefits />
+      </Suspense>
       <Suspense fallback={<CategoryEntriesSkeleton />}>
         <CategoryEntries />
       </Suspense>

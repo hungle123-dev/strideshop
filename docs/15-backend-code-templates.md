@@ -597,22 +597,22 @@ orders.save(order);
 events.publishAll(order.pullDomainEvents());
 ```
 
-Chỉ **phản ứng phụ** đi qua event (trừ hàng đã đặt khỏi giỏ, email, sau này điểm thành viên). Hỏi dữ liệu và lệnh phải thành công cùng thao tác (giữ hàng, trừ kho) vẫn gọi thẳng use case trong cùng transaction (TD-10).
+Chỉ **phản ứng phụ** đi qua event: việc không ai đứng chờ, như email, đếm số đã bán, sau này điểm thành viên. Câu hỏi để phân loại ([ADR-0016](adr/0016-cart-leaves-at-order.md)): *ngay sau khi bấm, khách có nhìn thấy kết quả của việc này không?* Có thì gọi thẳng use case trong cùng transaction: giữ hàng, trừ kho, **trừ hàng đã đặt khỏi giỏ**, đưa hàng của đơn chưa trả về giỏ (TD-10, REV-07).
 
-Bên nhận nằm trong `infrastructure/event`, là một bean `EventConsumer` làm đúng một việc. Nghe event của module khác thì chỉ được import `<module>.domain.event`, không `domain.model` (ArchUnit). Nếu module nghe đang được module phát gọi tới (`ordering` gọi `cart.application`), đặt bên nhận ở **module phát** để không phụ thuộc vòng — như [`PurchasedItemsConsumer`](../backend/src/main/java/com/strideshop/ordering/infrastructure/event/PurchasedItemsConsumer.java):
+Bên nhận nằm trong `infrastructure/event`, là một bean `EventConsumer` làm đúng một việc. Nghe event của module khác thì chỉ được import `<module>.domain.event`, không `domain.model` (ArchUnit). Nếu module nghe đang được module phát gọi tới, đặt bên nhận ở **module phát** để không phụ thuộc vòng — như [`SalesCountConsumer`](../backend/src/main/java/com/strideshop/ordering/infrastructure/event/SalesCountConsumer.java) (`ordering` đã gọi `catalog.application`):
 
 ```java
 package com.strideshop.ordering.infrastructure.event;
 
 @Component
 @RequiredArgsConstructor
-public class PurchasedItemsConsumer implements EventConsumer {
+public class SalesCountConsumer implements EventConsumer {
 
-    private final RemovePurchasedItemsUseCase purchasedItems;
+    private final RecordSalesUseCase sales;
 
     @Override
     public String name() {
-        return "cart-cleanup"; // nằm trong DB và là tên queue: đổi tên là thành bên nhận mới
+        return "sales-count"; // nằm trong DB và là tên queue: đổi tên là thành bên nhận mới
     }
 
     @Override
@@ -621,10 +621,14 @@ public class PurchasedItemsConsumer implements EventConsumer {
     }
 
     void onPaid(OrderPaidEvent event) {
-        purchasedItems.remove(event.cartId(), event.quantities());
+        sales.sold(event.quantities());
     }
 }
 ```
+
+**Bỏ một bên nhận**: thêm tên của nó vào `RetiredQueues.CONSUMERS`. Queue và binding trên RabbitMQ là bền, code không khai báo nữa thì chúng vẫn còn và tiếp tục nhận tin không ai đọc; `RetiredQueues` xóa chúng mỗi lần nối broker. Tên trong danh sách đó không được dùng lại.
+
+**Đổi một sự kiện**: chỉ được **thêm** trường. Tin cũ còn trong queue, phòng chờ, queue lỗi lúc deploy sẽ được đọc vào record của bản mới; bỏ hay đổi tên trường thì chúng đọc ra `null`. Muốn đổi nghĩa thì làm loại sự kiện mới, giữ bên nhận loại cũ thêm một bản phát hành (REV-07, A-3).
 
 Không viết `@RabbitListener`, `@Transactional` hay đoạn chống trùng: phần dùng chung đã tạo queue, mở transaction, ghi dấu và gọi lại khi lỗi ([ADR-0015](adr/0015-rabbitmq-after-outbox.md)). Use case được gọi phải **tham gia** transaction đó; mở `REQUIRES_NEW` thì việc và dấu chống trùng không còn cùng commit.
 

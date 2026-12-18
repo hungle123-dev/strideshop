@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithQueryClient } from '@tests/render';
 import { OrderConfirmation } from '../components/order-confirmation';
@@ -31,8 +31,7 @@ describe('OrderConfirmation (WEB-11)', () => {
 
   it('đơn COD: trạng thái, dòng hàng, tiền, địa chỉ, email; không hỏi lại', async () => {
     const calls = stubOrder('CONFIRMED_COD');
-    const { client } = renderWithQueryClient(<OrderConfirmation orderNumber={ORDER_NUMBER} />);
-    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    renderWithQueryClient(<OrderConfirmation orderNumber={ORDER_NUMBER} />);
 
     expect(await screen.findByText('Đã xác nhận')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Cảm ơn bạn đã đặt hàng');
@@ -44,17 +43,15 @@ describe('OrderConfirmation (WEB-11)', () => {
       ),
     ).toBeInTheDocument();
     expect(screen.getByText('1 Duong ABC, Phuong 1, Ha Noi')).toBeInTheDocument();
-    expect(screen.getByText('Thông tin đơn hàng gửi tới guest@example.com.')).toBeInTheDocument();
+    // email thật chưa có (M6): không nói là đã gửi
+    expect(screen.getByText(/Email đặt hàng: guest@example.com/)).toBeInTheDocument();
     expect(calls()).toBe(1);
-    // server xóa giỏ sau khi trả response: trang đọc lại giỏ (REV-03)
-    await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ['cart'] }));
   });
 
-  it('đơn thẻ chờ webhook: tự hỏi lại tới khi PAID, rồi làm mới giỏ (server đã xóa giỏ)', async () => {
+  it('đơn thẻ chờ webhook: tự hỏi lại tới khi PAID', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const calls = stubOrder('PENDING_PAYMENT', 'PENDING_PAYMENT', 'PAID');
-    const { client } = renderWithQueryClient(<OrderConfirmation orderNumber={ORDER_NUMBER} />);
-    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    renderWithQueryClient(<OrderConfirmation orderNumber={ORDER_NUMBER} />);
 
     expect(await screen.findByText('Đang chờ cổng thanh toán xác nhận…')).toBeInTheDocument();
     await advance(PAYMENT_POLL_INTERVAL_MS);
@@ -62,7 +59,6 @@ describe('OrderConfirmation (WEB-11)', () => {
 
     expect(await screen.findByText('Đã thanh toán')).toBeInTheDocument();
     expect(screen.queryByText('Đang chờ cổng thanh toán xác nhận…')).not.toBeInTheDocument();
-    await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ['cart'] }));
 
     await advance(PAYMENT_POLL_INTERVAL_MS * 3);
     expect(calls()).toBe(3); // PAID thì thôi hỏi

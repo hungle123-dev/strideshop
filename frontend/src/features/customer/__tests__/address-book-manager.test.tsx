@@ -10,8 +10,8 @@ const address = (id: string, fullName: string, isDefault: boolean) => ({
   phone: '0901234567',
   line1: '1 Le Loi',
   line2: '',
-  ward: '',
-  district: 'Quan 1',
+  ward: 'Phuong Ben Nghe',
+  district: '',
   province: 'HCM',
   isDefault,
 });
@@ -52,11 +52,12 @@ describe('Sổ địa chỉ (CUS-01)', () => {
     await userEvent.type(screen.getByLabelText('Họ và tên'), 'An');
     await userEvent.type(screen.getByLabelText('Số điện thoại'), '+84 90 123 4567');
     await userEvent.type(screen.getByLabelText('Địa chỉ'), '1 Le Loi');
+    await userEvent.type(screen.getByLabelText('Phường/Xã'), 'Phuong 1');
     await userEvent.type(screen.getByLabelText('Tỉnh/Thành phố'), 'HCM');
     await userEvent.click(screen.getByRole('button', { name: 'Lưu địa chỉ' }));
 
     expect(await screen.findByText('Mặc định')).toBeInTheDocument();
-    expect(screen.getByText('1 Le Loi, Quan 1, HCM')).toBeInTheDocument();
+    expect(screen.getByText('1 Le Loi, Phuong Ben Nghe, HCM')).toBeInTheDocument();
     expect(calls.at(-1)).toEqual({
       method: 'POST',
       url: expect.stringMatching(/\/me\/addresses$/),
@@ -65,7 +66,7 @@ describe('Sổ địa chỉ (CUS-01)', () => {
         phone: '0901234567',
         line1: '1 Le Loi',
         line2: '',
-        ward: '',
+        ward: 'Phuong 1',
         district: '',
         province: 'HCM',
         makeDefault: false,
@@ -158,6 +159,7 @@ describe('Sổ địa chỉ (CUS-01)', () => {
     await userEvent.type(screen.getByLabelText('Họ và tên'), 'Binh');
     await userEvent.type(screen.getByLabelText('Số điện thoại'), '0901234567');
     await userEvent.type(screen.getByLabelText('Địa chỉ'), '2 Le Loi');
+    await userEvent.type(screen.getByLabelText('Phường/Xã'), 'Phuong 1');
     await userEvent.type(screen.getByLabelText('Tỉnh/Thành phố'), 'HCM');
     await userEvent.click(screen.getByRole('button', { name: 'Lưu địa chỉ' }));
 

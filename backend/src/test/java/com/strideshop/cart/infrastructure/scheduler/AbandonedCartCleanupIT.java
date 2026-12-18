@@ -18,8 +18,9 @@ import com.strideshop.cart.infrastructure.adapter.AbandonedCartJdbcAdapter;
 import com.strideshop.support.IntegrationTest;
 
 /**
- * CART-06 acceptance (DISC-01, BD-09) on the real tables: which carts the nightly cleanup removes
- * and which it must leave alone.
+ * CART-06 acceptance (DISC-01) on the real tables: which carts the nightly cleanup removes and
+ * which it must leave alone. Since REV-07 the items of an order leave the cart when it is placed,
+ * so no cart has to stay for an order waiting for payment.
  */
 @IntegrationTest
 class AbandonedCartCleanupIT {
@@ -33,7 +34,6 @@ class AbandonedCartCleanupIT {
 
     @AfterEach
     void cleanUp() {
-        jdbc.sql("DELETE FROM ordering.orders").update();
         jdbc.sql("DELETE FROM cart.cart").update();
         // job.run() goes through ShedLock and leaves its lock row; other job ITs count those rows
         jdbc.sql("DELETE FROM common.shedlock WHERE name = 'abandoned-cart-cleanup'").update();
@@ -47,27 +47,10 @@ class AbandonedCartCleanupIT {
 
         PurgeRun run = purge.purge(NOW, 500, 200);
 
-        assertThat(run).isEqualTo(new PurgeRun(1, 0, 0));
+        assertThat(run).isEqualTo(new PurgeRun(1, 0));
         assertThat(cartIds()).containsExactlyInAnyOrder(recentGuest, oldMember);
         assertThat(count("SELECT count(*) FROM cart.cart_line WHERE cart_id = ?", abandoned))
                 .isZero();
-    }
-
-    /**
-     * BD-09: the shopper came back after 30 days and is paying by card right now. The order needs
-     * the cart (purchased items leave it once paid), so the cart stays until the order settles.
-     * Batches of one: the kept cart comes first and must not stop the one behind it.
-     */
-    @Test
-    void cartWithACardPaymentInProgress_isKept_andDoesNotBlockTheCartsAfterIt() {
-        UUID paying = cart(null, daysAgo(40));
-        UUID abandoned = cart(null, daysAgo(35));
-        pendingCardOrder(paying);
-
-        PurgeRun run = purge.purge(NOW, 1, 200);
-
-        assertThat(run).isEqualTo(new PurgeRun(1, 1, 0));
-        assertThat(cartIds()).containsExactly(paying).doesNotContain(abandoned);
     }
 
     /** Many carts share an updated_at (one bulk import, one clock tick): the cursor still moves. */
@@ -121,19 +104,6 @@ class AbandonedCartCleanupIT {
                 .params(id, UUID.randomUUID())
                 .update();
         return id;
-    }
-
-    private void pendingCardOrder(UUID cartId) {
-        jdbc.sql(
-                        "INSERT INTO ordering.orders (id, order_number, cart_id, cart_version,"
-                                + " email, ship_full_name, ship_phone, ship_line1, ship_province,"
-                                + " currency, subtotal, shipping_fee, total, payment_method,"
-                                + " status, placed_at) VALUES (?, 'SS-2099-000001', ?, 0,"
-                                + " 'guest@example.com', 'Nguyen Van A', '0900000000', '1 Duong"
-                                + " ABC', 'Ha Noi', 'VND', 900000, 30000, 930000, 'CARD',"
-                                + " 'PENDING_PAYMENT', now())")
-                .params(UUID.randomUUID(), cartId)
-                .update();
     }
 
     private static Instant daysAgo(int days) {

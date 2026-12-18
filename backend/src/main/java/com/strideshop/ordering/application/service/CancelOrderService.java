@@ -10,6 +10,7 @@ import com.strideshop.ordering.application.dto.OrderDetailView;
 import com.strideshop.ordering.application.dto.OrderViewer;
 import com.strideshop.ordering.application.port.driving.CancelOrderUseCase;
 import com.strideshop.ordering.application.port.driving.GetOrderUseCase;
+import com.strideshop.ordering.domain.exception.InvalidOrderTransitionException;
 import com.strideshop.ordering.domain.exception.PaymentNotSettledException;
 import com.strideshop.ordering.domain.model.Order;
 import com.strideshop.ordering.domain.model.OrderStatus;
@@ -56,6 +57,17 @@ public class CancelOrderService implements CancelOrderUseCase {
             if (paid) {
                 refunds.refundAfterCommit(order);
             }
+        }
+        return getOrder.get(orderNumber, viewer);
+    }
+
+    @Override
+    public OrderDetailView cancelUnpaid(String orderNumber, OrderViewer viewer) {
+        Order order = access.open(orderNumber, viewer);
+        if (!cancelledWhilePending(order)) {
+            // Đơn vừa được trả, hoặc đã kết thúc: báo trạng thái mới, không hủy đơn đã trả ở đây.
+            OrderStatus now = access.open(orderNumber, viewer).getStatus();
+            throw new InvalidOrderTransitionException(now, OrderStatus.CANCELLED);
         }
         return getOrder.get(orderNumber, viewer);
     }

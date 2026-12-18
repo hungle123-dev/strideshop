@@ -1,6 +1,5 @@
 import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cartRevision } from '../lib/cart-revision';
 import { mergeGuestCart } from '../lib/merge-cart';
 
 vi.mock('sonner', () => ({ toast: { info: vi.fn(), error: vi.fn() } }));
@@ -96,12 +95,15 @@ describe('mergeGuestCart (CART-05)', () => {
   it.each([
     ['gộp được', () => Promise.resolve(merged())],
     ['không rõ kết quả', () => Promise.reject(new TypeError('Failed to fetch'))],
-  ])('%s: lượt đặt hàng sau dùng Idempotency-Key mới', async (_name, answer) => {
+  ])('%s: báo các tab khác đọc lại giỏ (REV-07, U-3)', async (_name, answer) => {
     fetchMock.mockImplementation(answer);
-    const before = cartRevision();
+    const heard = vi.fn();
+    const other = new BroadcastChannel('strideshop.cart');
+    other.onmessage = heard;
 
     await mergeGuestCart('t');
 
-    expect(cartRevision()).not.toBe(before);
+    await vi.waitFor(() => expect(heard).toHaveBeenCalled());
+    other.close();
   });
 });

@@ -107,6 +107,8 @@ Quy ước để không chập chờn:
 | E2E-06 | Khách mở PLP (vào cache) → admin tạo sản phẩm, màu, tải ảnh, size, nhập kho, publish trên web → khách tải lại PLP thấy ngay, mở ra có ảnh, thêm vào giỏ được | ADM-01..03, WEB-15 |
 | E2E-07 | ⏳ M7 (WEB-23): kiểm tra a11y (axe) trên PLP, PDP, Cart, Checkout | NFR-A11Y-01 |
 | E2E-08 | Khách đặt đơn COD → staff lọc, mở đơn, chuẩn bị hàng, gửi đi (mã vận đơn), xác nhận đã giao trên web → khách thấy "Đã giao hàng"; staff không vào được phần sản phẩm | ORD-10, WEB-16 |
+| E2E-09 | Hai tab: tab B ở bước thanh toán, tab A đổi size cùng giá → tóm tắt tab B cập nhật không cần tải lại, đơn ra đúng size đang hiện | REV-07 (U-1, U-3) |
+| E2E-10 | Đặt đơn thẻ → hàng rời giỏ → "Đổi cách thanh toán" → đơn thẻ hủy, hàng về giỏ, checkout giữ địa chỉ vừa gõ → đặt lại COD; đôi giày bán đúng một lần | REV-07 (Q-1, B-7, U-7) |
 
 ## 6. Load test (k6)
 

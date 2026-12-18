@@ -2,7 +2,8 @@ import { toast } from 'sonner';
 import { t } from '@/shared/i18n';
 import type { Schemas } from '@/shared/lib/api-types';
 import { request, type ApiResponse } from '@/shared/lib/http';
-import { markCartChanged, mayHaveChangedCart } from './cart-revision';
+import { ApiError } from '@/shared/lib/api-client';
+import { announceCartChanged } from './cart-sync';
 import type { CartLine } from './types';
 
 type MergedCart = Schemas['MergedCartResponse'];
@@ -25,8 +26,8 @@ export async function mergeGuestCart(accessToken: string): Promise<void> {
   } catch {
     toast.error(t.cart.mergeFailed);
   } finally {
-    // Giờ là giỏ khác: lượt đặt hàng sau phải dùng Idempotency-Key mới.
-    markCartChanged();
+    // Giờ là giỏ khác: tab khác đang mở giỏ hay checkout đọc lại.
+    announceCartChanged();
   }
 }
 
@@ -38,7 +39,8 @@ async function mergeWithRetry(accessToken: string): Promise<MergedCart> {
   try {
     return await merge(accessToken);
   } catch (error) {
-    if (!mayHaveChangedCart(error)) throw error;
+    // 4xx: server chắc chắn chưa đổi gì, gửi lại cũng ra đúng lỗi đó
+    if (error instanceof ApiError && error.status >= 400 && error.status < 500) throw error;
     return merge(accessToken);
   }
 }

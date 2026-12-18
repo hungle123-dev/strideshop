@@ -58,9 +58,10 @@ class StripeWebhookIT {
             """
             {"email": "guest@example.com",
              "shippingAddress": {"fullName": "Nguyen Van A", "phone": "0900000000",
-                                 "line1": "1 Duong ABC", "province": "Ha Noi"},
+                                 "line1": "1 Duong ABC", "ward": "Phuong 1", "province": "Ha Noi"},
              "shippingMethod": "STANDARD", "paymentMethod": "CARD",
-             "expectedTotal": {"amount": 930000, "currency": "VND"}}
+             "expectedTotal": {"amount": 930000, "currency": "VND"},
+             "expectedCartVersion": %d}
             """;
 
     @Autowired MockMvcTester mvc;
@@ -234,8 +235,8 @@ class StripeWebhookIT {
         assertThat(paymentStatus(order)).isEqualTo("AWAITING");
         assertThat(attemptStatus(order)).isEqualTo("OPEN");
         assertThat(stock()).isEqualTo("5|1");
-        asyncTasks.awaitIdle();
-        assertThat(cartCount(order.cart())).isEqualTo(1);
+        // REV-07 Q-1: the pair is in the order, not in the cart; the customer tries the card again
+        assertThat(cartCount(order.cart())).isZero();
     }
 
     @Test
@@ -261,8 +262,9 @@ class StripeWebhookIT {
         assertThat(paymentStatus(order)).isEqualTo("CLOSED");
         assertThat(orderStatus(order)).isEqualTo("EXPIRED");
         assertThat(stock()).isEqualTo("5|0"); // not sold again
-        asyncTasks.awaitIdle();
-        assertThat(cartCount(order.cart())).isEqualTo(1);
+        // the late money changes nothing in the cart: the order was closed by hand here, so its
+        // pair was never put back (closing does that, ReservationExpiryIT)
+        assertThat(cartCount(order.cart())).isZero();
         assertThat(count("payment.processed_provider_event")).isZero();
 
         assertThat(deliver(StripeTestEvents.succeeded("evt_late", order.ref()))).hasStatusOk();
@@ -297,7 +299,12 @@ class StripeWebhookIT {
                         .header("Idempotency-Key", UUID.randomUUID().toString())
                         .cookie(cart)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(CARD_ORDER)
+                        .content(
+                                CARD_ORDER.formatted(
+                                        jdbc.sql("SELECT version FROM cart.cart WHERE id = ?")
+                                                .param(UUID.fromString(cart.getValue()))
+                                                .query(Long.class)
+                                                .single()))
                         .exchange();
         assertThat(placed).hasStatus(HttpStatus.CREATED);
         String number = read(placed, "$.data.orderNumber");

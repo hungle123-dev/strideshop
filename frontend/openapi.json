@@ -286,6 +286,13 @@
           }
         }, {
           "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
           "name" : "page",
           "required" : false,
           "schema" : {
@@ -318,13 +325,13 @@
         "security" : [ {
           "accessToken" : [ ]
         } ],
-        "summary" : "Mọi đơn, mới nhất trước; lọc theo trạng thái và ngày đặt (from, to tính cả hai đầu, theo giờ cửa hàng)",
+        "summary" : "Mọi đơn, mới nhất trước; lọc theo trạng thái và ngày đặt (from, to tính cả hai đầu, theo giờ cửa hàng); q khớp đúng mã đơn, email hoặc số điện thoại",
         "tags" : [ "Admin orders" ]
       }
     },
     "/api/v1/admin/orders/{orderNumber}" : {
       "get" : {
-        "operationId" : "get_2",
+        "operationId" : "get_3",
         "parameters" : [ {
           "in" : "path",
           "name" : "orderNumber",
@@ -961,7 +968,7 @@
     },
     "/api/v1/cart" : {
       "get" : {
-        "operationId" : "get_1",
+        "operationId" : "get_2",
         "parameters" : [ {
           "in" : "cookie",
           "name" : "cart_id",
@@ -1250,6 +1257,33 @@
         "tags" : [ "Checkout" ]
       }
     },
+    "/api/v1/checkout/orders/{orderNumber}/cancel" : {
+      "post" : {
+        "operationId" : "cancelUnpaid",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "orderNumber",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UIApiResponseOrderDetailResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Bỏ đơn chưa trả tiền (Đổi cách thanh toán, Hủy): hàng về lại giỏ. Quyền như khi xem đơn, kể cả khách vãng lai. Đơn đã trả hoặc COD thì 409; chưa chắc tiền có về không thì 503, thử lại",
+        "tags" : [ "Checkout" ]
+      }
+    },
     "/api/v1/checkout/orders/{orderNumber}/payment" : {
       "post" : {
         "operationId" : "startCardPayment",
@@ -1311,6 +1345,25 @@
           }
         },
         "summary" : "Tính thử tổng tiền của giỏ hiện tại: tạm tính, phí giao hàng, tổng",
+        "tags" : [ "Checkout" ]
+      }
+    },
+    "/api/v1/checkout/shipping-policy" : {
+      "get" : {
+        "operationId" : "get_1",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UIApiResponseShippingPolicyResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Phí giao hàng tiêu chuẩn và mức miễn phí, để web hiển thị đúng con số server tính. Thành viên luôn miễn phí",
         "tags" : [ "Checkout" ]
       }
     },
@@ -1878,7 +1931,7 @@
             "minLength" : 0
           }
         },
-        "required" : [ "fullName", "line1", "phone", "province" ]
+        "required" : [ "fullName", "line1", "phone", "province", "ward" ]
       },
       "AddressBookResponse" : {
         "type" : "object",
@@ -1937,7 +1990,7 @@
             "minLength" : 0
           }
         },
-        "required" : [ "fullName", "line1", "phone", "province" ]
+        "required" : [ "fullName", "line1", "phone", "province", "ward" ]
       },
       "AddressResponse" : {
         "type" : "object",
@@ -2228,6 +2281,11 @@
             "type" : "null",
             "$ref" : "#/components/schemas/MoneyView"
           },
+          "maxQuantity" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Số lượng tối đa chọn được: min(5, còn bán); 0 khi hết hoặc không còn bán. Không bao giờ là số tồn thật"
+          },
           "productName" : {
             "type" : [ "string", "null" ]
           },
@@ -2377,6 +2435,10 @@
       "CheckoutQuoteResponse" : {
         "type" : "object",
         "properties" : {
+          "cartVersion" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
           "discount" : {
             "$ref" : "#/components/schemas/MoneyView"
           },
@@ -2863,6 +2925,11 @@
             "maxLength" : 254,
             "minLength" : 0
           },
+          "expectedCartVersion" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 0
+          },
           "expectedTotal" : {
             "$ref" : "#/components/schemas/ExpectedTotal"
           },
@@ -2878,7 +2945,7 @@
             "enum" : [ "STANDARD" ]
           }
         },
-        "required" : [ "email", "expectedTotal", "paymentMethod", "shippingAddress", "shippingMethod" ]
+        "required" : [ "email", "expectedCartVersion", "expectedTotal", "paymentMethod", "shippingAddress", "shippingMethod" ]
       },
       "PlacedOrderResponse" : {
         "type" : "object",
@@ -3105,6 +3172,17 @@
           },
           "ward" : {
             "type" : "string"
+          }
+        }
+      },
+      "ShippingPolicyResponse" : {
+        "type" : "object",
+        "properties" : {
+          "flatFee" : {
+            "$ref" : "#/components/schemas/MoneyView"
+          },
+          "freeThreshold" : {
+            "$ref" : "#/components/schemas/MoneyView"
           }
         }
       },
@@ -3435,6 +3513,14 @@
         "properties" : {
           "data" : {
             "$ref" : "#/components/schemas/ProductLastEditResponse"
+          }
+        }
+      },
+      "UIApiResponseShippingPolicyResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ShippingPolicyResponse"
           }
         }
       },

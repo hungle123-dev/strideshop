@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.slf4j.MDC;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.core.MessageBuilder;
+import org.springframework.amqp.core.Queue;
 import org.springframework.amqp.rabbit.core.RabbitAdmin;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -59,6 +60,7 @@ class OutboxIT {
     @Autowired EventBroker broker;
     @Autowired OutboxProperties properties;
     @Autowired RabbitAdmin rabbit;
+    @Autowired RetiredQueues retiredQueues;
     @Autowired RabbitTemplate template;
     @Autowired RabbitMQContainer container;
     @Autowired MeterRegistry meters;
@@ -391,7 +393,43 @@ class OutboxIT {
 
         assertThat(jdbc.sql("SELECT id FROM common.outbox_event").query(UUID.class).list())
                 .containsExactlyInAnyOrder(recent.eventId(), stuck.eventId());
+        // REV-07 A-5: a week-old mark stays, a second copy of 'old' may still sit in a queue
+        assertThat(processedEvents())
+                .containsExactlyInAnyOrder(old.eventId(), recent.eventId(), stuck.eventId());
+
+        jdbc.sql("UPDATE common.processed_event SET processed_at = now() - interval '31 days'")
+                .update();
+        jobs.cleanUp();
+
+        // after 30 days it goes, except for events still here: running 'stuck' again must not
+        // repeat probe-b
         assertThat(processedEvents()).containsExactlyInAnyOrder(recent.eventId(), stuck.eventId());
+    }
+
+    /**
+     * REV-07 A-1: a consumer that was removed from the code leaves its queue and binding on the
+     * broker, which go on filling with messages nobody reads. Its queue goes; its failed queue goes
+     * only when empty, because what is in it waits for a person.
+     */
+    @Test
+    void retiredConsumersQueues_areRemoved_theirFailedQueueOnlyWhenEmpty() {
+        String consumer = RetiredQueues.CONSUMERS.getFirst();
+        String queue = EventTopology.queueOf(consumer);
+        String failed = EventTopology.failedQueueOf(consumer);
+        rabbit.declareQueue(new Queue(queue));
+        rabbit.declareQueue(new Queue(failed));
+        template.convertAndSend("", failed, "waiting for a person");
+        eventually(() -> assertThat(waiting(failed)).isOne());
+
+        retiredQueues.removeAll();
+
+        assertThat(rabbit.getQueueInfo(queue)).isNull();
+        assertThat(waiting(failed)).isOne();
+
+        rabbit.purgeQueue(failed);
+        retiredQueues.removeAll();
+
+        assertThat(rabbit.getQueueInfo(failed)).isNull();
     }
 
     private List<UUID> processedEvents() {

@@ -3,9 +3,11 @@ import {
   addToCart,
   cartLink,
   field,
+  fillContact,
   fillForm,
   menu,
   newEmail,
+  placeOrder,
   signInLink,
 } from '../support/shop.ts';
 
@@ -139,14 +141,9 @@ test('ORD-08: thành viên đặt đơn được miễn phí giao hàng, đăng 
   await test.step('Đặt đơn COD: 900.000 tiền hàng, không có phí giao', async () => {
     await page.goto('/checkout');
     await expect(page.getByLabel('Email')).toHaveValue(email); // WEB-13: điền sẵn
+    await fillContact(page);
     await page.getByLabel('Họ và tên').fill('Tran Van Dung');
-    await page.getByLabel('Số điện thoại').fill('0901234567');
-    await page.getByLabel('Địa chỉ', { exact: true }).fill('1 Duong ABC');
-    await page.getByLabel('Tỉnh/Thành phố').fill('Ha Noi');
-    await page.getByRole('button', { name: 'Tiếp tục' }).click();
-    await page.getByRole('button', { name: 'Tiếp tục' }).click();
-    await page.getByRole('radio', { name: /Thanh toán khi nhận hàng/ }).click();
-    await page.getByRole('button', { name: 'Đặt hàng', exact: true }).click();
+    await placeOrder(page, 'COD');
     await expect(page).toHaveURL(/\/checkout\/confirmation\/SS-/);
     await expect(page.getByRole('complementary', { name: 'Đơn hàng' })).toContainText(
       /Tổng cộng\s*900\.000\s₫/,
@@ -205,15 +202,9 @@ test('WEB-13: xem lại đơn trong tài khoản; chưa đăng nhập thì phả
     await addToCart(page, '42', 1);
     await page.goto('/checkout');
     await expect(page.getByLabel('Email')).toHaveValue(email);
+    await fillContact(page);
     await page.getByLabel('Họ và tên').fill('Le Thi Hoa');
-    await page.getByLabel('Số điện thoại').fill('0901234567');
-    await page.getByLabel('Địa chỉ', { exact: true }).fill('1 Duong ABC');
-    await page.getByLabel('Tỉnh/Thành phố').fill('Ha Noi');
-    await page.getByRole('button', { name: 'Tiếp tục' }).click();
-    await page.getByRole('button', { name: 'Tiếp tục' }).click();
-    await page.getByRole('radio', { name: /Thanh toán khi nhận hàng/ }).click();
-    await page.getByRole('button', { name: 'Đặt hàng', exact: true }).click();
-    await expect(page).toHaveURL(/\/checkout\/confirmation\/SS-/);
+    await placeOrder(page, 'COD');
   });
   const orderNumber = page.url().split('/').at(-1)!;
 

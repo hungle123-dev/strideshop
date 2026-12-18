@@ -3,5 +3,6 @@ export { cartKeys } from './api/cart.client';
 export { CartContents } from './components/cart-contents';
 export { MiniCart } from './components/mini-cart';
 export { useAddToCart } from './hooks/use-cart';
-export { cartRevision } from './lib/cart-revision';
+export { CartSync } from './components/cart-sync';
+export { announceCartChanged } from './lib/cart-sync';
 export { mergeGuestCart } from './lib/merge-cart';

@@ -1,5 +1,7 @@
 # Tìm đơn chờ trả tiền của một giỏ: đo trước/sau index (ORD-07)
 
+> **Đã bỏ ở V30 (REV-07, [ADR-0016](../adr/0016-cart-leaves-at-order.md))**: BD-09 không còn, không ai tra đơn chờ của một giỏ nữa. Số đo dưới đây giữ lại làm lịch sử.
+
 | | |
 |---|---|
 | **Câu hỏi** | BD-09: mỗi lần đặt đơn, `PlaceOrderService` tìm đơn `PENDING_PAYMENT` cùng `cart_id` để thay. Bảng `ordering.orders` chỉ lớn lên và không có index nào trên `cart_id`. Có cần index không, index nào? |

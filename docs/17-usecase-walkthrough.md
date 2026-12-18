@@ -454,22 +454,22 @@ Ai cũng sửa được request bằng công cụ của trình duyệt. Nhận g
 
 ### Chuyện gì xảy ra
 
-An nhập địa chỉ, chọn "Trả khi nhận hàng", bấm "Đặt hàng". Request: `POST /api/v1/checkout/orders`, header `Idempotency-Key`, body có email, địa chỉ, `paymentMethod: COD`, `expectedTotal: 2.400.000`.
+An nhập địa chỉ, chọn "Trả khi nhận hàng", bấm "Đặt hàng". Request: `POST /api/v1/checkout/orders`, header `Idempotency-Key`, body có email, địa chỉ, `paymentMethod: COD`, `expectedTotal: 2.400.000` và `expectedCartVersion` (phiên bản giỏ của tóm tắt An đang nhìn).
 
 ```
 IdempotencyFilter                  chặn bấm hai lần
  └► CheckoutController
-     └► PlaceOrderService          KHÔNG có transaction: lo đơn cũ của giỏ (chương 13)
-         └► OrderPlacer            ══ TRANSACTION BẮT ĐẦU ══
-             1. tính lại tiền, so với số An đã đồng ý
+     └► PlaceOrderService          ══ TRANSACTION BẮT ĐẦU ══
+             1. tính lại tiền; so giỏ và tổng với thứ An đã thấy
              2. khóa dòng kho
              3. chép lại tên, giá
              4. tạo đơn
              5. giữ hàng           kho 10 | 2
              6. lưu đơn
-             7. bán thật           kho  8 | 0
-             8. ghi giấy nhớ cho việc phụ (chương 6)
-             9. cất câu trả lời cho Idempotency-Key
+             7. bỏ 2 đôi khỏi giỏ  giỏ 2 → 0
+             8. bán thật           kho  8 | 0
+             9. ghi giấy nhớ cho việc phụ (chương 6)
+            10. cất câu trả lời cho Idempotency-Key
                                    ══ COMMIT ══
 ```
 
@@ -510,21 +510,23 @@ Thêm được 1 dòng: mình là người đầu, xử lý tiếp. Thêm đư�
 
 ### Bước 1–4: tính lại, chép lại, tạo đơn
 
-📄 [OrderPlacer.java](../backend/src/main/java/com/strideshop/ordering/application/service/OrderPlacer.java), method `place`
+📄 [PlaceOrderService.java](../backend/src/main/java/com/strideshop/ordering/application/service/PlaceOrderService.java), method `place`
 
 ```java
 @Transactional
-public PlacedOrderView place(PlaceOrderCommand command, List<UUID> superseded) {
+public PlacedOrderView place(PlaceOrderCommand command) {
     CheckoutQuoteView quote = quoteCheckout.quote(…);                           // ① tính lại từ đầu
-    if (!total.equals(command.expectedTotal()))                                 // ② khác số An đã thấy
+    if (quote.cartVersion() != command.expectedCartVersion())                   // ② giỏ khác giỏ An thấy
+        throw new CartChangedException(command.cartId());
+    if (!total.equals(command.expectedTotal()))                                 //    tổng khác số An thấy
         throw new PriceChangedException(command.expectedTotal(), total);
-    lockStock.lock(skusOf(quote, superseded));                                  // ③ khóa kho
+    lockStock.lock(skusOf(quote));                                              // ③ khóa kho
     …
     List<OrderLine> lines = quote.lines().stream().map(…toOrderLine…).toList(); // ④ chép lại
     Order order = Order.place(orderNumbers.next(), …, lines, charges, …, now);  // ⑤
 ```
 
-- ② Giá vừa đổi trong lúc An gõ địa chỉ thì dừng ở đây và hỏi lại An (chi tiết ở chương 13). Chưa ghi gì nên không phải dọn gì.
+- ② Hai điều kiện cho hai bài toán: giỏ vừa đổi ở tab khác (kể cả đổi size cùng giá), hoặc giá vừa đổi trong lúc An gõ địa chỉ. Giỏ không lưu giá, nên giá đổi không làm đổi phiên bản giỏ: cần cả hai. Dừng ở đây và hỏi lại An (chương 13). Chưa ghi gì nên không phải dọn gì.
 - ③ Khóa dòng kho **trước** khi lấy mã đơn. Ai cũng theo thứ tự "kho trước, mã đơn sau" thì không có chuyện hai đơn chờ nhau vòng tròn.
 - ④ `OrderLine` chép **tên, màu, size, ảnh, đơn giá** vào đơn, không chỉ lưu `skuId`. Tháng sau giá lên 1.500.000 thì đơn của An vẫn phải hiện 1.200.000.
 
@@ -611,7 +613,8 @@ Mỗi lần giữ, bán, nhả đều thêm một dòng ở `inventory.inventory
 - **Điều kiện nằm trong câu ghi** (`UPDATE … WHERE còn đủ`) thay cho "đọc, so, rồi ghi". Dùng được cho vé, ghế ngồi, số dư ví, lượt dùng mã giảm giá.
 - **Idempotency key**: mọi thao tác "cộng thêm" hoặc "tạo mới" gọi qua mạng đều nên có.
 - **Khóa theo thứ tự cố định** để tránh deadlock.
-- `@Transactional` của Spring chỉ có tác dụng khi gọi **từ bean khác vào**. Vì vậy `PlaceOrderService` (không transaction, có thể phải gọi Stripe) và `OrderPlacer` (có transaction) là hai class.
+- `@Transactional` của Spring chỉ có tác dụng khi gọi **từ bean khác vào**. Trước REV-07, đặt đơn phải hỏi Stripe về đơn cũ của giỏ (gọi mạng, không được trong transaction) nên tách thành hai class. Bỏ được việc đó thì gộp lại: lớp chỉ để chuyển tiếp là thừa.
+- **Việc khách nhìn thấy ngay thì làm cùng transaction**: hàng rời giỏ ở bước 7, không đợi sau commit.
 
 > **Database sau chương 5**
 >
@@ -632,11 +635,16 @@ Mỗi lần giữ, bán, nhả đều thêm một dòng ở `inventory.inventory
 
 ### Chuyện gì xảy ra
 
-An đã thấy "Đặt hàng thành công". Nhưng còn ba việc phụ: **bỏ 2 đôi khỏi giỏ**, **gửi xác nhận**, **cộng số đã bán** (để sắp "Bán chạy").
+An đã thấy "Đặt hàng thành công". Hai đôi giày **đã rời giỏ**, ngay trong transaction đặt đơn (chương 5, [ADR-0016](adr/0016-cart-leaves-at-order.md)). Còn hai việc phụ: **gửi xác nhận** và **cộng số đã bán** (để sắp "Bán chạy").
 
-### Vì sao không làm luôn trong transaction của đơn?
+### Vì sao hai việc này không làm luôn trong transaction của đơn?
 
-Giỏ đang bị sửa ở tab khác nên dọn giỏ lỗi, mà làm mất luôn đơn thì vô lý. Đơn là việc chính, dọn giỏ là việc phụ. Còn giữ hàng phải nằm trong, vì có đơn mà không có hàng là sai.
+Câu hỏi để phân loại: *ngay sau khi bấm, An có nhìn thấy kết quả của việc này không?*
+
+- Giỏ: có. An nhìn mini-cart ngay sau đó, nên giỏ phải đúng khi response về. Vì thế bỏ hàng khỏi giỏ nằm **trong** transaction, như giữ hàng.
+- Email, số đã bán: không. Không ai đứng chờ, và mail server chậm hay lỗi thì không được làm hỏng đơn đã đặt. Vì thế chúng chạy **sau** commit.
+
+(Trước REV-07, dọn giỏ cũng chạy sau commit. Hệ quả: web phải đoán lúc nào dọn xong, và mini-cart hiện số cũ một nhịp sau khi đặt.)
 
 Vậy cứ chạy `@Async` sau commit? Dự án từng làm thế. App tắt đúng lúc đó là việc **mất**, không ai biết. Nên việc phải được **ghi xuống** trước đã.
 
@@ -647,8 +655,7 @@ Vậy cứ chạy `@Async` sau commit? Dự án từng làm thế. App tắt đ�
    │
 ② OutboxRelay đọc giấy, gửi lên RabbitMQ, chờ "đã giữ", rồi đánh dấu
    │
-③ RabbitMQ chép tin vào 3 queue
-   ├► events.cart-cleanup
+③ RabbitMQ chép tin vào queue của từng bên nhận
    ├► events.order-confirmation
    └► events.sales-count
    │
@@ -700,25 +707,26 @@ Không có thứ tự nào cho "đúng một lần". Trùng thì chữa được
 
 ### Code ③: ai nhận việc gì
 
-📄 [PurchasedItemsConsumer.java](../backend/src/main/java/com/strideshop/ordering/infrastructure/event/PurchasedItemsConsumer.java)
+📄 [SalesCountConsumer.java](../backend/src/main/java/com/strideshop/ordering/infrastructure/event/SalesCountConsumer.java)
 
 ```java
-public String name() { return "cart-cleanup"; }           // thành queue events.cart-cleanup
+public String name() { return "sales-count"; }            // thành queue events.sales-count
 
 public void subscribe(EventSubscriptions on) {
     on.event(OrderPlacedEvent.class, this::onPlaced);
     on.event(OrderPaidEvent.class, this::onPaid);
+    on.event(OrderCancelledEvent.class, this::onCancelled);
 }
 
 void onPlaced(OrderPlacedEvent event) {
     if (event.isCashOnDelivery())                          // thẻ thì chờ trả tiền đã
-        purchasedItems.remove(event.cartId(), event.quantities());
+        sales.sold(event.quantities());
 }
 ```
 
-Nó bỏ **đúng số lượng đã mua**, không xóa cả giỏ: An đặt xong rồi thêm ngay đôi khác, xóa cả giỏ là mất luôn đôi vừa thêm.
+Mỗi bên nhận có queue và luồng riêng, nên bên này lỗi hay chậm không làm bên kia phải chờ. Bên nhận còn lại: 📄 [OrderConfirmationConsumer](../backend/src/main/java/com/strideshop/ordering/infrastructure/event/OrderConfirmationConsumer.java) (hiện ghi log, email thật làm ở NOTI-01).
 
-Mỗi bên nhận có queue và luồng riêng, nên dọn giỏ lỗi hay chậm không làm hai việc kia phải chờ. Hai bên nhận còn lại: 📄 [OrderConfirmationConsumer](../backend/src/main/java/com/strideshop/ordering/infrastructure/event/OrderConfirmationConsumer.java) (hiện ghi log, email thật làm ở NOTI-01) và 📄 [SalesCountConsumer](../backend/src/main/java/com/strideshop/ordering/infrastructure/event/SalesCountConsumer.java).
+Bỏ một bên nhận thì phải xóa queue của nó trên RabbitMQ: queue là bền, code không khai báo nữa thì nó vẫn nhận tin không ai đọc. 📄 [RetiredQueues.java](../backend/src/main/java/com/strideshop/common/messaging/outbox/RetiredQueues.java) làm việc đó mỗi lần nối broker (REV-07 bỏ `cart-cleanup`).
 
 ### Code ④: không làm hai lần
 
@@ -752,7 +760,7 @@ if (failures <= delays.size()) {                                     // lần 1 
 broker.giveUp(consumer, message, error.getClass().getSimpleName());  // lần 5
 ```
 
-Tin nằm ở queue chờ, hết giờ RabbitMQ tự đưa về queue cũ. Hỏng lần 5 thì tin nằm ở `events.cart-cleanup.failed`, log có `ERROR event.delivery.gave-up`. Sửa xong nguyên nhân, người vận hành chuyển tin về bằng một lệnh ([runbook](runbooks/staging.md#sự-kiện-giao-không-được)). Hai việc kia không chạy lại.
+Tin nằm ở queue chờ, hết giờ RabbitMQ tự đưa về queue cũ. Hỏng lần 5 thì tin nằm ở `events.sales-count.failed`, log có `ERROR event.delivery.gave-up`. Sửa xong nguyên nhân, người vận hành chuyển tin về bằng một lệnh ([runbook](runbooks/staging.md#sự-kiện-giao-không-được)). Hai việc kia không chạy lại.
 
 ### Hỏng ở đâu thì sao
 
@@ -1105,7 +1113,7 @@ Giờ bạn đã gặp đủ **ba cách** chống hai người ghi cùng lúc:
 
 ### Chuyện gì xảy ra
 
-An đặt tiếp 2 đôi trong giỏ, lần này trả thẻ. Tổng 2.400.000 ₫. Cùng request, cùng `OrderPlacer` như chương 5, chỉ khác vài chỗ:
+An đặt tiếp 2 đôi trong giỏ, lần này trả thẻ. Tổng 2.400.000 ₫. Cùng request, cùng `PlaceOrderService` như chương 5, chỉ khác vài chỗ:
 
 | | COD (chương 5) | Thẻ |
 |---|---|---|
@@ -1199,7 +1207,7 @@ public void markPaid(UUID orderId, String paymentRef) {
 
 ### Hai cách nghe sự kiện, chỗ dễ lẫn nhất
 
-| | `PaymentEventsListener` | `PurchasedItemsConsumer` (chương 6) |
+| | `PaymentEventsListener` | `SalesCountConsumer` (chương 6) |
 |---|---|---|
 | Kiểu | `@EventListener` | `EventConsumer`, qua outbox và RabbitMQ |
 | Chạy khi | **Ngay**, trong cùng transaction | Sau commit, thread khác |
@@ -1241,40 +1249,39 @@ Vì sao không âm thầm chọn một giá? Lấy giá mới là thu số tiề
 
 ### Chuyện B: hai tab cùng bấm "Đặt hàng"
 
-Mỗi tab có `Idempotency-Key` riêng, nên chương 5 không chặn được. Cả hai đều đọc cùng một giỏ. Chốt nằm ở database:
+Mỗi tab có `Idempotency-Key` riêng, nên chương 5 không chặn được. Cả hai đều đọc cùng một giỏ, ở cùng một phiên bản. Chốt là **khóa lạc quan của chính giỏ**:
 
-```sql
--- V22: mỗi phiên bản của giỏ chỉ thành một đơn
-CREATE UNIQUE INDEX uk_orders_cart_version ON ordering.orders (cart_id, cart_version)
-  WHERE status NOT IN ('CANCELLED', 'EXPIRED');
--- V13: mỗi giỏ chỉ một đơn chờ trả tiền
-CREATE UNIQUE INDEX uk_orders_pending_cart ON ordering.orders (cart_id)
-  WHERE status = 'PENDING_PAYMENT';
-```
-
-Giỏ có số hiệu (`version`) tăng mỗi lần đổi, đơn chép lại số đó. Tab chậm vấp index, rollback cả lượt giữ hàng, nhận 409. Đơn đã hủy thì không tính (`WHERE`), nên hủy xong đặt lại được.
-
-**Vì sao không khóa dòng giỏ?** Tab 2 sẽ chờ tab 1 xong rồi đọc giỏ, mà lúc đó giỏ **vẫn còn** 2 đôi, vì dọn giỏ chạy sau commit (chương 6). Khóa chỉ làm hai lần đặt nối đuôi nhau.
-
-### Chuyện C: An quay lại, sửa địa chỉ, đặt lần nữa
-
-Đơn thẻ cũ chưa trả, đang giữ 2 đôi. Không xử lý thì kho giữ 4 đôi cho người mua 2. Luật: **đơn mới thay đơn cũ.**
-
-📄 [PlaceOrderService.java](../backend/src/main/java/com/strideshop/ordering/application/service/PlaceOrderService.java)
+📄 [RemovePurchasedItemsService.java](../backend/src/main/java/com/strideshop/cart/application/service/RemovePurchasedItemsService.java)
 
 ```java
-// KHÔNG có @Transactional: settle() có thể gọi Stripe
-for (Order previous : orders.findPendingByCartId(command.cartId())) {
-    switch (settlePayment.settle(previous.getId())) {                         // hỏi Stripe về đơn cũ
-        case CLOSABLE  -> superseded.add(previous.getId());                   // chắc chắn chưa trả: thay được
-        case PAID      -> throw new PreviousOrderPaidException(…);            // thật ra đã trả rồi
-        case UNDECIDED -> throw new PreviousOrderPaymentPendingException(…);  // chưa rõ: thử lại sau
-    }
+Long current = carts.findContents(cartId).map(c -> c.version()).orElse(null);
+if (current == null || current != quotedVersion) {            // ① phiên bản lúc báo giá
+    throw new OptimisticLockingFailureException(…);
 }
-return placer.place(command, superseded);
+cart.takeOut(skuId, quantity, now);                            // ② trừ đúng số đã đặt
+carts.save(cart);                                              // ③ UPDATE … WHERE version = …
 ```
 
-Rồi trong transaction của `OrderPlacer`, đơn cũ nhả hàng **trước**, đơn mới giữ **sau**. Nhờ vậy kho còn đúng 2 đôi thì đơn mới vẫn giữ được. Đơn mới lỗi thì rollback, đơn cũ vẫn như trước.
+Tab nhanh trừ hàng và đổi phiên bản giỏ khi commit. Tab chậm đứng chờ dòng giỏ, rồi lần `UPDATE … WHERE version = …` của nó không trúng dòng nào: cả đơn rollback (kể cả lượt giữ hàng), tab đó nhận 409 `CART_CHANGED`. `CheckoutConcurrencyIT` thử 8 tab cùng lúc, ra đúng một đơn.
+
+Cùng cơ chế đó giải luôn một bài toán khác: đơn phải đúng là giỏ An **đang nhìn**. Web gửi `expectedCartVersion` của báo giá; tab khác vừa đổi size cùng giá thì tổng tiền vẫn khớp, nhưng phiên bản thì không (U-1).
+
+**Trước REV-07** chuyện này có tới ba cơ chế (`uk_orders_cart_version`, `uk_orders_pending_cart`, đơn mới thay đơn cũ), vì hàng **vẫn ở trong giỏ** khi đơn thẻ chờ trả. Bỏ được cả ba khi hàng rời giỏ cùng lúc với đơn.
+
+### Chuyện C: An đổi ý, muốn trả khi nhận hàng
+
+Đơn thẻ đang chờ, hàng đã rời giỏ. Trang nhập thẻ có **Đổi cách thanh toán**: hủy đơn chưa trả, hàng về lại giỏ **trong cùng transaction** (khách đang chờ checkout mở ra với hàng), rồi mở checkout. Bản nháp checkout (`sessionStorage`) còn nguyên địa chỉ An vừa gõ. E2E-10 đi đúng đường này.
+
+📄 [PendingOrderCloser.java](../backend/src/main/java/com/strideshop/ordering/application/service/PendingOrderCloser.java)
+
+```java
+lockStock.lock(skus);                     // ① kho trước, như đặt đơn
+closePayment.close(order.getId());        // ② đóng thanh toán (đã hỏi cổng trước, ngoài transaction)
+releaseReservation.release(order.getId());
+transition.accept(order);                 // CANCELLED hoặc EXPIRED
+orders.save(order);
+cartItems.restore(customerId, cartId, quantities);   // ③ giỏ sau cùng: cùng thứ tự khóa với đặt đơn
+```
 
 ### Chuyện D: An bỏ đi, không trả
 
@@ -1634,7 +1641,7 @@ Khách vừa thêm hàng thì `updated_at` là mới, điều kiện không kh�
 |---|---|---|
 | Hai người mua đôi cuối | `UPDATE … WHERE on_hand - reserved >= qty` | Một người được, người kia 409 |
 | An bấm "Đặt hàng" hai lần | Khóa chính `common.idempotency_key` | Một đơn |
-| Hai tab cùng đặt một giỏ | `uk_orders_cart_version`, `uk_orders_pending_cart` | Một đơn, tab kia 409 |
+| Hai tab cùng đặt một giỏ | Khóa lạc quan của giỏ (`version`), trong transaction đặt đơn | Một đơn, tab kia 409 `CART_CHANGED` |
 | Hai đơn mua {A, B} và {B, A} | Khóa SKU theo thứ tự | Xếp hàng, không deadlock |
 | Stripe gửi trùng sự kiện | Khóa chính `payment.processed_provider_event` | Xử lý một lần |
 | RabbitMQ giao trùng tin | Khóa chính `common.processed_event` | Làm một lần |
@@ -1662,9 +1669,9 @@ Nhìn cột giữa: gần như mọi dòng đều do **database** hoặc Stripe 
 
 Trả lời trước khi mở đáp án. Trả lời được hết là bạn đã hiểu phần cốt lõi.
 
-1. Vì sao `PlaceOrderService` không có `@Transactional` còn `OrderPlacer` thì có?
+1. Đặt đơn so cả `expectedTotal` lẫn `expectedCartVersion`. Bỏ một trong hai thì hỏng ở đâu?
 2. Bỏ `AND on_hand - reserved >= :qty` khỏi câu giữ hàng thì hỏng ở đâu?
-3. Dọn giỏ chạy chung transaction với đơn, rồi dọn giỏ lỗi: chuyện gì xảy ra với An?
+3. Đưa việc bỏ hàng khỏi giỏ ra sau commit (qua outbox) thì An thấy gì ngay sau khi đặt, và hai tab cùng đặt một giỏ thì sao?
 4. Đổi `PaymentEventsListener` sang chạy sau commit thì có thể sinh ra dữ liệu sai nào?
 5. Ghi `published_at` **trước** khi gửi lên RabbitMQ thì hỏng ở đâu? Ghi sau thì vì sao giỏ vẫn không bị trừ hai lần?
 6. An trả tiền ở giây 899, job hết hạn chạy ở giây 901, webhook tới ở giây 905. Kể lại từng bước.
@@ -1675,9 +1682,9 @@ Trả lời trước khi mở đáp án. Trả lời được hết là bạn đ
 
 <details><summary>Gợi ý trả lời</summary>
 
-1. Nó có thể phải gọi Stripe để hỏi về đơn cũ, mà gọi mạng không được nằm trong transaction. Phải là hai class vì `@Transactional` chỉ có tác dụng khi gọi từ bean khác.
+1. Bỏ `expectedTotal`: giá tăng trong lúc An gõ địa chỉ thì An bị tính số tiền chưa đồng ý (giỏ không lưu giá nên phiên bản giỏ không đổi). Bỏ `expectedCartVersion`: tab khác đổi size cùng giá thì tổng vẫn khớp, An nhận đôi khác với đôi đang hiện; và không còn gì chặn hai tab đặt cùng một giỏ.
 2. Không còn biết "thiếu hàng" qua số dòng trúng. Bảng còn ràng buộc `ck_stock_item_available` nên không bán quá, nhưng khách nhận lỗi 500 thay vì "hết hàng". Ràng buộc là lưới an toàn cuối, điều kiện trong câu `UPDATE` mới là đường chính.
-3. Lỗi bay ra làm rollback cả đơn: An mất đơn chỉ vì không dọn được giỏ.
+3. Mini-cart hiện số cũ một nhịp, web phải đoán lúc nào dọn xong. Và giỏ còn nguyên ở phiên bản cũ một lúc sau commit, nên tab thứ hai vẫn đặt được cùng giỏ đó: lại phải thêm một ràng buộc DB riêng. Trong transaction thì khóa lạc quan của giỏ chặn luôn: tab chậm nhận `CART_CHANGED`, đơn không lập.
 4. Thanh toán `PAID` đã commit mà đơn vẫn `PENDING_PAYMENT`, nếu bước sau lỗi hoặc app chết.
 5. Chết ở giữa thì giấy đã đánh dấu mà chưa gửi: mất việc. Ghi sau thì có thể gửi hai lần, nhưng dấu trong `processed_event` đã commit cùng việc trừ giỏ nên lần hai bị bỏ qua.
 6. Job thấy quá hạn, hỏi Stripe; Stripe nói đã thu, nên ghi `PAID` và bán kho. Webhook tới sau thấy đã ghi nhận, trả 200, không làm gì thêm.

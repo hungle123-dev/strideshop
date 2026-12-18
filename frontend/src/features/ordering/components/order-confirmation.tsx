@@ -1,13 +1,12 @@
 'use client';
 
-import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useEffect } from 'react';
-import { cartKeys } from '@/features/cart';
 import { t } from '@/shared/i18n';
 import { routes } from '@/shared/lib/routes';
 import { Button } from '@/shared/ui/button';
 import { useOrderDetail } from '../hooks/use-checkout';
+import { forgetDraft } from '../lib/checkout-draft';
 import type { OrderDetail } from '../lib/types';
 import { OrderDetails, OrderFacts } from './order-details';
 
@@ -19,18 +18,17 @@ const c = t.confirmation;
  *
  * Đơn thẻ vừa trả còn `PENDING_PAYMENT` tới khi webhook tới: trang tự hỏi lại vài lần, hết lượt
  * thì mời khách tải lại hoặc quay lại nhập thẻ. Chỉ webhook (server) quyết định đơn đã trả.
+ *
+ * Giỏ không cần đọc lại ở đây: hàng rời giỏ trong cùng transaction với đơn (REV-07 Q-2), và
+ * `usePlaceOrder` đã đọc lại giỏ khi đặt xong.
  */
 export function OrderConfirmation({ orderNumber }: { orderNumber: string }) {
-  const queryClient = useQueryClient();
   const order = useOrderDetail(orderNumber, { pollWhilePending: true });
   const status = order.data?.status;
-
-  // Server xóa giỏ ngay sau khi đơn chắc chắn (thẻ đã trả, COD đã đặt: D-6), trên thread riêng
-  // (REV-03) nên lúc đặt xong giỏ có thể chưa xóa kịp. Tới đây thì đọc lại để mini-cart về 0.
+  // Đơn thẻ vừa trả xong: việc mua đã xong, bản nháp checkout không còn cần (REV-07, Q-3).
   useEffect(() => {
-    if (status === 'PAID' || status === 'CONFIRMED_COD')
-      void queryClient.invalidateQueries({ queryKey: cartKeys.cart });
-  }, [status, queryClient]);
+    if (status === 'PAID') forgetDraft();
+  }, [status]);
 
   return (
     <div className="space-y-6">
@@ -54,9 +52,11 @@ export function OrderConfirmation({ orderNumber }: { orderNumber: string }) {
 
 function PaymentState({ order, pollingStopped }: { order: OrderDetail; pollingStopped: boolean }) {
   if (order.status === 'EXPIRED' || order.status === 'CANCELLED') {
+    // Chỉ đơn chưa từng trả tiền mới đưa hàng về giỏ (B-7); đơn đã trả rồi hủy thì được hoàn tiền.
+    const wasPaid = order.refundStatus !== 'NONE';
     return (
       <div className="space-y-3" role="status">
-        <p>{c.closed}</p>
+        <p>{wasPaid ? c.cancelledPaid : c.closed}</p>
         <Button asChild>
           <Link href={routes.cart}>{t.checkout.backToCart}</Link>
         </Button>

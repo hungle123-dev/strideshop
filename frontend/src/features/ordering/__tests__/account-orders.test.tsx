@@ -8,7 +8,10 @@ import type { OrderSummary } from '../lib/types';
 import { ORDER_NUMBER, json, order, problem, spaces } from './order-fixtures';
 
 let search = '';
-vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams(search) }));
+vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(search),
+  useRouter: () => ({ push: vi.fn() }),
+}));
 
 const summary = (orderNumber: string, over: Partial<OrderSummary> = {}): OrderSummary => ({
   orderNumber,

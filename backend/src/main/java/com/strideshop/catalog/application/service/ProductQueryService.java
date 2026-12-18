@@ -22,6 +22,7 @@ import com.strideshop.catalog.domain.model.Product;
 import com.strideshop.catalog.domain.model.ProductStatus;
 import com.strideshop.catalog.domain.model.Sku;
 import com.strideshop.common.application.dto.MoneyView;
+import com.strideshop.inventory.application.dto.Availability;
 import com.strideshop.inventory.application.port.driving.GetAvailabilityUseCase;
 
 import lombok.RequiredArgsConstructor;
@@ -45,7 +46,7 @@ public class ProductQueryService implements ProductQueryUseCase {
                 product.findColorway(colorwayCode)
                         .filter(colorway -> !colorway.isHidden())
                         .orElseThrow(() -> new ProductNotFoundException(colorwayCode));
-        Map<UUID, String> levels =
+        Map<UUID, Availability> levels =
                 availability.levelsOf(current.getSkus().stream().map(Sku::getId).toList());
         return new ProductDetailView(
                 product.getSlug(),
@@ -63,7 +64,7 @@ public class ProductQueryService implements ProductQueryUseCase {
     }
 
     private static ColorwayDetail toDetail(
-            Product product, Colorway colorway, Map<UUID, String> levels, Instant now) {
+            Product product, Colorway colorway, Map<UUID, Availability> levels, Instant now) {
         List<SizeView> sizes =
                 colorway.getSkus().stream()
                         .filter(sku -> !sku.isHidden())
@@ -72,7 +73,7 @@ public class ProductQueryService implements ProductQueryUseCase {
                                         new SizeView(
                                                 sku.getId(),
                                                 sku.getSize().label(),
-                                                levels.get(sku.getId())))
+                                                levels.get(sku.getId()).name()))
                         .toList();
         PriceView price =
                 new PriceView(

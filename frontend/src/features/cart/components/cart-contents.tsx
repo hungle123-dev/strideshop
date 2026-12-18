@@ -8,9 +8,10 @@ import { Button } from '@/shared/ui/button';
 import { useCart, useUpdateCartLine } from '../hooks/use-cart';
 import { CartLineItem } from './cart-line-item';
 import { CartSummary } from './cart-summary';
+import type { ShippingPolicy } from '@/shared/lib/shipping-policy.server';
 
 /** Nội dung trang giỏ (CART-02): tải giỏ ở client, các trạng thái đang tải / lỗi / trống / có hàng. */
-export function CartContents() {
+export function CartContents({ shipping }: { shipping: ShippingPolicy | null }) {
   const { data: cart, isPending, isError, refetch } = useCart();
   const update = useUpdateCartLine();
 
@@ -44,14 +45,13 @@ export function CartContents() {
           <CartLineItem
             key={line.skuId}
             line={line}
-            maxQuantity={cart.maxQuantityPerLine}
             disabled={update.isPending}
             onQuantity={(quantity) => update.mutate({ skuId: line.skuId, quantity })}
             onRemove={() => update.mutate({ skuId: line.skuId, quantity: null })}
           />
         ))}
       </ul>
-      <CartSummary cart={cart} />
+      <CartSummary cart={cart} shipping={shipping} />
     </div>
   );
 }

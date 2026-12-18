@@ -1,18 +1,19 @@
 package com.strideshop.ordering.application.service;
 
 import java.time.Instant;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.strideshop.cart.application.port.driving.RestoreCartItemsUseCase;
 import com.strideshop.common.domain.event.DomainEventPublisher;
 import com.strideshop.inventory.application.port.driving.LockStockUseCase;
 import com.strideshop.inventory.application.port.driving.ReleaseReservationUseCase;
 import com.strideshop.ordering.application.port.driven.OrderRepositoryPort;
-import com.strideshop.ordering.domain.exception.PreviousOrderPaidException;
-import com.strideshop.ordering.domain.exception.PreviousOrderPaymentPendingException;
 import com.strideshop.ordering.domain.model.Order;
 import com.strideshop.ordering.domain.model.OrderLine;
 import com.strideshop.ordering.domain.model.OrderStatus;
@@ -26,15 +27,19 @@ import lombok.extern.slf4j.Slf4j;
 /**
  * Đóng một đơn đang chờ tiền sau khi payment đã chắc tiền không thể về ({@code
  * SettlePaymentUseCase} trả {@code CLOSABLE}): trong <b>một</b> transaction, đóng thanh toán, nhả
- * hàng và đổi trạng thái đơn. Bước nào lỗi thì tất cả cùng rollback.
+ * hàng, đổi trạng thái đơn và đưa hàng về lại giỏ (REV-07, B-7). Bước nào lỗi thì tất cả cùng
+ * rollback.
+ *
+ * <p>Đưa hàng về giỏ nằm trong transaction chứ không qua outbox: khách bấm "Đổi cách thanh toán"
+ * thì checkout mở ngay sau đó phải thấy hàng. Đơn ở đây luôn là đơn chưa từng trả tiền; đơn đã trả
+ * rồi hủy thì không về giỏ (khách đã mua xong rồi đổi ý).
  *
  * <p>Giữa lần hỏi cổng (ngoài transaction) và lúc tới đây, tình hình có thể đã đổi, nên kiểm lại:
  * đơn còn chờ không (webhook vừa ghi {@code PAID}?), thanh toán đóng được không (khách vừa bắt đầu
  * trả?). Ghi chồng cùng lúc thì {@code @Version} của đơn và thanh toán bắt được.
  *
- * <p><b>Khóa theo thứ tự tồn kho → thanh toán → đơn</b>, như {@link OrderPlacer} (REV-06). Khách
- * huỷ đơn chờ ở tab này và đặt lại cùng giỏ ở tab kia: nếu ở đây khóa thanh toán trước, bên đặt lại
- * đang giữ tồn kho và chờ thanh toán, hai bên chờ nhau (deadlock).
+ * <p><b>Khóa theo thứ tự tồn kho → thanh toán → đơn → giỏ</b>, như {@link PlaceOrderService} (tồn
+ * kho → … → giỏ): mọi đường chạm cả kho lẫn giỏ khóa cùng một thứ tự nên không chờ chéo nhau.
  */
 @Slf4j
 @Service
@@ -45,6 +50,7 @@ public class PendingOrderCloser {
     private final LockStockUseCase lockStock;
     private final ClosePaymentUseCase closePayment;
     private final ReleaseReservationUseCase releaseReservation;
+    private final RestoreCartItemsUseCase cartItems;
     private final DomainEventPublisher events;
 
     /** Kết quả một lần đóng. */
@@ -74,27 +80,6 @@ public class PendingOrderCloser {
         return close(orderId, order -> order.cancelByCustomer(now));
     }
 
-    /**
-     * Bị đơn mới của cùng giỏ thay (BD-09). Chạy trong transaction đặt đơn mới: đơn mới thiếu hàng
-     * thì đơn cũ cũng được trả về như trước.
-     *
-     * @throws PreviousOrderPaidException đơn cũ vừa được trả tiền: giỏ đã mua rồi
-     * @throws PreviousOrderPaymentPendingException khách vừa bắt đầu trả đơn cũ: thử lại sau
-     */
-    @Transactional
-    public void supersede(UUID orderId, Instant now) {
-        Order order = load(orderId);
-        // Bị thay vì chính người đặt vừa đặt đơn mới.
-        switch (close(order, o -> o.cancel("superseded by a new order", o.getCustomerId(), now))) {
-            case PAID -> throw new PreviousOrderPaidException(order.getNumber().value());
-            case PAYMENT_OPEN ->
-                    throw new PreviousOrderPaymentPendingException(order.getNumber().value());
-            case CLOSED, ENDED -> {
-                // ENDED: job đã đóng trước, hàng đã nhả, đặt đơn mới tiếp được.
-            }
-        }
-    }
-
     private Closing close(UUID orderId, Consumer<Order> transition) {
         return close(load(orderId), transition);
     }
@@ -107,7 +92,7 @@ public class PendingOrderCloser {
                     order.getStatus());
             return order.getStatus() == OrderStatus.PAID ? Closing.PAID : Closing.ENDED;
         }
-        // Trước khi đụng tới thanh toán; bên đặt đơn thay thì đã giữ sẵn khóa này.
+        // Trước khi đụng tới thanh toán (thứ tự khóa ở đầu file).
         lockStock.lock(order.getLines().stream().map(OrderLine::skuId).toList());
         if (order.getPaymentMethod() == PaymentMethod.CARD) {
             PaymentClosing payment = closePayment.close(order.getId());
@@ -120,10 +105,18 @@ public class PendingOrderCloser {
         releaseReservation.release(order.getId());
         transition.accept(order);
         orders.save(order);
+        cartItems.restore(order.getCustomerId(), order.getCartId(), quantitiesOf(order));
         // Event lấy từ `order` (đối tượng đã đổi trạng thái), không phải bản save trả về.
         events.publishAll(order.pullDomainEvents());
         log.info("order.closed number={} status={}", order.getNumber(), order.getStatus());
         return Closing.CLOSED;
+    }
+
+    private static Map<UUID, Integer> quantitiesOf(Order order) {
+        return order.getLines().stream()
+                .collect(
+                        Collectors.toUnmodifiableMap(
+                                OrderLine::skuId, OrderLine::quantity, Integer::sum));
     }
 
     private Order load(UUID orderId) {

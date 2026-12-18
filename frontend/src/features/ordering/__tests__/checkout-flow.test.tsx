@@ -35,6 +35,7 @@ const quote = {
   discount: vnd(0),
   shippingFee: vnd(30000),
   total: vnd(930000),
+  cartVersion: 7,
 };
 
 function stubQuote(response: () => Response = () => Response.json({ data: quote })) {
@@ -48,6 +49,7 @@ describe('CheckoutFlow', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     search = new URLSearchParams();
+    sessionStorage.clear();
   });
   afterEach(() => vi.unstubAllGlobals());
 
@@ -82,14 +84,15 @@ describe('CheckoutFlow', () => {
     await userEvent.type(screen.getByLabelText('Họ và tên'), 'Nguyen Van A');
     await userEvent.type(screen.getByLabelText('Số điện thoại'), '090 123 4567');
     await userEvent.type(screen.getByLabelText('Địa chỉ'), '1 Duong ABC');
+    await userEvent.type(screen.getByLabelText('Phường/Xã'), 'Phuong 1');
     await userEvent.type(screen.getByLabelText('Tỉnh/Thành phố'), 'Ha Noi');
     await userEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
 
     await waitFor(() => expect(push).toHaveBeenCalledWith('/checkout?step=2', { scroll: false }));
   });
 
-  it('mở thẳng ?step=3 khi chưa qua bước 1: quay về bước 1', async () => {
-    search = new URLSearchParams('step=3');
+  it('mở thẳng ?step=2 khi chưa qua bước 1: quay về bước 1', async () => {
+    search = new URLSearchParams('step=2');
     stubQuote();
     renderWithQueryClient(<CheckoutFlow stripeKey={null} />);
 
@@ -174,22 +177,97 @@ describe('CheckoutFlow', () => {
     await userEvent.type(screen.getByLabelText('Họ và tên'), 'Nguyen Van A');
     await userEvent.type(screen.getByLabelText('Số điện thoại'), '090 123 4567');
     await userEvent.type(screen.getByLabelText('Địa chỉ'), '1 Duong ABC');
+    await userEvent.type(screen.getByLabelText('Phường/Xã'), 'Phuong 1');
     await userEvent.type(screen.getByLabelText('Tỉnh/Thành phố'), 'Ha Noi');
     await userEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
     await waitFor(() => expect(push).toHaveBeenCalledTimes(1));
     goTo(2);
-    await userEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
-    await waitFor(() => expect(push).toHaveBeenCalledTimes(2));
-    goTo(3);
     await money('930.000 ₫');
     await userEvent.click(screen.getByRole('button', { name: 'Đặt hàng' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       /Tổng tiền đã đổi từ 930.000 ₫ thành 1.030.000 ₫/,
     );
-    expect(sent).toEqual([expect.objectContaining({ expectedTotal: vnd(930000) })]);
+    // REV-07 U-1: cùng phiên bản giỏ khách đang nhìn
+    expect(sent).toEqual([
+      expect.objectContaining({ expectedTotal: vnd(930000), expectedCartVersion: 7 }),
+    ]);
     expect(await money('1.030.000 ₫')).toBeInTheDocument();
-    expect(push).toHaveBeenCalledTimes(2); // vẫn ở bước 3
+    expect(push).toHaveBeenCalledTimes(1); // vẫn ở bước thanh toán
+  });
+
+  /** REV-07 U-1: tab khác đổi size cùng giá; server từ chối, trang nói rõ và tải lại tóm tắt. */
+  it('giỏ đổi ở tab khác lúc bấm Đặt hàng: báo cạnh nút, ở lại, tóm tắt tải lại', async () => {
+    let quotes = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url.includes('/checkout/quote')) {
+          quotes++;
+          return Response.json({ data: { ...quote, cartVersion: 7 + quotes } });
+        }
+        return Response.json(
+          { status: 409, code: 'CART_CHANGED' },
+          { status: 409, headers: { 'content-type': 'application/problem+json' } },
+        );
+      }),
+    );
+    search = new URLSearchParams('step=2');
+    sessionStorage.setItem(
+      'strideshop.checkout.draft',
+      JSON.stringify({
+        values: {
+          email: 'guest@example.com',
+          fullName: 'Nguyen Van A',
+          phone: '0901234567',
+          line1: '1 Duong ABC',
+          line2: '',
+          ward: 'Phuong 1',
+          district: '',
+          province: 'Ha Noi',
+          shippingMethod: 'STANDARD',
+          paymentMethod: 'COD',
+        },
+        unlocked: 2,
+      }),
+    );
+    renderWithQueryClient(<CheckoutFlow stripeKey={null} />);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Đặt hàng' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Giỏ hàng vừa thay đổi/);
+    await waitFor(() => expect(quotes).toBeGreaterThan(1));
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  /** REV-07 Q-3, U-4: tải lại trang không mất những gì đã gõ, và về đúng bước đã tới. */
+  it('tải lại trang: các ô và bước đã tới còn nguyên', async () => {
+    stubQuote();
+    const first = renderWithQueryClient(<CheckoutFlow stripeKey={null} />);
+    await userEvent.type(screen.getByLabelText('Họ và tên'), 'Nguyen Van A');
+    first.unmount();
+
+    renderWithQueryClient(<CheckoutFlow stripeKey={null} />);
+
+    await waitFor(() => expect(screen.getByLabelText('Họ và tên')).toHaveValue('Nguyen Van A'));
+  });
+
+  /** REV-07 U-2: đặt xong bấm Back: giỏ đã trống vì hàng rời giỏ cùng lúc với đơn. */
+  it('vừa đặt đơn rồi quay lại: chỉ tới đơn vừa đặt', async () => {
+    sessionStorage.setItem('strideshop.checkout.placed', 'SS-2026-000123');
+    stubQuote(() =>
+      Response.json(
+        { status: 409, code: 'CART_EMPTY' },
+        { status: 409, headers: { 'content-type': 'application/problem+json' } },
+      ),
+    );
+    renderWithQueryClient(<CheckoutFlow stripeKey={null} />);
+
+    expect(await screen.findByText(/Bạn vừa đặt đơn SS-2026-000123/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Xem đơn vừa đặt' })).toHaveAttribute(
+      'href',
+      '/checkout/confirmation/SS-2026-000123',
+    );
   });
 
   it('giỏ trống: không cho thanh toán, mời về giỏ', async () => {

@@ -4,24 +4,31 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { cartKeys, cartRevision } from '@/features/cart';
+import { announceCartChanged, cartKeys } from '@/features/cart';
 import { routes } from '@/shared/lib/routes';
 import { orderingApi, orderingKeys } from '../api/ordering.client';
+import { forgetDraft, rememberPlacedOrder } from '../lib/checkout-draft';
 import { attemptKey, forgetAttempt } from '../lib/idempotency-key';
 import {
   isCartProblem,
   isFinalFailure,
+  isSummaryOutdated,
   orderingErrorMessage,
-  priceChangeOf,
 } from '../lib/ordering-errors';
 import type { PlaceOrderRequest, ShippingMethod } from '../lib/types';
 
-/** Tổng tiền tính ở server cho giỏ hiện tại (FR-CHK-09); client không tự cộng giá. */
+/**
+ * Tổng tiền tính ở server cho giỏ hiện tại (FR-CHK-09); client không tự cộng giá. Kèm phiên bản giỏ
+ * để đặt đơn gửi lại (REV-07, U-1). Không bao giờ coi là còn mới (T-8): mở lại trang, bấm Back, quay
+ * lại tab là hỏi lại server, nên tóm tắt đang hiện luôn là giỏ thật (U-2).
+ */
 export function useCheckoutQuote(shippingMethod: ShippingMethod) {
   return useQuery({
     queryKey: orderingKeys.quote(shippingMethod),
     queryFn: () => orderingApi.quote(shippingMethod),
     retry: false,
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
 }
 
@@ -77,14 +84,15 @@ export function useCardPayment(orderNumber: string, enabled: boolean) {
  *
  * 1. Dựng body JSON một lần; {@link attemptKey} trả cùng key cho cùng body và cùng giỏ (xem
  *    idempotency-key).
- * 2. Thành công → bỏ lượt đã xong, giỏ trên server đã đổi (COD xóa giỏ) nên tải lại cache giỏ;
- *    COD sang trang xác nhận, thẻ sang trang nhập thẻ (WEB-11).
+ * 2. Thành công → bỏ lượt đã xong và bản nháp form. Hàng đã rời giỏ trong cùng transaction với đơn
+ *    (REV-07 Q-2), nên đọc lại giỏ là thấy ngay, và báo tab khác. COD sang trang xác nhận, thẻ sang
+ *    trang nhập thẻ (WEB-11).
  * 3. Lỗi:
  *    - 4xx mà server đã lưu → bỏ lượt, lần sau là lượt mới;
  *    - lỗi mạng, 5xx, `REQUEST_IN_PROGRESS` → giữ key, bấm lại an toàn;
- *    - lỗi về giỏ (thiếu hàng, giỏ trống, hàng ngừng bán, tab khác vừa đặt giỏ này) → về `/cart`,
- *      đánh dấu dòng thiếu;
- *    - `PRICE_CHANGED` (BD-12) → ở lại, tải lại tóm tắt; khách đặt lại với tổng mới.
+ *    - lỗi về giỏ (thiếu hàng, giỏ trống, hàng ngừng bán) → về `/cart`, đánh dấu dòng thiếu;
+ *    - `PRICE_CHANGED` (BD-12) hoặc `CART_CHANGED` (U-1): tóm tắt đang hiện đã cũ → ở lại, tải lại
+ *      tóm tắt; khách xem rồi bấm lại. Lần bấm sau có body mới nên tự có key mới.
  */
 export function usePlaceOrder() {
   const queryClient = useQueryClient();
@@ -98,7 +106,7 @@ export function usePlaceOrder() {
     mutationFn: async (request: PlaceOrderRequest) => {
       const body = JSON.stringify(request);
       try {
-        const placed = await orderingApi.placeOrder(body, attemptKey(body, cartRevision()));
+        const placed = await orderingApi.placeOrder(body, attemptKey(body));
         forgetAttempt();
         return placed;
       } catch (error) {
@@ -107,7 +115,12 @@ export function usePlaceOrder() {
       }
     },
     onSuccess: (placed) => {
+      // Đơn thẻ chưa trả là việc mua dở: giữ bản nháp để "Đổi cách thanh toán" không bắt gõ lại
+      // địa chỉ. Trả xong thì trang xác nhận xóa.
+      if (placed.status !== 'PENDING_PAYMENT') forgetDraft();
+      rememberPlacedOrder(placed.orderNumber);
       void queryClient.invalidateQueries({ queryKey: cartKeys.cart });
+      announceCartChanged();
       // Thẻ: đơn đã giữ hàng, chờ nhập thẻ (bước 4). COD: đã xác nhận.
       router.push(
         placed.status === 'PENDING_PAYMENT'
@@ -116,9 +129,9 @@ export function usePlaceOrder() {
       );
     },
     onError: (error) => {
-      if (priceChangeOf(error)) {
-        // BD-12: chưa đặt gì. Ở lại bước 3, tải lại tóm tắt để khách thấy tổng mới; lời báo nằm
-        // ngay cạnh nút (CheckoutFlow), lần bấm sau gửi tổng mới nên tự có key mới.
+      if (isSummaryOutdated(error)) {
+        // Chưa đặt gì. Ở lại, tải lại tóm tắt để khách thấy giỏ và tổng mới; lời báo nằm ngay cạnh
+        // nút (CheckoutFlow).
         void queryClient.invalidateQueries({ queryKey: orderingKeys.allQuotes });
         return;
       }
@@ -128,6 +141,35 @@ export function usePlaceOrder() {
         void queryClient.invalidateQueries({ queryKey: cartKeys.cart });
         router.push(routes.cart);
       }
+    },
+  });
+}
+
+/**
+ * Bỏ một đơn chưa trả tiền (REV-07, U-7): "Đổi cách thanh toán" và "Hủy" ở trang nhập thẻ, trang
+ * đơn. Server đưa hàng về giỏ trong cùng transaction, nên checkout mở ngay sau đó đã có hàng. Khách
+ * vãng lai dùng được nhờ cookie `order_access`.
+ *
+ * @param then `checkout`: mở lại checkout để chọn cách trả khác; `order`: ở lại xem đơn đã hủy
+ */
+export function useCancelUnpaidOrder(orderNumber: string, then: 'checkout' | 'order') {
+  const queryClient = useQueryClient();
+  const router = useRouter();
+  return useMutation({
+    mutationFn: () => orderingApi.cancelUnpaid(orderNumber),
+    onSuccess: (order) => {
+      // Ở lại xem đơn thì cập nhật đơn ngay. Đổi cách thanh toán thì không: trang nhập thẻ thấy đơn
+      // đã hủy sẽ tự chuyển sang trang xác nhận, đè lên lệnh mở checkout.
+      if (then === 'order') queryClient.setQueryData(orderingKeys.order(orderNumber), order);
+      void queryClient.invalidateQueries({ queryKey: cartKeys.cart });
+      void queryClient.invalidateQueries({ queryKey: orderingKeys.allAccountOrders });
+      announceCartChanged();
+      router.push(then === 'checkout' ? routes.checkout : routes.orderConfirmation(orderNumber));
+    },
+    onError: (error) => {
+      toast.error(orderingErrorMessage(error));
+      // vừa trả xong, hoặc đã hết hạn: trang tự đọc lại và nói đúng trạng thái
+      void queryClient.invalidateQueries({ queryKey: orderingKeys.order(orderNumber) });
     },
   });
 }

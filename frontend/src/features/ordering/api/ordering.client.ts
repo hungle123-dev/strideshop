@@ -7,6 +7,7 @@ import type {
   OrderSummary,
   PlacedOrder,
   ShippingMethod,
+  ShippingPolicy,
   StaffOrderDetail,
   StaffOrderSummary,
   TransitionRequest,
@@ -44,6 +45,17 @@ export const orderingApi = {
       method: 'POST',
       cache: 'no-store',
     }),
+  /**
+   * Bỏ đơn chưa trả (REV-07): hàng về giỏ. Quyền như khi xem đơn (tài khoản hoặc cookie
+   * `order_access`). 409: đơn vừa được trả hoặc đã kết thúc; 503: tiền chưa rõ, thử lại.
+   */
+  cancelUnpaid: (orderNumber: string) =>
+    apiData<OrderDetail>(`/checkout/orders/${encodeURIComponent(orderNumber)}/cancel`, {
+      method: 'POST',
+      cache: 'no-store',
+    }),
+  /** Điều kiện giao hàng tiêu chuẩn (REV-07, U-12): đúng con số server tính. */
+  shippingPolicy: () => apiData<ShippingPolicy>('/checkout/shipping-policy'),
   /** Đơn của tài khoản (ORD-08): cần đăng nhập, đơn của người khác là 404. */
   accountOrders: (page: number) =>
     apiFetch<PageResponse<OrderSummary>>(`/orders?page=${page}`, { cache: 'no-store' }),
@@ -82,6 +94,7 @@ export const orderingKeys = {
   allQuotes: ['checkout', 'quote'] as const,
   order: (orderNumber: string) => ['checkout', 'order', orderNumber] as const,
   payment: (orderNumber: string) => ['checkout', 'payment', orderNumber] as const,
+  shippingPolicy: ['checkout', 'shipping-policy'] as const,
   accountOrders: (page: number) => ['orders', 'list', page] as const,
   /** Mọi trang của danh sách đơn. */
   allAccountOrders: ['orders', 'list'] as const,

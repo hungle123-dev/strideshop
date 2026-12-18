@@ -547,6 +547,37 @@ class AdminOrderIT {
                     .isEqualTo(0);
         }
 
+        /** REV-07 U-6: the customer reads one thing over the phone; staff finds that order. */
+        @Test
+        void findsTheOrder_byItsNumber_email_orPhone_exactly() {
+            String calling = codOrder(lan, 1);
+            String other = codOrder(UUID.randomUUID(), 1);
+            jdbc.sql(
+                            "UPDATE ordering.orders SET email = 'mai@example.com',"
+                                    + " ship_phone = '0912345678' WHERE order_number = ?")
+                    .param(calling)
+                    .update();
+
+            for (String q :
+                    List.of(
+                            calling.toLowerCase(),
+                            "Mai@Example.com",
+                            "+84 912 345 678",
+                            "0912345678")) {
+                assertThat(search(q))
+                        .bodyJson()
+                        .extractingPath("$.content[*].orderNumber")
+                        .asArray()
+                        .as(q)
+                        .containsExactly(calling);
+            }
+            assertThat(search("Tran")).bodyJson().extractingPath("$.totalElements").isEqualTo(0);
+            assertThat(list("?q=" + other + "&status=PROCESSING"))
+                    .bodyJson()
+                    .extractingPath("$.totalElements")
+                    .isEqualTo(0);
+        }
+
         @Test
         void pages_countFromOne() {
             List<String> numbers = new ArrayList<>();
@@ -608,8 +639,7 @@ class AdminOrderIT {
     }
 
     /** Members get free delivery (FR-CHK-10): the total they saw is just the pairs (BD-12). */
-    private static PlaceOrderCommand command(
-            UUID account, UUID cart, PaymentMethod method, int pairs) {
+    private PlaceOrderCommand command(UUID account, UUID cart, PaymentMethod method, int pairs) {
         return new PlaceOrderCommand(
                 account,
                 cart,
@@ -618,7 +648,11 @@ class AdminOrderIT {
                         "Tran Thi Lan", "0900000000", "1 Duong ABC", null, null, null, "Ha Noi"),
                 ShippingMethod.STANDARD,
                 method,
-                Money.ofMinor(900_000L * pairs, java.util.Currency.getInstance("VND")));
+                Money.ofMinor(900_000L * pairs, java.util.Currency.getInstance("VND")),
+                jdbc.sql("SELECT version FROM cart.cart WHERE id = ?")
+                        .param(cart)
+                        .query(Long.class)
+                        .single());
     }
 
     private Order load(String number) {
@@ -639,6 +673,14 @@ class AdminOrderIT {
                 .header("Authorization", "Bearer " + token(account, "STAFF"))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)
+                .exchange();
+    }
+
+    private MvcTestResult search(String q) {
+        return mvc.get()
+                .uri(ADMIN_ORDERS)
+                .param("q", q)
+                .header("Authorization", "Bearer " + token(staff, "STAFF"))
                 .exchange();
     }
 

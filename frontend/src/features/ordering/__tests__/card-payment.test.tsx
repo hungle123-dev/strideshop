@@ -160,14 +160,15 @@ describe('CardPayment (bước nhập thẻ, WEB-11)', () => {
     );
   });
 
-  it('không có quyền xem đơn (cookie hết hạn, trình duyệt khác): mời đặt lại từ giỏ', async () => {
+  it('không có quyền xem đơn (cookie hết hạn, trình duyệt khác): nói đơn tự hủy, hàng về giỏ', async () => {
     stubApi([() => problem(404, 'ORDER_NOT_FOUND')], () => problem(404, 'ORDER_NOT_FOUND'));
     renderWithQueryClient(<CardPayment orderNumber={ORDER_NUMBER} stripeKey="pk_test_123" />);
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Không mở được đơn này để thanh toán',
     );
-    expect(screen.getByRole('link', { name: 'Về giỏ hàng' })).toHaveAttribute('href', '/cart');
+    expect(screen.getByRole('alert')).toHaveTextContent('hàng về lại giỏ');
+    expect(screen.queryByRole('button', { name: 'Đổi cách thanh toán' })).not.toBeInTheDocument();
   });
 
   it('thiếu publishable key: báo chưa cấu hình, không gọi tạo PaymentIntent', async () => {

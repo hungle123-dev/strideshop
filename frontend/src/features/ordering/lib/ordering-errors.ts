@@ -16,17 +16,20 @@ export function isFinalFailure(error: unknown): boolean {
   );
 }
 
-/**
- * Lỗi về giỏ: đưa khách về `/cart`. `CART_ALREADY_ORDERED`: tab khác vừa đặt đúng giỏ này (ORD-11);
- * hàng đã mua rời giỏ, nên ở `/cart` khách thấy giỏ đúng như hiện tại.
- */
+/** Lỗi phải sửa ở giỏ: đưa khách về `/cart`, nơi dòng thiếu hàng hay ngừng bán được đánh dấu. */
 export function isCartProblem(error: unknown): boolean {
   return (
     error instanceof ApiError &&
-    ['INSUFFICIENT_STOCK', 'CART_EMPTY', 'CART_ITEM_UNAVAILABLE', 'CART_ALREADY_ORDERED'].includes(
-      error.code,
-    )
+    ['INSUFFICIENT_STOCK', 'CART_EMPTY', 'CART_ITEM_UNAVAILABLE'].includes(error.code)
   );
+}
+
+/**
+ * Tóm tắt khách đang xem đã cũ (REV-07): giá đổi (`PRICE_CHANGED`, BD-12) hoặc giỏ đổi ở tab khác
+ * (`CART_CHANGED`, U-1). Chưa đặt gì; ở lại, tải lại tóm tắt để khách xem rồi bấm lại.
+ */
+export function isSummaryOutdated(error: unknown): boolean {
+  return error instanceof ApiError && ['PRICE_CHANGED', 'CART_CHANGED'].includes(error.code);
 }
 
 /** Hai con số trong 409 `PRICE_CHANGED` (BD-12, docs/06 §4.3). */

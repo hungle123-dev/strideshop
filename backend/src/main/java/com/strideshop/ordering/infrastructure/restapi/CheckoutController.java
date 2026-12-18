@@ -23,6 +23,7 @@ import com.strideshop.common.web.idempotency.IdempotencyFilter;
 import com.strideshop.common.web.response.UIApiResponse;
 import com.strideshop.ordering.application.dto.OrderViewer;
 import com.strideshop.ordering.application.dto.PlacedOrderView;
+import com.strideshop.ordering.application.port.driving.CancelOrderUseCase;
 import com.strideshop.ordering.application.port.driving.GetOrderUseCase;
 import com.strideshop.ordering.application.port.driving.PlaceOrderUseCase;
 import com.strideshop.ordering.application.port.driving.QuoteCheckoutUseCase;
@@ -57,6 +58,7 @@ public class CheckoutController {
     private final PlaceOrderUseCase placeOrder;
     private final GetOrderUseCase getOrder;
     private final StartCardPaymentUseCase startCardPayment;
+    private final CancelOrderUseCase cancelOrder;
     private final OrderAccessCookie accessCookie;
 
     @Operation(summary = "Tính thử tổng tiền của giỏ hiện tại: tạm tính, phí giao hàng, tổng")
@@ -136,6 +138,26 @@ public class CheckoutController {
                         UIApiResponse.of(
                                 PaymentIntentResponse.from(
                                         startCardPayment.start(
+                                                orderNumber, viewer(caller, accessToken)))));
+    }
+
+    @Operation(
+            summary =
+                    "Bỏ đơn chưa trả tiền (Đổi cách thanh toán, Hủy): hàng về lại giỏ. Quyền như"
+                        + " khi xem đơn, kể cả khách vãng lai. Đơn đã trả hoặc COD thì 409; chưa"
+                        + " chắc tiền có về không thì 503, thử lại")
+    @PostMapping("/orders/{orderNumber}/cancel")
+    public ResponseEntity<UIApiResponse<OrderDetailResponse>> cancelUnpaid(
+            Principal caller,
+            @PathVariable String orderNumber,
+            @Parameter(hidden = true) @CookieValue(name = OrderAccessCookie.NAME, required = false)
+                    String accessToken) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(
+                        UIApiResponse.of(
+                                OrderDetailResponse.from(
+                                        cancelOrder.cancelUnpaid(
                                                 orderNumber, viewer(caller, accessToken)))));
     }
 

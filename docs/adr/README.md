@@ -17,8 +17,9 @@
 | [0011](0011-bounded-contexts.md) | Bản đồ bounded context và cách đặt module | Accepted |
 | [0012](0012-payment-module.md) | Module `payment` riêng, một đơn nhiều lần thử trả tiền | Accepted |
 | [0013](0013-refund-on-cancel.md) | Hoàn tiền khi hủy đơn: ghi nợ hoàn cùng transaction hủy, gọi cổng sau commit, job thử lại | Accepted |
-| [0014](0014-transactional-outbox.md) | Phản ứng phụ đi qua outbox trong PostgreSQL: ít nhất một lần, bên nhận tự chặn trùng | Accepted |
+| [0014](0014-transactional-outbox.md) | Phản ứng phụ đi qua outbox trong PostgreSQL: ít nhất một lần, bên nhận tự chặn trùng | Accepted; dọn giỏ superseded by 0016 |
 | [0015](0015-rabbitmq-after-outbox.md) | RabbitMQ đứng sau outbox: mỗi bên nhận một queue, thử lại bằng queue chờ, hỏng mãi thì vào queue lỗi | Accepted |
+| [0016](0016-cart-leaves-at-order.md) | Hàng rời giỏ ngay lúc đặt đơn, trong cùng transaction; phiên bản giỏ là cơ chế duy nhất chống đặt trùng | Accepted |
 
 ## Mẫu
 

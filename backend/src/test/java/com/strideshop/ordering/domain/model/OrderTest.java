@@ -1,7 +1,6 @@
 package com.strideshop.ordering.domain.model;
 
 import static com.strideshop.ordering.domain.model.OrderFixtures.CART;
-import static com.strideshop.ordering.domain.model.OrderFixtures.CART_VERSION;
 import static com.strideshop.ordering.domain.model.OrderFixtures.NOW;
 import static com.strideshop.ordering.domain.model.OrderFixtures.STAFF;
 import static com.strideshop.ordering.domain.model.OrderFixtures.address;
@@ -27,7 +26,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
-import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -61,7 +59,6 @@ class OrderTest {
             assertThat(order.getCharges().total()).isEqualTo(usd(23_500));
             assertThat(order.getPlacedAt()).isEqualTo(NOW);
             assertThat(order.getCartId()).isEqualTo(CART);
-            assertThat(order.getCartVersion()).isEqualTo(CART_VERSION);
             assertThat(order.getHistory())
                     .containsExactly(
                             new StatusChange(
@@ -96,50 +93,6 @@ class OrderTest {
                             s.paymentMethod());
 
             assertThat(place(guest, NOW).getCustomerId()).isNull();
-        }
-
-        /** ORD-11: the cart and its version name what was bought only together. */
-        @ParameterizedTest
-        @CsvSource({"true, false", "false, true"})
-        void cartAndCartVersion_comeTogether(boolean withCart, boolean withVersion) {
-            OrderSpec s = newOrder(PaymentMethod.COD);
-
-            assertThatThrownBy(
-                            () ->
-                                    Order.place(
-                                            s.number(),
-                                            s.customerId(),
-                                            withCart ? CART : null,
-                                            withVersion ? CART_VERSION : null,
-                                            s.email(),
-                                            s.shippingAddress(),
-                                            s.lines(),
-                                            s.charges(),
-                                            s.paymentMethod(),
-                                            NOW))
-                    .isInstanceOf(IllegalArgumentException.class)
-                    .hasMessageContaining("cartVersion");
-        }
-
-        @Test
-        void withoutCart_hasNoCartVersionEither() {
-            OrderSpec s = newOrder(PaymentMethod.COD);
-
-            Order order =
-                    Order.place(
-                            s.number(),
-                            s.customerId(),
-                            null,
-                            null,
-                            s.email(),
-                            s.shippingAddress(),
-                            s.lines(),
-                            s.charges(),
-                            s.paymentMethod(),
-                            NOW);
-
-            assertThat(order.getCartId()).isNull();
-            assertThat(order.getCartVersion()).isNull();
         }
 
         @Test

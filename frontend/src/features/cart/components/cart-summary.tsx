@@ -5,17 +5,15 @@ import { t } from '@/shared/i18n';
 import { routes } from '@/shared/lib/routes';
 import { Button } from '@/shared/ui/button';
 import { formatMoney } from '@/shared/lib/money';
+import type { ShippingPolicy } from '@/shared/lib/shipping-policy.server';
 import type { Cart } from '../lib/types';
-
-/** Mức miễn phí giao hàng cho khách vãng lai, như `strideshop.ordering.shipping` ở backend. */
-const FREE_SHIPPING_FROM = 2_000_000;
 
 /**
  * Khối tóm tắt: số sản phẩm, tạm tính, ghi chú phí vận chuyển, cảnh báo, nút "Thanh toán" (WEB-10).
  * Còn dòng ngừng bán hoặc dòng kho không đủ (CART-03) thì chưa cho thanh toán: đặt cũng sẽ bị từ
  * chối. Kho đủ lúc xem giỏ vẫn có thể thiếu lúc đặt; khi đó checkout đưa khách về đây.
  */
-export function CartSummary({ cart }: { cart: Cart }) {
+export function CartSummary({ cart, shipping }: { cart: Cart; shipping: ShippingPolicy | null }) {
   const hasUnavailable = cart.lines.some((line) => !line.available);
   const hasShortage = cart.lines.some((line) => line.stock === 'SHORT' || line.stock === 'OUT');
   const canCheckout = !hasUnavailable && !hasShortage;
@@ -24,7 +22,7 @@ export function CartSummary({ cart }: { cart: Cart }) {
       className="h-fit space-y-5 rounded-2xl bg-muted p-6 lg:sticky lg:top-24"
       aria-label={t.cart.summary}
     >
-      <FreeShipping cart={cart} />
+      {shipping && <FreeShipping cart={cart} freeFrom={shipping.freeThreshold.amount} />}
       <dl className="space-y-2">
         <div className="flex justify-between gap-4 text-sm text-muted-foreground">
           <dt>{t.cart.itemCount}</dt>
@@ -51,18 +49,21 @@ export function CartSummary({ cart }: { cart: Cart }) {
   );
 }
 
-/** Chỉ để báo trước; phí thật do server tính ở bước thanh toán. */
-function FreeShipping({ cart }: { cart: Cart }) {
+/**
+ * Chỉ để báo trước; phí thật do server tính ở bước thanh toán. Mức miễn phí là con số server dùng để
+ * tính (REV-07, U-12), không chép sang web.
+ */
+function FreeShipping({ cart, freeFrom }: { cart: Cart; freeFrom: number }) {
   const session = useSession();
   if (session.status === 'unknown' || !cart.subtotal) return null;
-  const missing = FREE_SHIPPING_FROM - cart.subtotal.amount;
+  const missing = freeFrom - cart.subtotal.amount;
   const member = session.status === 'signed-in';
   const text = member
     ? t.cart.freeShippingMember
     : missing > 0
       ? t.cart.freeShippingMore(formatMoney({ ...cart.subtotal, amount: missing }))
       : t.cart.freeShippingReached;
-  const percent = member ? 100 : Math.min(100, (cart.subtotal.amount / FREE_SHIPPING_FROM) * 100);
+  const percent = member ? 100 : Math.min(100, (cart.subtotal.amount / freeFrom) * 100);
   return (
     <div className="space-y-2.5">
       <p className="flex items-center gap-2 text-sm font-semibold">

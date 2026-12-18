@@ -10,14 +10,18 @@ import com.strideshop.ordering.domain.model.ShippingMethod;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 
-/** Bản tính tiền checkout (docs/06 §4.3): {@code total = subtotal - discount + shippingFee}. */
+/**
+ * Bản tính tiền checkout (docs/06 §4.3): {@code total = subtotal - discount + shippingFee}. Đặt đơn
+ * gửi lại {@code total} và {@code cartVersion}: hai điều kiện khách đã thấy (BD-12, REV-07).
+ */
 public record CheckoutQuoteResponse(
         List<CheckoutLineResponse> lines,
         ShippingMethod shippingMethod,
         MoneyView subtotal,
         MoneyView discount,
         MoneyView shippingFee,
-        MoneyView total) {
+        MoneyView total,
+        long cartVersion) {
 
     public static CheckoutQuoteResponse from(CheckoutQuoteView view) {
         return new CheckoutQuoteResponse(
@@ -26,7 +30,8 @@ public record CheckoutQuoteResponse(
                 view.subtotal(),
                 view.discount(),
                 view.shippingFee(),
-                view.total());
+                view.total(),
+                view.cartVersion());
     }
 
     public record CheckoutLineResponse(

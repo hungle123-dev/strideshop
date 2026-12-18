@@ -102,6 +102,23 @@ public class StaffOrderJdbcAdapter implements StaffOrderReadPort {
                     "toAt",
                     Timestamp.from(filter.to().plusDays(1).atStartOfDay(businessZone).toInstant()));
         }
+        // Khớp đúng (U-6). Mã đơn dùng uk của order_number; email và số điện thoại chưa có index:
+        // quét bảng vẫn nhanh ở quy mô hiện tại (perf/staff-orders.md), thêm index khi bảng lớn.
+        if (filter.orderNumber() != null) {
+            conditions.add("o.order_number = :orderNumber");
+            params.put("orderNumber", filter.orderNumber());
+        }
+        if (filter.email() != null) {
+            conditions.add("o.email = :email");
+            params.put("email", filter.email());
+        }
+        if (filter.phone() != null) {
+            conditions.add("o.ship_phone = :phone");
+            params.put("phone", filter.phone());
+        }
+        if (filter.unmatched()) {
+            conditions.add("FALSE");
+        }
         return conditions.isEmpty() ? "" : " WHERE " + String.join(" AND ", conditions);
     }
 
