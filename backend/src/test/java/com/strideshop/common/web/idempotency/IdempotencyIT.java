@@ -165,7 +165,13 @@ class IdempotencyIT {
     void killedRightAfterTheCommit_aResendStillGetsTheOrder() {
         UUID key = UUID.randomUUID();
         Instant now = Instant.now();
-        store.claim(key, ENDPOINT, sameBodyHash(), now, now.minusSeconds(86_400));
+        store.claim(
+                key,
+                ENDPOINT,
+                sameBodyHash(),
+                now,
+                now.minusSeconds(86_400),
+                now.minusSeconds(120));
         PlacedOrderView placed = placeWithoutTheFilter(key);
 
         MvcTestResult resend = place(key.toString(), "Ha Noi");
@@ -229,13 +235,43 @@ class IdempotencyIT {
     void keyStillInProgress_isConflict_andPlacesNothing() {
         UUID key = UUID.randomUUID();
         Instant now = Instant.now();
-        store.claim(key, ENDPOINT, sameBodyHash(), now, now.minusSeconds(86_400));
+        store.claim(
+                key,
+                ENDPOINT,
+                sameBodyHash(),
+                now,
+                now.minusSeconds(86_400),
+                now.minusSeconds(120));
 
         MvcTestResult result = place(key.toString(), "Ha Noi");
 
         assertThat(result).hasStatus(HttpStatus.CONFLICT);
         assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("REQUEST_IN_PROGRESS");
         assertThat(count("ordering.orders")).isZero();
+    }
+
+    /**
+     * REV-08: the app died while holding the key (no order: a placed order stores its answer in its
+     * own transaction). After a few minutes a resend is processed again instead of a 409 for 24h.
+     */
+    @Test
+    void keyAbandonedInProgress_isTakenOverByAResend_andPlacesOneOrder() {
+        UUID key = UUID.randomUUID();
+        Instant threeMinutesAgo = Instant.now().minusSeconds(180);
+        store.claim(
+                key,
+                ENDPOINT,
+                sameBodyHash(),
+                threeMinutesAgo,
+                threeMinutesAgo.minusSeconds(86_400),
+                threeMinutesAgo.minusSeconds(120));
+
+        MvcTestResult result = place(key.toString(), "Ha Noi");
+
+        assertThat(result).hasStatus(HttpStatus.CREATED);
+        assertThat(count("ordering.orders")).isOne();
+        assertThat(place(key.toString(), "Ha Noi").getResponse().getHeader("Idempotent-Replayed"))
+                .isEqualTo("true");
     }
 
     @Test
@@ -262,7 +298,8 @@ class IdempotencyIT {
                 ENDPOINT,
                 "b".repeat(64),
                 Instant.now().minusSeconds(25 * 3600),
-                Instant.now().minusSeconds(49 * 3600));
+                Instant.now().minusSeconds(49 * 3600),
+                Instant.now().minusSeconds(25 * 3600 + 120));
 
         MvcTestResult result = place(key.toString(), "Ha Noi");
 
@@ -287,7 +324,8 @@ class IdempotencyIT {
                                             ENDPOINT,
                                             "c".repeat(64),
                                             now,
-                                            now.minusSeconds(86_400));
+                                            now.minusSeconds(86_400),
+                                            now.minusSeconds(120));
                                 }));
             }
             go.countDown();

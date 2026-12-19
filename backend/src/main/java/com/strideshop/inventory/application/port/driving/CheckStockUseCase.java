@@ -18,4 +18,12 @@ public interface CheckStockUseCase {
      *     có tồn kho là {@code OUT}
      */
     Map<UUID, StockCheckView> coverageOf(Map<UUID, Integer> quantities);
+
+    /**
+     * Đủ hàng cho mọi dòng chưa (REV-08), đọc thôi, không giữ.
+     *
+     * @throws com.strideshop.inventory.domain.exception.StockShortageException {@code
+     *     INSUFFICIENT_STOCK}, kèm từng dòng thiếu như khi đặt đơn
+     */
+    void requireOrderable(Map<UUID, Integer> quantities);
 }

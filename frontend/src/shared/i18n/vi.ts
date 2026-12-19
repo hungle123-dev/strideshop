@@ -77,6 +77,7 @@ export const vi = {
       RESET_TOKEN_INVALID:
         'Link đặt lại mật khẩu đã dùng, đã hết hạn, hoặc đã có link mới hơn. Hãy xin link mới.',
       VALIDATION_FAILED: 'Thông tin chưa hợp lệ, vui lòng kiểm tra lại.',
+      TOO_MANY_REQUESTS: 'Bạn thử quá nhiều lần. Vui lòng chờ một phút rồi thử lại.',
       generic: 'Chưa thực hiện được. Vui lòng thử lại.',
     } as Record<string, string>,
   },
@@ -275,6 +276,9 @@ export const vi = {
     capped: (max: number) => `Giỏ hàng nhận tối đa ${max} sản phẩm mỗi size`,
     cappedLine: (name: string, size: string | null) => (size ? `${name} (size ${size})` : name),
     mergeFailed: 'Chưa chuyển được giỏ hàng vào tài khoản. Vui lòng đăng nhập lại để thử lại.',
+    restored: (order: string) =>
+      `Đơn ${order} chưa được thanh toán nên đã hủy, hàng trong đơn đã về lại giỏ. Hãy kiểm tra giỏ trước khi đặt lại.`,
+    restoredCapped: (max: number) => `Có size vượt quá ${max} đôi nên chỉ giữ lại ${max} đôi.`,
     errors: {
       CART_LINE_LIMIT_EXCEEDED: 'Sản phẩm này đã đạt số lượng tối đa trong giỏ.',
       SKU_NOT_FOUND: 'Sản phẩm này không còn bán.',
@@ -366,6 +370,8 @@ export const vi = {
       INVALID_ORDER_TRANSITION: 'Đơn vừa đổi trạng thái. Trang đã tải lại để bạn xem.',
       PAYMENT_NOT_SETTLED:
         'Cổng thanh toán chưa xác nhận khoản thanh toán của đơn này. Hãy thử lại sau ít phút.',
+      TOO_MANY_REQUESTS:
+        'Có quá nhiều đơn được đặt từ mạng của bạn. Vui lòng chờ một phút rồi bấm Đặt hàng lần nữa.',
       generic: 'Chưa đặt được đơn. Vui lòng thử lại — bạn sẽ không bị đặt trùng.',
     } as Record<string, string>,
   },
@@ -374,6 +380,9 @@ export const vi = {
     intro: (orderNumber: string) =>
       `Đơn ${orderNumber} đã được đặt và hàng đang được giữ 15 phút. Nhập thẻ để hoàn tất.`,
     loading: 'Đang mở cổng thanh toán…',
+    timeLeft: (time: string) =>
+      `Còn ${time} để thanh toán. Hết giờ, đơn tự hủy và hàng về lại giỏ.`,
+    timeUp: 'Đã hết thời gian giữ hàng. Đơn sẽ được hủy và hàng về lại giỏ.',
     pay: 'Thanh toán',
     payAmount: (amount: string) => `Thanh toán ${amount}`,
     paying: 'Đang thanh toán…',

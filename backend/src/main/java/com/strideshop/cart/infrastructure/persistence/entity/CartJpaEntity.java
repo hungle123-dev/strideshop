@@ -44,6 +44,13 @@ public class CartJpaEntity {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    /** Đơn chưa trả vừa đưa hàng về giỏ, để báo khách (REV-08, V32). */
+    @Column(name = "restored_from")
+    private String restoredFrom;
+
+    @Column(name = "restored_capped", nullable = false)
+    private boolean restoredCapped;
+
     @ElementCollection
     @CollectionTable(
             name = "cart_line",

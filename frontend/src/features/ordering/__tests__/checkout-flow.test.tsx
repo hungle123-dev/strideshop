@@ -284,4 +284,21 @@ describe('CheckoutFlow', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Về giỏ hàng' })).toHaveAttribute('href', '/cart');
   });
+
+  /** REV-08 T5: báo giá kiểm tồn kho, thiếu hàng thì nói ngay ở bước đầu chứ không đợi bấm Đặt hàng. */
+  it('giỏ có món không đủ hàng: nói ngay, mời về giỏ sửa', async () => {
+    stubQuote(() =>
+      Response.json(
+        { status: 409, code: 'INSUFFICIENT_STOCK' },
+        { status: 409, headers: { 'content-type': 'application/problem+json' } },
+      ),
+    );
+    renderWithQueryClient(<CheckoutFlow stripeKey={null} />);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Một số sản phẩm không đủ hàng. Hãy kiểm tra lại giỏ.',
+    );
+    expect(screen.getByRole('link', { name: 'Về giỏ hàng' })).toHaveAttribute('href', '/cart');
+    expect(screen.queryByRole('button', { name: 'Tiếp tục' })).not.toBeInTheDocument();
+  });
 });

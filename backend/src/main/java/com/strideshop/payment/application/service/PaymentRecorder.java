@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.strideshop.common.domain.event.DomainEventPublisher;
 import com.strideshop.payment.application.dto.ProviderEventCommand;
+import com.strideshop.payment.application.port.driven.LateRefundsPort;
 import com.strideshop.payment.application.port.driven.PaymentRepositoryPort;
 import com.strideshop.payment.application.port.driven.ProcessedProviderEventPort;
 import com.strideshop.payment.domain.model.AttemptStatus;
@@ -31,6 +32,7 @@ public class PaymentRecorder {
 
     private final PaymentRepositoryPort payments;
     private final ProcessedProviderEventPort processedEvents;
+    private final LateRefundsPort lateRefunds;
     private final DomainEventPublisher events;
     private final Clock clock;
 
@@ -78,7 +80,9 @@ public class PaymentRecorder {
      *       toán đã hết nhận thì <b>không</b> ghi dedupe: nếu hoàn tiền lỗi, lần gửi lại vẫn phải
      *       đi tới bước hoàn; trạng thái {@code REFUNDED} của lần thử chặn hoàn hai lần.
      *   <li>{@link Payment#confirm}. {@code PAID} → lưu, phát {@code PaymentSucceededEvent}:
-     *       ordering nghe đồng bộ, đơn {@code PAID} và trừ kho ngay trong transaction này.
+     *       ordering nghe đồng bộ, đơn {@code PAID} và trừ kho ngay trong transaction này. {@code
+     *       REFUND_REQUIRED} → ghi nợ hoàn ({@link LateRefundsPort}, REV-08): hoàn ở cổng lỗi bao
+     *       lâu thì job hoàn tiền vẫn còn thấy, không trông vào cổng gửi lại webhook.
      * </ol>
      *
      * <p>Bước nào ném lỗi thì cả transaction rollback, kể cả dòng dedupe: cổng gửi lại thì xử lý
@@ -102,6 +106,9 @@ public class PaymentRecorder {
         if (confirmation != PaymentConfirmation.ALREADY_CONFIRMED) {
             payments.save(payment);
         }
+        if (confirmation == PaymentConfirmation.REFUND_REQUIRED) {
+            lateRefunds.owe(providerRef, now);
+        }
         // Event lấy từ `payment` (đối tượng đã gọi confirm), không phải bản save trả về.
         events.publishAll(payment.pullDomainEvents());
         log.info(
@@ -113,9 +120,13 @@ public class PaymentRecorder {
         return confirmation;
     }
 
-    /** Cổng đã hoàn toàn bộ tiền của lần thử {@code providerRef}. Đã ghi hoàn rồi thì thôi. */
+    /**
+     * Cổng đã hoàn toàn bộ tiền của lần thử {@code providerRef}: hết nợ hoàn (nếu là tiền về muộn).
+     * Đã ghi hoàn rồi thì thôi.
+     */
     @Transactional
     public void refunded(String providerRef) {
+        lateRefunds.settle(providerRef);
         Payment payment = byRef(providerRef);
         boolean done =
                 payment.findAttempt(providerRef)

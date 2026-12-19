@@ -20,15 +20,30 @@ public record CartResponse(
         List<CartLineResponse> lines,
         int totalQuantity,
         @Schema(nullable = true) MoneyView subtotal,
-        int maxQuantityPerLine) {
+        int maxQuantityPerLine,
+        @Schema(
+                        nullable = true,
+                        description =
+                                "Hàng của một đơn chưa trả vừa về lại giỏ (hết hạn, hủy, đổi cách"
+                                        + " trả). Còn tới khi khách sửa giỏ hoặc đặt đơn")
+                RestoredResponse restored) {
 
     public static CartResponse from(CartView view) {
         return new CartResponse(
                 view.lines().stream().map(CartLineResponse::from).toList(),
                 view.totalQuantity(),
                 view.subtotal(),
-                CartLine.MAX_QUANTITY);
+                CartLine.MAX_QUANTITY,
+                view.restored() == null
+                        ? null
+                        : new RestoredResponse(
+                                view.restored().orderNumber(), view.restored().capped()));
     }
+
+    /**
+     * @param capped có dòng bị cắt ở {@code maxQuantityPerLine}: giỏ ít hơn đơn
+     */
+    public record RestoredResponse(String orderNumber, boolean capped) {}
 
     /**
      * {@code available = false}: sản phẩm không còn bán, chỉ còn {@code skuId}, {@code quantity}.

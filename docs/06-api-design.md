@@ -30,7 +30,7 @@
 | 404 | Không tìm thấy (hoặc không có quyền xem — tránh lộ tồn tại) |
 | 409 | Xung đột nghiệp vụ: hết hàng, chuyển trạng thái sai |
 | 422 | Idempotency key dùng lại với body khác |
-| 429 | ⏳ M7: vượt rate limit (kèm `Retry-After`) |
+| 429 | Vượt rate limit, kèm `Retry-After` (REV-08: nginx staging chặn theo IP cho đặt đơn và các trang đăng nhập, mã `TOO_MANY_REQUESTS`; theo tài khoản ⏳ M7) |
 | 500 | Lỗi hệ thống — không lộ stack trace |
 | 503 | Tạm thời chưa trả lời được (cổng thanh toán, kho ảnh); gọi lại sau |
 
@@ -190,7 +190,7 @@ Bảng trên cùng đoạn "lỗi kỹ thuật" là toàn bộ danh mục mã, f
 Đã làm ở CART-01 (guest, M2):
 
 - Giỏ định danh bằng cookie `cart_id` (HttpOnly, `SameSite=Lax`, `Path=/`, 30 ngày, đặt lại ở mỗi lần thêm; `Secure` bật bằng `strideshop.web.cookie-secure`, dùng chung cho mọi cookie của server). Lần thêm đầu tạo giỏ; chưa có cookie, cookie sai hoặc giỏ đã mất → giỏ rỗng (BD-07). Mọi response `Cache-Control: no-store`.
-- `GET /cart`, `POST /cart/items`, `PATCH`, `DELETE` trả `{ "data": { "lines": [...], "totalQuantity": 3, "subtotal": { "amount": 8400000, "currency": "VND" }, "maxQuantityPerLine": 5 } }`; `maxQuantityPerLine` là giới hạn BD-06 để frontend không chép hằng số; mỗi dòng: `skuId`, `quantity`, `available`, `productSlug`, `productName`, `colorwayCode`, `colorName`, `sizeLabel`, `imageUrl`, `unitPrice` (giá hiệu lực hiện tại), `listPrice`, `lineTotal`, `stock` (`IN_STOCK`, `SHORT`, `OUT`), `maxQuantity` (REV-07: số chọn được, `min(5, còn bán)`, không bao giờ là số tồn thật; `0` khi hết hoặc không còn bán). Sản phẩm bị gỡ: `available: false`, các trường thông tin `null`, không tính vào `subtotal`. Không trả id giỏ trong body.
+- `GET /cart`, `POST /cart/items`, `PATCH`, `DELETE` trả `{ "data": { "lines": [...], "totalQuantity": 3, "subtotal": { "amount": 8400000, "currency": "VND" }, "maxQuantityPerLine": 5 } }`; `maxQuantityPerLine` là giới hạn BD-06 để frontend không chép hằng số; mỗi dòng: `skuId`, `quantity`, `available`, `productSlug`, `productName`, `colorwayCode`, `colorName`, `sizeLabel`, `imageUrl`, `unitPrice` (giá hiệu lực hiện tại), `listPrice`, `lineTotal`, `stock` (`IN_STOCK`, `SHORT`, `OUT`), `maxQuantity` (REV-07: số chọn được, `min(5, còn bán)`, không bao giờ là số tồn thật; `0` khi hết hoặc không còn bán). Sản phẩm bị gỡ: `available: false`, các trường thông tin `null`, không tính vào `subtotal`. Không trả id giỏ trong body. `restored` (REV-08, thường là `null`): `{ "orderNumber": "SS-2026-000123", "capped": false }` khi hàng của một đơn chưa trả vừa về giỏ (hết hạn, hoặc khách bấm hủy, đổi cách trả); `capped: true` nếu có dòng bị cắt về `maxQuantityPerLine`. Thêm, đổi, xóa dòng thì `restored` về `null`. Khách vãng lai đã đăng nhập và gộp giỏ thì hàng về giỏ tài khoản.
 - `GET /cart/count` → `{ "data": { "count": 3 } }` (tổng đơn vị).
 - Lỗi: 400 `VALIDATION_FAILED` (thiếu `skuId`, `quantity` ngoài 1–5), 404 `SKU_NOT_FOUND` (SKU không có/chưa publish), 404 `CART_ITEM_NOT_FOUND`, 409 `CART_LINE_LIMIT_EXCEEDED` (cộng dồn vượt 5, BD-06), 409 `OUT_OF_STOCK` (`POST /cart/items` với SKU đang hết hàng, FR-CAT-05; giỏ không giữ hàng nên còn hàng lúc thêm vẫn có thể thiếu lúc đặt → `INSUFFICIENT_STOCK`).
 
@@ -226,7 +226,7 @@ Bảng trên cùng đoạn "lỗi kỹ thuật" là toàn bộ danh mục mã, f
 
 - `GET /orders?page=1&pageSize=10` → `UIPageResponse`, mới nhất trước: `{ "number": 1, "size": 10, "totalElements": 3, "totalPages": 1, "numberOfElements": 3, "content": [ { "orderNumber": "SS-2026-000123", "status": "CONFIRMED_COD", "paymentMethod": "COD", "placedAt": "…", "total": { … }, "productName": "Evo Runner", "imageUrl": "…", "totalQuantity": 3 } ] }`. `productName`, `imageUrl` là của dòng hàng đầu tiên.
 - `GET /orders/{orderNumber}` → cùng body với `GET /checkout/orders/{orderNumber}`, gồm `statusHistory: [ { "status": "PENDING_PAYMENT", "at": "…" }, … ]` (cũ nhất trước; ghi chú nội bộ không trả ra) và `refundStatus`: `NONE` (không có gì để hoàn), `PENDING` (đã hủy, đang hoàn tiền), `REFUNDED` (ORD-09).
-- `POST /orders/{orderNumber}/cancel` (ORD-09, FR-ORD-06), không body → `200` cùng body chi tiết đơn, đơn đã `CANCELLED`; đơn đã trả thẻ thì `refundStatus` là `REFUNDED`, hoặc `PENDING` nếu cổng lỗi lúc đó (job thử lại mỗi phút). Hủy được khi đơn `PENDING_PAYMENT`, `PAID`, `CONFIRMED_COD`. Lỗi:
+- `POST /orders/{orderNumber}/cancel` (ORD-09, FR-ORD-06), không body → `200` cùng body chi tiết đơn, đơn đã `CANCELLED`; đơn đã trả thẻ thì `refundStatus` là `REFUNDED`, hoặc `PENDING` nếu cổng lỗi lúc đó hay khoản hoàn còn đang xử lý ở cổng (job thử lại mỗi phút). REV-08: chỉ ghi `REFUNDED` khi cổng báo tiền đã hoàn xong (Stripe `succeeded`); Stripe báo hoàn hỏng thì lần sau tạo lần hoàn mới, hỏng 3 lần thì dừng, ghi log lỗi `payment.refund.gave-up` để người xử lý. Hủy được khi đơn `PENDING_PAYMENT`, `PAID`, `CONFIRMED_COD`. Lỗi:
   - 404 `ORDER_NOT_FOUND`: không có đơn, hoặc đơn của người khác.
   - 409 `ORDER_INVALID_TRANSITION`: đơn đã xử lý, đã giao, đã hủy, đã hết hạn.
   - 409 `CONCURRENT_MODIFICATION`: request khác (lần bấm hủy khác, nhân viên xử lý đơn) đổi đơn đúng lúc đó. Tải lại đơn để biết kết quả.
@@ -271,7 +271,7 @@ Cache-Control: no-store
 `cartVersion` là phiên bản của giỏ đã ra các dòng trên (REV-07): đặt đơn gửi lại nó.
 
 - Giỏ lấy từ cookie (khách vãng lai) hoặc từ tài khoản, giá là giá hiện tại của catalog (giá sale nếu có), phí giao hàng theo `strideshop.pricing.shipping` (miễn phí từ 2.000.000 ₫, dưới đó 30.000 ₫ — M3 plan D-5). Thành viên đang đăng nhập được miễn phí giao hàng (FR-CHK-10). Chưa có mã giảm giá (⏳ M6b). Chỉ có `STANDARD`.
-- Lỗi: 400 `VALIDATION_FAILED` (thiếu/sai `shippingMethod`), 409 `CART_EMPTY` (không có giỏ hoặc giỏ rỗng), 409 `CART_ITEM_UNAVAILABLE` (giỏ có sản phẩm đã ngừng bán, BD-08).
+- Lỗi: 400 `VALIDATION_FAILED` (thiếu/sai `shippingMethod`), 409 `CART_EMPTY` (không có giỏ hoặc giỏ rỗng), 409 `CART_ITEM_UNAVAILABLE` (giỏ có sản phẩm đã ngừng bán, BD-08), 409 `INSUFFICIENT_STOCK` (REV-08: kho hiện không đủ cho một dòng, body `shortages` như lúc đặt đơn; báo giá không giữ hàng nên đủ lúc này vẫn có thể thiếu lúc đặt).
 
 **Request đặt hàng**
 
@@ -347,10 +347,11 @@ Lỗi của `POST /checkout/orders`:
 | Chữ ký sai, thiếu header, ký quá 5 phút trước, chưa cấu hình secret | 400 `INVALID_WEBHOOK_SIGNATURE` | Không đụng DB |
 | `payment_intent.succeeded`, đơn `PENDING_PAYMENT` | 200, body rỗng | Lần thử `SUCCEEDED`, `Payment` `PAID`; cùng transaction (`PaymentSucceededEvent`, ADR-0012) đơn `PAID`, trừ kho; sau commit trừ hàng đã đặt khỏi giỏ + xác nhận đơn |
 | Cùng sự kiện gửi lại / gửi đồng thời; đơn đã `PAID` | 200 | Không đổi gì (dedupe `payment.processed_provider_event`, FR-CHK-08) |
-| `succeeded` cho thanh toán đã `CLOSED` (đơn `EXPIRED`/`CANCELLED`), hoặc cho lần thử thứ hai khi đã có lần thử trả rồi | 200 | Hoàn toàn bộ lần thử đó qua Stripe, lần thử `REFUNDED`; thanh toán và đơn giữ nguyên (BD-11, ADR-0010) |
+| `succeeded` cho thanh toán đã `CLOSED` (đơn `EXPIRED`/`CANCELLED`), hoặc cho lần thử thứ hai khi đã có lần thử trả rồi | 200 | Ghi nợ hoàn vào `payment.late_refund` cùng transaction (REV-08), rồi hoàn toàn bộ lần thử đó qua Stripe; Stripe báo xong thì lần thử `REFUNDED` và xóa nợ, còn chờ thì job hoàn tiền hỏi lại sau. Thanh toán và đơn giữ nguyên (BD-11, ADR-0010) |
 | `payment_intent.payment_failed` | 200 | Chỉ ghi log mã lỗi; khách thử lại trên cùng PaymentIntent (BD-14) |
 | Sự kiện loại khác | 200 | Bỏ qua |
-| Chưa thấy lần thử (PaymentIntent) trong DB; Stripe lỗi lúc hoàn tiền | 500 / 503 | Không ghi gì; Stripe gửi lại (tới 3 ngày) |
+| Chưa thấy lần thử (PaymentIntent) trong DB | 500 | Không ghi gì; Stripe gửi lại (tới 3 ngày) |
+| Stripe lỗi lúc hoàn tiền cho tiền tới muộn | 503 | Nợ hoàn đã ghi ở `late_refund`: Stripe gửi lại thì không làm lại, job hoàn tiền thử tiếp kể cả khi Stripe đã thôi gửi (REV-08) |
 
 **Thuật toán Idempotency**
 1. Tính `hash(body)`. Tìm `Idempotency-Key`.
@@ -360,7 +361,7 @@ Lỗi của `POST /checkout/orders`:
 5. Có, khác hash → 422 `IDEMPOTENCY_KEY_REUSED`.
 6. Xóa key cũ hơn 24 h bằng job.
 
-Bản đang chạy (ORD-04, `common/web/idempotency/IdempotencyFilter`): module có endpoint tự đăng ký theo URL, ví dụ `ordering/infrastructure/config/CheckoutIdempotencyConfig` (`POST /api/v1/checkout/orders`) và `inventory/infrastructure/config/StockAdjustmentIdempotencyConfig` (`POST /api/v1/admin/skus/*`). Thiếu key hoặc key không phải UUID → 400 `IDEMPOTENCY_KEY_REQUIRED`. Khóa là (`Idempotency-Key`, method + path), hash là SHA-256 của body. Câu giành khóa tự commit ngay, ngoài transaction đặt đơn, để request trùng chạy song song thấy khóa liền. Riêng đặt đơn thành công, câu trả lời được lưu **trong** transaction đặt đơn (EVT-01, `IdempotentResponseRecorder`): app chết ngay sau commit thì gửi lại vẫn nhận đúng mã đơn. Khóa đã có câu trả lời thì không gì ghi đè hay xóa nó nữa. Response 2xx **và 4xx** được lưu và trả lại nguyên văn (status, `Content-Type`, `Location`, `Set-Cookie` từ ORD-05, body) kèm header `Idempotent-Replayed: true`; 5xx hoặc exception thì xóa khóa để gửi lại được xử lý lại. Vì 4xx cũng được lưu và body không chứa giỏ, client phải **sinh key mới** sau khi sửa giỏ (ví dụ sau `INSUFFICIENT_STOCK`); frontend làm việc này bằng `cartRevision` (REV-03). Với các response còn lại (4xx, chỉnh kho), không lưu được (DB lỗi đúng lúc đó) thì client vẫn nhận response thật, khóa ở lại `IN_PROGRESS` và lần gửi lại nhận 409. Key cũ hơn 24 giờ bị xóa khi có request mới cùng key; job dọn định kỳ ở ORD-07.
+Bản đang chạy (ORD-04, `common/web/idempotency/IdempotencyFilter`): module có endpoint tự đăng ký theo URL, ví dụ `ordering/infrastructure/config/CheckoutIdempotencyConfig` (`POST /api/v1/checkout/orders`) và `inventory/infrastructure/config/StockAdjustmentIdempotencyConfig` (`POST /api/v1/admin/skus/*`). Thiếu key hoặc key không phải UUID → 400 `IDEMPOTENCY_KEY_REQUIRED`. Khóa là (`Idempotency-Key`, method + path), hash là SHA-256 của body. Câu giành khóa tự commit ngay, ngoài transaction đặt đơn, để request trùng chạy song song thấy khóa liền. Riêng đặt đơn thành công, câu trả lời được lưu **trong** transaction đặt đơn (EVT-01, `IdempotentResponseRecorder`): app chết ngay sau commit thì gửi lại vẫn nhận đúng mã đơn. Khóa đã có câu trả lời thì không gì ghi đè hay xóa nó nữa. Response 2xx **và 4xx** được lưu và trả lại nguyên văn (status, `Content-Type`, `Location`, `Set-Cookie` từ ORD-05, body) kèm header `Idempotent-Replayed: true`; 5xx hoặc exception thì xóa khóa để gửi lại được xử lý lại. Vì 4xx cũng được lưu và body không chứa giỏ, client phải **sinh key mới** sau khi sửa giỏ (ví dụ sau `INSUFFICIENT_STOCK`); frontend làm việc này bằng `cartRevision` (REV-03). Với các response còn lại (4xx, chỉnh kho), không lưu được (DB lỗi đúng lúc đó) thì client vẫn nhận response thật, khóa ở lại `IN_PROGRESS` và lần gửi lại trong 2 phút nhận 409. Khóa `IN_PROGRESS` quá **2 phút** (app chết giữa chừng; đặt đơn xong trong vài giây) thì lần gửi lại lấy khóa và xử lý lại (REV-08), không phải chờ 24 giờ. Key cũ hơn 24 giờ bị xóa khi có request mới cùng key; job dọn định kỳ ở ORD-07.
 
 ### 4.4. Auth & Account
 

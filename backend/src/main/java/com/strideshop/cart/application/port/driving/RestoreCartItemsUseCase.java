@@ -13,8 +13,9 @@ public interface RestoreCartItemsUseCase {
      * Thành viên: giỏ của tài khoản, chưa có thì tạo. Khách vãng lai: giỏ {@code guestCartId},
      * không còn (hoặc đã thuộc tài khoản) thì bỏ qua.
      *
+     * @param orderNumber đơn vừa kết thúc; giỏ ghi lại để báo khách (REV-08)
      * @param customerId người đặt đơn; {@code null} với khách vãng lai
      * @param guestCartId giỏ đã đặt ra đơn, chỉ dùng khi {@code customerId} là {@code null}
      */
-    void restore(UUID customerId, UUID guestCartId, Map<UUID, Integer> items);
+    void restore(String orderNumber, UUID customerId, UUID guestCartId, Map<UUID, Integer> items);
 }

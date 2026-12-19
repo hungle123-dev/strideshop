@@ -57,12 +57,12 @@ Cần để ý: **tín dụng Azure hết hạn 2027-02-04** ([hướng dẫn §
 
 | Sprint | Mục tiêu | Story | SP |
 |---|---|---|---|
-| 21 | Sự kiện không mất | REPO-01, EVT-01, EVT-02, REV-07 | 15 + ~38 |
+| 21 | Sự kiện không mất | REPO-01, EVT-01, EVT-02, REV-07, REV-08 | 15 + ~38 + ~13 |
 | 22 | Khách được báo, tiền chắc hơn | NOTI-01, ORD-13, PAY-01 | 15 |
 | 23 | Tìm được hàng | SRCH-01, SRCH-02, SRCH-03 | 16 |
 | 24 | Wishlist, dọn nợ, phát hành `v0.7.0` | WEB-17, WISH-01, WEB-18, QA-05, REL-07 | 16 |
 
-Tổng **62 SP**, cộng ~38 SP REV-07 (sửa theo review, ngoài kế hoạch ban đầu; ước lượng ở [review §7](../reviews/2026-12-18-flow-and-tech.md#7-kế-hoạch-sửa)). Sprint 22–24 dời theo; cắt gì là việc của chủ dự án (thứ tự đề xuất ở §8). Co giãn: INF-12 (2 SP), CAT-09 (3 SP).
+Tổng **62 SP**, cộng ~38 SP REV-07 và ~13 SP REV-08 (sửa theo review, ngoài kế hoạch ban đầu; ước lượng ở [review §7](../reviews/2026-12-18-flow-and-tech.md#7-kế-hoạch-sửa)). Sprint 22–24 dời theo; cắt gì là việc của chủ dự án (thứ tự đề xuất ở §8). Co giãn: INF-12 (2 SP), CAT-09 (3 SP).
 
 ```
 REPO-01 (độc lập, nên làm đầu tiên)
@@ -122,6 +122,25 @@ Khác với roadmap và SRS:
 
 - Theo [review 2026-12-18](../reviews/2026-12-18-flow-and-tech.md): mỗi cơ chế cho đúng một bài toán, bỏ cơ chế thừa.
 - **Kết quả** ✅ (2026-12-18): [ADR-0016](../adr/0016-cart-leaves-at-order.md). Hàng rời giỏ ngay lúc đặt (COD và thẻ, cùng transaction); khóa lạc quan của giỏ là cơ chế duy nhất chống hai tab đặt trùng và bảo đảm "đơn đúng giỏ đang nhìn" (`expectedCartVersion`, `CART_CHANGED`). Bỏ BD-09, `uk_orders_pending_cart`, `uk_orders_cart_version`, cột `orders.cart_version` (V30), bốn mã lỗi, bên nhận `cart-cleanup` (queue xóa bằng `RetiredQueues`). Đơn chưa trả kết thúc thì hàng về giỏ; trang nhập thẻ có "Đổi cách thanh toán", "Hủy" (`POST /checkout/orders/{n}/cancel`). Web: đồng bộ giỏ giữa tab (`BroadcastChannel`), bản nháp checkout theo tab, checkout 2 bước, phí giao hàng lấy từ server (`GET /checkout/shipping-policy`), trang lỗi, phường/xã bắt buộc, giữ size khi đổi màu, giới hạn số lượng theo tồn (`maxQuantity`). Staff tìm đơn theo mã, email, số điện thoại. Queue chính có dead-letter, `processed_event` giữ 30 ngày. E2E-09, E2E-10. Để lại: A-2 (NOTI-01), A-6 (M7), A-7 (PAY-01).
+
+### REV-08 — Sửa theo deep review sau REV-07 (~13 SP, thêm giữa sprint)
+
+- Deep review toàn bộ luồng sau REV-07 (2026-12-19), cùng việc đối chiếu một review bên ngoài. Chỉ sửa chỗ sai logic hoặc làm khách bối rối; việc đã có chỗ trong kế hoạch thì để nguyên chỗ đó.
+
+| # | Vấn đề | Sửa |
+|---|---|---|
+| N2a | Stripe nhận yêu cầu hoàn (`pending`) đã bị ghi là "đã hoàn"; hoàn `failed` thì gửi lại cùng khóa idempotency chỉ nhận lại câu trả lời cũ | Cổng trả `RefundOutcome` (`DONE`/`PENDING`/`FAILED`). Trước khi tạo, đọc các lần hoàn của PaymentIntent: có `succeeded` là xong, có `pending`/`requires_action` là đang chờ, đã hỏng thì tạo lần mới với khóa `refund-<pi>-<n>`, hỏng 3 lần thì dừng và ghi log lỗi. Chỉ `DONE` mới ghi `REFUNDED` |
+| N2b | Tiền tới muộn (đơn đã hủy) chỉ được hoàn khi webhook còn gửi lại (~3 ngày) | Bảng `payment.late_refund` (V31) ghi khoản còn nợ ngay lúc biết; job hoàn tiền chạy cả danh sách này, hoàn xong thì xóa |
+| N1 | Đặt đơn liên tục giữ hết hàng của một size (mỗi đơn giữ 15 phút), dò mật khẩu không giới hạn | nginx staging: đặt đơn 1/phút/IP (burst 3), đăng nhập, đăng ký, quên/đặt lại mật khẩu 10/phút/IP (burst 5); vượt thì 429 `TOO_MANY_REQUESTS` dạng problem+json, `Retry-After: 60`. Giới hạn theo tài khoản để M7 |
+| T1, T4 | Đơn thẻ hết hạn trả, hàng lặng lẽ về giỏ; khách không biết vì sao giỏ có hàng, số lượng bị cắt cũng không ai báo | Giỏ có `restored { orderNumber, capped }` (V32), trang giỏ báo đơn nào vừa về; khách sửa giỏ thì thông báo tự mất |
+| T3 | Khách vãng lai đặt rồi đăng nhập (giỏ đã gộp vào tài khoản): hàng của đơn hết hạn về giỏ khách cũ, không ai thấy | Bảng `cart.merged_cart` (V32) nhớ giỏ khách đã gộp vào tài khoản nào (giữ 30 ngày), hàng về đúng giỏ tài khoản. "Đổi cách thanh toán" mà giỏ còn món khác thì về giỏ xem trước, không mở thẳng checkout |
+| T2 | App chết giữa lúc đặt: khóa idempotency kẹt `IN_PROGRESS` tới 24 giờ, khách bấm lại nhận 409 | Khóa `IN_PROGRESS` quá 2 phút được lần gửi sau lấy lại |
+| T5 | Thiếu hàng chỉ biết lúc bấm Đặt hàng ở bước cuối | `/checkout/quote` kiểm tồn kho, trả 409 `INSUFFICIENT_STOCK`; web báo ngay ở bước đầu, mời về giỏ |
+| T6 | Trang nhập thẻ không cho biết còn bao lâu | Đếm ngược tới `reservationExpiresAt` (tab vừa đặt đơn) |
+| T7 | Hủy đơn đã giao cho đơn vị vận chuyển | Đã có: ghi chú cho nhân viên chỉ hủy khi hàng đã về kho. Không đổi |
+
+- **Kết quả** ✅ (2026-12-19): migration V31, V32. Test mới: `StripePaymentProviderTest` (các trạng thái hoàn), `OrderCancellationIT`, `StripeWebhookIT` (hoàn còn chờ, tiền muộn hoàn sau khi webhook bỏ cuộc), `IdempotencyIT` (khóa bỏ dở), `ReservationExpiryIT` (thông báo ở giỏ, giỏ đã gộp), `CartTest`, `QuoteCheckoutServiceTest`; web: thông báo ở giỏ, đếm ngược, hướng đi của "Đổi cách thanh toán", báo thiếu hàng ở bước đầu. Rate limit thử bằng `nginx -t` và gửi request vào container nginx. PAY-01 vẫn giữ phần hạn tổng (TD-15) và lùi dần (TD-23).
+- Để lại, ghi ở [13 §5](../13-roadmap-backlog.md): email của đơn thành viên lấy từ form, không từ tài khoản; đăng ký lộ email đã có (`EMAIL_TAKEN`); quên mật khẩu trả lời nhanh chậm khác nhau theo email có hay không (cả ba vào threat model M7).
 
 ## 5. Sprint 22 — "Khách được báo, tiền chắc hơn"
 

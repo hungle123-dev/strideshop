@@ -90,7 +90,7 @@ class PendingOrderCloserTest {
             verify(orders).save(order);
             verify(events).publishAll(List.of());
             // B-7: the shopper did not buy, the shopping did not end: the items go back
-            verify(cartItems).restore(null, CART, ITEMS);
+            verify(cartItems).restore(NUMBER.value(), null, CART, ITEMS);
         }
 
         @ParameterizedTest
@@ -133,7 +133,7 @@ class PendingOrderCloserTest {
             givenOrder(OrderStatus.PENDING_PAYMENT);
             doThrow(new IllegalStateException("cart changed"))
                     .when(cartItems)
-                    .restore(null, CART, ITEMS);
+                    .restore(NUMBER.value(), null, CART, ITEMS);
 
             assertThatThrownBy(() -> closer.expire(ORDER, NOW))
                     .isInstanceOf(IllegalStateException.class);
@@ -181,7 +181,7 @@ class PendingOrderCloserTest {
             verify(releaseReservation).release(ORDER);
             verify(orders).save(order);
             // "Đổi cách thanh toán": the checkout opened next must already see the items
-            verify(cartItems).restore(order.getCustomerId(), CART, ITEMS);
+            verify(cartItems).restore(NUMBER.value(), order.getCustomerId(), CART, ITEMS);
         }
 
         /**
@@ -199,7 +199,7 @@ class PendingOrderCloserTest {
             locks.verify(closePayment).close(ORDER);
             locks.verify(releaseReservation).release(ORDER);
             locks.verify(orders).save(any());
-            locks.verify(cartItems).restore(any(), any(), any());
+            locks.verify(cartItems).restore(any(), any(), any(), any());
         }
 
         @Test

@@ -9,13 +9,16 @@ import static com.github.tomakehurst.wiremock.client.WireMock.notContaining;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.Currency;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -29,6 +32,7 @@ import com.strideshop.common.domain.model.Money;
 import com.strideshop.payment.application.dto.ProviderAttemptRequest;
 import com.strideshop.payment.application.dto.ProviderAttemptView;
 import com.strideshop.payment.application.dto.ProviderPaymentStatus;
+import com.strideshop.payment.application.dto.RefundOutcome;
 import com.strideshop.payment.domain.exception.PaymentProviderUnavailableException;
 import com.strideshop.payment.domain.model.PaymentProvider;
 import com.strideshop.payment.infrastructure.config.PaymentConfiguration;
@@ -283,21 +287,11 @@ class StripePaymentProviderTest {
     }
 
     @Test
-    void refund_isForTheWholeIntent_withAKeyThatPreventsASecondRefund() {
-        stripe.stubFor(
-                post(urlEqualTo("/v1/refunds"))
-                        .willReturn(
-                                aResponse()
-                                        .withStatus(200)
-                                        .withHeader("Content-Type", "application/json")
-                                        .withBody(
-                                                """
-                                                {"id": "re_1", "object": "refund",
-                                                 "amount": 1830000, "currency": "vnd",
-                                                 "payment_intent": "pi_3Abc", "status": "succeeded"}
-                                                """)));
+    void refund_noRefundYet_createsOneForTheWholeIntent_withTheFirstKey() {
+        givenRefunds();
+        stripe.stubFor(post(urlEqualTo("/v1/refunds")).willReturn(json(refund("succeeded"))));
 
-        gateway.refund(NUMBER, "pi_3Abc");
+        assertThat(gateway.refund(NUMBER, "pi_3Abc")).isEqualTo(RefundOutcome.DONE);
 
         stripe.verify(
                 postRequestedFor(urlEqualTo("/v1/refunds"))
@@ -309,9 +303,53 @@ class StripePaymentProviderTest {
     }
 
     @Test
-    void refundError_isProviderUnavailable_soTheWebhookIsRetried() {
+    void refund_createdButPending_isNotDone() {
+        // REV-08: Stripe accepts the refund but holds it while the balance is too low
+        givenRefunds();
+        stripe.stubFor(post(urlEqualTo("/v1/refunds")).willReturn(json(refund("pending"))));
+
+        assertThat(gateway.refund(NUMBER, "pi_3Abc")).isEqualTo(RefundOutcome.PENDING);
+    }
+
+    @Test
+    void refund_alreadyPending_onlyReportsIt_withoutASecondRefund() {
+        givenRefunds("pending");
+
+        assertThat(gateway.refund(NUMBER, "pi_3Abc")).isEqualTo(RefundOutcome.PENDING);
+        stripe.verify(0, postRequestedFor(urlEqualTo("/v1/refunds")));
+    }
+
+    @Test
+    void refund_alreadySucceeded_isDone_evenAfterAnEarlierFailure() {
+        givenRefunds("failed", "succeeded");
+
+        assertThat(gateway.refund(NUMBER, "pi_3Abc")).isEqualTo(RefundOutcome.DONE);
+        stripe.verify(0, postRequestedFor(urlEqualTo("/v1/refunds")));
+    }
+
+    @Test
+    void refund_earlierOneFailed_triesAgainWithANewKey() {
+        givenRefunds("failed");
+        stripe.stubFor(post(urlEqualTo("/v1/refunds")).willReturn(json(refund("succeeded"))));
+
+        assertThat(gateway.refund(NUMBER, "pi_3Abc")).isEqualTo(RefundOutcome.DONE);
+        stripe.verify(
+                postRequestedFor(urlEqualTo("/v1/refunds"))
+                        .withHeader("Idempotency-Key", equalTo("refund-pi_3Abc-1")));
+    }
+
+    @Test
+    void refund_failedTooOften_givesUp_forReconciliation() {
+        givenRefunds("failed", "canceled", "failed");
+
+        assertThat(gateway.refund(NUMBER, "pi_3Abc")).isEqualTo(RefundOutcome.FAILED);
+        stripe.verify(0, postRequestedFor(urlEqualTo("/v1/refunds")));
+    }
+
+    @Test
+    void refundError_isProviderUnavailable_soItIsRetried() {
         stripe.stubFor(
-                post(urlEqualTo("/v1/refunds"))
+                get(urlPathEqualTo("/v1/refunds"))
                         .willReturn(
                                 aResponse()
                                         .withStatus(500)
@@ -320,5 +358,37 @@ class StripePaymentProviderTest {
 
         assertThatThrownBy(() -> gateway.refund(NUMBER, "pi_3Abc"))
                 .isInstanceOf(PaymentProviderUnavailableException.class);
+    }
+
+    private void givenRefunds(String... statuses) {
+        String data =
+                Arrays.stream(statuses)
+                        .map(StripePaymentProviderTest::refund)
+                        .collect(Collectors.joining(","));
+        stripe.stubFor(
+                get(urlPathEqualTo("/v1/refunds"))
+                        .withQueryParam("payment_intent", equalTo("pi_3Abc"))
+                        .willReturn(
+                                json(
+                                        """
+                                        {"object": "list", "url": "/v1/refunds",
+                                         "has_more": false, "data": [%s]}
+                                        """
+                                                .formatted(data))));
+    }
+
+    private static String refund(String status) {
+        return """
+        {"id": "re_%s", "object": "refund", "amount": 1830000, "currency": "vnd",
+         "payment_intent": "pi_3Abc", "status": "%s"}
+        """
+                .formatted(status, status);
+    }
+
+    private static ResponseDefinitionBuilder json(String body) {
+        return aResponse()
+                .withStatus(200)
+                .withHeader("Content-Type", "application/json")
+                .withBody(body);
     }
 }

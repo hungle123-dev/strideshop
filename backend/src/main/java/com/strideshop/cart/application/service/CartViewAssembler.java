@@ -60,7 +60,12 @@ class CartViewAssembler {
                                     Math.addExact(subtotal.amount(), view.lineTotal().amount()),
                                     subtotal.currency());
         }
-        return new CartView(cart.getId(), views, cart.totalQuantity(), subtotal);
+        CartView.RestoredView restored =
+                cart.getRestoredFrom() == null
+                        ? null
+                        : new CartView.RestoredView(
+                                cart.getRestoredFrom(), cart.isRestoredCapped());
+        return new CartView(cart.getId(), views, cart.totalQuantity(), subtotal, restored);
     }
 
     /** Số lượng theo SKU của các dòng còn bán; dòng đã gỡ không cần hỏi kho. */

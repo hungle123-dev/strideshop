@@ -3,6 +3,7 @@ package com.strideshop.payment.application.service;
 import static com.strideshop.payment.application.service.PaymentFixtures.NOW;
 import static com.strideshop.payment.application.service.PaymentFixtures.NUMBER;
 import static com.strideshop.payment.application.service.PaymentFixtures.ORDER;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
@@ -20,6 +21,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 
+import com.strideshop.payment.application.dto.RefundOutcome;
 import com.strideshop.payment.application.port.driven.PaymentProviderPort;
 import com.strideshop.payment.application.port.driven.PaymentRepositoryPort;
 import com.strideshop.payment.domain.exception.PaymentProviderUnavailableException;
@@ -43,12 +45,32 @@ class RefundPaymentServiceTest {
     @Test
     void refundOwed_refundsThePaidAttemptAtTheProvider_thenRecordsIt() {
         given(paid("pi_1", true));
+        when(provider.refund(NUMBER, "pi_1")).thenReturn(RefundOutcome.DONE);
 
-        service.refund(ORDER);
+        assertThat(service.refund(ORDER)).isTrue();
 
         InOrder order = inOrder(provider, recorder);
         order.verify(provider).refund(NUMBER, "pi_1");
         order.verify(recorder).refunded("pi_1");
+    }
+
+    @Test
+    void refundStillProcessingAtTheProvider_staysOwed() {
+        // REV-08: Stripe may hold a refund as pending (balance too low) or fail it later
+        given(paid("pi_1", true));
+        when(provider.refund(NUMBER, "pi_1")).thenReturn(RefundOutcome.PENDING);
+
+        assertThat(service.refund(ORDER)).isFalse();
+        verifyNoInteractions(recorder);
+    }
+
+    @Test
+    void refundGivenUpAtTheProvider_staysOwed_forReconciliation() {
+        given(paid("pi_1", true));
+        when(provider.refund(NUMBER, "pi_1")).thenReturn(RefundOutcome.FAILED);
+
+        assertThat(service.refund(ORDER)).isFalse();
+        verifyNoInteractions(recorder);
     }
 
     @Test
@@ -68,7 +90,7 @@ class RefundPaymentServiceTest {
         payment.refunded("pi_1", NOW);
         given(payment);
 
-        service.refund(ORDER);
+        assertThat(service.refund(ORDER)).isTrue();
 
         verify(provider, never()).refund(any(), any());
         verifyNoInteractions(recorder);

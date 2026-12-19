@@ -39,7 +39,8 @@ import lombok.extern.slf4j.Slf4j;
  *
  * <ol>
  *   <li>Thiếu key hoặc key không phải UUID → 400 {@code IDEMPOTENCY_KEY_REQUIRED}.
- *   <li>Giành khóa bằng {@code INSERT … ON CONFLICT DO NOTHING} (tự commit ngay).
+ *   <li>Giành khóa bằng {@code INSERT … ON CONFLICT DO NOTHING} (tự commit ngay). Khóa còn {@code
+ *       IN_PROGRESS} quá {@link #ABANDONED_AFTER} là của request đã chết: giành lại.
  *   <li>Giành được → xử lý request bình thường, ghi lại response. Lỗi server (5xx) thì bỏ khóa để
  *       client thử lại; 2xx/4xx thì lưu, lần gửi lại nhận đúng response đó. Đặt đơn thành công thì
  *       response đã được lưu từ trước, trong transaction của đơn ({@link
@@ -64,6 +65,13 @@ public class IdempotencyFilter extends OncePerRequestFilter {
     /** FR-CHK-05: key được nhớ 24 giờ; quá hạn thì {@code IdempotencyKeyCleanupJob} xóa. */
     public static final Duration RETENTION = Duration.ofHours(24);
 
+    /**
+     * Khóa {@code IN_PROGRESS} lâu hơn chừng này là của request đã chết (app tắt giữa chừng,
+     * REV-08): lần gửi lại cùng key được xử lý lại thay vì nhận 409 suốt 24 giờ. Đặt đơn chỉ mất
+     * vài trăm ms.
+     */
+    public static final Duration ABANDONED_AFTER = Duration.ofMinutes(2);
+
     private final IdempotencyStore store;
     private final HandlerExceptionResolver exceptionResolver;
     private final Clock clock;
@@ -87,7 +95,8 @@ public class IdempotencyFilter extends OncePerRequestFilter {
         String hash = sha256(body);
         Instant now = Instant.now(clock);
 
-        if (!store.claim(key.get(), endpoint, hash, now, now.minus(RETENTION))) {
+        if (!store.claim(
+                key.get(), endpoint, hash, now, now.minus(RETENTION), now.minus(ABANDONED_AFTER))) {
             answerFromStore(request, response, key.get(), endpoint, hash);
             return;
         }

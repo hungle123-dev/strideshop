@@ -293,6 +293,8 @@ Thanh toán là module riêng ([ADR-0012](adr/0012-payment-module.md)): mỗi đ
 | `payment.payment_attempt` | `id`, `payment_id`, `position` (1, 2, …), `provider` (`STRIPE`/`FAKE`), `provider_ref`, `status` (`OPEN`/`SUCCEEDED`/`CANCELED`/`REFUNDED`), `created_at`, `updated_at` | FK `payment_id` (xóa theo thanh toán); `UNIQUE (payment_id, position)`: idempotency key gửi cổng là `<paymentId>-<position>`, và hai request cùng thêm lần thử thì một bên lỗi; `UNIQUE (provider_ref, provider)`: webhook tìm theo ref; `position > 0` |
 | `payment.processed_provider_event` | `event_id`, `event_type`, `processed_at` | Bảng `ordering.processed_webhook_event` của V11 dời sang (dữ liệu giữ nguyên). Ghi trong cùng transaction với thanh toán `PAID` |
 
+REV-08 (`V31__late_refund.sql`): `payment.late_refund` (`provider_ref` PK, `created_at`) là danh sách tiền tới muộn còn phải hoàn (BD-11). Ghi cùng transaction với lúc biết tiền tới muộn, xóa khi cổng báo đã hoàn xong; job hoàn tiền đọc theo `created_at`. Migration điền sẵn từ các lần thử `SUCCEEDED` không phải `paid_ref`. Không thêm index: bảng chỉ chứa khoản đang nợ, thường trống.
+
 Thêm lần thử (một dòng `payment_attempt` mới) cũng tăng `payment.version`, vì danh sách lần thử là một phần của aggregate (`@OneToMany` một chiều). Hai unique constraint trên `payment_attempt` và `uk_payment_order` là luật dữ liệu, đồng thời là index cho ba đường tra (theo ref, theo đơn, nạp lần thử): đo ở [perf/payment-lookup.md](perf/payment-lookup.md). Không thêm index nào khác.
 
 Chuyển dữ liệu từ `ordering.payment` (V8/V11, một dòng mỗi đơn): mỗi dòng cũ thành một `payment` và một lần thử ở `position` 1. `SUCCEEDED` → `PAID` (lần thử `SUCCEEDED`); `REFUNDED` → `REFUNDED`; dòng của đơn còn `PENDING_PAYMENT` → `AWAITING` (`PENDING` → lần thử `OPEN`); còn lại → `CLOSED`. Đơn thẻ đang chờ mà chưa có dòng nào thì được tạo `payment` `AWAITING`. Rồi `DROP TABLE ordering.payment`.
@@ -329,6 +331,8 @@ Giỏ guest định danh bằng cookie `cart_id` = `cart.id` (D-7); giỏ member
 |---|---|---|
 | `cart.cart` | `id`, `customer_id` (NULL = guest), `created_at`, `updated_at` (từ domain, cho job dọn giỏ M5), `version` (optimistic lock; đơn lưu lại số này, ORD-11) | PK `id`; `uk_cart_customer` UNIQUE (`customer_id`): mỗi tài khoản một giỏ, guest không bị ràng buộc vì NULL không trùng nhau |
 | `cart.cart_line` | `cart_id`, `position` (thứ tự thêm), `sku_id`, `quantity` | PK (`cart_id`, `position`); `UNIQUE (cart_id, sku_id) DEFERRABLE INITIALLY DEFERRED`; `CHECK quantity BETWEEN 1 AND 5` |
+
+REV-08 (`V32__cart_restore_notice.sql`): `cart.cart` thêm `restored_from` (mã đơn chưa trả vừa đưa hàng về giỏ, NULL khi khách đã sửa giỏ) và `restored_capped` (có dòng bị cắt về 5). Bảng `cart.merged_cart` (`guest_cart_id` PK, `customer_id`, `merged_at`): giỏ vãng lai đã gộp vào tài khoản nào, để hàng của đơn đặt bằng giỏ đó về đúng giỏ tài khoản; job dọn giỏ xóa dòng quá 30 ngày. Không FK sang `cart.cart`: giỏ vãng lai đã bị xóa lúc gộp.
 
 `cart_line` là `@ElementCollection` + `@OrderColumn(position)`: xóa dòng giữa thì các dòng sau dịch lên trong cùng transaction, nên UNIQUE theo SKU phải kiểm ở cuối transaction (deferred), nếu không sẽ trùng tạm thời giữa các câu UPDATE.
 

@@ -37,6 +37,8 @@ public class CartPersistenceAdapter implements CartRepositoryPort {
         entity.setId(cart.getId());
         entity.setCustomerId(cart.getCustomerId());
         entity.setUpdatedAt(cart.getUpdatedAt());
+        entity.setRestoredFrom(cart.getRestoredFrom());
+        entity.setRestoredCapped(cart.isRestoredCapped());
         syncLines(cart.getLines(), entity.getLines());
         try {
             // Flush ngay để lỗi trùng khóa hiện ra ở đây chứ không phải lúc commit.
@@ -117,6 +119,8 @@ public class CartPersistenceAdapter implements CartRepositoryPort {
                 .id(entity.getId())
                 .customerId(entity.getCustomerId())
                 .updatedAt(entity.getUpdatedAt())
+                .restoredFrom(entity.getRestoredFrom())
+                .restoredCapped(entity.isRestoredCapped())
                 .lines(
                         entity.getLines().stream()
                                 .map(row -> new CartLine(row.getSkuId(), row.getQuantity()))

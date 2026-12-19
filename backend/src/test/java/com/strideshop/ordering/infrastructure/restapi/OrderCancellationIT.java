@@ -60,6 +60,7 @@ import com.strideshop.ordering.domain.model.ShippingAddress;
 import com.strideshop.ordering.domain.model.ShippingMethod;
 import com.strideshop.payment.application.dto.ProviderEventCommand;
 import com.strideshop.payment.application.dto.ProviderPaymentStatus;
+import com.strideshop.payment.application.dto.RefundOutcome;
 import com.strideshop.payment.application.port.driven.PaymentProviderPort;
 import com.strideshop.payment.application.port.driving.HandleProviderEventUseCase;
 import com.strideshop.payment.application.port.driving.RetryPendingRefundsUseCase;
@@ -199,7 +200,7 @@ class OrderCancellationIT {
             assertThat(attemptStatus(order.ref())).isEqualTo("REFUNDED");
             assertThat(stock()).isEqualTo(STOCK + "|0");
             assertThat(holdStatus(order.number())).isEqualTo("RETURNED");
-            assertThat(retryRefunds()).isEqualTo(new RefundRun(0, 0));
+            assertThat(retryRefunds()).isEqualTo(new RefundRun(0, 0, 0));
             assertThat(soldCount()).isZero();
         }
 
@@ -221,18 +222,46 @@ class OrderCancellationIT {
             assertThat(fake().refundsOf(order.ref())).isZero();
 
             // still down on the next run: nothing lost, still owed
-            assertThat(retryRefunds()).isEqualTo(new RefundRun(0, 1));
+            assertThat(retryRefunds()).isEqualTo(new RefundRun(0, 0, 1));
             fake().failRefunds(false);
 
-            assertThat(retryRefunds()).isEqualTo(new RefundRun(1, 0));
+            assertThat(retryRefunds()).isEqualTo(new RefundRun(1, 0, 0));
             assertThat(fake().refundsOf(order.ref())).isOne();
             assertThat(paymentStatus(order.number())).isEqualTo("REFUNDED");
             assertThat(get(lan, order.number()))
                     .bodyJson()
                     .extractingPath("$.data.refundStatus")
                     .isEqualTo("REFUNDED");
-            assertThat(retryRefunds()).isEqualTo(new RefundRun(0, 0));
+            assertThat(retryRefunds()).isEqualTo(new RefundRun(0, 0, 0));
             assertThat(movements("RESTOCK")).isOne();
+        }
+
+        /**
+         * REV-08: the provider accepting the refund is not the money being back. While its refund
+         * is still processing the payment stays PAID and the customer sees "refund pending"; the
+         * job asks again until the provider says it is done.
+         */
+        @Test
+        void refundStillProcessingAtTheProvider_staysOwed_untilTheProviderSaysDone() {
+            CardOrder order = paidOrder(lan);
+            fake().setRefundOutcome(RefundOutcome.PENDING);
+            try {
+                MvcTestResult cancelled = cancel(lan, order.number());
+
+                assertThat(cancelled)
+                        .bodyJson()
+                        .extractingPath("$.data.refundStatus")
+                        .isEqualTo("PENDING");
+                assertThat(paymentStatus(order.number())).isEqualTo("PAID");
+                assertThat(retryRefunds()).isEqualTo(new RefundRun(0, 1, 0));
+                assertThat(attemptStatus(order.ref())).isEqualTo("SUCCEEDED");
+            } finally {
+                fake().setRefundOutcome(RefundOutcome.DONE);
+            }
+
+            assertThat(retryRefunds()).isEqualTo(new RefundRun(1, 0, 0));
+            assertThat(paymentStatus(order.number())).isEqualTo("REFUNDED");
+            assertThat(attemptStatus(order.ref())).isEqualTo("REFUNDED");
         }
 
         /**
@@ -250,7 +279,7 @@ class OrderCancellationIT {
             RefundRun first = refundJob.run();
             RefundRun second = refundJob.run(); // lockAtLeastFor keeps the lock for 10 s
 
-            assertThat(first).isEqualTo(new RefundRun(1, 0));
+            assertThat(first).isEqualTo(new RefundRun(1, 0, 0));
             assertThat(second).isNull();
             assertThat(paymentStatus(order.number())).isEqualTo("REFUNDED");
             assertThat(

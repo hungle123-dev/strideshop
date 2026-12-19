@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -24,6 +25,7 @@ import com.strideshop.cart.application.port.driving.CartQueryUseCase;
 import com.strideshop.catalog.application.dto.SkuSummaryView;
 import com.strideshop.catalog.application.port.driving.SkuSummaryQueryUseCase;
 import com.strideshop.common.application.dto.MoneyView;
+import com.strideshop.inventory.application.port.driving.CheckStockUseCase;
 import com.strideshop.ordering.application.dto.CheckoutLineView;
 import com.strideshop.ordering.application.dto.CheckoutQuoteView;
 import com.strideshop.ordering.application.dto.QuoteCheckoutCommand;
@@ -45,6 +47,7 @@ class QuoteCheckoutServiceTest {
     private CartQueryUseCase cartQuery;
     private SkuSummaryQueryUseCase skus;
     private QuotePriceUseCase pricing;
+    private CheckStockUseCase stock;
     private QuoteCheckoutService service;
 
     @BeforeEach
@@ -52,7 +55,8 @@ class QuoteCheckoutServiceTest {
         cartQuery = mock(CartQueryUseCase.class);
         skus = mock(SkuSummaryQueryUseCase.class);
         pricing = mock(QuotePriceUseCase.class);
-        service = new QuoteCheckoutService(cartQuery, skus, pricing);
+        stock = mock(CheckStockUseCase.class);
+        service = new QuoteCheckoutService(cartQuery, skus, pricing, stock);
         when(pricing.quote(any()))
                 .thenReturn(new PriceQuoteView(vnd(5_000_000), vnd(0), vnd(0), vnd(5_000_000)));
     }
@@ -133,6 +137,30 @@ class QuoteCheckoutServiceTest {
     }
 
     /** FR-CHK-10: the free delivery itself is pricing's rule (ShippingRule). */
+    /**
+     * REV-08: not enough stock stops the very first summary with the same INSUFFICIENT_STOCK as
+     * placing the order, instead of after the customer filled in three steps.
+     */
+    @Test
+    void notEnoughStock_stopsTheQuote_beforePricing() {
+        when(cartQuery.contents(CART))
+                .thenReturn(
+                        contents(
+                                List.of(
+                                        new CartItemView(SALE_SKU, 2),
+                                        new CartItemView(PLAIN_SKU, 1))));
+        when(skus.findPublished(anyCollection()))
+                .thenReturn(
+                        Map.of(
+                                SALE_SKU, sku(SALE_SKU, 2_500_000, 2_000_000L, true),
+                                PLAIN_SKU, sku(PLAIN_SKU, 1_000_000, null, false)));
+        IllegalStateException shortage = new IllegalStateException("INSUFFICIENT_STOCK");
+        doThrow(shortage).when(stock).requireOrderable(Map.of(SALE_SKU, 2, PLAIN_SKU, 1));
+
+        assertThatThrownBy(() -> service.quote(command(CART))).isSameAs(shortage);
+        verifyNoInteractions(pricing);
+    }
+
     @Test
     void signedInCustomer_isPricedAsAMember() {
         when(cartQuery.contents(CART))

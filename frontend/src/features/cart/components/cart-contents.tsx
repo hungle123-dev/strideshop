@@ -40,6 +40,13 @@ export function CartContents({ shipping }: { shipping: ShippingPolicy | null }) 
 
   return (
     <div className="grid gap-8 lg:grid-cols-[1fr_22rem] lg:gap-12">
+      {cart.restored && (
+        // REV-08: hàng của đơn chưa trả vừa về giỏ, có khi lúc khách không xem (hết hạn)
+        <p role="status" className="rounded-2xl bg-muted p-4 text-sm lg:col-span-2">
+          {t.cart.restored(cart.restored.orderNumber)}
+          {cart.restored.capped && ` ${t.cart.restoredCapped(cart.maxQuantityPerLine)}`}
+        </p>
+      )}
       <ul className="divide-y border-y" aria-busy={update.isPending}>
         {cart.lines.map((line) => (
           <CartLineItem

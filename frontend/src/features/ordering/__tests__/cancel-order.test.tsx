@@ -163,6 +163,31 @@ describe('Hủy đơn (WEB-14)', () => {
     expect(posts(fetch)[0][0]).toBe(`/api/v1/checkout/orders/${ORDER_NUMBER}/cancel`);
   });
 
+  /**
+   * REV-08 T3: "Đổi cách thanh toán" mở checkout, nhưng nếu giỏ có thêm món ngoài đơn vừa bỏ thì
+   * checkout sẽ tính cả những món đó; khi ấy về giỏ để khách xem trước.
+   */
+  it.each([
+    ['chỉ có hàng của đơn: mở checkout', 1, '/checkout'],
+    ['giỏ có thêm hàng ngoài đơn: về giỏ để xem trước', 3, '/cart'],
+  ])('đổi cách thanh toán, %s', async (_name, cartQuantity, target) => {
+    const pending = order('PENDING_PAYMENT');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === 'POST') return json(cancelled(pending, 'NONE'));
+        if (url.endsWith('/api/v1/cart'))
+          return json({ lines: [{ skuId: 'sku-1', quantity: cartQuantity }] });
+        return json(pending);
+      }),
+    );
+    renderWithQueryClient(<AccountOrder orderNumber={ORDER_NUMBER} />);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Đổi cách thanh toán' }));
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith(target));
+  });
+
   it('tiền của đơn thẻ còn chờ chưa rõ (503): báo thử lại sau, ở lại trang', async () => {
     stubApi([order('PENDING_PAYMENT')], () => problem(503, 'PAYMENT_NOT_SETTLED'));
     renderWithQueryClient(<AccountOrder orderNumber={ORDER_NUMBER} />);

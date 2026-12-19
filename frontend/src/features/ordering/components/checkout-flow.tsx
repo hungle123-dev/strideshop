@@ -28,7 +28,12 @@ import {
   parseStep,
   type CheckoutStep,
 } from '../lib/checkout-steps';
-import { isSummaryOutdated, priceChangeOf } from '../lib/ordering-errors';
+import {
+  isCartProblem,
+  isSummaryOutdated,
+  orderingErrorMessage,
+  priceChangeOf,
+} from '../lib/ordering-errors';
 import { ContactStep } from './contact-step';
 import { OrderSummary } from './order-summary';
 import { PaymentStep } from './payment-step';
@@ -136,6 +141,18 @@ export function CheckoutFlow({ stripeKey }: { stripeKey: string | null }) {
             <Link href={routes.cart}>{t.checkout.backToCart}</Link>
           </Button>
         </div>
+      </div>
+    );
+  }
+
+  if (isCartProblem(quote.error)) {
+    // REV-08: thiếu hàng hay ngừng bán thì nói ngay ở bước đầu, không đợi tới lúc bấm Đặt hàng.
+    return (
+      <div className="space-y-4 py-12 text-center" role="alert">
+        <p className="text-lg">{orderingErrorMessage(quote.error)}</p>
+        <Button asChild>
+          <Link href={routes.cart}>{t.checkout.backToCart}</Link>
+        </Button>
       </div>
     );
   }

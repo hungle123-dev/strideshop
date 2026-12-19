@@ -104,3 +104,48 @@ describe('Cảnh báo tồn kho ở giỏ (CART-03)', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });
+
+/** REV-08 T1/T4: đơn chưa trả bị hủy (có khi lúc khách không xem), giỏ nói hàng đã về từ đơn nào. */
+describe('Hàng của đơn chưa trả về lại giỏ (REV-08)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const restoredCart = (capped: boolean) => {
+    const body = cart(2, 'IN_STOCK');
+    return { data: { ...body.data, restored: { orderNumber: 'SS-2026-000123', capped } } };
+  };
+
+  it('báo đơn nào đã về giỏ', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json(restoredCart(false))),
+    );
+    renderWithQueryClient(<CartContents shipping={null} />);
+
+    const notice = await screen.findByRole('status');
+    expect(notice).toHaveTextContent('Đơn SS-2026-000123 chưa được thanh toán nên đã hủy');
+    expect(notice).not.toHaveTextContent('vượt quá');
+  });
+
+  it('có size bị cắt theo giới hạn mỗi dòng: nói rõ giữ lại bao nhiêu', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json(restoredCart(true))),
+    );
+    renderWithQueryClient(<CartContents shipping={null} />);
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Có size vượt quá 5 đôi nên chỉ giữ lại 5 đôi.',
+    );
+  });
+
+  it('giỏ không có hàng vừa về: không hiện thông báo', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json(cart(2, 'IN_STOCK'))),
+    );
+    renderWithQueryClient(<CartContents shipping={null} />);
+
+    await screen.findByText('Evo Runner');
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+});

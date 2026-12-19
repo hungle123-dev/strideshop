@@ -170,6 +170,7 @@ class CartControllerTest {
                                 .stock("SHORT")
                                 .build()),
                 quantity,
-                new MoneyView(1_000_000L * quantity, "VND"));
+                new MoneyView(1_000_000L * quantity, "VND"),
+                null);
     }
 }

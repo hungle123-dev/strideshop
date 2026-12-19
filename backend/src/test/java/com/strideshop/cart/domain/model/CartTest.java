@@ -6,7 +6,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -390,6 +392,96 @@ class CartTest {
             assertThatThrownBy(() -> cart.putBack(sku, 0, NOW))
                     .isInstanceOf(IllegalArgumentException.class);
             assertThat(cart.getLines()).isEmpty();
+        }
+    }
+
+    /** REV-08: the cart tells the customer why it changed while they were not looking. */
+    @Nested
+    class RestoreNotice {
+
+        private final UUID sku = UUID.randomUUID();
+        private final UUID other = UUID.randomUUID();
+
+        @Test
+        void restore_remembersTheOrder_andWhetherALineWasCapped() {
+            Cart cart = Cart.forGuest(NOW);
+            cart.addItem(sku, 4, NOW);
+
+            cart.restore("SS-2026-000001", Map.of(sku, 2, other, 1), NOW);
+
+            assertThat(cart.getRestoredFrom()).isEqualTo("SS-2026-000001");
+            assertThat(cart.isRestoredCapped()).isTrue();
+            assertThat(cart.quantityOf(sku)).isEqualTo(CartLine.MAX_QUANTITY);
+            assertThat(cart.quantityOf(other)).isOne();
+        }
+
+        @Test
+        void restoreWithinTheLimit_isNotCapped() {
+            Cart cart = Cart.forGuest(NOW);
+
+            cart.restore("SS-2026-000001", Map.of(sku, 2), NOW);
+
+            assertThat(cart.isRestoredCapped()).isFalse();
+        }
+
+        @Test
+        void aLaterOrder_replacesTheNotice_withItsOwnCapping() {
+            Cart cart = Cart.forGuest(NOW);
+            cart.addItem(sku, 5, NOW);
+            cart.restore("SS-2026-000001", Map.of(sku, 1), NOW);
+
+            cart.restore("SS-2026-000002", Map.of(other, 1), NOW);
+
+            assertThat(cart.getRestoredFrom()).isEqualTo("SS-2026-000002");
+            assertThat(cart.isRestoredCapped()).isFalse();
+        }
+
+        @Test
+        void theSameOrderAgain_keepsItsCapping() {
+            Cart cart = Cart.forGuest(NOW);
+            cart.addItem(sku, 5, NOW);
+            cart.restore("SS-2026-000001", Map.of(sku, 1), NOW);
+
+            cart.restore("SS-2026-000001", Map.of(other, 1), NOW);
+
+            assertThat(cart.isRestoredCapped()).isTrue();
+        }
+
+        @Test
+        void blankOrderNumber_isRefused() {
+            Cart cart = Cart.forGuest(NOW);
+
+            assertThatThrownBy(() -> cart.restore(" ", Map.of(sku, 1), NOW))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @Test
+        void anyEditByTheCustomer_orBuying_endsTheNotice() {
+            for (Consumer<Cart> edit :
+                    List.<Consumer<Cart>>of(
+                            c -> c.addItem(other, 1, NOW),
+                            c -> c.changeQuantity(sku, 1, NOW),
+                            c -> c.removeItem(sku, NOW),
+                            c -> c.takeOut(sku, 1, NOW))) {
+                Cart cart = Cart.forGuest(NOW);
+                cart.addItem(sku, 5, NOW);
+                cart.restore("SS-2026-000001", Map.of(sku, 1), NOW);
+
+                edit.accept(cart);
+
+                assertThat(cart.getRestoredFrom()).isNull();
+                assertThat(cart.isRestoredCapped()).isFalse();
+            }
+        }
+
+        @Test
+        void removingASkuNotInTheCart_keepsTheNotice() {
+            Cart cart = Cart.forGuest(NOW);
+            cart.restore("SS-2026-000001", Map.of(sku, 1), NOW);
+
+            cart.removeItem(other, NOW);
+
+            assertThat(cart.getRestoredFrom()).isEqualTo("SS-2026-000001");
         }
     }
 }
