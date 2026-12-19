@@ -83,13 +83,11 @@ server {
     # ảnh admin tải lên đi thẳng tới object storage, không qua đây
     client_max_body_size 1m;
 
-    auth_basic "StrideShop staging";
-    auth_basic_user_file /etc/nginx/htpasswd;
-
-    # Không basic auth (D-7): header Authorization đã dành cho Bearer, và Stripe không biết mật khẩu.
-    # Swagger và phần còn lại của /actuator không có location nào, nên không ra được internet.
+    # Basic auth chỉ còn ở /mail và readiness (2026-12-19). Trang cửa hàng, admin mở như site thật:
+    # đăng nhập đã có rate limit bên dưới; khóa tài khoản khi sai nhiều lần ở M7.
+    # API không bao giờ qua basic auth (M5 D-7): header Authorization dành cho Bearer, và Stripe không
+    # biết mật khẩu. Swagger và phần còn lại của /actuator không có location nào, nên không ra internet.
     location /api/v1/ {
-        auth_basic off;
         include /etc/nginx/snippets/proxy.conf;
         proxy_set_header Authorization $bearer_only;
         proxy_pass http://backend;
@@ -98,7 +96,6 @@ server {
     # Dấu = : chỉ POST đặt đơn, không phải /checkout/orders/{n} (xem đơn, trả tiền). burst=3: bấm
     # lại sau lỗi mạng, hay đặt lại sau PRICE_CHANGED, không bị chặn.
     location = /api/v1/checkout/orders {
-        auth_basic off;
         limit_req zone=place_order burst=3 nodelay;
         error_page 429 = @too_many_requests;
         include /etc/nginx/snippets/proxy.conf;
@@ -108,7 +105,6 @@ server {
 
     # Đăng nhập, đăng ký, quên mật khẩu (dội email vào hộp thư người khác)
     location ~ ^/api/v1/auth/(login|register|password/forgot|password/reset)$ {
-        auth_basic off;
         limit_req zone=sign_in burst=5 nodelay;
         error_page 429 = @too_many_requests;
         include /etc/nginx/snippets/proxy.conf;
@@ -123,15 +119,20 @@ server {
         return 429 '{"type":"about:blank","title":"Too Many Requests","status":429,"code":"TOO_MANY_REQUESTS"}';
     }
 
-    # Cho dịch vụ uptime bên ngoài (INF-11), vẫn sau basic auth. Dấu = : chỉ đúng URL này, không mở
+    # Cho dịch vụ uptime bên ngoài (INF-11), sau basic auth. Dấu = : chỉ đúng URL này, không mở
     # /actuator/prometheus. 200: phục vụ được khách; 503: app đang tắt hoặc mất DB; 502: app không chạy.
     location = /actuator/health/readiness {
+        auth_basic "StrideShop staging";
+        auth_basic_user_file /etc/nginx/htpasswd;
         include /etc/nginx/snippets/proxy.conf;
         proxy_set_header Authorization "";
         proxy_pass http://backend;
     }
 
+    # Luôn sau basic auth: Mailpit hiện thư của mọi người, kể cả link đặt lại mật khẩu
     location /mail {
+        auth_basic "StrideShop staging";
+        auth_basic_user_file /etc/nginx/htpasswd;
         include /etc/nginx/snippets/proxy.conf;
         proxy_set_header Authorization "";
         # Mailpit báo thư mới qua WebSocket

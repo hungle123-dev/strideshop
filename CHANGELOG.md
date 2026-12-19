@@ -33,6 +33,7 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ### Changed
 
+- Staging: trang cửa hàng và admin không còn basic auth, mở như site thật. `/mail` (thấy link đặt lại mật khẩu của mọi người) và readiness vẫn sau basic auth.
 - **API (REV-08)**: `GET /cart` có thêm `restored` (có thể `null`); `POST /checkout/quote` có thể trả 409 `INSUFFICIENT_STOCK`.
 - **API (REV-07)**: đặt đơn bắt buộc `expectedCartVersion` (lấy từ `cartVersion` của `/checkout/quote`) và phường/xã; sổ địa chỉ cũng bắt buộc phường/xã. Bỏ mã lỗi `CART_ALREADY_ORDERED`, `CHECKOUT_IN_PROGRESS`, `PREVIOUS_ORDER_PAID`, `PREVIOUS_ORDER_PAYMENT_PENDING`; thêm `CART_CHANGED`. Dòng giỏ có thêm `maxQuantity`.
 - Bỏ quy tắc "đơn mới thay đơn chờ cũ của cùng giỏ" (BD-09) cùng hai ràng buộc DB, migration V30 (REV-07). Bên nhận sự kiện `cart-cleanup` bị bỏ, queue của nó tự xóa khi app nối RabbitMQ. Queue sự kiện có dead-letter; dấu chống lặp giữ 30 ngày.

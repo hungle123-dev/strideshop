@@ -228,7 +228,7 @@ docker login ghcr.io -u hungle123-dev     # mật khẩu là token GitHub (class
 printf 'demo:%s\n' "$(openssl passwd -apr1)" > nginx/htpasswd
 ```
 
-Dòng hai tạo tài khoản `demo` để vào trang web (basic auth). Cần nó vì cửa hàng chưa khóa đăng nhập sai và chưa giới hạn request (M7), và vì `/mail` hiện mọi email, kể cả link đặt lại mật khẩu. API không nằm sau lớp này.
+Dòng hai tạo tài khoản `demo` cho basic auth của `/mail` và `/actuator/health/readiness`. `/mail` phải khóa vì nó hiện mọi email, kể cả link đặt lại mật khẩu. Trang cửa hàng, admin và API không nằm sau lớp này (từ 2026-12-19).
 
 Token GHCR có hạn. Hết hạn thì `dc pull` báo lỗi, tạo token mới rồi `docker login` lại.
 

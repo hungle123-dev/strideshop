@@ -29,15 +29,15 @@ check() {
 # Container vừa thay: chờ khoảng 60 giây cho web và API trả lời rồi mới chấm
 while [ "$SECONDS" -lt 60 ]; do
   api=$(request none "$BASE_URL/api/v1/products?size=1")
-  web=$(request basic "$BASE_URL/")
+  web=$(request none "$BASE_URL/")
   if [[ $api =~ ^HTTP/[0-9.]+\ 200 && $web =~ ^HTTP/[0-9.]+\ 200 ]]; then break; fi
   sleep 3
 done
 
-home=$(request basic "$BASE_URL/")
-check "home page, signed in"          '^HTTP/[0-9.]+ 200' "$home"
+home=$(request none "$BASE_URL/")
+check "home page is public"           '^HTTP/[0-9.]+ 200' "$home"
 check "HSTS header"                   '^strict-transport-security:' "$home"
-check "home page needs basic auth"    '^HTTP/[0-9.]+ 401' "$(request none "$BASE_URL/")"
+check "pages ignore basic auth"       '^HTTP/[0-9.]+ 200' "$(request basic "$BASE_URL/")"
 check "mail needs basic auth"         '^HTTP/[0-9.]+ 401' "$(request none "$BASE_URL/mail/")"
 check "mail, signed in"               '^HTTP/[0-9.]+ 200' "$(request basic "$BASE_URL/mail/")"
 check "http goes to https"            '^location: https://' "$(request none "http://${BASE_URL#https://}/")"

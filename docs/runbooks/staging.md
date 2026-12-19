@@ -19,7 +19,7 @@ alias dc='docker compose --env-file .env --env-file images.env'    # chạy tron
 |---|---|
 | `.env` (quyền 600) | Tên miền, mật khẩu DB, khóa JWT, key Stripe, key R2. Mẫu: [`.env.example`](../../infra/staging/.env.example). Giữ một bản trong trình quản lý mật khẩu: mất máy chủ thì cần nó để dựng lại |
 | `images.env` | `BACKEND_IMAGE`, `FRONTEND_IMAGE` theo digest. **Deploy và rollback chỉ là sửa file này** |
-| `nginx/htpasswd` | Tài khoản basic auth (mật khẩu đã băm) |
+| `nginx/htpasswd` | Tài khoản basic auth (mật khẩu đã băm), chỉ cho `/mail` và readiness. Trang web và API mở |
 
 ## 1. Chuẩn bị
 

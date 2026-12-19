@@ -123,7 +123,7 @@ M6 ──► AI-1 ──────────────┐
 - [ ] Bắn 1.000 lượt đăng nhập sai: bị chặn, người dùng khác không bị ảnh hưởng.
 - [ ] Luồng mua hàng dùng được hoàn toàn bằng bàn phím.
 
-**Cần chốt đầu mốc**: kẻ xấu có thể cố tình gõ sai để khóa tài khoản người khác, xử lý sao; Redis chết thì cho qua hay chặn; có bỏ basic auth ở staging không.
+**Cần chốt đầu mốc**: kẻ xấu có thể cố tình gõ sai để khóa tài khoản người khác, xử lý sao; Redis chết thì cho qua hay chặn. (Basic auth của trang web đã bỏ ngày 2026-12-19, sau rate limit của REV-08; `/mail` vẫn khóa.)
 
 ## 6. AI-2 — Agent cho khách
 
