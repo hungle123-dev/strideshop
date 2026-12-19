@@ -33,7 +33,8 @@ backend/
     │   │   ├── customer/                    Module: sổ địa chỉ (ADR-0011)
     │   │   ├── search/                      Module: PLP, read model đọc catalog + inventory (ADR-0008)
     │   │   ├── devseed/                     Sinh dữ liệu giả (use case + port + adapter JDBC, runner chỉ chạy ở profile `seed`); công cụ dev, không phải module nghiệp vụ
-    │   │   └── notification/, review/, …    ⏳ M6 trở đi, theo bản đồ ở ADR-0011
+    │   │   ├── notification/                Email đơn hàng (NOTI-01): nghe event của ordering, đọc đơn qua `ordering.application`, mẫu ở `resources/templates/mail/`; không có domain, không có bảng
+    │   │   └── review/, …                   ⏳ M6b trở đi, theo bản đồ ở ADR-0011
     │   └── resources/
     │       ├── application.yml, application-local.yml
     │       └── db/migration/                Flyway: V1__catalog.sql… (chỉ thêm, không sửa)
@@ -106,7 +107,7 @@ Module khác chỉ gọi nhau qua **`application`** (use case hoặc port), khô
 
 - Module A cần **hỏi** module B mà B đã gọi A (gọi ngược là vòng phụ thuộc): A khai báo port **driven** trong `A.application.port.driven`, B cài đặt nó bằng adapter trong `B.infrastructure.adapter`. Phụ thuộc vẫn một chiều B → A. Ví dụ CART-06: dọn giỏ cần biết giỏ nào đang có đơn thẻ chờ trả; `cart.application.port.driven.OpenCheckoutPort`, cài đặt ở `ordering.infrastructure.adapter.OpenCheckoutJdbcAdapter`. Port chỉ mang kiểu thường như DTO dưới đây.
 - DTO đi qua ranh giới module (Command, View của use case mà module khác gọi) cũng chỉ mang kiểu thường: `PaymentAttemptView.provider` là `String`, không phải enum `payment.domain.model.PaymentProvider`, vì `ordering.infrastructure` không được import `payment.domain.model`.
-- Phản ứng phụ của một event là một `EventConsumer` trong `infrastructure/event`, nhận qua **outbox** rồi RabbitMQ, sau commit, ít nhất một lần ([ADR-0014](adr/0014-transactional-outbox.md), [ADR-0015](adr/0015-rabbitmq-after-outbox.md)). Queue được tạo tự động. Mỗi bên nhận làm đúng một việc và chạy trong transaction riêng có sẵn, cùng với dấu chống trùng; không tự viết `@TransactionalEventListener`. `name()` nằm trong DB và là tên queue nên không đổi. Ngoại lệ có chủ đích: khi phản ứng phải commit cùng việc chính (thanh toán thành công → đơn `PAID` + trừ kho), listener dùng `@EventListener` đồng bộ, chạy trong transaction của bên phát, và use case nó gọi đòi `Propagation.MANDATORY` (`PaymentEventsListener` → `MarkOrderPaidUseCase`, [ADR-0012](adr/0012-payment-module.md)).
+- Phản ứng phụ của một event là một `EventConsumer` trong `infrastructure/event`, nhận qua **outbox** rồi RabbitMQ, sau commit, ít nhất một lần ([ADR-0014](adr/0014-transactional-outbox.md), [ADR-0015](adr/0015-rabbitmq-after-outbox.md)). Queue được tạo tự động. Mỗi bên nhận làm đúng một việc và chạy trong transaction riêng có sẵn, cùng với dấu chống trùng; không tự viết `@TransactionalEventListener`. `name()` nằm trong DB và là tên queue nên không đổi. Bên nhận làm việc **ngoài DB** (gửi email) trả `worksOutsideDatabase() = true`: chạy không transaction, làm xong mới ghi dấu bằng transaction ngắn, để không giữ kết nối DB trong lúc chờ máy chủ ngoài (NOTI-01, review A-2). Ngoại lệ có chủ đích: khi phản ứng phải commit cùng việc chính (thanh toán thành công → đơn `PAID` + trừ kho), listener dùng `@EventListener` đồng bộ, chạy trong transaction của bên phát, và use case nó gọi đòi `Propagation.MANDATORY` (`PaymentEventsListener` → `MarkOrderPaidUseCase`, [ADR-0012](adr/0012-payment-module.md)).
 
 ### Một request chạy qua các file thế nào
 

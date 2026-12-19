@@ -35,6 +35,7 @@ import com.strideshop.ordering.domain.event.OrderDeliveredEvent;
 import com.strideshop.ordering.domain.event.OrderPaidEvent;
 import com.strideshop.ordering.domain.event.OrderPlacedEvent;
 import com.strideshop.ordering.domain.event.OrderReturnedEvent;
+import com.strideshop.ordering.domain.event.OrderShippedEvent;
 import com.strideshop.ordering.domain.exception.InvalidOrderTransitionException;
 import com.strideshop.ordering.domain.model.OrderFixtures.OrderSpec;
 
@@ -263,9 +264,20 @@ class OrderTest {
 
             assertThatThrownBy(() -> order.ship("", STAFF, NOW))
                     .isInstanceOf(IllegalArgumentException.class);
-            order.ship("VN123", STAFF, NOW);
+            order.pullDomainEvents();
+            order.ship(" VN123 ", STAFF, NOW);
 
             assertThat(order.getTrackingNo()).isEqualTo("VN123");
+            // NOTI-01: the email tells the tracking number of that moment (M6 plan D-5)
+            assertThat(order.pullDomainEvents())
+                    .singleElement()
+                    .isInstanceOfSatisfying(
+                            OrderShippedEvent.class,
+                            shipped -> {
+                                assertThat(shipped.orderId()).isEqualTo(order.getId());
+                                assertThat(shipped.trackingNo()).isEqualTo("VN123");
+                                assertThat(shipped.occurredAt()).isEqualTo(NOW);
+                            });
         }
 
         @Test

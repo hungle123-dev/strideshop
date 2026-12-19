@@ -13,6 +13,8 @@ export const routes = {
   forgotPassword: '/forgot-password',
   resetPassword: '/reset-password',
   orders: '/account/orders',
+  /** Tra cứu bằng mã đơn và email (ORD-13); link trong email đơn hàng có sẵn `?number=`. */
+  orderLookup: '/orders/lookup',
   addresses: '/account/addresses',
   order: (orderNumber: string) => `/account/orders/${orderNumber}`,
   admin: '/admin',

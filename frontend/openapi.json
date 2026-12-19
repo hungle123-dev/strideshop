@@ -1552,6 +1552,35 @@
         "tags" : [ "Orders" ]
       }
     },
+    "/api/v1/orders/lookup" : {
+      "post" : {
+        "operationId" : "lookUp",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OrderLookupRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UIApiResponseOrderDetailResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Xem đơn bằng mã đơn và email lúc đặt; số điện thoại, địa chỉ, email đã che. Sai mã, sai email hay không có đơn đều là cùng một 404",
+        "tags" : [ "Orders" ]
+      }
+    },
     "/api/v1/orders/{orderNumber}" : {
       "get" : {
         "operationId" : "get",
@@ -2876,6 +2905,22 @@
             "$ref" : "#/components/schemas/MoneyView"
           }
         }
+      },
+      "OrderLookupRequest" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string",
+            "maxLength" : 254,
+            "minLength" : 0
+          },
+          "orderNumber" : {
+            "type" : "string",
+            "maxLength" : 32,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "email", "orderNumber" ]
       },
       "OrderSummaryResponse" : {
         "type" : "object",

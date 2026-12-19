@@ -16,6 +16,7 @@ export const vi = {
       women: 'Đồ nữ',
       kids: 'Đồ trẻ em',
       account: 'Tài khoản',
+      orderLookup: 'Tra cứu đơn hàng',
       orders: 'Đơn hàng của tôi',
       addresses: 'Sổ địa chỉ',
       payment: 'Thanh toán và giao hàng',
@@ -443,6 +444,23 @@ export const vi = {
     } as Record<string, string>,
     refundPendingNote:
       'Cửa hàng đang hoàn tiền về thẻ của bạn. Khi hoàn xong, ngân hàng có thể cần vài ngày để khoản tiền hiện trên sao kê.',
+    lookup: {
+      title: 'Tra cứu đơn hàng',
+      intro:
+        'Nhập mã đơn và email bạn dùng khi đặt hàng. Mã đơn có trong email xác nhận, dạng SS-2026-000123.',
+      orderNumber: 'Mã đơn hàng',
+      orderNumberRequired: 'mã đơn hàng',
+      email: 'Email lúc đặt hàng',
+      submit: 'Xem đơn hàng',
+      searching: 'Đang tìm…',
+      notFound: 'Không tìm thấy đơn với mã và email này. Hãy kiểm tra lại email xác nhận đơn.',
+      tooMany: 'Bạn thử quá nhiều lần. Vui lòng chờ một phút rồi thử lại.',
+      error: 'Chưa tra cứu được. Vui lòng thử lại.',
+      maskedNote: 'Số điện thoại và địa chỉ được che bớt để bảo vệ thông tin của bạn.',
+      help: 'Cần hủy hoặc hỏi về đơn này? Gửi email kèm mã đơn cho',
+      another: 'Tra cứu đơn khác',
+      signInHint: 'Có tài khoản? Đăng nhập để xem mọi đơn của bạn.',
+    },
     cancel: {
       button: 'Hủy đơn hàng',
       cancelling: 'Đang hủy…',

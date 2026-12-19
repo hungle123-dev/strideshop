@@ -223,6 +223,15 @@ class OrderCancellationIT {
 
             // still down on the next run: nothing lost, still owed
             assertThat(retryRefunds()).isEqualTo(new RefundRun(0, 0, 1));
+            // PAY-01: khoản hỏng được hẹn lại, không bị hỏi lại ngay phút sau
+            assertThat(
+                            jdbc.sql(
+                                            "SELECT refund_failures FROM payment.payment WHERE"
+                                                    + " order_number = ?")
+                                    .param(order.number())
+                                    .query(Integer.class)
+                                    .single())
+                    .isOne();
             fake().failRefunds(false);
 
             assertThat(retryRefunds()).isEqualTo(new RefundRun(1, 0, 0));
@@ -586,7 +595,15 @@ class OrderCancellationIT {
         }
     }
 
+    /**
+     * Một lượt job sau khi mọi lịch hẹn đã tới (PAY-01): test không đợi được 1 phút thật, nên đưa
+     * hẹn về quá khứ. Việc lùi dần được thử riêng ở {@code RefundBackoffIT}.
+     */
     private RefundRun retryRefunds() {
+        jdbc.sql(
+                        "UPDATE payment.payment SET refund_retry_after = now() - interval '1"
+                                + " second' WHERE refund_retry_after IS NOT NULL")
+                .update();
         return retryPendingRefunds.retryPending(50);
     }
 

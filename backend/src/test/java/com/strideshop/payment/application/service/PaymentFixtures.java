@@ -19,12 +19,12 @@ final class PaymentFixtures {
     private PaymentFixtures() {}
 
     static Payment awaiting() {
-        return Payment.open(ORDER, NUMBER, AMOUNT, NOW.minusSeconds(20 * 60));
+        return Payment.open(ORDER, NUMBER, AMOUNT);
     }
 
     static Payment withOpenAttempt(String ref) {
         Payment payment = awaiting();
-        payment.recordAttempt(PaymentProvider.FAKE, ref, NOW.minusSeconds(19 * 60));
+        payment.recordAttempt(PaymentProvider.FAKE, ref);
         return payment;
     }
 }

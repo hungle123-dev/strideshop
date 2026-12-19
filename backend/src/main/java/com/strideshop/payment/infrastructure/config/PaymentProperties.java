@@ -35,9 +35,28 @@ public class PaymentProperties {
         /** Ngắn: khách đang chờ ở bước thanh toán; lỗi thì 503 để thử lại (REV-01). */
         private Duration connectTimeout = Duration.ofSeconds(3);
 
-        private Duration readTimeout = Duration.ofSeconds(10);
+        private Duration readTimeout = Duration.ofSeconds(8);
 
-        /** Thư viện tự gửi lại khi lỗi mạng, cùng idempotency key nên không tạo trùng. */
-        private int maxNetworkRetries = 2;
+        /**
+         * Thư viện tự gửi lại khi lỗi mạng, cùng idempotency key nên không tạo trùng. Một lần là đủ
+         * cho lỗi mạng thoáng qua; thêm lần nữa chỉ làm khách chờ lâu hơn khi Stripe sập (TD-15).
+         */
+        private int maxNetworkRetries = 1;
+
+        /**
+         * Một lời gọi Stripe chậm nhất mất bao lâu, tính cả các lần thư viện tự thử lại (PAY-01,
+         * TD-15): mỗi lần tối đa kết nối cộng đọc, giữa hai lần thư viện chờ 0,5 s, 1 s, 2 s… tối
+         * đa 5 s. Mặc định: 2 × (3 s + 8 s) + 0,5 s = 22,5 s. Khách ở bước thanh toán không chờ quá
+         * con số này; job tính phần giờ còn lại theo nó ({@code WORK_BUDGET}).
+         */
+        public Duration worstCallTime() {
+            Duration call = connectTimeout.plus(readTimeout);
+            Duration total = call.multipliedBy(maxNetworkRetries + 1L);
+            for (int retry = 1; retry <= maxNetworkRetries; retry++) {
+                long millis = Math.min(500L << Math.min(retry - 1, 10), 5_000L);
+                total = total.plusMillis(millis);
+            }
+            return total;
+        }
     }
 }

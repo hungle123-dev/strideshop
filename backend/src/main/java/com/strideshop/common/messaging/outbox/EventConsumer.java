@@ -5,7 +5,8 @@ package com.strideshop.common.messaging.outbox;
  * lỗi thì chỉ bên này được gọi lại.
  *
  * <p>Method xử lý chạy trong transaction do {@link EventDelivery} mở, cùng transaction với dấu "đã
- * xử lý". Ghi DB trong đó thì đúng một lần. Việc ngoài DB (gửi email) thì có thể lặp lại.
+ * xử lý". Ghi DB trong đó thì đúng một lần. Bên nhận làm việc ngoài DB (gửi email) thì khai báo
+ * {@link #worksOutsideDatabase}: chạy ngoài transaction, có thể lặp lại.
  */
 public interface EventConsumer {
 
@@ -16,4 +17,13 @@ public interface EventConsumer {
     String name();
 
     void subscribe(EventSubscriptions on);
+
+    /**
+     * {@code true}: việc của bên này nằm ngoài DB (gửi email). {@link EventDelivery} không mở
+     * transaction quanh nó và ghi dấu "đã xử lý" sau khi xong (REV-07, A-2). Use case nó gọi tự mở
+     * transaction ngắn nếu cần đọc DB.
+     */
+    default boolean worksOutsideDatabase() {
+        return false;
+    }
 }

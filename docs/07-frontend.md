@@ -21,7 +21,7 @@ Nguyên tắc: **trang càng công khai, càng cần SEO và càng ít thay đ�
 | `/login`, `/register` | Đăng nhập, đăng ký | CSR, `noindex` | Riêng tư |
 | `/forgot-password`, `/reset-password` | Quên mật khẩu, đặt mật khẩu mới từ link email (AUTH-03) | CSR, `noindex`; `/reset-password` thêm `Referrer-Policy: no-referrer` | Riêng tư |
 | `/account/*` | Tài khoản | CSR, chặn bằng `src/proxy.ts` (middleware của Next 16) và `AccountGate` | Riêng tư |
-| `/orders/lookup` ⏳ M6 (ORD-13) | Khách vãng lai tra đơn | CSR, `noindex` | Riêng tư |
+| `/orders/lookup` (ORD-13) | Khách vãng lai tra đơn bằng mã + email; `?number=` từ link email điền sẵn mã | CSR, `noindex` | Riêng tư |
 | `/admin` | Tổng quan quản trị: đơn đang chờ, đơn mới nhất; admin thấy thêm số sản phẩm | CSR, `noindex`, như dòng dưới | Nội bộ |
 | `/admin/orders`, `/admin/orders/[orderNumber]` | Staff xử lý đơn (WEB-16) | CSR, `noindex`, chặn bằng `src/proxy.ts` và `StaffGate` | Nội bộ |
 | `/admin/products`, `/admin/products/new`, `/admin/products/[productId]` | Admin quản lý sản phẩm (WEB-15) | CSR, `noindex`, như trên và thêm `AdminGate` | Nội bộ |

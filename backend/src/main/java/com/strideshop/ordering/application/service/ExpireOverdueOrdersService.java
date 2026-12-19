@@ -1,5 +1,6 @@
 package com.strideshop.ordering.application.service;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -40,15 +41,27 @@ public class ExpireOverdueOrdersService implements ExpireOverdueOrdersUseCase {
     private final OrderRepositoryPort orders;
     private final SettlePaymentUseCase settlePayment;
     private final PendingOrderCloser closer;
+    private final Clock clock;
 
     @Override
     public ExpiryRun expireOverdue(Instant now, int limit) {
+        // đo bằng đồng hồ thật, không bằng `now`: `now` là mốc so hạn giữ hàng, test đặt tùy ý
+        Instant stopBy = Instant.now(clock).plus(WORK_BUDGET);
         List<UUID> orderIds = overdueHolds.overdueOrderIds(now, limit);
         int expired = 0;
         int paid = 0;
         int postponed = 0;
         int failed = 0;
         for (UUID orderId : orderIds) {
+            if (!Instant.now(clock).isBefore(stopBy)) {
+                // Mỗi đơn có thể gọi cổng một lần (TD-15): dừng trước khi job mất khóa. Đơn còn
+                // lại vẫn quá hạn, lượt sau làm tiếp.
+                log.warn(
+                        "order.expiry.stopped overdue={} done={}: out of time, next run goes on",
+                        orderIds.size(),
+                        expired + paid + postponed + failed);
+                break;
+            }
             try {
                 switch (expireOne(orderId, now)) {
                     case EXPIRED -> expired++;

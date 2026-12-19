@@ -913,7 +913,7 @@ Mỗi lần giữ, bán, nhả đều thêm một dòng ở `inventory.inventory
 
 An đã thấy "Đặt hàng thành công". Hai đôi giày **đã rời giỏ** ngay trong transaction đặt đơn (chương 5). Còn hai việc phụ:
 
-- **Gửi xác nhận** cho An (hiện là một dòng log, email thật làm ở NOTI-01).
+- **Gửi email xác nhận** cho An (NOTI-01).
 - **Cộng số đã bán** cho Evo Runner, để sắp xếp "Bán chạy" đúng.
 
 ### Vì sao hai việc này không làm luôn trong transaction của đơn?
@@ -942,7 +942,7 @@ Nên việc phải được **ghi xuống database** trước đã, cùng lúc v
 ② OutboxRelay đọc giấy, gửi lên RabbitMQ, chờ "đã giữ", rồi đánh dấu
    │
 ③ RabbitMQ chép tin vào queue của từng bên nhận
-   ├► events.order-confirmation
+   ├► events.order-email
    └► events.sales-count
    │
 ④ EventReceiver lấy tin; EventDelivery xem sổ "đã làm chưa", rồi làm
@@ -1016,20 +1016,27 @@ void onPlaced(OrderPlacedEvent event) {
 
 Số bán được cộng khi đơn **chắc chắn**: COD lúc đặt, thẻ lúc tiền về (`OrderPaidEvent`). Hủy thì trừ lại. Đơn thẻ bỏ dở không bao giờ được tính là "bán".
 
-Mỗi bên nhận có queue và luồng xử lý riêng. **Vì sao không một queue chung?** Một queue chung thì cộng số bán lỗi mãi sẽ chặn luôn email xác nhận đứng sau nó. Tách ra thì bên này lỗi hay chậm, bên kia vẫn chạy. Bên nhận còn lại: 📄 [OrderConfirmationConsumer](../backend/src/main/java/com/strideshop/ordering/infrastructure/event/OrderConfirmationConsumer.java).
+Mỗi bên nhận có queue và luồng xử lý riêng. **Vì sao không một queue chung?** Một queue chung thì cộng số bán lỗi mãi sẽ chặn luôn email xác nhận đứng sau nó. Tách ra thì bên này lỗi hay chậm, bên kia vẫn chạy. Bên nhận còn lại: 📄 [OrderEmailConsumer](../backend/src/main/java/com/strideshop/notification/infrastructure/event/OrderEmailConsumer.java) (module `notification`, NOTI-01): COD thì gửi "đã xác nhận" ngay lúc đặt, thẻ thì chờ `OrderPaidEvent`.
 
-Bỏ một bên nhận thì phải xóa queue của nó trên RabbitMQ: queue là bền (sống qua khởi động lại), code không khai báo nữa thì nó vẫn nhận tin mà không ai đọc, và đầy dần. 📄 [RetiredQueues.java](../backend/src/main/java/com/strideshop/common/messaging/outbox/RetiredQueues.java) xóa các queue đã nghỉ mỗi lần nối broker (REV-07 bỏ `cart-cleanup`).
+Bỏ một bên nhận thì phải xóa queue của nó trên RabbitMQ: queue là bền (sống qua khởi động lại), code không khai báo nữa thì nó vẫn nhận tin mà không ai đọc, và đầy dần. 📄 [RetiredQueues.java](../backend/src/main/java/com/strideshop/common/messaging/outbox/RetiredQueues.java) xóa các queue đã nghỉ mỗi lần nối broker (REV-07 bỏ `cart-cleanup`, NOTI-01 bỏ `order-confirmation`).
 
 ### Code ④: không làm hai lần
 
 Bước ② có thể gửi trùng. Nên bên nhận phải tự nhận ra tin đã làm rồi. 📄 [EventDelivery.java](../backend/src/main/java/com/strideshop/common/messaging/outbox/EventDelivery.java)
 
 ```java
-@Transactional(propagation = Propagation.REQUIRES_NEW)
 public void deliver(Subscription to, DomainEvent event) {
-    if (store.markProcessed(to.consumer(), event.eventId(), now)) {  // INSERT … ON CONFLICT DO NOTHING
+    if (to.outsideDatabase()) {                 // gửi email: xem bên dưới
+        if (store.isProcessed(to.consumer(), event.eventId())) return;
         to.handler().accept(event);
+        newTransaction.executeWithoutResult(tx -> store.markProcessed(to.consumer(), event.eventId(), now));
+        return;
     }
+    newTransaction.executeWithoutResult(tx -> {
+        if (store.markProcessed(to.consumer(), event.eventId(), now)) {  // INSERT … ON CONFLICT DO NOTHING
+            to.handler().accept(event);
+        }
+    });
 }
 ```
 
@@ -1040,7 +1047,7 @@ public void deliver(Subscription to, DomainEvent event) {
 
 Lại là mẫu "để database quyết bằng một câu" của chương 5. Điểm tinh tế: **dòng sổ và việc nằm chung một transaction**. Cộng số bán lỗi thì dòng sổ cũng bị hủy, lần giao sau vẫn làm lại được. Ghi sổ ở transaction riêng thì: sổ ghi "đã làm", việc thì lỗi, và không bao giờ được làm lại.
 
-Giới hạn cần biết: cuốn sổ chỉ bảo vệ thay đổi **trong database**. Email đã gửi thì không rút lại được. Nếu app chết đúng sau khi gửi mail mà trước khi commit, tin được giao lại và An nhận thư thứ hai. Hiếm, và chấp nhận được (một thư trùng tốt hơn không có thư).
+Giới hạn cần biết: cuốn sổ chỉ bảo vệ thay đổi **trong database**. Email đã gửi thì không rút lại được. Nên bên gửi email đi nhánh thứ hai: **không** mở transaction, xem sổ, gửi, xong mới ghi sổ bằng một transaction ngắn. Mở transaction rồi mới gửi thì mỗi thư chậm giữ một kết nối database suốt lúc chờ máy chủ mail: 10 thư chậm 10 giây là hết pool, An không đặt được đơn (review A-2). Nếu app chết đúng sau khi gửi mà trước khi ghi sổ, tin được giao lại và An nhận thư thứ hai. Hiếm, và chấp nhận được (một thư trùng tốt hơn không có thư).
 
 `(ít nhất một lần) + (bên nhận bỏ qua lần lặp) = kết quả như đúng một lần`. Gần như mọi hệ thống message thật đều dựa trên cặp này.
 
@@ -1082,7 +1089,7 @@ Dòng đầu là lý do chính để có outbox: **một hệ thống phụ (Rab
 - **Thử lại giãn dần, có điểm dừng, có chỗ cho người xem.**
 - Lý do thiết kế: [ADR-0014](adr/0014-transactional-outbox.md), [ADR-0015](adr/0015-rabbitmq-after-outbox.md).
 
-> **Sau chương 6:** `sold_count` +2, `processed_event` có 2 dòng (`order-confirmation`, `sales-count`). Giỏ đã trống từ chương 5. Kho vẫn `8 | 0`
+> **Sau chương 6:** `sold_count` +2, `processed_event` có 2 dòng (`order-email`, `sales-count`), An có thư "đã xác nhận". Giỏ đã trống từ chương 5. Kho vẫn `8 | 0`
 
 ---
 
@@ -1963,7 +1970,7 @@ if (outcome != RefundOutcome.DONE) return false;                     // Stripe �
 recorder.refunded(paidRef);                                          // transaction ngắn: REFUNDED
 ```
 
-Method này được gọi ở hai nơi: ngay sau commit (②), và mỗi phút bởi job cho mọi khoản còn nợ. Gọi bao nhiêu lần cũng an toàn: hết nợ thì dòng đầu dừng lại.
+Method này được gọi ở hai nơi: ngay sau commit (②), và bởi job chạy mỗi phút cho các khoản còn nợ đã tới hẹn. Gọi bao nhiêu lần cũng an toàn: hết nợ thì dòng đầu dừng lại.
 
 **Stripe nhận yêu cầu chưa phải là tiền đã về.** Một lần hoàn có vòng đời riêng: `pending` (có thể vài ngày), rồi `succeeded` hoặc `failed`. Trước REV-08, cứ gọi được là ghi "Đã hoàn tiền", kể cả khi sau đó nó hỏng: An thấy "đã hoàn" mà tiền không bao giờ tới. Giờ cổng trả một trong ba kết quả, và chỉ `DONE` mới xóa nợ.
 
@@ -1983,7 +1990,7 @@ Bước 1 cũng là thứ giúp "ngay sau commit" và "job mỗi phút" chạy c
 | 10:01:00 | 📄 [RefundRetryJob](../backend/src/main/java/com/strideshop/payment/infrastructure/scheduler/RefundRetryJob.java) thấy còn nợ, gọi lại: Stripe nhận, đang `pending` | "Đã hủy · Đang hoàn tiền" |
 | 10:02:00 | Job hỏi lại: Stripe báo `succeeded` | "Đã hoàn tiền" |
 
-Stripe ngừng ba ngày cũng không mất khoản nào: nợ nằm trong database, job cứ mỗi phút hỏi lại.
+Stripe ngừng ba ngày cũng không mất khoản nào: nợ nằm trong database, job cứ hỏi lại. Nhưng không hỏi mỗi phút mãi (PAY-01): mỗi lần chưa xong, khoản đó được hẹn lâu hơn, 1 phút, 5 phút, 30 phút, 2 giờ, 6 giờ, rồi mỗi ngày một lần kèm log lỗi `payment.refund.stuck` để người xem. Nhờ vậy 60 khoản hỏng không chiếm hết lô 50 của job, khoản của An đứng sau vẫn tới lượt. Mỗi lời gọi Stripe cũng có hạn (chậm nhất khoảng 22,5 giây kể cả thử lại), và job tự dừng lô sau 4 phút, trước khi khóa 5 phút hết hạn.
 
 ### An hủy đúng lúc Bình bấm "chuẩn bị hàng"
 

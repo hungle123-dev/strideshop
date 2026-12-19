@@ -24,7 +24,10 @@ import lombok.extern.slf4j.Slf4j;
 class RetiredQueues implements InitializingBean {
 
     /** Bên nhận đã bỏ. Không được dùng lại tên trong đây cho bên nhận mới. */
-    static final List<String> CONSUMERS = List.of("cart-cleanup");
+    static final List<String> CONSUMERS =
+            List.of(
+                    "cart-cleanup", // REV-07: hàng rời giỏ ngay lúc đặt
+                    "order-confirmation"); // NOTI-01: thay bằng order-email
 
     private final ConnectionFactory connections;
     private final AmqpAdmin admin;

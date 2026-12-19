@@ -39,7 +39,7 @@ class GetRefundStatusServiceTest {
         payment.requestRefund(NOW);
         assertThat(service.refundStatus(ORDER)).isEqualTo(RefundStatus.PENDING);
 
-        payment.refunded("pi_1", NOW);
+        payment.refunded("pi_1");
         assertThat(service.refundStatus(ORDER)).isEqualTo(RefundStatus.REFUNDED);
     }
 }

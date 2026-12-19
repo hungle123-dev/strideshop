@@ -70,6 +70,8 @@ class AccessControlIT {
                                     "POST /api/v1/checkout/orders/{orderNumber}/cancel", EVERYBODY),
                             Map.entry("GET /api/v1/checkout/shipping-policy", EVERYBODY),
                             Map.entry("GET /api/v1/orders", SIGNED_IN),
+                            // ORD-13: number + email, masked, view only
+                            Map.entry("POST /api/v1/orders/lookup", EVERYBODY),
                             Map.entry("GET /api/v1/orders/{orderNumber}", SIGNED_IN),
                             Map.entry("POST /api/v1/orders/{orderNumber}/cancel", SIGNED_IN),
                             Map.entry("GET /api/v1/admin/orders", STAFF),

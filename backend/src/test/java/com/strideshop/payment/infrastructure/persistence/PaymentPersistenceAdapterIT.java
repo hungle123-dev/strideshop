@@ -3,6 +3,7 @@ package com.strideshop.payment.infrastructure.persistence;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Currency;
 import java.util.UUID;
@@ -44,10 +45,10 @@ class PaymentPersistenceAdapterIT {
 
     @Test
     void roundTrip_keepsEveryField_andAttemptsInTheirOrder() {
-        Payment payment = Payment.open(orderId, "SS-2026-000051", AMOUNT, NOW);
-        payment.recordAttempt(PaymentProvider.FAKE, "pi_fake_1", NOW);
-        payment.attemptCanceled("pi_fake_1", NOW.plusSeconds(60));
-        payment.recordAttempt(PaymentProvider.FAKE, "pi_fake_2", NOW.plusSeconds(120));
+        Payment payment = Payment.open(orderId, "SS-2026-000051", AMOUNT);
+        payment.recordAttempt(PaymentProvider.FAKE, "pi_fake_1");
+        payment.attemptCanceled("pi_fake_1");
+        payment.recordAttempt(PaymentProvider.FAKE, "pi_fake_2");
         payment.confirm("pi_fake_2", NOW.plusSeconds(180));
         adapter.save(payment);
 
@@ -58,8 +59,15 @@ class PaymentPersistenceAdapterIT {
         assertThat(loaded.getAmount()).isEqualTo(AMOUNT);
         assertThat(loaded.getStatus()).isEqualTo(PaymentStatus.PAID);
         assertThat(loaded.getPaidRef()).isEqualTo("pi_fake_2");
-        assertThat(loaded.getCreatedAt()).isEqualTo(NOW);
-        assertThat(loaded.getUpdatedAt()).isEqualTo(NOW.plusSeconds(180));
+        // TD-19: thời điểm ghi do Hibernate đặt, không do domain
+        assertThat(
+                        jdbc.sql(
+                                        "SELECT created_at IS NOT NULL AND updated_at >= created_at"
+                                                + " FROM payment.payment WHERE order_id = :id")
+                                .param("id", orderId)
+                                .query(Boolean.class)
+                                .single())
+                .isTrue();
         assertThat(loaded.getAttempts())
                 .extracting(a -> a.getPosition() + "|" + a.getProviderRef() + "|" + a.getStatus())
                 .containsExactly("1|pi_fake_1|CANCELED", "2|pi_fake_2|SUCCEEDED");
@@ -71,12 +79,12 @@ class PaymentPersistenceAdapterIT {
 
     @Test
     void updatingAnAttempt_changesThatRowOnly() {
-        Payment payment = Payment.open(orderId, "SS-2026-000052", AMOUNT, NOW);
-        payment.recordAttempt(PaymentProvider.FAKE, "pi_fake_1", NOW);
+        Payment payment = Payment.open(orderId, "SS-2026-000052", AMOUNT);
+        payment.recordAttempt(PaymentProvider.FAKE, "pi_fake_1");
         adapter.save(payment);
 
         Payment loaded = adapter.findByOrderId(orderId).orElseThrow();
-        loaded.attemptCanceled("pi_fake_1", NOW.plusSeconds(60));
+        loaded.attemptCanceled("pi_fake_1");
         adapter.save(loaded);
 
         assertThat(
@@ -89,8 +97,31 @@ class PaymentPersistenceAdapterIT {
     }
 
     @Test
+    void addingOnlyAnAttempt_stillMovesThePaymentUpdatedAt() throws InterruptedException {
+        // TD-19: danh sách lần thử do bảng payment sở hữu, nên thêm lần thử cũng là một lần ghi
+        // payment (tăng version, đặt lại updated_at), dù không trường nào của payment đổi
+        adapter.save(Payment.open(orderId, "SS-2026-000053", AMOUNT));
+        Instant before = updatedAt();
+        Thread.sleep(5);
+
+        Payment loaded = adapter.findByOrderId(orderId).orElseThrow();
+        loaded.recordAttempt(PaymentProvider.FAKE, "pi_fake_1");
+        adapter.save(loaded);
+
+        assertThat(updatedAt()).isAfter(before);
+    }
+
+    private Instant updatedAt() {
+        return jdbc.sql("SELECT updated_at FROM payment.payment WHERE order_id = ?")
+                .param(orderId)
+                .query(Timestamp.class)
+                .single()
+                .toInstant();
+    }
+
+    @Test
     void twoWritersOfTheSamePayment_theSecondFails_evenWhenOnlyAddingAnAttempt() {
-        adapter.save(Payment.open(orderId, "SS-2026-000053", AMOUNT, NOW));
+        adapter.save(Payment.open(orderId, "SS-2026-000053", AMOUNT));
         TransactionTemplate first = new TransactionTemplate(transactions);
         TransactionTemplate second = new TransactionTemplate(transactions);
         second.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
@@ -107,13 +138,10 @@ class PaymentPersistenceAdapterIT {
                                                                 adapter.findByOrderId(orderId)
                                                                         .orElseThrow();
                                                         theirs.recordAttempt(
-                                                                PaymentProvider.FAKE,
-                                                                "pi_theirs",
-                                                                NOW);
+                                                                PaymentProvider.FAKE, "pi_theirs");
                                                         adapter.save(theirs);
                                                     });
-                                            mine.recordAttempt(
-                                                    PaymentProvider.FAKE, "pi_mine", NOW);
+                                            mine.recordAttempt(PaymentProvider.FAKE, "pi_mine");
                                             adapter.save(mine);
                                         }))
                 // the position constraint or the version, whichever Hibernate flushes first: both

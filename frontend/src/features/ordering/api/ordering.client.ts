@@ -70,6 +70,16 @@ export const orderingApi = {
       method: 'POST',
       cache: 'no-store',
     }),
+  /**
+   * Tra cứu đơn bằng mã và email lúc đặt (ORD-13), không cần đăng nhập. Số điện thoại, địa chỉ, email
+   * trả về đã che. Sai bất kỳ gì cũng là 404 `ORDER_NOT_FOUND`; thử quá nhiều lần thì 429.
+   */
+  lookUpOrder: (orderNumber: string, email: string) =>
+    apiData<OrderDetail>('/orders/lookup', {
+      method: 'POST',
+      cache: 'no-store',
+      body: JSON.stringify({ orderNumber, email }),
+    }),
   /** Đơn của mọi khách (WEB-16): chỉ STAFF, ADMIN. `query` do `staffFilterQuery` dựng. */
   staffOrders: (query: string) =>
     apiFetch<PageResponse<StaffOrderSummary>>(withQuery('/admin/orders', query), {

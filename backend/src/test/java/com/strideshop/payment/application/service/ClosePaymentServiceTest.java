@@ -10,8 +10,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import java.time.Clock;
-import java.time.ZoneOffset;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -25,8 +23,7 @@ import com.strideshop.payment.domain.model.PaymentStatus;
 class ClosePaymentServiceTest {
 
     private final PaymentRepositoryPort payments = mock(PaymentRepositoryPort.class);
-    private final ClosePaymentService service =
-            new ClosePaymentService(payments, Clock.fixed(NOW, ZoneOffset.UTC));
+    private final ClosePaymentService service = new ClosePaymentService(payments);
 
     private Payment given(Payment payment) {
         when(payments.findByOrderId(ORDER)).thenReturn(Optional.of(payment));
@@ -36,12 +33,11 @@ class ClosePaymentServiceTest {
     @Test
     void noOpenAttempt_closes() {
         Payment payment = given(PaymentFixtures.withOpenAttempt("pi_1"));
-        payment.attemptCanceled("pi_1", NOW);
+        payment.attemptCanceled("pi_1");
 
         assertThat(service.close(ORDER)).isEqualTo(PaymentClosing.CLOSED);
 
         assertThat(payment.getStatus()).isEqualTo(PaymentStatus.CLOSED);
-        assertThat(payment.getUpdatedAt()).isEqualTo(NOW);
         verify(payments).save(payment);
     }
 
@@ -58,7 +54,7 @@ class ClosePaymentServiceTest {
     @Test
     void alreadyClosed_isFine() {
         Payment payment = PaymentFixtures.awaiting();
-        payment.close(NOW);
+        payment.close();
         given(payment);
 
         assertThat(service.close(ORDER)).isEqualTo(PaymentClosing.CLOSED);
@@ -80,7 +76,7 @@ class ClosePaymentServiceTest {
     void refunded_whileTheOrderStillWaits_isAnInconsistency_notGuessed() {
         Payment payment = given(PaymentFixtures.withOpenAttempt("pi_1"));
         payment.confirm("pi_1", NOW);
-        payment.refunded("pi_1", NOW);
+        payment.refunded("pi_1");
 
         assertThatThrownBy(() -> service.close(ORDER))
                 .isInstanceOf(IllegalStateException.class)

@@ -1,7 +1,5 @@
 package com.strideshop.payment.application.service;
 
-import java.time.Clock;
-import java.time.Instant;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -27,7 +25,6 @@ import lombok.extern.slf4j.Slf4j;
 public class ClosePaymentService implements ClosePaymentUseCase {
 
     private final PaymentRepositoryPort payments;
-    private final Clock clock;
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
@@ -55,7 +52,7 @@ public class ClosePaymentService implements ClosePaymentUseCase {
                     "payment.close.refused order={}: an attempt is open", payment.getOrderNumber());
             return PaymentClosing.ATTEMPT_OPEN;
         }
-        payment.close(Instant.now(clock));
+        payment.close();
         payments.save(payment);
         return PaymentClosing.CLOSED;
     }

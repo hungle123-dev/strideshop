@@ -24,12 +24,12 @@ class PaymentTest {
     private static final Money AMOUNT = Money.ofMinor(930_000, Currency.getInstance("VND"));
 
     private static Payment awaiting() {
-        return Payment.open(ORDER, "SS-2026-000001", AMOUNT, T0);
+        return Payment.open(ORDER, "SS-2026-000001", AMOUNT);
     }
 
     private static Payment withAttempt(String ref) {
         Payment payment = awaiting();
-        payment.recordAttempt(PaymentProvider.STRIPE, ref, T0);
+        payment.recordAttempt(PaymentProvider.STRIPE, ref);
         return payment;
     }
 
@@ -38,7 +38,7 @@ class PaymentTest {
 
         @Test
         void awaitsMoney_withNoAttempt() {
-            Payment payment = Payment.open(ORDER, " SS-2026-000001 ", AMOUNT, T0);
+            Payment payment = Payment.open(ORDER, " SS-2026-000001 ", AMOUNT);
 
             assertThat(payment.getId()).isNotNull();
             assertThat(payment.getOrderId()).isEqualTo(ORDER);
@@ -47,8 +47,6 @@ class PaymentTest {
             assertThat(payment.getStatus()).isEqualTo(PaymentStatus.AWAITING);
             assertThat(payment.getPaidRef()).isNull();
             assertThat(payment.getAttempts()).isEmpty();
-            assertThat(payment.getCreatedAt()).isEqualTo(T0);
-            assertThat(payment.getUpdatedAt()).isEqualTo(T0);
             assertThat(payment.isAcceptingAttempts()).isTrue();
             assertThat(payment.nextAttemptPosition()).isEqualTo(1);
             assertThat(payment.pullDomainEvents()).isEmpty();
@@ -58,19 +56,17 @@ class PaymentTest {
         void amountMustBePositive() {
             Money zero = Money.ofMinor(0, Currency.getInstance("VND"));
 
-            assertThatThrownBy(() -> Payment.open(ORDER, "SS-2026-000001", zero, T0))
+            assertThatThrownBy(() -> Payment.open(ORDER, "SS-2026-000001", zero))
                     .isInstanceOf(IllegalArgumentException.class);
         }
 
         @Test
-        void needsOrderNumberAndAmountAndTime() {
-            assertThatThrownBy(() -> Payment.open(null, "SS-2026-000001", AMOUNT, T0))
+        void needsOrderNumberAndAmount() {
+            assertThatThrownBy(() -> Payment.open(null, "SS-2026-000001", AMOUNT))
                     .isInstanceOf(IllegalArgumentException.class);
-            assertThatThrownBy(() -> Payment.open(ORDER, " ", AMOUNT, T0))
+            assertThatThrownBy(() -> Payment.open(ORDER, " ", AMOUNT))
                     .isInstanceOf(IllegalArgumentException.class);
-            assertThatThrownBy(() -> Payment.open(ORDER, "SS-2026-000001", null, T0))
-                    .isInstanceOf(IllegalArgumentException.class);
-            assertThatThrownBy(() -> Payment.open(ORDER, "SS-2026-000001", AMOUNT, null))
+            assertThatThrownBy(() -> Payment.open(ORDER, "SS-2026-000001", null))
                     .isInstanceOf(IllegalArgumentException.class);
         }
     }
@@ -82,18 +78,15 @@ class PaymentTest {
         void addsAnOpenAttempt_numberedFromOne() {
             Payment payment = awaiting();
 
-            PaymentAttempt attempt = payment.recordAttempt(PaymentProvider.STRIPE, " pi_1 ", T1);
+            PaymentAttempt attempt = payment.recordAttempt(PaymentProvider.STRIPE, " pi_1 ");
 
             assertThat(attempt.getId()).isNotNull();
             assertThat(attempt.getPosition()).isEqualTo(1);
             assertThat(attempt.getProvider()).isEqualTo(PaymentProvider.STRIPE);
             assertThat(attempt.getProviderRef()).isEqualTo("pi_1");
             assertThat(attempt.getStatus()).isEqualTo(AttemptStatus.OPEN);
-            assertThat(attempt.getCreatedAt()).isEqualTo(T1);
-            assertThat(attempt.getUpdatedAt()).isEqualTo(T1);
             assertThat(attempt.isOpen()).isTrue();
             assertThat(payment.getAttempts()).containsExactly(attempt);
-            assertThat(payment.getUpdatedAt()).isEqualTo(T1);
             assertThat(payment.nextAttemptPosition()).isEqualTo(2);
             assertThat(payment.findAttempt("pi_1")).contains(attempt);
             assertThat(payment.findAttempt("pi_other")).isEmpty();
@@ -104,17 +97,16 @@ class PaymentTest {
             Payment payment = withAttempt("pi_1");
             PaymentAttempt first = payment.getAttempts().getFirst();
 
-            assertThat(payment.recordAttempt(PaymentProvider.STRIPE, "pi_1", T1)).isSameAs(first);
+            assertThat(payment.recordAttempt(PaymentProvider.STRIPE, "pi_1")).isSameAs(first);
             assertThat(payment.getAttempts()).hasSize(1);
-            assertThat(payment.getUpdatedAt()).isEqualTo(T0);
         }
 
         @Test
         void evenWhenNoLongerAccepting_soLateMoneyCanBeRefunded() {
             Payment payment = awaiting();
-            payment.close(T1);
+            payment.close();
 
-            payment.recordAttempt(PaymentProvider.STRIPE, "pi_late", T2);
+            payment.recordAttempt(PaymentProvider.STRIPE, "pi_late");
 
             assertThat(payment.getAttempts()).hasSize(1);
             assertThat(payment.isAcceptingAttempts()).isFalse();
@@ -123,9 +115,9 @@ class PaymentTest {
         @Test
         void openAttempts_newestFirst_withoutClosedOnes() {
             Payment payment = withAttempt("pi_1");
-            payment.attemptCanceled("pi_1", T1);
-            payment.recordAttempt(PaymentProvider.STRIPE, "pi_2", T1);
-            payment.recordAttempt(PaymentProvider.STRIPE, "pi_3", T2);
+            payment.attemptCanceled("pi_1");
+            payment.recordAttempt(PaymentProvider.STRIPE, "pi_2");
+            payment.recordAttempt(PaymentProvider.STRIPE, "pi_3");
 
             assertThat(payment.openAttempts())
                     .extracting(PaymentAttempt::getProviderRef)
@@ -136,11 +128,9 @@ class PaymentTest {
         void needsProviderAndRef() {
             Payment payment = awaiting();
 
-            assertThatThrownBy(() -> payment.recordAttempt(null, "pi_1", T1))
+            assertThatThrownBy(() -> payment.recordAttempt(null, "pi_1"))
                     .isInstanceOf(IllegalArgumentException.class);
-            assertThatThrownBy(() -> payment.recordAttempt(PaymentProvider.STRIPE, " ", T1))
-                    .isInstanceOf(IllegalArgumentException.class);
-            assertThatThrownBy(() -> payment.recordAttempt(PaymentProvider.STRIPE, "pi_1", null))
+            assertThatThrownBy(() -> payment.recordAttempt(PaymentProvider.STRIPE, " "))
                     .isInstanceOf(IllegalArgumentException.class);
         }
 
@@ -160,24 +150,20 @@ class PaymentTest {
         void attemptStopsBeingOpen() {
             Payment payment = withAttempt("pi_1");
 
-            payment.attemptCanceled("pi_1", T1);
+            payment.attemptCanceled("pi_1");
 
             PaymentAttempt attempt = payment.findAttempt("pi_1").orElseThrow();
             assertThat(attempt.getStatus()).isEqualTo(AttemptStatus.CANCELED);
-            assertThat(attempt.getUpdatedAt()).isEqualTo(T1);
             assertThat(attempt.isOpen()).isFalse();
-            assertThat(payment.getUpdatedAt()).isEqualTo(T1);
             assertThat(payment.getStatus()).isEqualTo(PaymentStatus.AWAITING);
         }
 
         @Test
         void twice_isFine() {
             Payment payment = withAttempt("pi_1");
-            payment.attemptCanceled("pi_1", T1);
+            payment.attemptCanceled("pi_1");
 
-            payment.attemptCanceled("pi_1", T2);
-
-            assertThat(payment.findAttempt("pi_1").orElseThrow().getUpdatedAt()).isEqualTo(T1);
+            payment.attemptCanceled("pi_1");
         }
 
         @Test
@@ -185,7 +171,7 @@ class PaymentTest {
             Payment payment = withAttempt("pi_1");
             payment.confirm("pi_1", T1);
 
-            assertThatThrownBy(() -> payment.attemptCanceled("pi_1", T2))
+            assertThatThrownBy(() -> payment.attemptCanceled("pi_1"))
                     .isInstanceOf(InvalidPaymentTransitionException.class)
                     .hasFieldOrPropertyWithValue("code", "PAYMENT_INVALID_TRANSITION")
                     .hasFieldOrPropertyWithValue("from", "SUCCEEDED")
@@ -196,7 +182,7 @@ class PaymentTest {
         void unknownRef_isAProgrammingError() {
             Payment payment = awaiting();
 
-            assertThatThrownBy(() -> payment.attemptCanceled("pi_x", T1))
+            assertThatThrownBy(() -> payment.attemptCanceled("pi_x"))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("pi_x");
         }
@@ -206,6 +192,14 @@ class PaymentTest {
     class Confirm {
 
         @Test
+        void needsTime() {
+            Payment payment = withAttempt("pi_1");
+
+            assertThatThrownBy(() -> payment.confirm("pi_1", null))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @Test
         void whileAwaiting_paysAndTellsOrdering() {
             Payment payment = withAttempt("pi_1");
 
@@ -213,7 +207,6 @@ class PaymentTest {
 
             assertThat(payment.getStatus()).isEqualTo(PaymentStatus.PAID);
             assertThat(payment.getPaidRef()).isEqualTo("pi_1");
-            assertThat(payment.getUpdatedAt()).isEqualTo(T1);
             assertThat(payment.findAttempt("pi_1").orElseThrow().getStatus())
                     .isEqualTo(AttemptStatus.SUCCEEDED);
             assertThat(payment.isAcceptingAttempts()).isFalse();
@@ -238,16 +231,15 @@ class PaymentTest {
 
             assertThat(payment.confirm("pi_1", T2))
                     .isEqualTo(PaymentConfirmation.ALREADY_CONFIRMED);
-            assertThat(payment.getUpdatedAt()).isEqualTo(T1);
             assertThat(payment.pullDomainEvents()).isEmpty();
         }
 
         @Test
         void afterClose_moneyMustBeRefunded() {
             Payment payment = withAttempt("pi_1");
-            payment.attemptCanceled("pi_1", T0);
-            payment.close(T0);
-            payment.recordAttempt(PaymentProvider.STRIPE, "pi_late", T1);
+            payment.attemptCanceled("pi_1");
+            payment.close();
+            payment.recordAttempt(PaymentProvider.STRIPE, "pi_late");
 
             assertThat(payment.confirm("pi_late", T2))
                     .isEqualTo(PaymentConfirmation.REFUND_REQUIRED);
@@ -256,14 +248,13 @@ class PaymentTest {
             assertThat(payment.getPaidRef()).isNull();
             assertThat(payment.findAttempt("pi_late").orElseThrow().getStatus())
                     .isEqualTo(AttemptStatus.SUCCEEDED);
-            assertThat(payment.getUpdatedAt()).isEqualTo(T2);
             assertThat(payment.pullDomainEvents()).isEmpty();
         }
 
         @Test
         void secondAttemptPaidToo_isRefunded_notASecondSale() {
             Payment payment = withAttempt("pi_1");
-            payment.recordAttempt(PaymentProvider.STRIPE, "pi_2", T0);
+            payment.recordAttempt(PaymentProvider.STRIPE, "pi_2");
             payment.confirm("pi_1", T1);
 
             assertThat(payment.confirm("pi_2", T2)).isEqualTo(PaymentConfirmation.REFUND_REQUIRED);
@@ -274,8 +265,8 @@ class PaymentTest {
         void refundRetried_staysRefundRequired_untilRecorded() {
             // the refund call failed after the first confirm: the webhook comes again
             Payment closed = awaiting();
-            closed.close(T0);
-            closed.recordAttempt(PaymentProvider.STRIPE, "pi_late", T0);
+            closed.close();
+            closed.recordAttempt(PaymentProvider.STRIPE, "pi_late");
             closed.confirm("pi_late", T1);
 
             assertThat(closed.confirm("pi_late", T2))
@@ -285,10 +276,10 @@ class PaymentTest {
         @Test
         void afterTheRefund_changesNothing() {
             Payment payment = awaiting();
-            payment.close(T0);
-            payment.recordAttempt(PaymentProvider.STRIPE, "pi_late", T0);
+            payment.close();
+            payment.recordAttempt(PaymentProvider.STRIPE, "pi_late");
             payment.confirm("pi_late", T1);
-            payment.refunded("pi_late", T1);
+            payment.refunded("pi_late");
 
             assertThat(payment.confirm("pi_late", T2))
                     .isEqualTo(PaymentConfirmation.ALREADY_CONFIRMED);
@@ -297,7 +288,7 @@ class PaymentTest {
         @Test
         void canceledAttempt_cannotSucceed() {
             Payment payment = withAttempt("pi_1");
-            payment.attemptCanceled("pi_1", T1);
+            payment.attemptCanceled("pi_1");
 
             assertThatThrownBy(() -> payment.confirm("pi_1", T2))
                     .isInstanceOf(InvalidPaymentTransitionException.class)
@@ -309,8 +300,8 @@ class PaymentTest {
         @Test
         void canceledAttempt_cannotSucceed_evenAfterClose() {
             Payment payment = withAttempt("pi_1");
-            payment.attemptCanceled("pi_1", T1);
-            payment.close(T1);
+            payment.attemptCanceled("pi_1");
+            payment.close();
 
             assertThatThrownBy(() -> payment.confirm("pi_1", T2))
                     .isInstanceOf(InvalidPaymentTransitionException.class);
@@ -323,13 +314,12 @@ class PaymentTest {
         @Test
         void withNoOpenAttempt_stopsTakingAttempts() {
             Payment payment = withAttempt("pi_1");
-            payment.attemptCanceled("pi_1", T0);
+            payment.attemptCanceled("pi_1");
             assertThat(payment.canClose()).isTrue();
 
-            payment.close(T1);
+            payment.close();
 
             assertThat(payment.getStatus()).isEqualTo(PaymentStatus.CLOSED);
-            assertThat(payment.getUpdatedAt()).isEqualTo(T1);
             assertThat(payment.isAcceptingAttempts()).isFalse();
             assertThat(payment.canClose()).isFalse();
         }
@@ -339,7 +329,7 @@ class PaymentTest {
             Payment payment = awaiting();
 
             assertThat(payment.canClose()).isTrue();
-            payment.close(T1);
+            payment.close();
             assertThat(payment.getStatus()).isEqualTo(PaymentStatus.CLOSED);
         }
 
@@ -348,7 +338,7 @@ class PaymentTest {
             Payment payment = withAttempt("pi_1");
 
             assertThat(payment.canClose()).isFalse();
-            assertThatThrownBy(() -> payment.close(T1))
+            assertThatThrownBy(() -> payment.close())
                     .isInstanceOf(IllegalStateException.class)
                     .hasMessageContaining("SS-2026-000001");
             assertThat(payment.getStatus()).isEqualTo(PaymentStatus.AWAITING);
@@ -360,18 +350,10 @@ class PaymentTest {
             payment.confirm("pi_1", T1);
 
             assertThat(payment.canClose()).isFalse();
-            assertThatThrownBy(() -> payment.close(T2))
+            assertThatThrownBy(() -> payment.close())
                     .isInstanceOf(InvalidPaymentTransitionException.class)
                     .hasFieldOrPropertyWithValue("from", "PAID")
                     .hasFieldOrPropertyWithValue("to", "CLOSED");
-        }
-
-        @Test
-        void needsTime() {
-            Payment payment = awaiting();
-
-            assertThatThrownBy(() -> payment.close(null))
-                    .isInstanceOf(IllegalArgumentException.class);
         }
     }
 
@@ -383,24 +365,22 @@ class PaymentTest {
             Payment payment = withAttempt("pi_1");
             payment.confirm("pi_1", T1);
 
-            payment.refunded("pi_1", T2);
+            payment.refunded("pi_1");
 
             assertThat(payment.getStatus()).isEqualTo(PaymentStatus.REFUNDED);
             assertThat(payment.getPaidRef()).isEqualTo("pi_1");
-            assertThat(payment.getUpdatedAt()).isEqualTo(T2);
             PaymentAttempt attempt = payment.findAttempt("pi_1").orElseThrow();
             assertThat(attempt.getStatus()).isEqualTo(AttemptStatus.REFUNDED);
-            assertThat(attempt.getUpdatedAt()).isEqualTo(T2);
         }
 
         @Test
         void lateAttempt_leavesThePaymentClosed() {
             Payment payment = awaiting();
-            payment.close(T0);
-            payment.recordAttempt(PaymentProvider.STRIPE, "pi_late", T0);
+            payment.close();
+            payment.recordAttempt(PaymentProvider.STRIPE, "pi_late");
             payment.confirm("pi_late", T1);
 
-            payment.refunded("pi_late", T2);
+            payment.refunded("pi_late");
 
             assertThat(payment.getStatus()).isEqualTo(PaymentStatus.CLOSED);
             assertThat(payment.findAttempt("pi_late").orElseThrow().getStatus())
@@ -410,11 +390,11 @@ class PaymentTest {
         @Test
         void secondPaidAttempt_leavesThePaymentPaid() {
             Payment payment = withAttempt("pi_1");
-            payment.recordAttempt(PaymentProvider.STRIPE, "pi_2", T0);
+            payment.recordAttempt(PaymentProvider.STRIPE, "pi_2");
             payment.confirm("pi_1", T1);
             payment.confirm("pi_2", T1);
 
-            payment.refunded("pi_2", T2);
+            payment.refunded("pi_2");
 
             assertThat(payment.getStatus()).isEqualTo(PaymentStatus.PAID);
         }
@@ -423,9 +403,9 @@ class PaymentTest {
         void onlyOnce_bd16() {
             Payment payment = withAttempt("pi_1");
             payment.confirm("pi_1", T1);
-            payment.refunded("pi_1", T2);
+            payment.refunded("pi_1");
 
-            assertThatThrownBy(() -> payment.refunded("pi_1", T2))
+            assertThatThrownBy(() -> payment.refunded("pi_1"))
                     .isInstanceOf(InvalidPaymentTransitionException.class)
                     .hasFieldOrPropertyWithValue("from", "REFUNDED");
         }
@@ -434,7 +414,7 @@ class PaymentTest {
         void attemptNeverPaid_cannotBeRefunded() {
             Payment payment = withAttempt("pi_1");
 
-            assertThatThrownBy(() -> payment.refunded("pi_1", T1))
+            assertThatThrownBy(() -> payment.refunded("pi_1"))
                     .isInstanceOf(InvalidPaymentTransitionException.class)
                     .hasFieldOrPropertyWithValue("from", "OPEN")
                     .hasFieldOrPropertyWithValue("to", "REFUNDED");
@@ -458,14 +438,10 @@ class PaymentTest {
                                                     .provider(PaymentProvider.STRIPE)
                                                     .providerRef("pi_1")
                                                     .status(AttemptStatus.SUCCEEDED)
-                                                    .createdAt(T0)
-                                                    .updatedAt(T0)
                                                     .build()))
-                            .createdAt(T0)
-                            .updatedAt(T0)
                             .build();
 
-            assertThatThrownBy(() -> payment.refunded("pi_1", T1))
+            assertThatThrownBy(() -> payment.refunded("pi_1"))
                     .isInstanceOf(InvalidPaymentTransitionException.class)
                     .hasFieldOrPropertyWithValue("from", "CLOSED")
                     .hasFieldOrPropertyWithValue("to", "REFUNDED");
@@ -490,11 +466,10 @@ class PaymentTest {
             payment.requestRefund(T2);
 
             assertThat(payment.getRefundRequestedAt()).isEqualTo(T2);
-            assertThat(payment.getUpdatedAt()).isEqualTo(T2);
             assertThat(payment.getStatus()).isEqualTo(PaymentStatus.PAID);
             assertThat(payment.isRefundPending()).isTrue();
 
-            payment.refunded("pi_1", T2.plusSeconds(1));
+            payment.refunded("pi_1");
 
             assertThat(payment.getStatus()).isEqualTo(PaymentStatus.REFUNDED);
             assertThat(payment.isRefundPending()).isFalse();
@@ -509,15 +484,14 @@ class PaymentTest {
             payment.requestRefund(T2);
 
             assertThat(payment.getRefundRequestedAt()).isEqualTo(T1);
-            assertThat(payment.getUpdatedAt()).isEqualTo(T1);
         }
 
         @Test
         void notPaid_hasNothingToRefund() {
             Payment closed = awaiting();
-            closed.close(T1);
+            closed.close();
             Payment refunded = paid();
-            refunded.refunded("pi_1", T1);
+            refunded.refunded("pi_1");
 
             for (Payment payment : java.util.List.of(awaiting(), closed, refunded)) {
                 PaymentStatus before = payment.getStatus();

@@ -13,11 +13,11 @@
 - [ ] Tắt app bằng `kill -9` ngay sau khi đơn commit: bật lại thì email vẫn được gửi. Giỏ đổi cùng commit với đơn nên không còn việc phải làm nốt (REV-07, [ADR-0016](../adr/0016-cart-leaves-at-order.md)). Có test (TD-02, TD-16).
 - [x] Một sự kiện tới hai lần chỉ được làm **một** lần (`sales-count`; trước REV-07 là dọn giỏ). Email có thể trùng trong trường hợp hiếm (D-4), có ghi rõ.
 - [x] Sự kiện xử lý lỗi mãi không chặn các sự kiện sau, và thấy được ở một chỗ.
-- [ ] Khách nhận email khi đơn được xác nhận, gửi đi, giao xong, hủy (FR-CHK-07, FR-ORD-08). Staging vẫn gửi vào Mailpit.
-- [ ] Khách vãng lai tra cứu đơn bằng mã đơn + email, thông tin được che bớt; đoán mò không biết được đơn có tồn tại không (FR-ORD-05, BD-15).
+- [x] Khách nhận email khi đơn được xác nhận, gửi đi, giao xong, hủy (FR-CHK-07, FR-ORD-08). Staging vẫn gửi vào Mailpit.
+- [x] Khách vãng lai tra cứu đơn bằng mã đơn + email, thông tin được che bớt; đoán mò không biết được đơn có tồn tại không (FR-ORD-05, BD-15).
 - [ ] Tìm theo tên, dòng, màu; gõ sai nhẹ vẫn ra (FR-SRCH-05). Bộ lọc hiện số kết quả (FR-SRCH-06). Gợi ý khi gõ, dưới 200 ms (FR-SRCH-07).
 - [ ] Danh sách có facet đạt p95 < 300 ms ở 100 RPS trên staging, đo lại bằng `load-tests/catalog.js`.
-- [ ] Lời gọi Stripe có hạn tổng; job hoàn tiền biết lùi và biết dừng (TD-15, TD-23).
+- [x] Lời gọi Stripe có hạn tổng; job hoàn tiền biết lùi và biết dừng (TD-15, TD-23).
 - [ ] E2E mới xanh; CI xanh, JaCoCo ≥ 80%, PIT domain ≥ 80%; tag `v0.7.0`, CHANGELOG, retro M6.
 
 ## 2. Cần chốt đầu M6
@@ -45,11 +45,11 @@ Cần để ý: **tín dụng Azure hết hạn 2027-02-04** ([hướng dẫn §
 | D-1 | Sự kiện nào qua outbox? | ✅ Chỉ **phản ứng phụ**: email, dọn giỏ (REV-07: dọn giỏ chuyển vào transaction đặt đơn, ADR-0016). `PaymentSucceededEvent` → đơn `PAID` vẫn đồng bộ trong cùng transaction ([ADR-0012](../adr/0012-payment-module.md)): tiền và đơn không được lệch nhau | ADR-0014 |
 | D-2 | Ghi outbox ở đâu? | ✅ Cùng transaction với aggregate, sau `DomainEventPublisher`. Service nghiệp vụ không đổi dòng nào: `SpringDomainEventPublisher` thêm đường ghi bảng `outbox_event` | ADR-0014, 05 |
 | D-3 | Job đọc outbox thế nào? | ✅ Lấy **từng sự kiện** (đề xuất ban đầu: từng lô) bằng `FOR UPDATE SKIP LOCKED`, gửi xong mới đánh dấu: một sự kiện lỗi không kéo cả lô lùi lại. Chạy ngay sau commit, job mỗi giây là lưới an toàn. Chết giữa chừng thì gửi lại: **ít nhất một lần**, không phải đúng một lần | ADR-0014 |
-| D-4 | Nhận trùng thì sao? | ✅ Bên nhận ghi `event_id` đã xử lý cùng transaction với việc nó làm. Dọn giỏ: đúng một lần. Email: gửi xong mà chết trước khi ghi thì gửi lại một lần; SMTP không có cách tránh, chấp nhận | ADR-0014 |
-| D-5 | Thứ tự sự kiện | ✅ Không hứa thứ tự. Email đọc trạng thái lúc sự kiện xảy ra từ chính sự kiện, không đọc lại đơn | ADR-0014 |
+| D-4 | Nhận trùng thì sao? | ✅ Bên nhận ghi `event_id` đã xử lý cùng transaction với việc nó làm. Dọn giỏ: đúng một lần. Email: bên nhận "việc bên ngoài" (`worksOutsideDatabase`, NOTI-01, review A-2) gửi **ngoài** transaction rồi mới ghi dấu; gửi xong mà chết trước khi ghi thì gửi lại một lần; SMTP không có cách tránh, chấp nhận | ADR-0014 |
+| D-5 | Thứ tự sự kiện | ✅ Không hứa thứ tự. Email nào, mã vận đơn, có hoàn tiền không: lấy từ chính sự kiện, không từ trạng thái đơn lúc giao. Phần không đổi sau khi đặt (hàng, tiền, email nhận) đọc từ đơn, để sự kiện khỏi phình (NOTI-01) | ADR-0014 |
 | D-6 | Lỗi mãi | ✅ Thử 5 lần, lùi dần (5 giây, 30 giây, 5 phút, 30 phút), rồi vào hàng chờ lỗi riêng của bên nhận. Có số đo và cách chạy lại ở runbook. RabbitMQ tắt thì không tính là lần hỏng | ADR-0015, 11, runbook |
-| D-7 | Email nằm ở đâu? | Module `notification` ([ADR-0011](../adr/0011-bounded-contexts.md)), không phải bounded context. Nghe sự kiện của `ordering`, có mẫu email riêng. `OrderNotificationPort` (ghi log) bỏ đi | 04, 14 |
-| D-8 | Chống dò đơn ở tra cứu | Sai mã hay sai email đều trả cùng một 404. Chưa có rate limit (M7), nên kết quả che số điện thoại, địa chỉ và không cho thao tác gì | 08 |
+| D-7 | Email nằm ở đâu? | ✅ Module `notification` ([ADR-0011](../adr/0011-bounded-contexts.md)), không phải bounded context. Nghe sự kiện của `ordering`, có mẫu email riêng. `OrderNotificationPort` (ghi log) bỏ đi | 04, 14 |
+| D-8 | Chống dò đơn ở tra cứu | ✅ Sai mã hay sai email đều trả cùng một 404. nginx giới hạn 10 lần/phút mỗi IP (cụm 5), như đăng nhập (REV-08); kết quả vẫn che tên, số điện thoại, địa chỉ, email và không cho thao tác gì | 08 |
 | D-9 | Facet đếm thế nào? | Đếm của một bộ lọc **bỏ qua chính nó**, giữ các bộ lọc khác: chọn "Đen" rồi vẫn thấy "Trắng (12)" | 06, ADR-0017 |
 | D-10 | Tiếng Việt không dấu | Gõ "giay chay bo" phải ra "Giày chạy bộ": dùng `unaccent`, cả lúc lập index lẫn lúc tìm | ADR-0017 |
 
@@ -148,16 +148,19 @@ Khác với roadmap và SRS:
 
 - FR-CHK-07, FR-ORD-08; D-7. Module `notification`. Bốn email: đã xác nhận, đã gửi (mã vận đơn), đã giao, đã hủy (có hoàn tiền không). Link tới trang đơn; không để thông tin thẻ.
 - Acceptance: mỗi lần đổi trạng thái đúng một email trong Mailpit; email hiện đúng tiếng Việt; tên khách chứa HTML được escape.
+- **Kết quả** ✅ (2026-12-20): module `notification` (ArchUnit), một mẫu Thymeleaf `templates/mail/order-update.html` cho cả bốn email (chỉ `th:text`, nên mọi chữ đều được escape), kèm bản chữ trơn. Bên nhận `order-email` thay `order-confirmation` (queue cũ vào `RetiredQueues`): COD xác nhận khi đặt, thẻ xác nhận khi `OrderPaidEvent`; đơn hủy chỉ báo khi đã bán, nói "sẽ được hoàn" khi có tiền phải hoàn. `OrderShippedEvent` mới mang mã vận đơn. Bên nhận "việc bên ngoài" ở outbox (review A-2): gửi ngoài transaction, gửi xong mới ghi dấu. Test: `OrderEmailIT` (đi hết outbox và RabbitMQ: mỗi lần đổi trạng thái một email, escape), `SmtpOrderMailAdapterTest` (nội dung từng email), `OrderEmailConsumerTest`, `EventDeliveryTest` (đã gửi thì không gửi lại). Còn lại: xem email thật trong Mailpit và `kill -9` ở QA-05.
 
 ### ORD-13 — Khách vãng lai tra cứu đơn (5 SP)
 
 - FR-ORD-05, BD-15, D-8. API và trang `/orders/lookup`, link từ email và chân trang.
 - Acceptance: đúng cả hai thì thấy trạng thái, hàng, tiền, số điện thoại và địa chỉ bị che; sai một trong hai → cùng một câu trả lời; đơn của tài khoản cũng theo luật này.
+- **Kết quả** ✅ (2026-12-20): `POST /api/v1/orders/lookup` (không cần đăng nhập, `no-store`); nhận POST để email không nằm trong URL và log truy cập. Che: tên "T. T. Lan", số "09******67", bỏ số nhà, đường, phường; giữ quận, tỉnh. nginx `order_lookup` 10 lần/phút (D-8). Web `/orders/lookup`: điền sẵn mã từ link email, kết quả dùng lại các khối của trang đơn tài khoản, không có nút thao tác. Test: `OrderLookupIT` (cùng một 404 cho mọi cách sai), `OrderDetailViewTest`, `AccessControlIT`, `order-lookup.test.tsx`.
 
 ### PAY-01 — Gọi Stripe có hạn, hoàn tiền biết lùi (5 SP)
 
-- TD-15: hạn tổng cho một lời gọi, tính cả thử lại; lô job dừng trước khi hết giờ khóa. TD-23: coi `charge_already_refunded` là đã hoàn, thêm thời điểm thử lại lùi dần. TD-19: bỏ `createdAt`, `updatedAt` khỏi domain `payment`.
+- TD-15: hạn tổng cho một lời gọi, tính cả thử lại; lô job dừng trước khi hết giờ khóa. TD-23: thêm thời điểm thử lại lùi dần, cho cả nợ hoàn của đơn hủy lẫn tiền về muộn (`late_refund`); phần `charge_already_refunded` đã làm ở REV-08. TD-19: bỏ `createdAt`, `updatedAt` khỏi domain `payment`.
 - Acceptance: Stripe treo (WireMock) thì trả lời trong hạn; 60 khoản hỏng không chặn khoản thứ 61.
+- **Kết quả** ✅ (2026-12-20): migration V33. Stripe: đọc 8 s, thử lại 1 lần, hạn tổng `worstCallTime()` = 22,5 s, in ra lúc khởi động. Job hết hạn và job hoàn tiền dừng lô sau `WORK_BUDGET` 4 phút (khóa 5 phút). Khoản hoàn chưa xong được hẹn 1 phút, 5 phút, 30 phút, 2 giờ, 6 giờ rồi mỗi ngày, từ lần thứ 6 ghi log lỗi `payment.refund.stuck`. TD-19: thời điểm ghi do `AuditEntity` đặt. Test: `RefundBackoffIT` (60 khoản hỏng, khoản 61 vẫn tới lượt), `StripePaymentProviderTest` (Stripe treo, dừng trong hạn sau 1 lần thử lại), `PaymentPropertiesTest`, `RetryPendingRefundsServiceTest`, `ExpireOverdueOrdersServiceTest`.
 
 ## 6. Sprint 23 — "Tìm được hàng"
 

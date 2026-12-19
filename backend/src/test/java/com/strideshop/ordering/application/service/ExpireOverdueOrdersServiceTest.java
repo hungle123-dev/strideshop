@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -19,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import com.strideshop.inventory.application.port.driving.DeferOverdueHoldUseCase;
 import com.strideshop.inventory.application.port.driving.FindOverdueHoldsUseCase;
 import com.strideshop.ordering.application.port.driven.OrderRepositoryPort;
+import com.strideshop.ordering.application.port.driving.ExpireOverdueOrdersUseCase;
 import com.strideshop.ordering.application.port.driving.ExpireOverdueOrdersUseCase.ExpiryRun;
 import com.strideshop.ordering.domain.model.Order;
 import com.strideshop.ordering.domain.model.OrderNumber;
@@ -40,6 +42,7 @@ class ExpireOverdueOrdersServiceTest {
     private OrderRepositoryPort orders;
     private SettlePaymentUseCase settlePayment;
     private PendingOrderCloser closer;
+    private Clock clock;
     private ExpireOverdueOrdersService service;
 
     @BeforeEach
@@ -49,9 +52,11 @@ class ExpireOverdueOrdersServiceTest {
         orders = mock(OrderRepositoryPort.class);
         settlePayment = mock(SettlePaymentUseCase.class);
         closer = mock(PendingOrderCloser.class);
+        clock = mock(Clock.class);
+        when(clock.instant()).thenReturn(NOW);
         service =
                 new ExpireOverdueOrdersService(
-                        overdueHolds, deferHold, orders, settlePayment, closer);
+                        overdueHolds, deferHold, orders, settlePayment, closer, clock);
     }
 
     @Test
@@ -151,6 +156,23 @@ class ExpireOverdueOrdersServiceTest {
 
         assertThat(service.expireOverdue(NOW, LIMIT).failed()).isEqualTo(1);
         verify(settlePayment, never()).settle(any());
+    }
+
+    @Test
+    void outOfTime_stopsBeforeTheNextOrder_andLeavesItOverdue() {
+        // TD-15: mỗi đơn có thể gọi cổng; hết ngân sách thì dừng trước khi job mất khóa
+        Order first = givenPendingOrder(1);
+        Order left = givenPendingOrder(2);
+        when(clock.instant())
+                .thenReturn(NOW, NOW, NOW.plus(ExpireOverdueOrdersUseCase.WORK_BUDGET));
+        when(overdueHolds.overdueOrderIds(NOW, LIMIT))
+                .thenReturn(List.of(first.getId(), left.getId()));
+        when(settlePayment.settle(first.getId())).thenReturn(PaymentSettlement.CLOSABLE);
+        when(closer.expire(first.getId(), NOW)).thenReturn(true);
+
+        assertThat(service.expireOverdue(NOW, LIMIT)).isEqualTo(new ExpiryRun(1, 0, 0, 0));
+        verify(settlePayment, never()).settle(left.getId());
+        verify(deferHold, never()).defer(any(), any());
     }
 
     private Order givenPendingOrder(int seq) {

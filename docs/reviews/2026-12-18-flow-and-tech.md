@@ -13,7 +13,7 @@ Cách làm: đọc code; chạy bộ E2E; chạy 7 kịch bản thăm dò (P1–
 - Gốc của phần lớn độ phức tạp là **một quyết định của M3**: hàng còn nằm trong giỏ khi đơn thẻ chờ trả. Quyết định đó kéo theo một bộ máy "thay đơn cũ", ba mã lỗi, hai ràng buộc DB và một cơ chế phía web để vá.
 - Đổi lại quyết định đó (Q-1, Q-2) thì gỡ được cả cụm, và mỗi bài toán còn lại đúng một cơ chế (§1).
 
-**Trạng thái (2026-12-18)**: đã sửa ở REV-07, gộp 07a, 07b và phần backlog của §7 thành một lượt ([ADR-0016](../adr/0016-cart-leaves-at-order.md)). Để lại có chủ ý: A-2 (làm trong NOTI-01/EMAIL-01, lúc có SMTP thật), A-6 (M7), A-7 (PAY-01). Sửa nhận định khi làm: T-5/Q-5 nhẹ hơn đã ghi, xem dòng T-5.
+**Trạng thái (2026-12-18)**: đã sửa ở REV-07, gộp 07a, 07b và phần backlog của §7 thành một lượt ([ADR-0016](../adr/0016-cart-leaves-at-order.md)). Để lại có chủ ý: A-2 (làm trong NOTI-01/EMAIL-01, lúc có SMTP thật), A-6 (M7), A-7 (PAY-01). **2026-12-20**: A-2 đã sửa ở NOTI-01 (`worksOutsideDatabase`, email chọn theo sự kiện), A-7 ở PAY-01. Sửa nhận định khi làm: T-5/Q-5 nhẹ hơn đã ghi, xem dòng T-5.
 
 ## 1. Bài toán và cơ chế
 

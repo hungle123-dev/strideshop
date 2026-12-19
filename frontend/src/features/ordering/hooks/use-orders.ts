@@ -47,3 +47,11 @@ export function useCancelOrder(orderNumber: string) {
     onSettled: () => queryClient.invalidateQueries({ queryKey: orderingKeys.allAccountOrders }),
   });
 }
+
+/** Tra cứu đơn (ORD-13): một lần bấm là một lần hỏi, không cache, không tự thử lại. */
+export function useOrderLookup() {
+  return useMutation({
+    mutationFn: ({ orderNumber, email }: { orderNumber: string; email: string }) =>
+      orderingApi.lookUpOrder(orderNumber, email),
+  });
+}

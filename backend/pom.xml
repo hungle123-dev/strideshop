@@ -94,6 +94,11 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-mail</artifactId>
     </dependency>
+    <!-- NOTI-01: order emails from one HTML template; th:text escapes what customers typed -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-thymeleaf</artifactId>
+    </dependency>
 
     <!-- EVT-02: events go from the outbox to their consumers through RabbitMQ (ADR-0015) -->
     <dependency>

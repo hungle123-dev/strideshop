@@ -99,6 +99,15 @@ class OutboxStore {
                 == 1;
     }
 
+    boolean isProcessed(String consumer, UUID eventId) {
+        return jdbc.sql(
+                        "SELECT EXISTS (SELECT 1 FROM common.processed_event WHERE consumer = ? AND"
+                                + " event_id = ?)")
+                .params(consumer, eventId)
+                .query(Boolean.class)
+                .single();
+    }
+
     /** Sự kiện chờ lâu nhất được ghi lúc nào (docs/11 §2). */
     Optional<Instant> oldestWaiting() {
         return jdbc.sql(
