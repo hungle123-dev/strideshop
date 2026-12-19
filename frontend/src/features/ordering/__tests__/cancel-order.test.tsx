@@ -188,6 +188,25 @@ describe('Hủy đơn (WEB-14)', () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith(target));
   });
 
+  it('đổi cách thanh toán: số trên mini-cart cũng được đọc lại, không chỉ giỏ đầy đủ', async () => {
+    const pending = order('PENDING_PAYMENT');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === 'POST') return json(cancelled(pending, 'NONE'));
+        if (url.endsWith('/api/v1/cart')) return json({ lines: [{ skuId: 'sku-1', quantity: 1 }] });
+        return json(pending);
+      }),
+    );
+    const { client } = renderWithQueryClient(<AccountOrder orderNumber={ORDER_NUMBER} />);
+    client.setQueryData(['cart', 'count'], 0);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Đổi cách thanh toán' }));
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/checkout'));
+    expect(client.getQueryState(['cart', 'count'])?.isInvalidated).toBe(true);
+  });
+
   it('tiền của đơn thẻ còn chờ chưa rõ (503): báo thử lại sau, ở lại trang', async () => {
     stubApi([order('PENDING_PAYMENT')], () => problem(503, 'PAYMENT_NOT_SETTLED'));
     renderWithQueryClient(<AccountOrder orderNumber={ORDER_NUMBER} />);
