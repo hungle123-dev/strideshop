@@ -8,7 +8,6 @@ import com.strideshop.common.application.dto.MoneyView;
 import com.strideshop.ordering.application.dto.OrderDetailView;
 import com.strideshop.ordering.domain.model.OrderStatus;
 import com.strideshop.ordering.domain.model.PaymentMethod;
-import com.strideshop.ordering.domain.model.ShippingAddress;
 import com.strideshop.payment.application.dto.RefundStatus;
 
 /**
@@ -47,7 +46,7 @@ public record OrderDetailResponse(
             String district,
             String province) {
 
-        static ShippingAddressResponse from(ShippingAddress address) {
+        static ShippingAddressResponse from(OrderDetailView.Address address) {
             return new ShippingAddressResponse(
                     address.fullName(),
                     address.phone(),

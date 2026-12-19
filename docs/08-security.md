@@ -50,7 +50,7 @@ sequenceDiagram
 |---|---|---|---|---|
 | Xem catalog | ✅ | ✅ | ✅ | ✅ |
 | Giỏ, checkout | ✅ | ✅ | ✅ | ✅ |
-| Xem/hủy đơn của **mình** | Xem đơn vừa đặt trong 1 giờ (cookie `order_access`); tra bằng mã + email ⏳ M6 | ✅ | — | — |
+| Xem/hủy đơn của **mình** | Xem đơn vừa đặt trong 1 giờ (cookie `order_access`); tra bằng mã + email (ORD-13: chỉ xem, che tên, số điện thoại, địa chỉ; sai gì cũng cùng một 404; 10 lần/phút mỗi IP) | ✅ | — | — |
 | Sổ địa chỉ của **mình** | — | ✅ | ✅ | ✅ |
 | Xem/xử lý mọi đơn | — | — | ✅ | ✅ |
 | CRUD catalog, tồn kho, khuyến mãi | — | — | — | ✅ |
@@ -104,7 +104,7 @@ Kiểm tra sở hữu đặt ở **tầng application**, không chỉ ở contro
 | **S**poofing | Giả webhook Stripe để đánh dấu đơn đã trả | Xác thực `Stripe-Signature` (HMAC), rồi tra lần thử theo id PaymentIntent mà chính server đã tạo; số tiền do server đặt lúc tạo nên không đọc từ webhook |
 | **T**ampering | Sửa giá trong request | Server tự tính giá, request không chứa giá |
 | **R**epudiation | Admin chỉnh tồn kho rồi chối | `inventory_movement` có actor và lý do bắt buộc; ⏳ M7: audit log cho phần còn lại |
-| **I**nformation disclosure | Dò đơn người khác | Mã đơn không đủ để mở: cần là chủ đơn hoặc có cookie `order_access`, sai thì 404 giống nhau. ⏳ M6 tra đơn: mã + email, phản hồi giống nhau, che bớt thông tin |
+| **I**nformation disclosure | Dò đơn người khác | Mã đơn không đủ để mở: cần là chủ đơn hoặc có cookie `order_access`, sai thì 404 giống nhau. Tra đơn (ORD-13): cần cả mã lẫn email, sai gì cũng cùng một 404, kết quả che bớt, nginx giới hạn 10 lần/phút mỗi IP. Email đơn hàng không chứa số điện thoại, địa chỉ hay thông tin thẻ (NOTI-01) |
 | **I**nformation disclosure | Lộ số tồn kho chính xác | API công khai chỉ trả `IN_STOCK/LOW/OUT` |
 | **D**enial of service | Bot spam reserve để "khóa" hết hàng | Giới hạn 5/SKU, reservation 15', một đơn chờ mỗi giỏ. ⏳ M7 rate limit, ⏳ M8 CAPTCHA ở bước Drop |
 | **E**levation of privilege | Customer gọi `/admin/**` | RBAC ở filter chain + test phân quyền |

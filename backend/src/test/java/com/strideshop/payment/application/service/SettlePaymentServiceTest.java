@@ -62,7 +62,7 @@ class SettlePaymentServiceTest {
     @Test
     void attemptsAllCanceledBefore_isClosable_withoutAskingAgain() {
         Payment payment = given(PaymentFixtures.withOpenAttempt(REF));
-        payment.attemptCanceled(REF, NOW);
+        payment.attemptCanceled(REF);
 
         assertThat(service.settle(ORDER)).isEqualTo(PaymentSettlement.CLOSABLE);
         verify(provider, never()).status(any(), any());
@@ -71,7 +71,7 @@ class SettlePaymentServiceTest {
     @Test
     void alreadyClosed_isClosable() {
         Payment payment = PaymentFixtures.awaiting();
-        payment.close(NOW);
+        payment.close();
         given(payment);
 
         assertThat(service.settle(ORDER)).isEqualTo(PaymentSettlement.CLOSABLE);
@@ -90,7 +90,7 @@ class SettlePaymentServiceTest {
     void refundedButOrderStillWaiting_isLeftForAHuman() {
         Payment payment = given(PaymentFixtures.withOpenAttempt(REF));
         payment.confirm(REF, NOW);
-        payment.refunded(REF, NOW);
+        payment.refunded(REF);
 
         assertThat(service.settle(ORDER)).isEqualTo(PaymentSettlement.UNDECIDED);
         verifyNoInteractions(recorder);
@@ -172,7 +172,7 @@ class SettlePaymentServiceTest {
     @Test
     void oneOfTwoAttemptsUndecided_isUndecided_theOtherStillCanceled() {
         Payment payment = given(PaymentFixtures.withOpenAttempt("pi_a"));
-        payment.recordAttempt(PaymentProvider.FAKE, "pi_b", NOW);
+        payment.recordAttempt(PaymentProvider.FAKE, "pi_b");
         when(provider.status(NUMBER, "pi_b")).thenReturn(ProviderPaymentStatus.PROCESSING);
         when(provider.status(NUMBER, "pi_a")).thenReturn(ProviderPaymentStatus.CANCELED);
 
@@ -184,7 +184,7 @@ class SettlePaymentServiceTest {
     void attemptOfAnotherProvider_isUndecided_withoutAskingOrThrowing() {
         // e.g. FAKE attempts left from local runs, then STRIPE_SECRET_KEY was set
         Payment payment = given(PaymentFixtures.awaiting());
-        payment.recordAttempt(PaymentProvider.STRIPE, "pi_3Real", NOW);
+        payment.recordAttempt(PaymentProvider.STRIPE, "pi_3Real");
 
         assertThat(service.settle(ORDER)).isEqualTo(PaymentSettlement.UNDECIDED);
         verify(provider, never()).status(any(), any());

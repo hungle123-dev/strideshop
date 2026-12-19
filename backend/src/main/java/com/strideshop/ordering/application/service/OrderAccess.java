@@ -6,6 +6,7 @@ import java.util.Optional;
 
 import org.springframework.stereotype.Component;
 
+import com.strideshop.common.domain.model.Email;
 import com.strideshop.common.domain.util.SecretTokens;
 import com.strideshop.ordering.application.dto.OrderViewer;
 import com.strideshop.ordering.application.port.driven.OrderRepositoryPort;
@@ -20,6 +21,7 @@ import lombok.RequiredArgsConstructor;
  *
  * <ul>
  *   <li>Đơn của tài khoản: chỉ chính tài khoản đó (ORD-08).
+ *   <li>Mã đơn cộng email lúc đặt: chỉ xem, bản đã che ({@link #openWithEmail}, ORD-13).
  *   <li>Đơn guest: token trong cookie {@code order_access}, trong {@link Order#GUEST_ACCESS_WINDOW}
  *       (M3 plan D-10).
  *   <li>Staff mở được mọi đơn ({@link #openForStaff}); ai là staff thì {@code SecurityConfig} kiểm.
@@ -42,6 +44,20 @@ class OrderAccess {
                 .orElseThrow(() -> new OrderNotFoundException(orderNumber));
     }
 
+    /**
+     * Tra cứu bằng mã đơn và email lúc đặt (ORD-13, BD-15), cho cả đơn của tài khoản. Chỉ để xem,
+     * và kết quả phải che dữ liệu cá nhân ({@code OrderDetailView.masked}): mã đơn và email đoán
+     * được, không như token. Email so sau khi chuẩn hoá (chữ thường, bỏ khoảng trắng); sai định
+     * dạng cũng là 404 như sai email.
+     */
+    Order openWithEmail(String orderNumber, String email) {
+        Optional<Email> given = parseEmail(email);
+        return parse(orderNumber)
+                .flatMap(orders::findByNumber)
+                .filter(order -> given.filter(order.getEmail()::equals).isPresent())
+                .orElseThrow(() -> new OrderNotFoundException(orderNumber));
+    }
+
     /** Chỉ gọi từ use case nằm sau {@code /api/v1/admin/orders/**}. */
     Order openForStaff(String orderNumber) {
         return parse(orderNumber)
@@ -55,6 +71,14 @@ class OrderAccess {
         }
         String token = viewer.guestToken();
         return token != null && order.isViewableWith(SecretTokens.hash(token), Instant.now(clock));
+    }
+
+    private static Optional<Email> parseEmail(String raw) {
+        try {
+            return Optional.of(new Email(raw));
+        } catch (IllegalArgumentException e) {
+            return Optional.empty();
+        }
     }
 
     private static Optional<OrderNumber> parse(String raw) {

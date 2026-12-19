@@ -63,7 +63,7 @@ export function AccountOrder({ orderNumber }: { orderNumber: string }) {
  * Đơn nào cũng bắt đầu ở `PENDING_PAYMENT`, kể cả COD (được xác nhận ngay sau đó), nên bước đầu ghi là
  * "Đã đặt hàng": khách COD không phải đọc "Chờ thanh toán".
  */
-function StatusHistory({ steps }: { steps: OrderDetail['statusHistory'] }) {
+export function StatusHistory({ steps }: { steps: OrderDetail['statusHistory'] }) {
   return (
     <section className="panel text-sm" aria-label={o.history}>
       <h2 className="mb-3 text-base font-semibold">{o.history}</h2>

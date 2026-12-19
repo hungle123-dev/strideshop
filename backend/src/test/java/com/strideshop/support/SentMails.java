@@ -23,6 +23,14 @@ public class SentMails extends JavaMailSenderImpl {
 
     @Override
     protected void doSend(MimeMessage[] messages, Object[] originals) {
+        for (MimeMessage message : messages) {
+            try {
+                // what the real doSend does before the network step: sets the MIME headers
+                message.saveChanges();
+            } catch (MessagingException e) {
+                throw new IllegalStateException(e);
+            }
+        }
         sent.addAll(List.of(messages));
     }
 

@@ -36,8 +36,7 @@ class PaymentProvidersTest {
     void anAttemptFromAnotherProvider_cannotBeAsked() {
         when(fake.provider()).thenReturn(PaymentProvider.FAKE);
         Payment payment = PaymentFixtures.awaiting();
-        PaymentAttempt stripe =
-                payment.recordAttempt(PaymentProvider.STRIPE, "pi_3Real", PaymentFixtures.NOW);
+        PaymentAttempt stripe = payment.recordAttempt(PaymentProvider.STRIPE, "pi_3Real");
 
         assertThat(providers.serves(stripe)).isFalse();
         assertThatThrownBy(() -> providers.forAttempt(stripe))

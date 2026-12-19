@@ -52,7 +52,6 @@ import com.strideshop.ordering.domain.exception.OrderNotPayableException;
 import com.strideshop.ordering.domain.exception.PriceChangedException;
 import com.strideshop.ordering.domain.model.OrderStatus;
 import com.strideshop.ordering.domain.model.PaymentMethod;
-import com.strideshop.ordering.domain.model.ShippingAddress;
 import com.strideshop.ordering.domain.model.ShippingMethod;
 import com.strideshop.payment.application.dto.PaymentAttemptView;
 import com.strideshop.payment.application.dto.RefundStatus;
@@ -359,8 +358,8 @@ class CheckoutControllerTest {
                 PaymentMethod.CARD,
                 Instant.parse("2026-12-11T10:00:00Z"),
                 "guest@example.com",
-                new ShippingAddress(
-                        "Nguyen Van A", "0900000000", "1 Duong ABC", null, null, null, "Ha Noi"),
+                new OrderDetailView.Address(
+                        "Nguyen Van A", "0900000000", "1 Duong ABC", "", "", "", "Ha Noi"),
                 List.of(
                         new OrderDetailView.Line(
                                 SKU,

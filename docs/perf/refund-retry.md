@@ -26,3 +26,16 @@ docker exec -i strideshop-postgres-1 psql -U app -d strideshop -q < docs/perf/re
 - **Vì sao là index một phần**: vị từ của index khớp đúng điều kiện của job. Khoản đã hoàn (`REFUNDED`) và thanh toán không ai yêu cầu hoàn đều không nằm trong index, nên index chỉ chứa các khoản đang nợ: vài dòng, 16 kB, không lớn dần theo năm như bảng.
 - **Vì sao index trên `refund_requested_at`**: job lấy khoản nợ lâu nhất trước. Thứ tự đã có sẵn trong index nên không cần bước `Sort`.
 - **Trước khi có index**, mỗi phút job quét cả bảng thanh toán dù không có gì để làm. Bảng càng lớn thì càng chậm và càng chiếm I/O của những câu truy vấn khác.
+
+## PAY-01: thêm điều kiện lùi (2026-12-20)
+
+Câu của job thêm `AND (refund_retry_after IS NULL OR refund_retry_after <= :now)` (V33, TD-23). Đo lại bằng [refund-retry-backoff.sql](refund-retry-backoff.sql): cùng 500.000 thanh toán, cộng 60 khoản hỏng đã hẹn sang ngày mai và 1 khoản tới hạn nằm sau chúng. PostgreSQL 16 trong container tạm, generic plan.
+
+| | Kế hoạch | Thời gian | Buffer |
+|---|---|---|---|
+| 60 khoản đã hẹn, 1 khoản tới hạn | `Index Scan using ix_payment_refund_pending`, `Filter` loại 60 dòng | 0,035 ms | 3 |
+| Không khoản nào nợ | Như trên | 0,023 ms | 4 |
+
+- **Không cần index mới**: điều kiện lùi chỉ lọc trên các dòng mà index một phần đã thu hẹp (các khoản đang nợ), không trên cả bảng. Câu trả về đúng khoản tới hạn dù 60 khoản hỏng đứng trước nó.
+- Bảng `late_refund` cũng lọc thêm `retry_after`; bảng chỉ chứa khoản đang nợ nên vẫn không cần index.
+

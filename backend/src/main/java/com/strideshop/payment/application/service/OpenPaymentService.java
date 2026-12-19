@@ -1,8 +1,5 @@
 package com.strideshop.payment.application.service;
 
-import java.time.Clock;
-import java.time.Instant;
-
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,16 +19,10 @@ import lombok.RequiredArgsConstructor;
 public class OpenPaymentService implements OpenPaymentUseCase {
 
     private final PaymentRepositoryPort payments;
-    private final Clock clock;
 
     @Override
     @Transactional
     public void open(OpenPaymentCommand command) {
-        payments.save(
-                Payment.open(
-                        command.orderId(),
-                        command.orderNumber(),
-                        command.amount(),
-                        Instant.now(clock)));
+        payments.save(Payment.open(command.orderId(), command.orderNumber(), command.amount()));
     }
 }

@@ -87,7 +87,7 @@ class RefundPaymentServiceTest {
     void alreadyRefunded_callsNobody() {
         // the job and the call right after cancelling may both get here: the second does nothing
         Payment payment = paid("pi_1", true);
-        payment.refunded("pi_1", NOW);
+        payment.refunded("pi_1");
         given(payment);
 
         assertThat(service.refund(ORDER)).isTrue();

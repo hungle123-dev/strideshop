@@ -18,6 +18,7 @@ const COLUMNS = [
   {
     title: f.account,
     links: [
+      { label: f.orderLookup, href: routes.orderLookup },
       { label: f.orders, href: routes.orders },
       { label: f.addresses, href: routes.addresses },
     ],

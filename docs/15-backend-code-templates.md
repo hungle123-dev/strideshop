@@ -632,6 +632,15 @@ public class SalesCountConsumer implements EventConsumer {
 
 Không viết `@RabbitListener`, `@Transactional` hay đoạn chống trùng: phần dùng chung đã tạo queue, mở transaction, ghi dấu và gọi lại khi lỗi ([ADR-0015](adr/0015-rabbitmq-after-outbox.md)). Use case được gọi phải **tham gia** transaction đó; mở `REQUIRES_NEW` thì việc và dấu chống trùng không còn cùng commit.
 
+Bên nhận chỉ làm việc **ngoài DB** (gửi email, `notification/infrastructure/event/OrderEmailConsumer`) thì thêm `worksOutsideDatabase()` trả `true`. Phần dùng chung khi đó không mở transaction: xem dấu, làm việc, xong mới ghi dấu. Lỗi giữa "làm xong" và "ghi dấu" thì làm lại một lần (D-4); vì vậy chỉ dùng cho việc lặp lại được, và use case không ghi DB:
+
+```java
+@Override
+public boolean worksOutsideDatabase() {
+    return true; // gửi SMTP: không giữ kết nối DB trong lúc chờ máy chủ mail
+}
+```
+
 Khi phản ứng **phải** commit cùng việc chính (thanh toán thành công thì đơn `PAID` và trừ kho, không được có thanh toán `PAID` mà đơn vẫn chờ), dùng listener **đồng bộ**: chạy ngay trong `publishAll`, cùng transaction của bên phát; lỗi thì cả hai rollback. Use case nó gọi đòi transaction có sẵn (`MANDATORY`) để không lỡ chạy riêng ([ADR-0012](adr/0012-payment-module.md)):
 
 ```java

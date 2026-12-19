@@ -44,7 +44,7 @@ public class PaymentRecorder {
     @Transactional
     public Recorded recordAttempt(UUID orderId, PaymentProvider provider, String providerRef) {
         Payment payment = byOrder(orderId);
-        PaymentAttempt attempt = payment.recordAttempt(provider, providerRef, Instant.now(clock));
+        PaymentAttempt attempt = payment.recordAttempt(provider, providerRef);
         payments.save(payment);
         return new Recorded(payment.isAcceptingAttempts(), attempt.isOpen());
     }
@@ -60,7 +60,7 @@ public class PaymentRecorder {
     @Transactional
     public void attemptCanceled(String providerRef) {
         Payment payment = byRef(providerRef);
-        payment.attemptCanceled(providerRef, Instant.now(clock));
+        payment.attemptCanceled(providerRef);
         payments.save(payment);
         log.info("payment.attempt.canceled order={} ref={}", payment.getOrderNumber(), providerRef);
     }
@@ -135,7 +135,7 @@ public class PaymentRecorder {
         if (done) {
             return;
         }
-        payment.refunded(providerRef, Instant.now(clock));
+        payment.refunded(providerRef);
         payments.save(payment);
         log.warn(
                 "payment.refunded order={} ref={} status={}",

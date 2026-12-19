@@ -20,6 +20,7 @@ import jakarta.persistence.Version;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
+import com.strideshop.common.jpa.entity.AuditEntity;
 import com.strideshop.payment.domain.model.PaymentStatus;
 
 import lombok.Getter;
@@ -32,7 +33,7 @@ import lombok.Setter;
 @Getter
 @Setter
 @NoArgsConstructor
-public class PaymentJpaEntity {
+public class PaymentJpaEntity extends AuditEntity {
 
     @Id private UUID id;
 
@@ -69,10 +70,4 @@ public class PaymentJpaEntity {
     @JoinColumn(name = "payment_id", nullable = false, updatable = false)
     @OrderBy("position")
     private List<PaymentAttemptJpaEntity> attempts = new ArrayList<>();
-
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private Instant createdAt;
-
-    @Column(name = "updated_at", nullable = false)
-    private Instant updatedAt;
 }

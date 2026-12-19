@@ -39,6 +39,8 @@ server_tokens off;
 # chạy nhiều instance. Khách thật đặt vài đơn một giờ; gửi lại cùng Idempotency-Key cũng tính.
 limit_req_zone $binary_remote_addr zone=place_order:10m rate=1r/m;
 limit_req_zone $binary_remote_addr zone=sign_in:10m rate=10r/m;
+# Tra cứu đơn bằng mã + email (ORD-13): mã đơn có thứ tự nên đoán được; khách thật tra vài lần.
+limit_req_zone $binary_remote_addr zone=order_lookup:10m rate=10r/m;
 limit_req_status 429;
 
 # Gọi bằng IP hay tên miền lạ (máy quét trên internet): đóng kết nối.
@@ -106,6 +108,15 @@ server {
     # Đăng nhập, đăng ký, quên mật khẩu (dội email vào hộp thư người khác)
     location ~ ^/api/v1/auth/(login|register|password/forgot|password/reset)$ {
         limit_req zone=sign_in burst=5 nodelay;
+        error_page 429 = @too_many_requests;
+        include /etc/nginx/snippets/proxy.conf;
+        proxy_set_header Authorization $bearer_only;
+        proxy_pass http://backend;
+    }
+
+    # Tra cứu đơn không cần đăng nhập (ORD-13, M6 plan D-8): chặn dò mã đơn với email
+    location = /api/v1/orders/lookup {
+        limit_req zone=order_lookup burst=5 nodelay;
         error_page 429 = @too_many_requests;
         include /etc/nginx/snippets/proxy.conf;
         proxy_set_header Authorization $bearer_only;

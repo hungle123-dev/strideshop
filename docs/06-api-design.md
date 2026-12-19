@@ -30,7 +30,7 @@
 | 404 | Không tìm thấy (hoặc không có quyền xem — tránh lộ tồn tại) |
 | 409 | Xung đột nghiệp vụ: hết hàng, chuyển trạng thái sai |
 | 422 | Idempotency key dùng lại với body khác |
-| 429 | Vượt rate limit, kèm `Retry-After` (REV-08: nginx staging chặn theo IP cho đặt đơn và các trang đăng nhập, mã `TOO_MANY_REQUESTS`; theo tài khoản ⏳ M7) |
+| 429 | Vượt rate limit, kèm `Retry-After` (REV-08: nginx staging chặn theo IP cho đặt đơn, các trang đăng nhập và tra cứu đơn (ORD-13), mã `TOO_MANY_REQUESTS`; theo tài khoản ⏳ M7) |
 | 500 | Lỗi hệ thống — không lộ stack trace |
 | 503 | Tạm thời chưa trả lời được (cổng thanh toán, kho ảnh); gọi lại sau |
 
@@ -219,14 +219,17 @@ Bảng trên cùng đoạn "lỗi kỹ thuật" là toàn bộ danh mục mã, f
 | GET | `/orders` | Lịch sử đơn | Member |
 | GET | `/orders/{orderNumber}` | Chi tiết đơn | Member (chủ đơn) |
 | POST | `/orders/{orderNumber}/cancel` | Hủy đơn | Member (chủ đơn) |
-| POST | chốt đường dẫn ở ORD-13 | ⏳ M6: `{ orderNumber, email }` → trạng thái, cho khách vãng lai (trang `/orders/lookup`) | Public |
+| POST | `/orders/lookup` | Tra cứu đơn bằng mã đơn + email (ORD-13, FR-ORD-05, BD-15), trang `/orders/lookup` | Public |
 | POST | `/webhooks/stripe` | Nhận sự kiện Stripe, xác thực chữ ký `Stripe-Signature` | Stripe |
 
 **Đơn của tôi** (ORD-08)
 
 - `GET /orders?page=1&pageSize=10` → `UIPageResponse`, mới nhất trước: `{ "number": 1, "size": 10, "totalElements": 3, "totalPages": 1, "numberOfElements": 3, "content": [ { "orderNumber": "SS-2026-000123", "status": "CONFIRMED_COD", "paymentMethod": "COD", "placedAt": "…", "total": { … }, "productName": "Evo Runner", "imageUrl": "…", "totalQuantity": 3 } ] }`. `productName`, `imageUrl` là của dòng hàng đầu tiên.
 - `GET /orders/{orderNumber}` → cùng body với `GET /checkout/orders/{orderNumber}`, gồm `statusHistory: [ { "status": "PENDING_PAYMENT", "at": "…" }, … ]` (cũ nhất trước; ghi chú nội bộ không trả ra) và `refundStatus`: `NONE` (không có gì để hoàn), `PENDING` (đã hủy, đang hoàn tiền), `REFUNDED` (ORD-09).
-- `POST /orders/{orderNumber}/cancel` (ORD-09, FR-ORD-06), không body → `200` cùng body chi tiết đơn, đơn đã `CANCELLED`; đơn đã trả thẻ thì `refundStatus` là `REFUNDED`, hoặc `PENDING` nếu cổng lỗi lúc đó hay khoản hoàn còn đang xử lý ở cổng (job thử lại mỗi phút). REV-08: chỉ ghi `REFUNDED` khi cổng báo tiền đã hoàn xong (Stripe `succeeded`); Stripe báo hoàn hỏng thì lần sau tạo lần hoàn mới, hỏng 3 lần thì dừng, ghi log lỗi `payment.refund.gave-up` để người xử lý. Hủy được khi đơn `PENDING_PAYMENT`, `PAID`, `CONFIRMED_COD`. Lỗi:
+- `POST /orders/lookup` (ORD-13) body `{ "orderNumber": "SS-2026-000123", "email": "lan@example.com" }` → `200` cùng body chi tiết đơn như `GET /orders/{n}`, nhưng che bớt (BD-15): `email` `l***@example.com`, `shippingAddress.fullName` `T. T. Lan`, `phone` `09******67`, `line1`, `line2`, `ward` để trống (giữ quận, tỉnh). Không cần đăng nhập; đơn của tài khoản cũng theo luật này. `Cache-Control: no-store`. Dùng POST để email không nằm trong URL và log truy cập. Email so sau khi chuẩn hóa (bỏ khoảng trắng, chữ thường).
+  - 404 `ORDER_NOT_FOUND`: không có đơn, mã sai dạng, email sai: **cùng một** câu trả lời, để đoán mò không biết đơn có tồn tại không (D-8).
+  - 400 `VALIDATION_FAILED`: thiếu mã hoặc email. 429 `TOO_MANY_REQUESTS`: staging quá 10 lần/phút mỗi IP.
+- `POST /orders/{orderNumber}/cancel` (ORD-09, FR-ORD-06), không body → `200` cùng body chi tiết đơn, đơn đã `CANCELLED`; đơn đã trả thẻ thì `refundStatus` là `REFUNDED`, hoặc `PENDING` nếu cổng lỗi lúc đó hay khoản hoàn còn đang xử lý ở cổng (job thử lại, lùi dần từ 1 phút tới mỗi ngày, PAY-01). REV-08: chỉ ghi `REFUNDED` khi cổng báo tiền đã hoàn xong (Stripe `succeeded`); Stripe báo hoàn hỏng thì lần sau tạo lần hoàn mới, hỏng 3 lần thì dừng, ghi log lỗi `payment.refund.gave-up` để người xử lý. Hủy được khi đơn `PENDING_PAYMENT`, `PAID`, `CONFIRMED_COD`. Lỗi:
   - 404 `ORDER_NOT_FOUND`: không có đơn, hoặc đơn của người khác.
   - 409 `ORDER_INVALID_TRANSITION`: đơn đã xử lý, đã giao, đã hủy, đã hết hạn.
   - 409 `CONCURRENT_MODIFICATION`: request khác (lần bấm hủy khác, nhân viên xử lý đơn) đổi đơn đúng lúc đó. Tải lại đơn để biết kết quả.
@@ -315,7 +318,7 @@ Body bọc `{ "data": … }` như mọi API; `Idempotency-Key` từ ORD-04. COD 
 
 - Thanh toán (`payment.payment` `AWAITING`) đã có từ lúc đặt đơn ([ADR-0012](adr/0012-payment-module.md)). Lần đầu gọi: module payment tạo một lần thử, tức một PaymentIntent cho tổng tiền (idempotency key của Stripe = `<paymentId>-<position>`), và ghi dòng `payment_attempt` `OPEN`. Các lần sau (tải lại trang, hai tab): còn lần thử mở thì đọc lại đúng PaymentIntent đó. Lần thử trước đã bị hủy (job chốt tiền, đặt lại từ giỏ thất bại) thì tạo lần thử mới ở vị trí kế tiếp. Hai request song song cùng ra một PaymentIntent (cùng idempotency key); `uk_payment_attempt_position` giữ một dòng. `clientSecret` không bao giờ lưu ở server.
 - Không có `STRIPE_SECRET_KEY` → `provider: "FAKE"` (M3 plan D-4): `clientSecret` giả, Stripe.js không dùng được.
-- 404 `ORDER_NOT_FOUND`: như trang xác nhận (thiếu/sai cookie, quá 1 giờ…). 409 `ORDER_NOT_PAYABLE`: đơn COD hoặc không còn `PENDING_PAYMENT`. 409 `PAYMENT_CLOSED`: đơn vừa hết hạn hoặc bị thay trong lúc tạo lần thử (lần thử vừa tạo bị hủy ở cổng). 503 `PAYMENT_PROVIDER_UNAVAILABLE`: Stripe lỗi hoặc quá thời gian (`strideshop.payment.stripe.read-timeout`, mặc định 10 s); đơn và lượt giữ hàng vẫn nguyên, gọi lại được. Không ai trả thì job hết hạn (ORD-07) dọn đơn như mọi đơn thẻ.
+- 404 `ORDER_NOT_FOUND`: như trang xác nhận (thiếu/sai cookie, quá 1 giờ…). 409 `ORDER_NOT_PAYABLE`: đơn COD hoặc không còn `PENDING_PAYMENT`. 409 `PAYMENT_CLOSED`: đơn vừa hết hạn hoặc bị thay trong lúc tạo lần thử (lần thử vừa tạo bị hủy ở cổng). 503 `PAYMENT_PROVIDER_UNAVAILABLE`: Stripe lỗi hoặc quá thời gian (3 s kết nối, 8 s đọc, thử lại 1 lần: chậm nhất khoảng 22,5 s, PAY-01); đơn và lượt giữ hàng vẫn nguyên, gọi lại được. Không ai trả thì job hết hạn (ORD-07) dọn đơn như mọi đơn thẻ.
 
 Response đặt đơn:
 

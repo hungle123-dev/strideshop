@@ -105,7 +105,7 @@ backend/
     ├── fulfillment/                 BC, khi tích hợp GHN (TD-13)     ⏳
     ├── loyalty/, drop/              BC                               ⏳ M8
     ├── search/                      không phải BC: read model PLP (ADR-0008)   ✅ M1; M6 full-text, facet; AI-1 hybrid
-    ├── notification/                không phải BC: gửi email (generic)        ⏳ M6 (hiện tại: OrderNotificationPort ghi log trong ordering; identity tự gửi mail đặt lại mật khẩu)
+    ├── notification/                không phải BC: email đơn hàng            ✅ M6 NOTI-01 (identity vẫn tự gửi mail đặt lại mật khẩu)
     └── devseed/                     không phải BC: công cụ sinh dữ liệu dev
 ```
 

@@ -38,12 +38,10 @@ public class PaymentPersistenceAdapter implements PaymentRepositoryPort {
             entity.setOrderNumber(payment.getOrderNumber());
             entity.setCurrency(payment.getAmount().currency().getCurrencyCode());
             entity.setAmount(payment.getAmount().amountMinor());
-            entity.setCreatedAt(payment.getCreatedAt());
         }
         entity.setStatus(payment.getStatus());
         entity.setPaidRef(payment.getPaidRef());
         entity.setRefundRequestedAt(payment.getRefundRequestedAt());
-        entity.setUpdatedAt(payment.getUpdatedAt());
 
         Map<UUID, PaymentAttemptJpaEntity> stored =
                 entity.getAttempts().stream()
@@ -58,11 +56,9 @@ public class PaymentPersistenceAdapter implements PaymentRepositoryPort {
                 row.setPosition(attempt.getPosition());
                 row.setProvider(attempt.getProvider());
                 row.setProviderRef(attempt.getProviderRef());
-                row.setCreatedAt(attempt.getCreatedAt());
                 entity.getAttempts().add(row);
             }
             row.setStatus(attempt.getStatus());
-            row.setUpdatedAt(attempt.getUpdatedAt());
         }
         // flush now: a concurrent writer fails here (version, uk_payment_attempt_position) as an
         // exception the caller can tell apart, not at commit
@@ -96,8 +92,6 @@ public class PaymentPersistenceAdapter implements PaymentRepositoryPort {
                         entity.getAttempts().stream()
                                 .map(PaymentPersistenceAdapter::toDomain)
                                 .toList())
-                .createdAt(entity.getCreatedAt())
-                .updatedAt(entity.getUpdatedAt())
                 .build();
     }
 
@@ -108,8 +102,6 @@ public class PaymentPersistenceAdapter implements PaymentRepositoryPort {
                 .provider(row.getProvider())
                 .providerRef(row.getProviderRef())
                 .status(row.getStatus())
-                .createdAt(row.getCreatedAt())
-                .updatedAt(row.getUpdatedAt())
                 .build();
     }
 }

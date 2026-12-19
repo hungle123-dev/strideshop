@@ -145,6 +145,29 @@ class StripePaymentProviderTest {
     }
 
     @Test
+    void stripeHanging_givesUpWithinTheWorstCallTime_afterOneRetry() {
+        // PAY-01 (TD-15): khách ở bước thanh toán và job đều biết chờ tối đa bao lâu
+        PaymentProperties.Stripe config = new PaymentProperties.Stripe();
+        config.setSecretKey("sk_test_123");
+        config.setApiBase(stripe.baseUrl());
+        config.setReadTimeout(Duration.ofMillis(500));
+        config.setMaxNetworkRetries(1);
+        StripePaymentProvider retrying =
+                new StripePaymentProvider(PaymentConfiguration.stripeClient(config));
+        stripe.stubFor(
+                post(urlEqualTo("/v1/payment_intents"))
+                        .willReturn(aResponse().withStatus(200).withFixedDelay(5_000)));
+
+        long start = System.nanoTime();
+        assertThatThrownBy(() -> retrying.createAttempt(REQUEST))
+                .isInstanceOf(PaymentProviderUnavailableException.class);
+        Duration took = Duration.ofNanos(System.nanoTime() - start);
+
+        assertThat(took).isLessThan(config.worstCallTime());
+        stripe.verify(2, postRequestedFor(urlEqualTo("/v1/payment_intents")));
+    }
+
+    @Test
     void retrievesAnExistingIntent_forItsClientSecret() {
         stripe.stubFor(
                 get(urlEqualTo("/v1/payment_intents/pi_3Abc"))

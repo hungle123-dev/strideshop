@@ -59,6 +59,9 @@ public class SecurityConfig {
                                 .requestMatchers(
                                         "/api/v1/cart/**", "/api/v1/checkout/**", SIGN_IN + "**")
                                 .permitAll()
+                                // tra cứu đơn bằng mã + email (ORD-13): chỉ xem, đã che
+                                .requestMatchers(HttpMethod.POST, "/api/v1/orders/lookup")
+                                .permitAll()
                                 // Stripe gọi vào: tự kiểm chữ ký riêng (ORD-06)
                                 .requestMatchers("/api/v1/webhooks/**")
                                 .permitAll()

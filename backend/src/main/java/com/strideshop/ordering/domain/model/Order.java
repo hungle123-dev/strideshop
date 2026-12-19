@@ -22,6 +22,7 @@ import com.strideshop.ordering.domain.event.OrderDeliveredEvent;
 import com.strideshop.ordering.domain.event.OrderPaidEvent;
 import com.strideshop.ordering.domain.event.OrderPlacedEvent;
 import com.strideshop.ordering.domain.event.OrderReturnedEvent;
+import com.strideshop.ordering.domain.event.OrderShippedEvent;
 import com.strideshop.ordering.domain.exception.InvalidOrderTransitionException;
 import com.strideshop.ordering.domain.exception.OrderTotalMismatchException;
 import com.strideshop.ordering.domain.exception.ReturnWindowExpiredException;
@@ -237,6 +238,7 @@ public class Order extends AggregateRoot<UUID> {
         String tracking = Preconditions.requireNotBlank(trackingNo, "trackingNo").strip();
         transitionTo(OrderStatus.SHIPPED, now, "tracking " + tracking, staffId);
         this.trackingNo = tracking;
+        registerEvent(OrderShippedEvent.of(id, tracking, now));
     }
 
     public void deliver(UUID staffId, Instant now) {

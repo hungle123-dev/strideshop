@@ -10,7 +10,7 @@ import com.strideshop.common.domain.model.Email;
 import com.strideshop.common.domain.model.Money;
 
 /** Dữ liệu mẫu cho test của ordering. */
-final class OrderFixtures {
+public final class OrderFixtures {
 
     static final Currency USD = Currency.getInstance("USD");
     static final Instant NOW = Instant.parse("2026-12-10T10:00:00Z");
@@ -49,7 +49,7 @@ final class OrderFixtures {
     }
 
     /** Gom tham số của {@link Order#place} để test chỉ đổi đúng trường cần thử. */
-    record OrderSpec(
+    public record OrderSpec(
             OrderNumber number,
             UUID customerId,
             Email email,
@@ -58,7 +58,7 @@ final class OrderFixtures {
             OrderCharges charges,
             PaymentMethod paymentMethod) {}
 
-    static Order place(OrderSpec spec, Instant now) {
+    public static Order place(OrderSpec spec, Instant now) {
         return Order.place(
                 spec.number(),
                 spec.customerId(),
@@ -72,7 +72,7 @@ final class OrderFixtures {
     }
 
     /** 2 x 100.00 + 1 x 50.00 = 250.00, giảm 25.00, phí ship 10.00 → tổng 235.00. */
-    static OrderSpec newOrder(PaymentMethod method) {
+    public static OrderSpec newOrder(PaymentMethod method) {
         List<OrderLine> lines = List.of(line(10_000, 2), line(5_000, 1));
         OrderCharges charges = new OrderCharges(usd(25_000), usd(2_500), usd(1_000), usd(23_500));
         return new OrderSpec(

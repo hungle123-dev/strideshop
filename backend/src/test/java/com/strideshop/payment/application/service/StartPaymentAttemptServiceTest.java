@@ -1,7 +1,6 @@
 package com.strideshop.payment.application.service;
 
 import static com.strideshop.payment.application.service.PaymentFixtures.AMOUNT;
-import static com.strideshop.payment.application.service.PaymentFixtures.NOW;
 import static com.strideshop.payment.application.service.PaymentFixtures.NUMBER;
 import static com.strideshop.payment.application.service.PaymentFixtures.ORDER;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -84,7 +83,7 @@ class StartPaymentAttemptServiceTest {
     @Test
     void previousAttemptExpired_aNewOneGetsTheNextPosition() {
         Payment payment = given(PaymentFixtures.withOpenAttempt("pi_old"));
-        payment.attemptCanceled("pi_old", NOW);
+        payment.attemptCanceled("pi_old");
         when(provider.createAttempt(any())).thenReturn(CREATED);
         when(recorder.recordAttempt(ORDER, PaymentProvider.FAKE, "pi_new")).thenReturn(OPEN);
 
@@ -98,7 +97,7 @@ class StartPaymentAttemptServiceTest {
     @Test
     void paymentNoLongerAccepting_isRefused_beforeCallingTheProvider() {
         Payment payment = PaymentFixtures.awaiting();
-        payment.close(NOW);
+        payment.close();
         given(payment);
 
         assertThatThrownBy(() -> service.start(ORDER))
@@ -161,8 +160,8 @@ class StartPaymentAttemptServiceTest {
         // read 1 saw no attempt; meanwhile attempt 1 was created and canceled by another request
         Payment stale = PaymentFixtures.awaiting();
         Payment fresh = PaymentFixtures.awaiting();
-        fresh.recordAttempt(PaymentProvider.FAKE, "pi_dead", NOW);
-        fresh.attemptCanceled("pi_dead", NOW);
+        fresh.recordAttempt(PaymentProvider.FAKE, "pi_dead");
+        fresh.attemptCanceled("pi_dead");
         when(payments.findByOrderId(ORDER))
                 .thenReturn(Optional.of(stale))
                 .thenReturn(Optional.of(fresh));

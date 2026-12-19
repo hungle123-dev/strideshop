@@ -58,8 +58,6 @@ public class Payment extends AggregateRoot<UUID> {
     private Instant refundRequestedAt;
 
     private List<PaymentAttempt> attempts = new ArrayList<>();
-    private Instant createdAt;
-    private Instant updatedAt;
 
     @Builder
     private static Payment rehydrate(
@@ -70,9 +68,7 @@ public class Payment extends AggregateRoot<UUID> {
             PaymentStatus status,
             String paidRef,
             Instant refundRequestedAt,
-            List<PaymentAttempt> attempts,
-            Instant createdAt,
-            Instant updatedAt) {
+            List<PaymentAttempt> attempts) {
         Payment payment = new Payment();
         payment.id = id;
         payment.orderId = orderId;
@@ -82,17 +78,14 @@ public class Payment extends AggregateRoot<UUID> {
         payment.paidRef = paidRef;
         payment.refundRequestedAt = refundRequestedAt;
         payment.attempts = attempts == null ? new ArrayList<>() : new ArrayList<>(attempts);
-        payment.createdAt = createdAt;
-        payment.updatedAt = updatedAt;
         return payment;
     }
 
     /** Đơn trả trực tuyến vừa được đặt: chờ tiền. */
-    public static Payment open(UUID orderId, String orderNumber, Money amount, Instant now) {
+    public static Payment open(UUID orderId, String orderNumber, Money amount) {
         Preconditions.requireNonNull(orderId, "orderId");
         String number = Preconditions.requireNotBlank(orderNumber, "orderNumber").strip();
         Preconditions.requireNonNull(amount, "amount");
-        Preconditions.requireNonNull(now, "now");
         if (amount.amountMinor() <= 0) {
             throw new IllegalArgumentException("amount must be positive: " + amount);
         }
@@ -102,8 +95,6 @@ public class Payment extends AggregateRoot<UUID> {
                 .orderNumber(number)
                 .amount(amount)
                 .status(PaymentStatus.AWAITING)
-                .createdAt(now)
-                .updatedAt(now)
                 .build();
     }
 
@@ -137,22 +128,19 @@ public class Payment extends AggregateRoot<UUID> {
      * nhờ idempotency key) thì trả lại lần thử đã ghi. Ghi cả khi thanh toán đã hết nhận; bên gọi
      * xem {@link #isAcceptingAttempts()} rồi hủy ở cổng.
      */
-    public PaymentAttempt recordAttempt(PaymentProvider provider, String providerRef, Instant now) {
+    public PaymentAttempt recordAttempt(PaymentProvider provider, String providerRef) {
         Optional<PaymentAttempt> existing = findAttempt(providerRef);
         if (existing.isPresent()) {
             return existing.get();
         }
-        PaymentAttempt attempt =
-                PaymentAttempt.open(nextAttemptPosition(), provider, providerRef, now);
+        PaymentAttempt attempt = PaymentAttempt.open(nextAttemptPosition(), provider, providerRef);
         attempts.add(attempt);
-        updatedAt = now;
         return attempt;
     }
 
     /** Cổng xác nhận lần thử đã hủy hoặc hết hạn: tiền không thể về cho nó nữa. */
-    public void attemptCanceled(String providerRef, Instant now) {
-        attempt(providerRef).cancel(now);
-        updatedAt = now;
+    public void attemptCanceled(String providerRef) {
+        attempt(providerRef).cancel();
     }
 
     /**
@@ -170,14 +158,14 @@ public class Payment extends AggregateRoot<UUID> {
         if (attempt.hasRef(paidRef) || attempt.getStatus() == AttemptStatus.REFUNDED) {
             return PaymentConfirmation.ALREADY_CONFIRMED;
         }
+        Preconditions.requireNonNull(now, "now");
         if (attempt.isOpen()) {
-            attempt.succeed(now);
+            attempt.succeed();
         } else if (attempt.getStatus() != AttemptStatus.SUCCEEDED) {
             // CANCELED: cổng đã hứa lần thử này không thu được tiền nữa
             throw new InvalidPaymentTransitionException(
                     "attempt " + providerRef, attempt.getStatus(), AttemptStatus.SUCCEEDED);
         }
-        updatedAt = now;
         if (status != PaymentStatus.AWAITING) {
             return PaymentConfirmation.REFUND_REQUIRED;
         }
@@ -193,8 +181,7 @@ public class Payment extends AggregateRoot<UUID> {
     }
 
     /** Đơn kết thúc trước khi trả (hết hạn, bị thay): không nhận lần thử mới nữa. */
-    public void close(Instant now) {
-        Preconditions.requireNonNull(now, "now");
+    public void close() {
         if (status != PaymentStatus.AWAITING) {
             throw new InvalidPaymentTransitionException("payment", status, PaymentStatus.CLOSED);
         }
@@ -203,7 +190,6 @@ public class Payment extends AggregateRoot<UUID> {
                     "Payment of " + orderNumber + " still has an open attempt");
         }
         status = PaymentStatus.CLOSED;
-        updatedAt = now;
     }
 
     /**
@@ -217,7 +203,6 @@ public class Payment extends AggregateRoot<UUID> {
         }
         if (refundRequestedAt == null) {
             refundRequestedAt = now;
-            updatedAt = now;
         }
     }
 
@@ -230,9 +215,9 @@ public class Payment extends AggregateRoot<UUID> {
      * Cổng đã hoàn toàn bộ tiền của lần thử {@code providerRef}. Là lần thử đã trả cho đơn thì
      * thanh toán thành {@code REFUNDED}; tiền về muộn thì thanh toán giữ {@code CLOSED}.
      */
-    public void refunded(String providerRef, Instant now) {
+    public void refunded(String providerRef) {
         PaymentAttempt attempt = attempt(providerRef);
-        attempt.refund(now);
+        attempt.refund();
         if (attempt.hasRef(paidRef)) {
             if (status != PaymentStatus.PAID) {
                 throw new InvalidPaymentTransitionException(
@@ -240,7 +225,6 @@ public class Payment extends AggregateRoot<UUID> {
             }
             status = PaymentStatus.REFUNDED;
         }
-        updatedAt = now;
     }
 
     private PaymentAttempt attempt(String providerRef) {

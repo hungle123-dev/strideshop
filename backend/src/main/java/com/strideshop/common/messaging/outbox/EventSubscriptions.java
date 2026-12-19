@@ -23,13 +23,18 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class EventSubscriptions implements SmartInitializingSingleton {
 
-    /** Một bên nhận của một loại sự kiện. */
-    record Subscription(String consumer, Consumer<DomainEvent> handler) {}
+    /**
+     * Một bên nhận của một loại sự kiện.
+     *
+     * @param outsideDatabase xem {@link EventConsumer#worksOutsideDatabase}
+     */
+    record Subscription(String consumer, Consumer<DomainEvent> handler, boolean outsideDatabase) {}
 
     private final ObjectProvider<EventConsumer> consumers;
     private final Map<String, Class<? extends DomainEvent>> types = new HashMap<>();
     private final Map<String, List<Subscription>> subscriptions = new HashMap<>();
     private String registering;
+    private boolean registeringOutsideDatabase;
 
     @Override
     public void afterSingletonsInstantiated() {
@@ -38,6 +43,7 @@ public class EventSubscriptions implements SmartInitializingSingleton {
                 .forEach(
                         consumer -> {
                             registering = consumer.name();
+                            registeringOutsideDatabase = consumer.worksOutsideDatabase();
                             // Queue của tên đã bỏ bị xóa mỗi lần nối broker (RetiredQueues).
                             if (RetiredQueues.CONSUMERS.contains(registering)) {
                                 throw new IllegalStateException(
@@ -58,7 +64,11 @@ public class EventSubscriptions implements SmartInitializingSingleton {
             throw new IllegalStateException(
                     "Duplicate subscription: %s by %s".formatted(type.getName(), registering));
         }
-        existing.add(new Subscription(registering, event -> handler.accept(type.cast(event))));
+        existing.add(
+                new Subscription(
+                        registering,
+                        event -> handler.accept(type.cast(event)),
+                        registeringOutsideDatabase));
     }
 
     boolean wants(DomainEvent event) {

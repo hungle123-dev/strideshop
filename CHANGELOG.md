@@ -8,6 +8,8 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ### Added
 
+- Khách nhận email khi đơn được xác nhận, gửi đi (kèm mã vận đơn), giao xong và bị hủy (NOTI-01). Email hủy nói rõ tiền **sẽ** được hoàn hay không có gì phải hoàn. Thành viên được dẫn tới trang đơn, khách vãng lai tới trang tra cứu đã điền sẵn mã đơn. Staging gửi vào Mailpit.
+- Khách vãng lai tra cứu đơn bằng mã đơn và email ở `/orders/lookup` (ORD-13, `POST /api/v1/orders/lookup`): xem trạng thái, hàng, tiền; tên, số điện thoại, địa chỉ bị che. Sai mã hay sai email đều nhận cùng một câu trả lời; staging giới hạn 10 lần/phút mỗi IP. Link ở chân trang.
 - Việc sau khi đơn commit (dọn giỏ, xác nhận, số bán) đi qua outbox trong PostgreSQL (EVT-01, ADR-0014): app bị tắt đột ngột thì bật lại vẫn làm nốt, lỗi thì tự thử lại 5 lần, một việc lỗi không kéo theo việc khác. Migration V29. Cách xem và chạy lại sự kiện hỏng ở `docs/runbooks/staging.md` §8.
 - RabbitMQ đưa sự kiện từ outbox tới từng bên nhận (EVT-02, ADR-0015): mỗi bên một queue, lỗi thì thử lại giãn dần, hỏng 5 lần thì vào queue lỗi chờ người xem. RabbitMQ tắt thì khách vẫn đặt được đơn, việc sau đơn chờ và tự đi hết khi nó bật lại. Số đo `outbox_lag_seconds`, `events_failed_total`. **Staging cần thêm `RABBITMQ_PASSWORD`**, xem `docs/runbooks/staging.md` §4.
 - Đơn thẻ chưa trả có **Đổi cách thanh toán** và **Hủy** (REV-07): hàng về lại giỏ, địa chỉ đã gõ vẫn còn. Dùng được cả với khách vãng lai. API mới `POST /checkout/orders/{n}/cancel`.
@@ -18,6 +20,8 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ### Fixed
 
+- Lời gọi Stripe có hạn tổng 22,5 giây, tính cả lần thử lại; job hết hạn và job hoàn tiền dừng lô trước khi mất khóa (PAY-01, TD-15).
+- Khoản hoàn tiền hỏng mãi không còn chặn các khoản sau: mỗi khoản chưa xong được hẹn lại lâu dần, từ 1 phút tới mỗi ngày một lần, và ghi log lỗi khi đã thử 6 lần (PAY-01, TD-23, V33).
 - Hoàn tiền Stripe chỉ ghi "đã hoàn" khi Stripe báo xong (REV-08). Trước đây yêu cầu còn chờ đã bị ghi là xong, và lần hoàn hỏng thì thử lại mãi bằng khóa cũ. Tiền tới sau khi đơn đã hủy được ghi nợ trong DB (V31) để job hoàn, không còn trông vào webhook gửi lại.
 - Khách vãng lai đặt đơn thẻ rồi đăng nhập: đơn hết hạn thì hàng về giỏ tài khoản, không về giỏ khách cũ (REV-08, V32).
 - App chết giữa lúc đặt đơn: gửi lại cùng `Idempotency-Key` sau 2 phút là đặt được, không phải chờ 24 giờ (REV-08).
@@ -33,6 +37,8 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ### Changed
 
+- Bên nhận sự kiện gửi email chạy ngoài transaction DB, gửi xong mới ghi dấu: máy chủ mail chậm không còn giữ kết nối DB (NOTI-01, review A-2). Bên nhận `order-confirmation` (ghi log) được thay bằng `order-email`.
+- Thời điểm tạo, sửa của thanh toán do lớp lưu trữ đặt, không còn nằm trong domain (TD-19).
 - Staging: trang cửa hàng và admin không còn basic auth, mở như site thật. `/mail` (thấy link đặt lại mật khẩu của mọi người) và readiness vẫn sau basic auth.
 - **API (REV-08)**: `GET /cart` có thêm `restored` (có thể `null`); `POST /checkout/quote` có thể trả 409 `INSUFFICIENT_STOCK`.
 - **API (REV-07)**: đặt đơn bắt buộc `expectedCartVersion` (lấy từ `cartVersion` của `/checkout/quote`) và phường/xã; sổ địa chỉ cũng bắt buộc phường/xã. Bỏ mã lỗi `CART_ALREADY_ORDERED`, `CHECKOUT_IN_PROGRESS`, `PREVIOUS_ORDER_PAID`, `PREVIOUS_ORDER_PAYMENT_PENDING`; thêm `CART_CHANGED`. Dòng giỏ có thêm `maxQuantity`.

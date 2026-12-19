@@ -28,6 +28,7 @@ class ArchitectureTest {
                     "customer",
                     "identity",
                     "inventory",
+                    "notification",
                     "ordering",
                     "payment",
                     "pricing",

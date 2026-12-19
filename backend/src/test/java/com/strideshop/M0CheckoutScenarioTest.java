@@ -135,7 +135,7 @@ class M0CheckoutScenarioTest {
                         OrderStatus.PROCESSING,
                         OrderStatus.SHIPPED,
                         OrderStatus.DELIVERED);
-        assertThat(order.pullDomainEvents()).hasSize(3); // placed, paid, delivered
+        assertThat(order.pullDomainEvents()).hasSize(4); // placed, paid, shipped, delivered
         assertThat(code.getUsedCount()).isEqualTo(1);
     }
 }

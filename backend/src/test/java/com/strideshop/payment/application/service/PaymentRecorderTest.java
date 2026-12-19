@@ -124,8 +124,8 @@ class PaymentRecorderTest {
         @Test
         void paymentClosed_noDedupeRow_soARetryStillReachesTheRefund() {
             Payment payment = PaymentFixtures.awaiting();
-            payment.close(NOW);
-            payment.recordAttempt(PaymentProvider.FAKE, REF, NOW);
+            payment.close();
+            payment.recordAttempt(PaymentProvider.FAKE, REF);
             givenByRef(payment);
 
             assertThat(recorder.confirm(REF, EVENT)).isEqualTo(PaymentConfirmation.REFUND_REQUIRED);
@@ -161,7 +161,7 @@ class PaymentRecorderTest {
     @Test
     void recordAttempt_onAClosedPayment_isKept_butNotAccepted() {
         Payment payment = PaymentFixtures.awaiting();
-        payment.close(NOW);
+        payment.close();
         when(payments.findByOrderId(ORDER)).thenReturn(Optional.of(payment));
 
         assertThat(recorder.recordAttempt(ORDER, PaymentProvider.FAKE, REF))
@@ -174,7 +174,7 @@ class PaymentRecorderTest {
     void recordAttempt_sameRefAsAnEndedAttempt_saysItIsNotOpen() {
         // the provider handed back an attempt already recorded and canceled (stale position)
         Payment payment = PaymentFixtures.withOpenAttempt(REF);
-        payment.attemptCanceled(REF, NOW);
+        payment.attemptCanceled(REF);
         when(payments.findByOrderId(ORDER)).thenReturn(Optional.of(payment));
 
         assertThat(recorder.recordAttempt(ORDER, PaymentProvider.FAKE, REF))

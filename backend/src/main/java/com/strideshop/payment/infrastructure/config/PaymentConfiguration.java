@@ -24,7 +24,7 @@ public class PaymentConfiguration {
             log.warn("payment.gateway=FAKE: STRIPE_SECRET_KEY is not set, no card is charged");
             return new FakePaymentProvider();
         }
-        log.info("payment.gateway=STRIPE");
+        log.info("payment.gateway=STRIPE worst-call-time={}", config.worstCallTime());
         return new StripePaymentProvider(stripeClient(config));
     }
 

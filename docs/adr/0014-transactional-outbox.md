@@ -46,6 +46,8 @@ Chọn (5).
 
 **Bên nhận tự chặn trùng** (D-4). Nó ghi (`consumer`, `event_id`) vào `common.processed_event` **cùng transaction** với việc nó làm. Việc trong DB vì vậy có tác dụng đúng một lần. Email nằm ngoài DB: gửi xong mà chết trước khi commit dấu thì khách nhận hai thư. SMTP không có cách tránh, chấp nhận.
 
+*Bổ sung NOTI-01 (2026-12-20, review A-2)*: bên nhận làm việc ngoài DB (`worksOutsideDatabase()`) không chạy trong transaction. Nếu chạy trong transaction như bên nhận DB, mỗi email chậm giữ một kết nối DB suốt lúc chờ SMTP: 10 email chậm 10 giây là hết pool, khách không đặt được đơn. Thứ tự cho loại này: xem dấu → gửi → ghi dấu bằng transaction ngắn. Vẫn là ít nhất một lần, cửa sổ gửi trùng như trên. Email được chọn theo chính sự kiện (D-5), không theo trạng thái đơn lúc giao.
+
 **Nhanh.** Commit xong thì một lượt giao chạy ngay trên thread khác. Job mỗi giây là lưới an toàn: nhặt phần còn lại sau khi app chết và các lần thử lại.
 
 **Mỗi instance chỉ một lượt giao một lúc.** Giao một sự kiện cần hai kết nối DB (khóa dòng outbox, và transaction của bên nhận). Mỗi đơn mở một lượt riêng thì khi đông, mọi lượt đều giữ một kết nối và chờ kết nối thứ hai, cả pool treo như REV-03.

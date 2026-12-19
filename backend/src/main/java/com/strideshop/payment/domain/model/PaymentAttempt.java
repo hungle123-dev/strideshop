@@ -1,6 +1,5 @@
 package com.strideshop.payment.domain.model;
 
-import java.time.Instant;
 import java.util.UUID;
 
 import com.strideshop.common.domain.util.Preconditions;
@@ -30,8 +29,6 @@ public class PaymentAttempt {
     private String providerRef;
 
     private AttemptStatus status;
-    private Instant createdAt;
-    private Instant updatedAt;
 
     @Builder
     private static PaymentAttempt rehydrate(
@@ -39,33 +36,25 @@ public class PaymentAttempt {
             int position,
             PaymentProvider provider,
             String providerRef,
-            AttemptStatus status,
-            Instant createdAt,
-            Instant updatedAt) {
+            AttemptStatus status) {
         PaymentAttempt attempt = new PaymentAttempt();
         attempt.id = id;
         attempt.position = position;
         attempt.provider = provider;
         attempt.providerRef = providerRef;
         attempt.status = status;
-        attempt.createdAt = createdAt;
-        attempt.updatedAt = updatedAt;
         return attempt;
     }
 
-    static PaymentAttempt open(
-            int position, PaymentProvider provider, String providerRef, Instant now) {
+    static PaymentAttempt open(int position, PaymentProvider provider, String providerRef) {
         Preconditions.requireNonNull(provider, "provider");
         String ref = Preconditions.requireNotBlank(providerRef, "providerRef").strip();
-        Preconditions.requireNonNull(now, "now");
         return PaymentAttempt.builder()
                 .id(UUID.randomUUID())
                 .position(position)
                 .provider(provider)
                 .providerRef(ref)
                 .status(AttemptStatus.OPEN)
-                .createdAt(now)
-                .updatedAt(now)
                 .build();
     }
 
@@ -77,28 +66,26 @@ public class PaymentAttempt {
         return providerRef.equals(ref);
     }
 
-    void succeed(Instant now) {
-        transitionTo(AttemptStatus.OPEN, AttemptStatus.SUCCEEDED, now);
+    void succeed() {
+        transitionTo(AttemptStatus.OPEN, AttemptStatus.SUCCEEDED);
     }
 
     /** Cổng xác nhận đã hủy. Đã hủy rồi thì thôi: hai lần hỏi cổng có thể cùng thấy đã hủy. */
-    void cancel(Instant now) {
+    void cancel() {
         if (status == AttemptStatus.CANCELED) {
             return;
         }
-        transitionTo(AttemptStatus.OPEN, AttemptStatus.CANCELED, now);
+        transitionTo(AttemptStatus.OPEN, AttemptStatus.CANCELED);
     }
 
-    void refund(Instant now) {
-        transitionTo(AttemptStatus.SUCCEEDED, AttemptStatus.REFUNDED, now);
+    void refund() {
+        transitionTo(AttemptStatus.SUCCEEDED, AttemptStatus.REFUNDED);
     }
 
-    private void transitionTo(AttemptStatus required, AttemptStatus target, Instant now) {
-        Preconditions.requireNonNull(now, "now");
+    private void transitionTo(AttemptStatus required, AttemptStatus target) {
         if (status != required) {
             throw new InvalidPaymentTransitionException("attempt " + providerRef, status, target);
         }
         status = target;
-        updatedAt = now;
     }
 }

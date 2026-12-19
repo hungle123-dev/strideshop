@@ -1,6 +1,5 @@
 package com.strideshop.payment.infrastructure.persistence.entity;
 
-import java.time.Instant;
 import java.util.UUID;
 
 import jakarta.persistence.Column;
@@ -10,6 +9,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
+import com.strideshop.common.jpa.entity.AuditEntity;
 import com.strideshop.payment.domain.model.AttemptStatus;
 import com.strideshop.payment.domain.model.PaymentProvider;
 
@@ -23,7 +23,7 @@ import lombok.Setter;
 @Getter
 @Setter
 @NoArgsConstructor
-public class PaymentAttemptJpaEntity {
+public class PaymentAttemptJpaEntity extends AuditEntity {
 
     @Id private UUID id;
 
@@ -40,10 +40,4 @@ public class PaymentAttemptJpaEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)
     private AttemptStatus status;
-
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private Instant createdAt;
-
-    @Column(name = "updated_at", nullable = false)
-    private Instant updatedAt;
 }
