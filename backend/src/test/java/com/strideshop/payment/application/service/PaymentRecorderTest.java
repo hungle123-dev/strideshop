@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -24,6 +25,7 @@ import org.mockito.ArgumentCaptor;
 import com.strideshop.common.domain.event.DomainEvent;
 import com.strideshop.common.domain.event.DomainEventPublisher;
 import com.strideshop.payment.application.dto.ProviderEventCommand;
+import com.strideshop.payment.application.port.driven.LateRefundsPort;
 import com.strideshop.payment.application.port.driven.PaymentRepositoryPort;
 import com.strideshop.payment.application.port.driven.ProcessedProviderEventPort;
 import com.strideshop.payment.application.service.PaymentRecorder.Recorded;
@@ -49,8 +51,10 @@ class PaymentRecorderTest {
     private final PaymentRepositoryPort payments = mock(PaymentRepositoryPort.class);
     private final ProcessedProviderEventPort processed = mock(ProcessedProviderEventPort.class);
     private final DomainEventPublisher events = mock(DomainEventPublisher.class);
+    private final LateRefundsPort lateRefunds = mock(LateRefundsPort.class);
     private final PaymentRecorder recorder =
-            new PaymentRecorder(payments, processed, events, Clock.fixed(NOW, ZoneOffset.UTC));
+            new PaymentRecorder(
+                    payments, processed, lateRefunds, events, Clock.fixed(NOW, ZoneOffset.UTC));
 
     private Payment givenByRef(Payment payment) {
         when(payments.findByProviderRef(REF)).thenReturn(Optional.of(payment));
@@ -127,6 +131,8 @@ class PaymentRecorderTest {
             assertThat(recorder.confirm(REF, EVENT)).isEqualTo(PaymentConfirmation.REFUND_REQUIRED);
             verifyNoInteractions(processed);
             verify(payments).save(payment);
+            // REV-08: the debt is written with the money, the job finds it if the refund fails
+            verify(lateRefunds).owe(REF, NOW);
         }
 
         @Test
@@ -205,5 +211,6 @@ class PaymentRecorderTest {
 
         assertThat(payment.getStatus()).isEqualTo(PaymentStatus.REFUNDED);
         verify(payments).save(payment);
+        verify(lateRefunds, times(2)).settle(REF);
     }
 }

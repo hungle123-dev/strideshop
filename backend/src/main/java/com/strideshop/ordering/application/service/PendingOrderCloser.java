@@ -105,7 +105,11 @@ public class PendingOrderCloser {
         releaseReservation.release(order.getId());
         transition.accept(order);
         orders.save(order);
-        cartItems.restore(order.getCustomerId(), order.getCartId(), quantitiesOf(order));
+        cartItems.restore(
+                order.getNumber().value(),
+                order.getCustomerId(),
+                order.getCartId(),
+                quantitiesOf(order));
         // Event lấy từ `order` (đối tượng đã đổi trạng thái), không phải bản save trả về.
         events.publishAll(order.pullDomainEvents());
         log.info("order.closed number={} status={}", order.getNumber(), order.getStatus());

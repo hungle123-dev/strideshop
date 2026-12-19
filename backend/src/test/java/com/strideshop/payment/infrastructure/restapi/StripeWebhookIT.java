@@ -40,7 +40,11 @@ import com.strideshop.common.domain.model.Money;
 import com.strideshop.inventory.domain.model.StockItem;
 import com.strideshop.inventory.infrastructure.adapter.StockItemPersistenceAdapter;
 import com.strideshop.payment.application.dto.ProviderEventCommand;
+import com.strideshop.payment.application.port.driven.PaymentProviderPort;
 import com.strideshop.payment.application.port.driving.HandleProviderEventUseCase;
+import com.strideshop.payment.application.port.driving.RetryPendingRefundsUseCase;
+import com.strideshop.payment.application.port.driving.RetryPendingRefundsUseCase.RefundRun;
+import com.strideshop.payment.infrastructure.adapter.FakePaymentProvider;
 import com.strideshop.support.AsyncTasks;
 import com.strideshop.support.IntegrationTest;
 
@@ -71,6 +75,8 @@ class StripeWebhookIT {
     @Autowired HandleProviderEventUseCase handleProviderEvent;
     @Autowired JdbcClient jdbc;
     @Autowired AsyncTasks asyncTasks;
+    @Autowired PaymentProviderPort provider;
+    @Autowired RetryPendingRefundsUseCase retryRefunds;
 
     private UUID sku;
 
@@ -97,6 +103,7 @@ class StripeWebhookIT {
         for (String table :
                 new String[] {
                     "payment.processed_provider_event",
+                    "payment.late_refund",
                     "payment.payment",
                     "common.idempotency_key",
                     "ordering.orders",
@@ -269,6 +276,36 @@ class StripeWebhookIT {
 
         assertThat(deliver(StripeTestEvents.succeeded("evt_late", order.ref()))).hasStatusOk();
         assertThat(attemptStatus(order)).isEqualTo("REFUNDED");
+        assertThat(count("payment.late_refund")).isZero();
+    }
+
+    /**
+     * REV-08: Stripe redelivers a webhook for three days at most. The debt is written with the
+     * money, so when the refund keeps failing and the redeliveries stop, the refund job still finds
+     * it.
+     */
+    @Test
+    void lateMoney_refundFailing_isOwedInTheDatabase_andTheJobRefundsItAfterTheWebhookGaveUp() {
+        CardOrder order = placeCardOrderAndStartPayment();
+        expireLeavingTheAttemptOpen(order);
+        FakePaymentProvider fake = (FakePaymentProvider) provider;
+        fake.failRefunds(true);
+        try {
+            MvcTestResult result = deliver(StripeTestEvents.succeeded("evt_late", order.ref()));
+
+            // not 2xx: Stripe redelivers while it still does
+            assertThat(result).hasStatus(HttpStatus.SERVICE_UNAVAILABLE);
+            assertThat(attemptStatus(order)).isEqualTo("SUCCEEDED");
+            assertThat(count("payment.late_refund")).isOne();
+        } finally {
+            fake.failRefunds(false);
+        }
+
+        assertThat(retryRefunds.retryPending(50)).isEqualTo(new RefundRun(1, 0, 0));
+        assertThat(attemptStatus(order)).isEqualTo("REFUNDED");
+        assertThat(paymentStatus(order)).isEqualTo("CLOSED");
+        assertThat(count("payment.late_refund")).isZero();
+        assertThat(retryRefunds.retryPending(50)).isEqualTo(new RefundRun(0, 0, 0));
     }
 
     @Test

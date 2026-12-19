@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Test;
 
 import com.strideshop.cart.application.port.driven.AbandonedCartPort;
 import com.strideshop.cart.application.port.driven.AbandonedCartPort.Candidate;
+import com.strideshop.cart.application.port.driven.MergedCartsPort;
 import com.strideshop.cart.application.port.driving.PurgeAbandonedCartsUseCase.PurgeRun;
 
 class PurgeAbandonedCartsServiceTest {
@@ -29,12 +30,14 @@ class PurgeAbandonedCartsServiceTest {
     private static final Instant BEFORE = Instant.parse("2026-11-16T20:23:00Z"); // 30 days
 
     private AbandonedCartPort carts;
+    private MergedCartsPort mergedCarts;
     private PurgeAbandonedCartsService service;
 
     @BeforeEach
     void setUp() {
         carts = mock(AbandonedCartPort.class);
-        service = new PurgeAbandonedCartsService(carts);
+        mergedCarts = mock(MergedCartsPort.class);
+        service = new PurgeAbandonedCartsService(carts, mergedCarts);
     }
 
     @Test

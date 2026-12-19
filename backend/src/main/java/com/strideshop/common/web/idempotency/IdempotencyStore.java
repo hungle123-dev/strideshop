@@ -27,11 +27,24 @@ public class IdempotencyStore {
      *     request khác giữ (đang chạy hoặc đã xong) — xem {@link #find}
      */
     public boolean claim(
-            UUID key, String endpoint, String requestHash, Instant now, Instant expiredBefore) {
+            UUID key,
+            String endpoint,
+            String requestHash,
+            Instant now,
+            Instant expiredBefore,
+            Instant abandonedBefore) {
+        // Key quá hạn nhớ, hoặc kẹt IN_PROGRESS quá lâu (REV-08): app chết giữa chừng thì không ai
+        // bỏ khóa. Đơn thành công ghi DONE trong chính transaction của đơn (TD-14), nên khóa còn
+        // IN_PROGRESS tức là chưa có đơn nào: giành lại không ra đơn thứ hai.
         jdbc.sql(
                         "DELETE FROM common.idempotency_key WHERE idempotency_key = ? AND endpoint"
-                                + " = ? AND created_at < ?")
-                .params(key, endpoint, Timestamp.from(expiredBefore))
+                                + " = ? AND (created_at < ? OR (status = 'IN_PROGRESS' AND"
+                                + " created_at < ?))")
+                .params(
+                        key,
+                        endpoint,
+                        Timestamp.from(expiredBefore),
+                        Timestamp.from(abandonedBefore))
                 .update();
         int inserted =
                 jdbc.sql(

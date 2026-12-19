@@ -72,7 +72,7 @@ class IdempotencyFilterTest {
             verify(chain, never()).doFilter(any(), any());
         }
         assertThat(rejections(3)).allMatch(e -> e instanceof IdempotencyKeyRequiredException);
-        verify(store, never()).claim(any(), any(), any(), any(), any());
+        verify(store, never()).claim(any(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -88,7 +88,13 @@ class IdempotencyFilterTest {
 
     @Test
     void firstRequest_runs_seesTheSameBody_andItsResponseIsStored() throws Exception {
-        when(store.claim(KEY, ENDPOINT, HASH, NOW, NOW.minus(Duration.ofHours(24))))
+        when(store.claim(
+                        KEY,
+                        ENDPOINT,
+                        HASH,
+                        NOW,
+                        NOW.minus(Duration.ofHours(24)),
+                        NOW.minus(Duration.ofMinutes(2))))
                 .thenReturn(true);
         FilterChain chain =
                 (req, res) -> {
@@ -120,7 +126,7 @@ class IdempotencyFilterTest {
 
     @Test
     void businessError_isStoredToo() throws Exception {
-        when(store.claim(any(), any(), any(), any(), any())).thenReturn(true);
+        when(store.claim(any(), any(), any(), any(), any(), any())).thenReturn(true);
 
         filter.doFilter(request(KEY.toString()), response, (req, res) -> respond(res, 409));
 
@@ -131,7 +137,7 @@ class IdempotencyFilterTest {
 
     @Test
     void serverError_releasesTheKey_soARetryRunsAgain() throws Exception {
-        when(store.claim(any(), any(), any(), any(), any())).thenReturn(true);
+        when(store.claim(any(), any(), any(), any(), any(), any())).thenReturn(true);
 
         filter.doFilter(request(KEY.toString()), response, (req, res) -> respond(res, 503));
 
@@ -141,7 +147,7 @@ class IdempotencyFilterTest {
 
     @Test
     void unhandledException_releasesTheKey_andPropagates() {
-        when(store.claim(any(), any(), any(), any(), any())).thenReturn(true);
+        when(store.claim(any(), any(), any(), any(), any(), any())).thenReturn(true);
 
         assertThatThrownBy(
                         () ->
@@ -158,7 +164,7 @@ class IdempotencyFilterTest {
     @Test
     void responseCannotBeStored_clientStillGetsIt_andTheKeyStaysTaken() throws Exception {
         // REV-03: the order is committed by now; a 500 here would be a lie
-        when(store.claim(any(), any(), any(), any(), any())).thenReturn(true);
+        when(store.claim(any(), any(), any(), any(), any(), any())).thenReturn(true);
         doThrow(new IllegalStateException("database down"))
                 .when(store)
                 .complete(any(), any(), anyInt(), any(), any(), any(), any(), any());
@@ -178,7 +184,7 @@ class IdempotencyFilterTest {
 
     @Test
     void keyCannotBeReleased_clientStillGetsTheOriginalError() throws Exception {
-        when(store.claim(any(), any(), any(), any(), any())).thenReturn(true);
+        when(store.claim(any(), any(), any(), any(), any(), any())).thenReturn(true);
         doThrow(new IllegalStateException("database down")).when(store).release(any(), any());
 
         filter.doFilter(request(KEY.toString()), response, (req, res) -> respond(res, 503));
@@ -218,7 +224,7 @@ class IdempotencyFilterTest {
 
     @Test
     void keyReleasedBetweenClaimAndRead_isInProgress() throws Exception {
-        when(store.claim(any(), any(), any(), any(), any())).thenReturn(false);
+        when(store.claim(any(), any(), any(), any(), any(), any())).thenReturn(false);
         when(store.find(KEY, ENDPOINT)).thenReturn(Optional.empty());
 
         filter.doFilter(request(KEY.toString()), response, mock(FilterChain.class));
@@ -254,7 +260,7 @@ class IdempotencyFilterTest {
     }
 
     private void claimedElsewhere(IdempotencyRecord record) {
-        when(store.claim(any(), any(), anyString(), any(), any())).thenReturn(false);
+        when(store.claim(any(), any(), anyString(), any(), any(), any())).thenReturn(false);
         when(store.find(KEY, ENDPOINT)).thenReturn(Optional.of(record));
     }
 

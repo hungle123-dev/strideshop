@@ -1,10 +1,12 @@
 package com.strideshop.payment.infrastructure.adapter;
 
+import java.util.List;
 import java.util.Locale;
 
 import com.strideshop.payment.application.dto.ProviderAttemptRequest;
 import com.strideshop.payment.application.dto.ProviderAttemptView;
 import com.strideshop.payment.application.dto.ProviderPaymentStatus;
+import com.strideshop.payment.application.dto.RefundOutcome;
 import com.strideshop.payment.application.port.driven.PaymentProviderPort;
 import com.strideshop.payment.domain.exception.PaymentProviderUnavailableException;
 import com.strideshop.payment.domain.model.PaymentProvider;
@@ -16,6 +18,7 @@ import com.stripe.model.Refund;
 import com.stripe.net.RequestOptions;
 import com.stripe.param.PaymentIntentCreateParams;
 import com.stripe.param.RefundCreateParams;
+import com.stripe.param.RefundListParams;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -30,8 +33,9 @@ import lombok.extern.slf4j.Slf4j;
  *       tiền không có số lẻ ở cả hai phía (1 = 1 ₫).
  *   <li>Idempotency key của Stripe = {@code <paymentId>-<thứ tự lần thử>}: thư viện tự gửi lại khi
  *       lỗi mạng, hai request song song cũng ra cùng một PaymentIntent.
- *   <li>Hoàn tiền: không ghi số tiền nên Stripe hoàn toàn bộ (BD-16); idempotency key {@code
- *       refund-<id PaymentIntent>} nên webhook gửi lại không hoàn lần hai.
+ *   <li>Hoàn tiền: không ghi số tiền nên Stripe hoàn toàn bộ (BD-16). Hỏi các khoản hoàn đã có
+ *       trước khi tạo, nên gọi lại không hoàn lần hai; chỉ khoản {@code succeeded} mới là xong
+ *       (REV-08).
  *   <li>Hủy: Stripe từ chối hủy PaymentIntent đã thu tiền hoặc đang xử lý ({@code
  *       payment_intent_unexpected_state}); khi đó đọc lại trạng thái thật để bên gọi biết vì sao.
  *   <li>Metadata {@code orderId}, {@code orderNumber}: tra trên Stripe Dashboard, đối soát.
@@ -40,6 +44,9 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @RequiredArgsConstructor
 public class StripePaymentProvider implements PaymentProviderPort {
+
+    /** Số khoản hoàn tối đa cho một lần thử trước khi để người đối soát xem. */
+    static final int MAX_REFUND_TRIES = 3;
 
     private final StripeClient stripe;
 
@@ -86,26 +93,79 @@ public class StripePaymentProvider implements PaymentProviderPort {
         }
     }
 
+    /**
+     * Hỏi các khoản hoàn đã có của PaymentIntent trước (REV-08): idempotency key của Stripe chỉ trả
+     * lại <b>response cũ</b>, không phải trạng thái hiện tại, và bị xóa sau 24 giờ. Có khoản xong
+     * hoặc đang xử lý thì báo nó; mọi khoản đều thất bại thì tạo khoản mới với key mới, tối đa
+     * {@link #MAX_REFUND_TRIES} khoản.
+     */
     @Override
-    public void refund(String orderNumber, String providerRef) {
-        RefundCreateParams params =
-                RefundCreateParams.builder()
-                        .setPaymentIntent(providerRef)
-                        .putMetadata("orderNumber", orderNumber)
-                        .build();
-        RequestOptions options =
-                RequestOptions.builder().setIdempotencyKey("refund-" + providerRef).build();
+    public RefundOutcome refund(String orderNumber, String providerRef) {
         try {
-            Refund refund = stripe.v1().refunds().create(params, options);
+            List<Refund> existing =
+                    stripe.v1()
+                            .refunds()
+                            .list(RefundListParams.builder().setPaymentIntent(providerRef).build())
+                            .getData();
+            RefundOutcome known = outcomeOf(existing);
+            if (known != null) {
+                return known;
+            }
+            if (existing.size() >= MAX_REFUND_TRIES) {
+                log.error(
+                        "payment.refund.gave-up order={} ref={} tries={}: needs reconciliation",
+                        orderNumber,
+                        providerRef,
+                        existing.size());
+                return RefundOutcome.FAILED;
+            }
+            Refund refund = create(orderNumber, providerRef, existing.size());
             log.info(
                     "payment.refund.created order={} ref={} refund={} status={}",
                     orderNumber,
                     providerRef,
                     refund.getId(),
                     refund.getStatus());
+            RefundOutcome created = outcomeOf(List.of(refund));
+            return created == null ? RefundOutcome.PENDING : created;
         } catch (StripeException e) {
             throw unavailable("refund", orderNumber, e);
         }
+    }
+
+    private Refund create(String orderNumber, String providerRef, int previousTries)
+            throws StripeException {
+        RefundCreateParams params =
+                RefundCreateParams.builder()
+                        .setPaymentIntent(providerRef)
+                        .putMetadata("orderNumber", orderNumber)
+                        .build();
+        // Lần đầu giữ đúng key cũ, các khoản hoàn đã tạo trước REV-08 vẫn khớp.
+        String key = "refund-" + providerRef + (previousTries == 0 ? "" : "-" + previousTries);
+        return stripe.v1()
+                .refunds()
+                .create(params, RequestOptions.builder().setIdempotencyKey(key).build());
+    }
+
+    /**
+     * Trạng thái gộp của các khoản hoàn: có khoản {@code succeeded} → xong; có khoản {@code
+     * pending}/{@code requires_action} → đang xử lý; {@code null} khi chưa có khoản nào còn sống
+     * (chưa tạo, hoặc mọi khoản đều {@code failed}/{@code canceled}).
+     */
+    static RefundOutcome outcomeOf(List<Refund> refunds) {
+        boolean pending = false;
+        for (Refund refund : refunds) {
+            switch (refund.getStatus()) {
+                case "succeeded" -> {
+                    return RefundOutcome.DONE;
+                }
+                case "pending", "requires_action" -> pending = true;
+                default -> {
+                    // failed, canceled: khoản này không hoàn được
+                }
+            }
+        }
+        return pending ? RefundOutcome.PENDING : null;
     }
 
     @Override

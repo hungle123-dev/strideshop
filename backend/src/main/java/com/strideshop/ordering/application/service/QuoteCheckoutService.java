@@ -1,8 +1,10 @@
 package com.strideshop.ordering.application.service;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,6 +15,7 @@ import com.strideshop.cart.application.port.driving.CartQueryUseCase;
 import com.strideshop.catalog.application.dto.SkuSummaryView;
 import com.strideshop.catalog.application.port.driving.SkuSummaryQueryUseCase;
 import com.strideshop.common.application.dto.MoneyView;
+import com.strideshop.inventory.application.port.driving.CheckStockUseCase;
 import com.strideshop.ordering.application.dto.CheckoutLineView;
 import com.strideshop.ordering.application.dto.CheckoutQuoteView;
 import com.strideshop.ordering.application.dto.QuoteCheckoutCommand;
@@ -37,6 +40,7 @@ public class QuoteCheckoutService implements QuoteCheckoutUseCase {
     private final CartQueryUseCase cartQuery;
     private final SkuSummaryQueryUseCase skuSummaries;
     private final QuotePriceUseCase pricing;
+    private final CheckStockUseCase stock;
 
     @Override
     @Transactional(readOnly = true)
@@ -56,6 +60,15 @@ public class QuoteCheckoutService implements QuoteCheckoutUseCase {
         if (!unavailable.isEmpty()) {
             throw new CartItemUnavailableException(unavailable);
         }
+        // REV-08: thiếu hàng thì báo ngay ở tóm tắt đầu tiên, không đợi tới lúc bấm "Đặt hàng".
+        stock.requireOrderable(
+                items.stream()
+                        .collect(
+                                Collectors.toMap(
+                                        CartItemView::skuId,
+                                        CartItemView::quantity,
+                                        Integer::sum,
+                                        LinkedHashMap::new)));
 
         List<CheckoutLineView> lines =
                 items.stream()

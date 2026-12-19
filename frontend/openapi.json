@@ -2326,6 +2326,11 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "restored" : {
+            "type" : "null",
+            "$ref" : "#/components/schemas/RestoredResponse",
+            "description" : "Hàng của một đơn chưa trả vừa về lại giỏ (hết hạn, hủy, đổi cách trả). Còn tới khi khách sửa giỏ hoặc đặt đơn"
+          },
           "subtotal" : {
             "type" : "null",
             "$ref" : "#/components/schemas/MoneyView"
@@ -3148,6 +3153,17 @@
           }
         },
         "required" : [ "password", "token" ]
+      },
+      "RestoredResponse" : {
+        "type" : "object",
+        "properties" : {
+          "capped" : {
+            "type" : "boolean"
+          },
+          "orderNumber" : {
+            "type" : "string"
+          }
+        }
       },
       "ShippingAddressResponse" : {
         "type" : "object",

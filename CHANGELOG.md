@@ -11,11 +11,17 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 - Việc sau khi đơn commit (dọn giỏ, xác nhận, số bán) đi qua outbox trong PostgreSQL (EVT-01, ADR-0014): app bị tắt đột ngột thì bật lại vẫn làm nốt, lỗi thì tự thử lại 5 lần, một việc lỗi không kéo theo việc khác. Migration V29. Cách xem và chạy lại sự kiện hỏng ở `docs/runbooks/staging.md` §8.
 - RabbitMQ đưa sự kiện từ outbox tới từng bên nhận (EVT-02, ADR-0015): mỗi bên một queue, lỗi thì thử lại giãn dần, hỏng 5 lần thì vào queue lỗi chờ người xem. RabbitMQ tắt thì khách vẫn đặt được đơn, việc sau đơn chờ và tự đi hết khi nó bật lại. Số đo `outbox_lag_seconds`, `events_failed_total`. **Staging cần thêm `RABBITMQ_PASSWORD`**, xem `docs/runbooks/staging.md` §4.
 - Đơn thẻ chưa trả có **Đổi cách thanh toán** và **Hủy** (REV-07): hàng về lại giỏ, địa chỉ đã gõ vẫn còn. Dùng được cả với khách vãng lai. API mới `POST /checkout/orders/{n}/cancel`.
+- Đơn thẻ hết hạn trả thì trang giỏ báo hàng của đơn nào vừa về, có size bị cắt bớt cũng nói (REV-08). Trang nhập thẻ đếm ngược thời gian giữ hàng.
+- Staging giới hạn đặt đơn và đăng nhập, đăng ký, quên mật khẩu theo IP (REV-08): vượt thì 429 `TOO_MANY_REQUESTS`.
 - Nhân viên tìm đơn theo mã đơn, email hoặc số điện thoại (`GET /admin/orders?q=`, REV-07).
 - Phí giao hàng và mức miễn phí trên web lấy từ server (`GET /checkout/shipping-policy`, REV-07). Trang lỗi riêng cho cửa hàng và trang quản trị.
 
 ### Fixed
 
+- Hoàn tiền Stripe chỉ ghi "đã hoàn" khi Stripe báo xong (REV-08). Trước đây yêu cầu còn chờ đã bị ghi là xong, và lần hoàn hỏng thì thử lại mãi bằng khóa cũ. Tiền tới sau khi đơn đã hủy được ghi nợ trong DB (V31) để job hoàn, không còn trông vào webhook gửi lại.
+- Khách vãng lai đặt đơn thẻ rồi đăng nhập: đơn hết hạn thì hàng về giỏ tài khoản, không về giỏ khách cũ (REV-08, V32).
+- App chết giữa lúc đặt đơn: gửi lại cùng `Idempotency-Key` sau 2 phút là đặt được, không phải chờ 24 giờ (REV-08).
+- Giỏ thiếu hàng thì checkout báo ngay ở bước đầu, không đợi bấm Đặt hàng (REV-08).
 - Đặt đơn xong thì giỏ trống ngay, cho cả COD lẫn thẻ (REV-07, ADR-0016). Trước đây đơn thẻ để hàng nằm lại trong giỏ, và mini-cart hiện số cũ một lúc.
 - Tab khác đổi size hay thêm bớt trong lúc đang checkout: đơn không còn ra khác thứ khách đang nhìn. Server trả 409 `CART_CHANGED`, tóm tắt tải lại (REV-07). Các tab tự đồng bộ giỏ với nhau.
 - Tải lại trang checkout không mất địa chỉ đã gõ; đăng xuất thì bản nháp bị xóa ở mọi tab (REV-07).
@@ -27,6 +33,7 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ### Changed
 
+- **API (REV-08)**: `GET /cart` có thêm `restored` (có thể `null`); `POST /checkout/quote` có thể trả 409 `INSUFFICIENT_STOCK`.
 - **API (REV-07)**: đặt đơn bắt buộc `expectedCartVersion` (lấy từ `cartVersion` của `/checkout/quote`) và phường/xã; sổ địa chỉ cũng bắt buộc phường/xã. Bỏ mã lỗi `CART_ALREADY_ORDERED`, `CHECKOUT_IN_PROGRESS`, `PREVIOUS_ORDER_PAID`, `PREVIOUS_ORDER_PAYMENT_PENDING`; thêm `CART_CHANGED`. Dòng giỏ có thêm `maxQuantity`.
 - Bỏ quy tắc "đơn mới thay đơn chờ cũ của cùng giỏ" (BD-09) cùng hai ràng buộc DB, migration V30 (REV-07). Bên nhận sự kiện `cart-cleanup` bị bỏ, queue của nó tự xóa khi app nối RabbitMQ. Queue sự kiện có dead-letter; dấu chống lặp giữ 30 ngày.
 - Checkout còn 2 bước: thông tin giao hàng, thanh toán (REV-07).

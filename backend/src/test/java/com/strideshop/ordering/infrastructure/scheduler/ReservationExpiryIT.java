@@ -30,6 +30,10 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 import com.jayway.jsonpath.JsonPath;
+import com.strideshop.cart.application.dto.MergeCartCommand;
+import com.strideshop.cart.application.port.driven.CartRepositoryPort;
+import com.strideshop.cart.application.port.driving.MergeCartUseCase;
+import com.strideshop.cart.domain.model.Cart;
 import com.strideshop.catalog.domain.model.Category;
 import com.strideshop.catalog.domain.model.Colorway;
 import com.strideshop.catalog.domain.model.Gender;
@@ -78,6 +82,8 @@ class ReservationExpiryIT {
     @Autowired PaymentProviderPort provider;
     @Autowired JdbcClient jdbc;
     @Autowired AsyncTasks asyncTasks;
+    @Autowired MergeCartUseCase mergeCart;
+    @Autowired CartRepositoryPort carts;
 
     private UUID sku;
 
@@ -112,6 +118,7 @@ class ReservationExpiryIT {
                     "inventory.inventory_movement",
                     "inventory.stock_item",
                     "cart.cart",
+                    "cart.merged_cart",
                     "catalog.product",
                     "catalog.category"
                 }) {
@@ -308,6 +315,49 @@ class ReservationExpiryIT {
             MvcTestResult again = place(cart, "COD");
             assertThat(again).hasStatus(HttpStatus.CREATED);
             assertThat(stock()).isEqualTo("4|0");
+        }
+    }
+
+    /** REV-08: the cart says why it changed, and a guest who signed in still gets the items. */
+    @Nested
+    class ItemsComeBack {
+
+        @Test
+        void theCart_saysWhichOrderPutTheItemsBack() {
+            Cookie cart = cartWithOneUnit();
+            CardOrder expired = placeCardOrder(cart, true);
+
+            expireOverdue(PAST_THE_HOLD);
+
+            MvcTestResult shown = mvc.get().uri("/api/v1/cart").cookie(cart).exchange();
+            assertThat(shown)
+                    .bodyJson()
+                    .extractingPath("$.data.restored.orderNumber")
+                    .isEqualTo(expired.number());
+            assertThat(shown).bodyJson().extractingPath("$.data.restored.capped").isEqualTo(false);
+        }
+
+        @Test
+        void guestSignedInAndTheCartWasMerged_itemsGoToTheAccountsCart() {
+            Cookie cart = cartWithOneUnit();
+            CardOrder expired = placeCardOrder(cart, true);
+            UUID customer = UUID.randomUUID();
+            carts.save(Cart.forCustomer(customer, Instant.now()));
+            // signing in: the (now empty) guest cart is merged into the account's and deleted
+            mergeCart.merge(new MergeCartCommand(customer, UUID.fromString(cart.getValue())));
+            assertThat(
+                            jdbc.sql("SELECT count(*) FROM cart.cart WHERE id = ?")
+                                    .param(UUID.fromString(cart.getValue()))
+                                    .query(Long.class)
+                                    .single())
+                    .isZero();
+
+            expireOverdue(PAST_THE_HOLD);
+
+            assertThat(orderStatus(expired)).isEqualTo("EXPIRED");
+            Cart mine = carts.findByCustomerId(customer).orElseThrow();
+            assertThat(mine.quantityOf(sku)).isOne();
+            assertThat(mine.getRestoredFrom()).isEqualTo(expired.number());
         }
     }
 

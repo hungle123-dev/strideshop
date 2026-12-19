@@ -10,8 +10,10 @@ import java.util.UUID;
 public interface RefundPaymentUseCase {
 
     /**
+     * @return {@code true} nếu tiền đã hoàn xong; {@code false} nếu cổng còn đang xử lý khoản hoàn
+     *     (REV-08): vẫn còn nợ, job hỏi lại sau
      * @throws com.strideshop.payment.domain.exception.PaymentProviderUnavailableException cổng lỗi:
      *     khoản hoàn vẫn còn nợ, job thử lại sau
      */
-    void refund(UUID orderId);
+    boolean refund(UUID orderId);
 }

@@ -296,7 +296,9 @@ grep 'http_server_requests_seconds_count' metrics.txt # số request theo route 
 | nginx không lên, `cannot load certificate` | Chưa chạy `init-cert.sh` |
 | Chứng chỉ sắp hết hạn | `dc logs certbot`; thử `dc exec certbot certbot renew --dry-run` |
 | Stripe báo webhook 400 | `STRIPE_WEBHOOK_SECRET` phải là của endpoint staging |
-| Giỏ không được dọn, khách không nhận xác nhận, hoặc log có `gave-up` | [Sự kiện giao không được](#sự-kiện-giao-không-được) |
+| Khách không nhận xác nhận, hoặc log có `outbox.event.gave-up` / `event.delivery.gave-up` | [Sự kiện giao không được](#sự-kiện-giao-không-được) |
+| Log có `payment.refund.gave-up` | Stripe hoàn hỏng 3 lần cho một PaymentIntent (REV-08). Mở PaymentIntent đó trên Stripe Dashboard xem lý do (`failure_reason`), hoàn tay ở đó. Hoàn xong thì job tự thấy lần `succeeded` ở lượt sau và ghi đơn "Đã hoàn tiền" |
+| Khách báo "Bạn thử quá nhiều lần" (429 `TOO_MANY_REQUESTS`) | [Rate limit](#rate-limit) |
 | Đầy đĩa | `docker image prune -a --filter until=168h` (xóa image không dùng, cũ hơn 7 ngày) |
 
 ### Sự kiện giao không được
@@ -332,3 +334,14 @@ dc exec -T rabbitmq rabbitmqctl -q set_parameter shovel rerun "{\"src-protocol\"
 UPDATE common.outbox_event SET published_at = NULL, failed_at = NULL, attempts = 0, next_attempt_at = now()
 WHERE created_at > now() - interval '1 day';
 ```
+
+### Rate limit
+
+nginx giới hạn theo IP khách (REV-08, `nginx/templates/staging.conf.template`; IP lấy từ `CF-Connecting-IP` như §1):
+
+| Đường | Giới hạn | Vì sao |
+|---|---|---|
+| `POST /api/v1/checkout/orders` | 1 mỗi phút, dồn được 3 | Mỗi đơn thẻ giữ hàng 15 phút: đặt liên tục là giữ hết một size |
+| `/api/v1/auth/login`, `register`, `password/forgot`, `password/reset` | 10 mỗi phút, dồn được 5 | Dò mật khẩu, dò email |
+
+Vượt thì 429 dạng `application/problem+json`, `code` `TOO_MANY_REQUESTS`, `Retry-After: 60`; web hiện "Bạn thử quá nhiều lần. Vui lòng chờ một phút rồi thử lại." Xem có bị chặn nhiều không: `dc logs nginx | grep -c 'limiting requests'`. Đổi giới hạn thì sửa `rate=`/`burst=` trong template, rồi `dc up -d --force-recreate nginx` (§4). Nhiều khách dùng chung một IP (mạng công ty) có thể chạm giới hạn đặt đơn; khi đó nâng `burst` trước khi nâng `rate`.

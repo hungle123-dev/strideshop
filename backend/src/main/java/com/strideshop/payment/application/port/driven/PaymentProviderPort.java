@@ -3,6 +3,7 @@ package com.strideshop.payment.application.port.driven;
 import com.strideshop.payment.application.dto.ProviderAttemptRequest;
 import com.strideshop.payment.application.dto.ProviderAttemptView;
 import com.strideshop.payment.application.dto.ProviderPaymentStatus;
+import com.strideshop.payment.application.dto.RefundOutcome;
 import com.strideshop.payment.domain.model.PaymentProvider;
 
 /**
@@ -37,8 +38,9 @@ public interface PaymentProviderPort {
     ProviderPaymentStatus cancel(String orderNumber, String providerRef);
 
     /**
-     * Hoàn toàn bộ tiền đã thu của lần thử (BD-11, BD-16). Gọi lại cho cùng {@code providerRef}
-     * không hoàn lần hai.
+     * Hoàn toàn bộ tiền đã thu của lần thử (BD-11, BD-16), hoặc hỏi khoản hoàn đã tạo tới đâu. Gọi
+     * lại cho cùng {@code providerRef} không hoàn lần hai: có khoản hoàn xong hoặc đang xử lý thì
+     * chỉ báo trạng thái của nó; mọi khoản trước đều thất bại thì tạo khoản mới, tới một số lần.
      */
-    void refund(String orderNumber, String providerRef);
+    RefundOutcome refund(String orderNumber, String providerRef);
 }

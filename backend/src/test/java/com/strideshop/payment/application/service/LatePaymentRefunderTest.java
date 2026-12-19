@@ -1,5 +1,6 @@
 package com.strideshop.payment.application.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
@@ -13,6 +14,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 
+import com.strideshop.payment.application.dto.RefundOutcome;
 import com.strideshop.payment.application.port.driven.PaymentProviderPort;
 import com.strideshop.payment.application.port.driven.PaymentRepositoryPort;
 import com.strideshop.payment.domain.exception.PaymentProviderUnavailableException;
@@ -33,12 +35,25 @@ class LatePaymentRefunderTest {
         when(provider.provider()).thenReturn(PaymentProvider.FAKE);
         Payment payment = PaymentFixtures.withOpenAttempt("pi_late");
         when(payments.findByProviderRef("pi_late")).thenReturn(Optional.of(payment));
+        when(provider.refund(PaymentFixtures.NUMBER, "pi_late")).thenReturn(RefundOutcome.DONE);
 
-        refunder.refund("pi_late");
+        assertThat(refunder.refund("pi_late")).isTrue();
 
         InOrder order = inOrder(provider, recorder);
         order.verify(provider).refund(PaymentFixtures.NUMBER, "pi_late");
         order.verify(recorder).refunded("pi_late");
+    }
+
+    @Test
+    void refundStillProcessing_recordsNothing_theDebtStaysForTheJob() {
+        // REV-08: accepted by the provider is not refunded
+        when(provider.provider()).thenReturn(PaymentProvider.FAKE);
+        Payment payment = PaymentFixtures.withOpenAttempt("pi_late");
+        when(payments.findByProviderRef("pi_late")).thenReturn(Optional.of(payment));
+        when(provider.refund(PaymentFixtures.NUMBER, "pi_late")).thenReturn(RefundOutcome.PENDING);
+
+        assertThat(refunder.refund("pi_late")).isFalse();
+        verify(recorder, never()).refunded("pi_late");
     }
 
     @Test

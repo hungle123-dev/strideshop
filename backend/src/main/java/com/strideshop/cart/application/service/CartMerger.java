@@ -13,6 +13,7 @@ import com.strideshop.cart.application.dto.CartView;
 import com.strideshop.cart.application.dto.MergeCartCommand;
 import com.strideshop.cart.application.dto.MergedCartView;
 import com.strideshop.cart.application.port.driven.CartRepositoryPort;
+import com.strideshop.cart.application.port.driven.MergedCartsPort;
 import com.strideshop.cart.domain.model.Cart;
 
 import lombok.RequiredArgsConstructor;
@@ -32,6 +33,7 @@ import lombok.extern.slf4j.Slf4j;
 public class CartMerger {
 
     private final CartRepositoryPort carts;
+    private final MergedCartsPort mergedCarts;
     private final CartFinder finder;
     private final CartViewAssembler assembler;
     private final Clock clock;
@@ -53,6 +55,8 @@ public class CartMerger {
         }
         List<UUID> capped = mine.mergeFrom(guest, now);
         carts.delete(guest);
+        // REV-08: đơn chưa trả đặt từ giỏ vừa xóa mà kết thúc sau này thì hàng về giỏ này.
+        mergedCarts.record(guest.getId(), command.customerId(), now);
         log.info("cart.merged from={} into={}", guest.getId(), mine.getId());
         return view(carts.save(mine), capped);
     }

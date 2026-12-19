@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithQueryClient } from '@tests/render';
 import { CardPayment } from '../components/card-payment';
+import { rememberPlacedOrder } from '../lib/checkout-draft';
 import { ORDER_NUMBER, json, order, problem, spaces } from './order-fixtures';
 
 const push = vi.fn();
@@ -185,5 +186,39 @@ describe('CardPayment (bước nhập thẻ, WEB-11)', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('chưa được cấu hình');
     expect(screen.queryByText('Ô nhập thẻ')).not.toBeInTheDocument();
+  });
+});
+
+/** REV-08 T6: tab vừa đặt đơn biết hạn giữ hàng, đếm ngược cho khách thấy. */
+describe('CardPayment: đếm ngược hạn trả', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    sessionStorage.clear();
+  });
+
+  it('hiện thời gian còn lại theo hạn lưu lúc đặt đơn', async () => {
+    const payBefore = new Date(Date.now() + 5 * 60_000 + 30_000).toISOString();
+    rememberPlacedOrder(ORDER_NUMBER, payBefore);
+    stubApi([stripeAttempt]);
+    renderWithQueryClient(<CardPayment orderNumber={ORDER_NUMBER} stripeKey="pk_test_123" />);
+
+    expect(await screen.findByRole('timer')).toHaveTextContent(/Còn 5:(29|30) để thanh toán/);
+  });
+
+  it('đã quá hạn: báo hết thời gian giữ hàng', async () => {
+    rememberPlacedOrder(ORDER_NUMBER, new Date(Date.now() - 1000).toISOString());
+    stubApi([stripeAttempt]);
+    renderWithQueryClient(<CardPayment orderNumber={ORDER_NUMBER} stripeKey="pk_test_123" />);
+
+    expect(await screen.findByRole('timer')).toHaveTextContent('Đã hết thời gian giữ hàng');
+  });
+
+  it('mở từ nơi khác (không biết hạn): không hiện đồng hồ', async () => {
+    stubApi([stripeAttempt]);
+    renderWithQueryClient(<CardPayment orderNumber={ORDER_NUMBER} stripeKey="pk_test_123" />);
+
+    await screen.findByText('Ô nhập thẻ');
+    expect(screen.queryByRole('timer')).not.toBeInTheDocument();
   });
 });

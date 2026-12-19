@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 
 import com.strideshop.cart.application.port.driven.AbandonedCartPort;
 import com.strideshop.cart.application.port.driven.AbandonedCartPort.Candidate;
+import com.strideshop.cart.application.port.driven.MergedCartsPort;
 import com.strideshop.cart.application.port.driving.PurgeAbandonedCartsUseCase;
 
 import lombok.RequiredArgsConstructor;
@@ -30,6 +31,7 @@ public class PurgeAbandonedCartsService implements PurgeAbandonedCartsUseCase {
     static final Duration RETENTION = Duration.ofDays(30);
 
     private final AbandonedCartPort carts;
+    private final MergedCartsPort mergedCarts;
 
     @Override
     public PurgeRun purge(Instant now, int batchSize, int maxBatches) {
@@ -55,6 +57,11 @@ public class PurgeAbandonedCartsService implements PurgeAbandonedCartsUseCase {
             if (candidates.size() < batchSize) {
                 break;
             }
+        }
+        // Dấu vết gộp giỏ (REV-08) chỉ cần tới khi đơn chưa trả của giỏ cũ kết thúc: cùng hạn.
+        int merges = mergedCarts.purge(before);
+        if (merges > 0) {
+            log.info("cart.cleanup.merges deleted={}", merges);
         }
         PurgeRun run = new PurgeRun(deleted, failedBatches);
         if (deleted + failedBatches > 0) {

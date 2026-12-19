@@ -38,6 +38,7 @@ import com.strideshop.cart.application.dto.MergeCartCommand;
 import com.strideshop.cart.application.dto.MergedCartView;
 import com.strideshop.cart.application.dto.RemoveCartItemCommand;
 import com.strideshop.cart.application.port.driven.CartRepositoryPort;
+import com.strideshop.cart.application.port.driven.MergedCartsPort;
 import com.strideshop.cart.domain.exception.CartItemNotFoundException;
 import com.strideshop.cart.domain.exception.CartLineLimitExceededException;
 import com.strideshop.cart.domain.exception.SkuNotFoundException;
@@ -61,8 +62,10 @@ class CartServicesTest {
     private static final UUID CUSTOMER = UUID.randomUUID();
     private static final UUID SALE_SKU = UUID.randomUUID();
     private static final UUID PLAIN_SKU = UUID.randomUUID();
+    private static final String ORDER = "SS-2026-000042";
 
     private CartRepositoryPort carts;
+    private MergedCartsPort mergedCarts;
     private SkuSummaryQueryUseCase skus;
     private GetAvailabilityUseCase availability;
     private CheckStockUseCase stock;
@@ -76,6 +79,7 @@ class CartServicesTest {
     @BeforeEach
     void setUp() {
         carts = mock(CartRepositoryPort.class);
+        mergedCarts = mock(MergedCartsPort.class);
         skus = mock(SkuSummaryQueryUseCase.class);
         availability = mock(GetAvailabilityUseCase.class);
         when(availability.levelsOf(anyCollection()))
@@ -116,8 +120,8 @@ class CartServicesTest {
         change = new ChangeCartItemService(carts, finder, assembler, CLOCK);
         remove = new RemoveCartItemService(carts, finder, assembler, CLOCK);
         query = new CartQueryService(carts, finder, assembler);
-        restore = new RestoreCartItemsService(carts, CLOCK);
-        merger = new CartMerger(carts, finder, assembler, CLOCK);
+        restore = new RestoreCartItemsService(carts, mergedCarts, CLOCK);
+        merger = new CartMerger(carts, mergedCarts, finder, assembler, CLOCK);
     }
 
     @Test
@@ -298,17 +302,22 @@ class CartServicesTest {
         verify(carts, never()).save(any());
     }
 
-    /** B-7: an order ended unpaid; its items come back to the account's cart, capped at 5. */
+    /**
+     * B-7: an order ended unpaid; its items come back to the account's cart, capped at 5, and the
+     * cart says so (REV-08).
+     */
     @Test
-    void restore_putsTheItemsBackInTheAccountsCart_cappedPerSize() {
+    void restore_putsTheItemsBackInTheAccountsCart_cappedPerSize_andRemembersWhy() {
         Cart mine = Cart.forCustomer(CUSTOMER, NOW);
         mine.addItem(PLAIN_SKU, 4, NOW);
         when(carts.findByCustomerId(CUSTOMER)).thenReturn(Optional.of(mine));
 
-        restore.restore(CUSTOMER, UUID.randomUUID(), Map.of(PLAIN_SKU, 2, SALE_SKU, 1));
+        restore.restore(ORDER, CUSTOMER, UUID.randomUUID(), Map.of(PLAIN_SKU, 2, SALE_SKU, 1));
 
         assertThat(mine.getLines())
                 .containsExactlyInAnyOrder(new CartLine(PLAIN_SKU, 5), new CartLine(SALE_SKU, 1));
+        assertThat(mine.getRestoredFrom()).isEqualTo(ORDER);
+        assertThat(mine.isRestoredCapped()).isTrue();
         verify(carts).save(mine);
     }
 
@@ -316,36 +325,56 @@ class CartServicesTest {
     void restore_forAMemberWithoutACart_startsOne() {
         when(carts.findByCustomerId(CUSTOMER)).thenReturn(Optional.empty());
 
-        restore.restore(CUSTOMER, null, Map.of(PLAIN_SKU, 2));
+        restore.restore(ORDER, CUSTOMER, null, Map.of(PLAIN_SKU, 2));
 
         ArgumentCaptor<Cart> saved = ArgumentCaptor.forClass(Cart.class);
         verify(carts).save(saved.capture());
         assertThat(saved.getValue().getCustomerId()).isEqualTo(CUSTOMER);
         assertThat(saved.getValue().getLines()).containsExactly(new CartLine(PLAIN_SKU, 2));
+        assertThat(saved.getValue().isRestoredCapped()).isFalse();
     }
 
     @Test
     void restore_forAGuest_usesTheOrdersCart() {
         Cart guest = cartWith(SALE_SKU, 1);
 
-        restore.restore(null, guest.getId(), Map.of(PLAIN_SKU, 1));
+        restore.restore(ORDER, null, guest.getId(), Map.of(PLAIN_SKU, 1));
 
         assertThat(guest.getLines())
                 .containsExactly(new CartLine(SALE_SKU, 1), new CartLine(PLAIN_SKU, 1));
         verify(carts).save(guest);
     }
 
-    /**
-     * The guest cart is gone, or became an account's cart when they signed in: nobody to give to.
-     */
+    /** REV-08: the guest signed in on that browser and the cart became the account's cart. */
     @Test
-    void restore_forAGuestWhoseCartIsGoneOrClaimed_isSkipped() {
+    void restore_forAGuestWhoseCartWasClaimed_usesThatCart() {
         Cart claimed = cartWith(SALE_SKU, 1);
         claimed.claimBy(CUSTOMER, NOW);
 
-        restore.restore(null, UUID.randomUUID(), Map.of(PLAIN_SKU, 1));
-        restore.restore(null, claimed.getId(), Map.of(PLAIN_SKU, 1));
-        restore.restore(null, null, Map.of(PLAIN_SKU, 1));
+        restore.restore(ORDER, null, claimed.getId(), Map.of(PLAIN_SKU, 1));
+
+        assertThat(claimed.getLines()).contains(new CartLine(PLAIN_SKU, 1));
+        verify(carts).save(claimed);
+    }
+
+    /** REV-08: signing in merged the guest cart into the account's cart and deleted it. */
+    @Test
+    void restore_forAGuestWhoseCartWasMerged_goesToTheAccountsCart() {
+        UUID merged = UUID.randomUUID();
+        Cart mine = Cart.forCustomer(CUSTOMER, NOW);
+        when(mergedCarts.customerOf(merged)).thenReturn(Optional.of(CUSTOMER));
+        when(carts.findByCustomerId(CUSTOMER)).thenReturn(Optional.of(mine));
+
+        restore.restore(ORDER, null, merged, Map.of(PLAIN_SKU, 1));
+
+        assertThat(mine.getLines()).containsExactly(new CartLine(PLAIN_SKU, 1));
+        assertThat(mine.getRestoredFrom()).isEqualTo(ORDER);
+    }
+
+    @Test
+    void restore_forAGuestWhoseCartIsGone_isSkipped() {
+        restore.restore(ORDER, null, UUID.randomUUID(), Map.of(PLAIN_SKU, 1));
+        restore.restore(ORDER, null, null, Map.of(PLAIN_SKU, 1));
 
         verify(carts, never()).save(any());
     }
@@ -384,6 +413,8 @@ class CartServicesTest {
         assertThat(merged.cappedSkuIds()).containsExactly(PLAIN_SKU);
         verify(carts).delete(guest);
         verify(carts).save(mine);
+        // REV-08: an unpaid order of the deleted cart still finds its way back
+        verify(mergedCarts).record(guest.getId(), CUSTOMER, NOW);
     }
 
     @Test

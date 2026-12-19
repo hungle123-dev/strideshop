@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { announceCartChanged, cartKeys } from '@/features/cart';
+import { announceCartChanged, cartApi, cartKeys } from '@/features/cart';
 import { routes } from '@/shared/lib/routes';
 import { orderingApi, orderingKeys } from '../api/ordering.client';
 import { forgetDraft, rememberPlacedOrder } from '../lib/checkout-draft';
@@ -118,7 +118,7 @@ export function usePlaceOrder() {
       // Đơn thẻ chưa trả là việc mua dở: giữ bản nháp để "Đổi cách thanh toán" không bắt gõ lại
       // địa chỉ. Trả xong thì trang xác nhận xóa.
       if (placed.status !== 'PENDING_PAYMENT') forgetDraft();
-      rememberPlacedOrder(placed.orderNumber);
+      rememberPlacedOrder(placed.orderNumber, placed.reservationExpiresAt);
       void queryClient.invalidateQueries({ queryKey: cartKeys.cart });
       announceCartChanged();
       // Thẻ: đơn đã giữ hàng, chờ nhập thẻ (bước 4). COD: đã xác nhận.
@@ -157,14 +157,23 @@ export function useCancelUnpaidOrder(orderNumber: string, then: 'checkout' | 'or
   const router = useRouter();
   return useMutation({
     mutationFn: () => orderingApi.cancelUnpaid(orderNumber),
-    onSuccess: (order) => {
+    onSuccess: async (order) => {
       // Ở lại xem đơn thì cập nhật đơn ngay. Đổi cách thanh toán thì không: trang nhập thẻ thấy đơn
       // đã hủy sẽ tự chuyển sang trang xác nhận, đè lên lệnh mở checkout.
       if (then === 'order') queryClient.setQueryData(orderingKeys.order(orderNumber), order);
-      void queryClient.invalidateQueries({ queryKey: cartKeys.cart });
       void queryClient.invalidateQueries({ queryKey: orderingKeys.allAccountOrders });
       announceCartChanged();
-      router.push(then === 'checkout' ? routes.checkout : routes.orderConfirmation(orderNumber));
+      if (then === 'order') {
+        void queryClient.invalidateQueries({ queryKey: cartKeys.cart });
+        router.push(routes.orderConfirmation(orderNumber));
+        return;
+      }
+      // REV-08: giỏ có thêm hàng ngoài đơn vừa bỏ thì mở checkout là tính tiền cả những món đó.
+      // Về giỏ để khách xem trước (trang giỏ báo hàng của đơn đã về); chỉ hàng của đơn thì đi tiếp.
+      const cart = await queryClient
+        .fetchQuery({ queryKey: cartKeys.cart, queryFn: cartApi.get, staleTime: 0 })
+        .catch(() => null);
+      router.push(cart && hasMoreThan(cart.lines, order.lines) ? routes.cart : routes.checkout);
     },
     onError: (error) => {
       toast.error(orderingErrorMessage(error));
@@ -172,4 +181,14 @@ export function useCancelUnpaidOrder(orderNumber: string, then: 'checkout' | 'or
       void queryClient.invalidateQueries({ queryKey: orderingKeys.order(orderNumber) });
     },
   });
+}
+
+/** Giỏ có món, hay số lượng, mà đơn không có. */
+function hasMoreThan(
+  cart: readonly { skuId: string; quantity: number }[],
+  order: readonly { skuId: string; quantity: number }[],
+): boolean {
+  const ordered = new Map<string, number>();
+  for (const line of order) ordered.set(line.skuId, (ordered.get(line.skuId) ?? 0) + line.quantity);
+  return cart.some((line) => line.quantity > (ordered.get(line.skuId) ?? 0));
 }

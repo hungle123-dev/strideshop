@@ -6,6 +6,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import com.strideshop.payment.application.dto.ProviderAttemptRequest;
 import com.strideshop.payment.application.dto.ProviderAttemptView;
 import com.strideshop.payment.application.dto.ProviderPaymentStatus;
+import com.strideshop.payment.application.dto.RefundOutcome;
 import com.strideshop.payment.application.port.driven.PaymentProviderPort;
 import com.strideshop.payment.domain.exception.PaymentProviderUnavailableException;
 import com.strideshop.payment.domain.model.PaymentProvider;
@@ -24,6 +25,7 @@ public class FakePaymentProvider implements PaymentProviderPort {
     private final Map<String, ProviderPaymentStatus> statuses = new ConcurrentHashMap<>();
     private final Map<String, Integer> refunds = new ConcurrentHashMap<>();
     private volatile boolean refundsFail;
+    private volatile RefundOutcome refundOutcome = RefundOutcome.DONE;
 
     @Override
     public PaymentProvider provider() {
@@ -45,12 +47,18 @@ public class FakePaymentProvider implements PaymentProviderPort {
      * trả khoản hoàn cũ; ở đây đếm cả lần gọi lại để test thấy server gọi cổng mấy lần.
      */
     @Override
-    public void refund(String orderNumber, String providerRef) {
+    public RefundOutcome refund(String orderNumber, String providerRef) {
         if (refundsFail) {
             throw new PaymentProviderUnavailableException(
                     orderNumber, new IllegalStateException("fake provider: refunds failing"));
         }
         refunds.merge(providerRef, 1, Integer::sum);
+        return refundOutcome;
+    }
+
+    /** Cho test: cổng báo khoản hoàn tới đâu từ giờ (mặc định {@code DONE}). */
+    public void setRefundOutcome(RefundOutcome outcome) {
+        this.refundOutcome = outcome;
     }
 
     /** Số lần server đã nhờ hoàn tiền cho lần thử này (không tính lần lỗi). */

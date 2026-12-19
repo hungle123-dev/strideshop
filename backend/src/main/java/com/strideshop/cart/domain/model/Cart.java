@@ -34,13 +34,29 @@ public class Cart extends AggregateRoot<UUID> {
     private Map<UUID, CartLine> lines = new LinkedHashMap<>();
     private Instant updatedAt;
 
+    /**
+     * Mã đơn chưa trả gần nhất vừa đưa hàng về giỏ (REV-08), để trang giỏ báo khách vì sao giỏ đổi;
+     * {@code null} khi không có gì để báo. Mất đi khi khách tự sửa giỏ hoặc đặt đơn.
+     */
+    private String restoredFrom;
+
+    /** Lần đưa về đó có dòng bị cắt ở {@link CartLine#MAX_QUANTITY}. */
+    private boolean restoredCapped;
+
     @Builder
     private static Cart rehydrate(
-            UUID id, UUID customerId, List<CartLine> lines, Instant updatedAt) {
+            UUID id,
+            UUID customerId,
+            List<CartLine> lines,
+            Instant updatedAt,
+            String restoredFrom,
+            boolean restoredCapped) {
         Cart cart = new Cart();
         cart.id = id;
         cart.customerId = customerId;
         cart.updatedAt = updatedAt;
+        cart.restoredFrom = restoredFrom;
+        cart.restoredCapped = restoredFrom != null && restoredCapped;
         if (lines != null) {
             lines.forEach(line -> cart.lines.put(line.skuId(), line));
         }
@@ -64,6 +80,7 @@ public class Cart extends AggregateRoot<UUID> {
             throw new IllegalArgumentException("Quantity must be positive: " + quantity);
         }
         put(new CartLine(skuId, Math.addExact(quantityOf(skuId), quantity)), now);
+        forgetRestore();
     }
 
     public void changeQuantity(UUID skuId, int quantity, Instant now) {
@@ -71,6 +88,7 @@ public class Cart extends AggregateRoot<UUID> {
             throw new CartItemNotFoundException(skuId);
         }
         put(new CartLine(skuId, quantity), now);
+        forgetRestore();
     }
 
     /** Trả về có xoá được dòng nào không; xoá SKU không có trong giỏ thì bỏ qua. */
@@ -78,6 +96,7 @@ public class Cart extends AggregateRoot<UUID> {
         boolean removed = lines.remove(skuId) != null;
         if (removed) {
             touch(now);
+            forgetRestore();
         }
         return removed;
     }
@@ -93,10 +112,26 @@ public class Cart extends AggregateRoot<UUID> {
         } else {
             removeItem(skuId, now);
         }
+        forgetRestore();
     }
 
     /**
-     * Đưa lại hàng của một đơn kết thúc mà chưa trả tiền (REV-07): cộng vào số đang có, tối đa
+     * Hàng của đơn {@code orderNumber} kết thúc mà chưa trả tiền về lại giỏ (REV-07), và giỏ ghi
+     * lại để báo khách (REV-08): hết hạn xảy ra lúc khách không xem, cắt ở {@link
+     * CartLine#MAX_QUANTITY} thì khách không tự đoán ra được.
+     */
+    public void restore(String orderNumber, Map<UUID, Integer> items, Instant now) {
+        Preconditions.requireNotBlank(orderNumber, "orderNumber");
+        boolean capped = false;
+        for (Map.Entry<UUID, Integer> item : items.entrySet()) {
+            capped |= putBack(item.getKey(), item.getValue(), now);
+        }
+        restoredCapped = capped || (orderNumber.equals(restoredFrom) && restoredCapped);
+        restoredFrom = orderNumber;
+    }
+
+    /**
+     * Đưa lại một dòng của đơn kết thúc mà chưa trả tiền (REV-07): cộng vào số đang có, tối đa
      * {@link CartLine#MAX_QUANTITY} mỗi SKU như khi gộp giỏ. Trả về {@code true} nếu bị cắt bớt.
      */
     public boolean putBack(UUID skuId, int quantity, Instant now) {
@@ -163,6 +198,11 @@ public class Cart extends AggregateRoot<UUID> {
         Preconditions.requireNonNull(now, "now");
         lines.put(line.skuId(), line);
         updatedAt = now;
+    }
+
+    private void forgetRestore() {
+        restoredFrom = null;
+        restoredCapped = false;
     }
 
     private void touch(Instant now) {

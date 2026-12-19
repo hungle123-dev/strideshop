@@ -10,6 +10,7 @@ import type { CheckoutValues } from './checkout-schema';
  */
 const DRAFT = 'strideshop.checkout.draft';
 const PLACED = 'strideshop.checkout.placed';
+const PAY_BEFORE = 'strideshop.checkout.payBefore';
 
 export interface CheckoutDraft {
   values: CheckoutValues;
@@ -42,11 +43,30 @@ export function forgetDraft(): void {
   }
 }
 
-export function rememberPlacedOrder(orderNumber: string): void {
+/**
+ * @param payBefore hạn giữ hàng của đơn thẻ (REV-08): trang nhập thẻ đếm ngược tới đó; tải lại
+ *     trang trong tab này vẫn còn
+ */
+export function rememberPlacedOrder(orderNumber: string, payBefore: string | null = null): void {
   try {
     sessionStorage.setItem(PLACED, orderNumber);
+    if (payBefore) sessionStorage.setItem(PAY_BEFORE, JSON.stringify({ orderNumber, payBefore }));
   } catch {
     // như trên
+  }
+}
+
+/** Hạn trả tiền của đơn {@code orderNumber} nếu tab này vừa đặt nó; không biết thì `null`. */
+export function payBeforeOf(orderNumber: string): Date | null {
+  try {
+    const raw = sessionStorage.getItem(PAY_BEFORE);
+    if (!raw) return null;
+    const saved = JSON.parse(raw) as { orderNumber?: string; payBefore?: string };
+    if (saved.orderNumber !== orderNumber || !saved.payBefore) return null;
+    const at = new Date(saved.payBefore);
+    return Number.isNaN(at.getTime()) ? null : at;
+  } catch {
+    return null;
   }
 }
 
@@ -63,6 +83,7 @@ export function forgetCheckout(): void {
   forgetDraft();
   try {
     sessionStorage.removeItem(PLACED);
+    sessionStorage.removeItem(PAY_BEFORE);
   } catch {
     // như trên
   }

@@ -33,6 +33,6 @@ Chọn **2**.
 - (+) Gỡ BD-09, bốn mã lỗi, hai ràng buộc DB, một lần gọi cổng mỗi lần đặt lại, TD-21, `cart-revision` phía web. Giỏ đúng ngay sau khi đặt, không phải đoán.
 - (+) `CheckoutConcurrencyIT`: 8 tab cùng đặt một giỏ (COD hay thẻ) ra đúng một đơn, chỉ nhờ khóa lạc quan của giỏ.
 - (−) Đơn thẻ bỏ dở vẫn hiện trong lịch sử, là "Hết hạn thanh toán" hoặc "Đã hủy". Đó là một việc mua có thật; hàng đã về giỏ.
-- (−) Khách vãng lai đã đăng nhập (giỏ khách gộp vào tài khoản) rồi để đơn thẻ cũ hết hạn: `cart_id` của đơn trỏ tới giỏ đã gộp, hàng không về đâu. Hiếm; khách thêm lại được.
+- (−) Khách vãng lai đã đăng nhập (giỏ khách gộp vào tài khoản) rồi để đơn thẻ cũ hết hạn: `cart_id` của đơn trỏ tới giỏ đã gộp, hàng không về đâu. Hiếm; khách thêm lại được. **Đã sửa ở REV-08**: `cart.merged_cart` nhớ giỏ khách gộp vào tài khoản nào, hàng về giỏ tài khoản.
 - (−) Đóng đơn giờ ghi cả dòng giỏ: giỏ bị sửa đúng lúc đó thì lần đóng rollback, job hết hạn thử lại sau 5 phút (giữ hàng thêm 5 phút).
 - Xem lại nếu chuyển sang lựa chọn 3, hoặc nếu có cổng thanh toán không hủy được yêu cầu (VietQR, TD-12): khi đó "hết hạn" không có nghĩa là tiền không thể về.

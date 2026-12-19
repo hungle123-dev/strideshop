@@ -9,6 +9,7 @@ import { formatMoney } from '@/shared/lib/money';
 import { routes } from '@/shared/lib/routes';
 import { Button } from '@/shared/ui/button';
 import { useCancelUnpaidOrder, useCardPayment, useOrderDetail } from '../hooks/use-checkout';
+import { payBeforeOf } from '../lib/checkout-draft';
 import { getStripe } from '../lib/stripe';
 import type { OrderDetail } from '../lib/types';
 import { OrderSummary } from './order-summary';
@@ -55,6 +56,7 @@ export function CardPayment({
             {c.title}
           </h2>
           <p className="text-sm text-muted-foreground">{c.intro(orderNumber)}</p>
+          {!ended && <PayCountdown orderNumber={orderNumber} />}
         </div>
         {ended ? null : !configured || payment.data?.provider === 'FAKE' ? (
           <Notice text={c.notConfigured} />
@@ -84,6 +86,35 @@ export function CardPayment({
       </section>
       <OrderSummary quote={order.data} isError={order.isError} />
     </div>
+  );
+}
+
+/**
+ * Còn bao lâu để trả (REV-08): đơn thẻ giữ hàng 15 phút, hết giờ thì job hủy đơn. Chỉ biết hạn khi
+ * tab này vừa đặt đơn (lưu lúc đặt); mở từ nơi khác thì không hiện, câu giới thiệu vẫn nói 15 phút.
+ * Hết giờ không tự chuyển trang: trang xác nhận đơn chỉ đổi khi job đã hủy đơn thật.
+ */
+function PayCountdown({ orderNumber }: { orderNumber: string }) {
+  const [deadline, setDeadline] = useState<Date | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  // `sessionStorage` chỉ đọc được sau khi trang đã khớp HTML của server (như bản nháp checkout):
+  // đồng bộ một lần từ ngoài React, nên đặt state trong effect là chủ ý.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setDeadline(payBeforeOf(orderNumber));
+  }, [orderNumber]);
+  useEffect(() => {
+    if (!deadline) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [deadline]);
+  if (!deadline) return null;
+  const left = Math.max(0, Math.floor((deadline.getTime() - now) / 1000));
+  const time = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+  return (
+    <p className="text-sm font-medium" role="timer" aria-live="off">
+      {left > 0 ? c.timeLeft(time) : c.timeUp}
+    </p>
   );
 }
 
