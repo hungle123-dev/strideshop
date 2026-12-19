@@ -42,7 +42,13 @@ class IdempotencyKeyCleanupJobIT {
                                 .query(UUID.class)
                                 .list())
                 .containsExactly(recent);
-        assertThat(jdbc.sql("SELECT count(*) FROM common.shedlock").query(Long.class).single())
+        // only this job's row: other ITs share the container and may leave their own locks
+        assertThat(
+                        jdbc.sql(
+                                        "SELECT count(*) FROM common.shedlock"
+                                                + " WHERE name = 'idempotency-key-cleanup'")
+                                .query(Long.class)
+                                .single())
                 .isOne();
     }
 

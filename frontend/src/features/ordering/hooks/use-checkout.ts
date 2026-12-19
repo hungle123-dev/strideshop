@@ -163,8 +163,9 @@ export function useCancelUnpaidOrder(orderNumber: string, then: 'checkout' | 'or
       if (then === 'order') queryClient.setQueryData(orderingKeys.order(orderNumber), order);
       void queryClient.invalidateQueries({ queryKey: orderingKeys.allAccountOrders });
       announceCartChanged();
+      // theo tiền tố: cả mini-cart (`cartKeys.count`) lẫn giỏ đầy đủ; fetchQuery bên dưới chỉ đọc giỏ
+      void queryClient.invalidateQueries({ queryKey: cartKeys.cart });
       if (then === 'order') {
-        void queryClient.invalidateQueries({ queryKey: cartKeys.cart });
         router.push(routes.orderConfirmation(orderNumber));
         return;
       }
