@@ -102,7 +102,7 @@ Kiểm từ **máy dev**, qua internet:
 BASE_URL=https://staging.<domain> BASIC_AUTH='demo:<mật khẩu>' bash infra/staging/scripts/smoke.sh
 ```
 
-Đủ 14 dòng `ok` là xong. Bật backup ở §6, theo dõi ở §7.
+Đủ 13 dòng `ok` là xong. Bật backup ở §6, theo dõi ở §7.
 
 ## 4. Deploy và rollback bằng tay
 
