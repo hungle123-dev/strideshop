@@ -42,7 +42,7 @@ Nét liền là thứ đang chạy (sau M5); nét đứt là thiết kế cho c�
 flowchart LR
   user((Browser))
   subgraph Edge
-    cdn[Cloudflare + nginx<br/>HTTPS, basic auth ở staging]
+    cdn[Cloudflare + nginx<br/>HTTPS, rate limit ở staging]
   end
   subgraph Frontend
     web[Next.js App<br/>SSR / cache components<br/>Node 22]
