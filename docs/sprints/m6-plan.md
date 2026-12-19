@@ -6,7 +6,7 @@
 | **Lịch** | **4 sprint** × 2 tuần (Sprint 21–24). Roadmap ghi 3 sprint cho phạm vi lớn hơn nhiều; xem Q-1 |
 | **Velocity dùng để lập kế hoạch** | 16 SP/sprint (M4: 69 SP, M5: 66 SP, mỗi mốc 4 sprint) |
 | **Phiên bản** | `0.6.0` → tag `v0.7.0` khi xong M6 |
-| **Trạng thái** | 📋 **Đã chốt** (2026-12-17, §2.1), EVT-01, EVT-02 xong; REPO-01 còn bước chuyển sang public (chủ dự án để sau). Đầu vào: [retro M5](m5-plan.md#9-retro-m5), nợ kỹ thuật hẹn M6 ở [13 §5](../13-roadmap-backlog.md#5-nợ-kỹ-thuật-tech-debt-register), các yêu cầu gắn M6 ở [02](../02-srs.md) |
+| **Trạng thái** | 📋 **Đã chốt** (2026-12-17, §2.1), REPO-01, EVT-01, EVT-02, REV-07, REV-08 xong (repo public từ 2026-12-19). Đầu vào: [retro M5](m5-plan.md#9-retro-m5), nợ kỹ thuật hẹn M6 ở [13 §5](../13-roadmap-backlog.md#5-nợ-kỹ-thuật-tech-debt-register), các yêu cầu gắn M6 ở [02](../02-srs.md) |
 
 ## 1. Tiêu chí hoàn thành M6 (Exit criteria)
 
@@ -91,7 +91,7 @@ Khác với roadmap và SRS:
 - Public xong: bật branch protection (bắt buộc PR, check xanh) và đóng TD-04. Check bắt buộc thì phải bỏ lọc `paths` ở PR ([10 §1](../10-devops.md)).
 - Acceptance: gitleaks sạch hoặc mọi kết quả có giải thích; push thẳng vào `main` bị GitHub từ chối. **Chủ dự án tự bấm đổi sang public.**
 
-> **Đang làm** (2026-12-17). Quét bằng gitleaks 8.30.1 trên bản mirror, gồm cả `refs/pull/*` vì code của PR đã đóng vẫn xem được. **Không có secret thật**:
+> **Xong** ✅ (2026-12-19). Quét bằng gitleaks 8.30.1 trên bản mirror, gồm cả `refs/pull/*` vì code của PR đã đóng vẫn xem được. **Không có secret thật**:
 >
 > | Quét gì | Kết quả | Giải thích |
 > |---|---|---|
@@ -100,7 +100,7 @@ Khác với roadmap và SRS:
 > | Artifact còn hạn (432) | 451 | Cùng các UUID trên, và JWT, refresh token của E2E trên DB tạm |
 > | Nội dung PR, comment, release | 0 | |
 >
-> Còn lại: đổi sang public, bật branch protection, rồi đóng TD-04.
+> Quét lại ngày 2026-12-19 trên bản mirror mới (250 commit, 260 ref) và thư mục làm việc trước khi đổi: vẫn đúng 9 kết quả trên, thêm `client_secret` giả trong test Stripe. Repo public từ 2026-12-19; branch protection của `main` bật theo [10 §1](../10-devops.md#1-quy-trình-git), TD-04 đóng.
 
 ### EVT-01 — Transactional outbox (8 SP)
 
