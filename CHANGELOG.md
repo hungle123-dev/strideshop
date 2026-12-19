@@ -39,6 +39,7 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 - Checkout còn 2 bước: thông tin giao hàng, thanh toán (REV-07).
 - Dọn code thừa và cập nhật toàn bộ tài liệu cho khớp code, phần chưa làm đánh dấu ⏳ kèm mốc (REV-06, `docs/reviews/2026-12-17-whole-project.md`). Không đổi API.
 - CI chạy đủ ở mọi PR, job có tên riêng (`backend-verify`, `frontend-verify`…) để làm check bắt buộc trên `main` (REPO-01).
+- Repo chuyển sang public; `main` có branch protection: bắt buộc PR và sáu check xanh, lịch sử thẳng, cấm force push (REPO-01, đóng TD-04).
 - Kế hoạch M6 và lộ trình tới M9 (`docs/sprints/m6-plan.md`, `docs/sprints/roadmap-m6b-m9.md`).
 
 ## [0.6.0] - 2026-12-17
