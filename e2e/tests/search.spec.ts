@@ -63,3 +63,21 @@ test('WEB-17: trên điện thoại số đếm đổi theo bản nháp trước
   await expect(page.getByRole('link', { name: 'Aero Runner' })).toHaveCount(1);
   expect(await page.locator('body').evaluate((el) => el.scrollWidth)).toBeLessThanOrEqual(320);
 });
+
+test('QA-05: tìm không dấu, lọc theo số đếm rồi mở đúng phối màu đã lưu', async ({ page }) => {
+  await page.goto('/');
+  const box = page.getByRole('combobox', { name: 'Tìm sản phẩm' });
+  await box.fill('giay chay bo');
+  await box.press('Enter');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('giay chay bo');
+  const filters = page.getByRole('complementary', { name: 'Bộ lọc' });
+  await filters.getByRole('checkbox', { name: 'Trắng (1)' }).check();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('(1)');
+  await page.getByRole('button', { name: /Yêu thích .*[(]AERO2[)]/ }).click();
+  await page.getByRole('link', { name: 'Yêu thích, 1 sản phẩm' }).click();
+  await expect(page).toHaveURL(/[/]wishlist$/);
+  await expect(page.getByRole('button', { name: /Yêu thích .*[(]AERO2[)]/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+});

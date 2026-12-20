@@ -109,6 +109,10 @@ Quy ước để không chập chờn:
 | E2E-08 | Khách đặt đơn COD → staff lọc, mở đơn, chuẩn bị hàng, gửi đi (mã vận đơn), xác nhận đã giao trên web → khách thấy "Đã giao hàng"; staff không vào được phần sản phẩm | ORD-10, WEB-16 |
 | E2E-09 | Hai tab: tab B ở bước thanh toán, tab A đổi size cùng giá → tóm tắt tab B cập nhật không cần tải lại, đơn ra đúng size đang hiện | REV-07 (U-1, U-3) |
 | E2E-10 | Đặt đơn thẻ → hàng rời giỏ → "Đổi cách thanh toán" → đơn thẻ hủy, hàng về giỏ, checkout giữ địa chỉ vừa gõ → đặt lại COD; đôi giày bán đúng một lần | REV-07 (Q-1, B-7, U-7) |
+| E2E-11 | Tiếp E2E-01, mở email COD trong trình duyệt chưa có cookie, bấm link, kiểm tra mã đơn điền sẵn và thông tin đã che | QA-05, NOTI-01, ORD-13 |
+| E2E-12 | Tìm “giay chay bo”, lọc Trắng theo số đếm, lưu và mở lại đúng AERO2 | QA-05, WEB-17, WISH-01 |
+
+Mailpit riêng của E2E chỉ mở trên loopback (SMTP 11225, API 18225). Test tìm thư theo địa chỉ riêng từng lượt. Chạy `pnpm exec playwright test guest-checkout search.spec` từ `e2e/`. Trình duyệt đọc thư không dùng cookie cấp cho trình duyệt mua hàng.
 
 ## 6. Load test (k6)
 
