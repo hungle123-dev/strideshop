@@ -345,3 +345,15 @@ nginx giới hạn theo IP khách (REV-08, `nginx/templates/staging.conf.templat
 | `/api/v1/auth/login`, `register`, `password/forgot`, `password/reset` | 10 mỗi phút, dồn được 5 | Dò mật khẩu, dò email |
 
 Vượt thì 429 dạng `application/problem+json`, `code` `TOO_MANY_REQUESTS`, `Retry-After: 60`; web hiện "Bạn thử quá nhiều lần. Vui lòng chờ một phút rồi thử lại." Xem có bị chặn nhiều không: `dc logs nginx | grep -c 'limiting requests'`. Đổi giới hạn thì sửa `rate=`/`burst=` trong template, rồi `dc up -d --force-recreate nginx` (§4). Nhiều khách dùng chung một IP (mạng công ty) có thể chạm giới hạn đặt đơn; khi đó nâng `burst` trước khi nâng `rate`.
+
+## INF-12 · Giữ image GHCR
+
+Chạy trên máy staging trong /opt/strideshop. Chép scripts/retention.py cùng bộ script triển khai. Dùng biến GHCR_RETENTION_TOKEN từ kho bí mật của máy chủ, không dùng token deploy ngắn hạn. Kiểm kê chỉ cần quyền đọc package. Xóa cần quyền quản trị package và delete:packages. Không lưu token vào Git, log hoặc đối số dòng lệnh.
+
+1. Chạy `python3 -B scripts/test_retention.py`, sau đó `python3 scripts/retention.py`. Đọc danh sách ứng viên trước khi dọn.
+2. Mỗi package giữ 10 phiên bản mới nhất, digest thật đang chạy, images.env và images.previous.env. Không xóa image không tag, tag ngoài dạng sha-<40 hex>, hoặc commit có tag Git. Script lấy khóa triển khai, dừng khi không kiểm chứng được bản đang chạy và bản trước.
+3. Khi đã duyệt quyền, chạy `python3 scripts/retention.py --apply`. Kiểm tra lại danh sách và smoke test sau khi chạy. Lịch gợi ý cho crontab của deploy với file biến môi trường riêng do deploy sở hữu, quyền 0600. Mẫu chỉ kiểm kê, bỏ dòng cron để tắt.
+
+```cron
+15 3 * * 0 cd /opt/strideshop && set -a && . "$HOME/.ghcr-retention.env" && python3 scripts/retention.py
+```
