@@ -52,8 +52,13 @@ public class ProductQueryService implements ProductQueryUseCase {
                 product.findColorway(colorwayCode)
                         .filter(colorway -> !colorway.isHidden())
                         .orElseThrow(() -> new ProductNotFoundException(colorwayCode));
+        // Chỉ cỡ khách thấy: cỡ đã ẩn mà còn tồn không được làm phối màu "còn nhiều" (CAT-09).
         Map<UUID, Availability> levels =
-                availability.forColorway(current.getSkus().stream().map(Sku::getId).toList());
+                availability.forColorway(
+                        current.getSkus().stream()
+                                .filter(sku -> !sku.isHidden())
+                                .map(Sku::getId)
+                                .toList());
         return new ProductDetailView(
                 product.getSlug(),
                 product.getName(),

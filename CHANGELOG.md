@@ -8,6 +8,7 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ### Fixed
 
+- Trang sản phẩm báo "Sắp hết hàng" đúng khi một cỡ đã ẩn vẫn còn nhiều hàng: cỡ ẩn không còn được tính (CAT-09). Luật này chuyển vào domain `ColorwayStock`, như docs/03 mô tả.
 - Giữ thông báo miễn phí cho thành viên khi thiếu chính sách giao hàng. Làm rõ điều kiện của khách trên trang chủ và trang sản phẩm (UX-01).
 - Giỏ hàng và chi tiết đơn trên màn hình nhỏ, điều hướng quản trị, trạng thái hết hàng, phí giao hàng, thanh toán thẻ, tìm kiếm trống và hướng dẫn nhập liệu (UX-01).
 

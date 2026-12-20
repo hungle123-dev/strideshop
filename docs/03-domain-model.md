@@ -193,7 +193,11 @@ classDiagram
     int onHand
     int reserved
     +available() int
-    +level(lowThreshold) StockLevel
+    +coverage(quantity) StockCoverage
+  }
+  class ColorwayStock {
+    <<Domain Service>>
+    +levels(skuIds, stock) Map~UUID, StockLevel~
   }
   class Reservation {
     <<Aggregate Root>>
@@ -209,6 +213,7 @@ classDiagram
 - Mọi id là `UUID` (không bọc thành `OrderId`, `SkuId`… — [ADR-0007](adr/0007-lean-hexagonal-style.md)); inventory chỉ giữ `orderId` của ordering, không phụ thuộc kiểu của module đó.
 - Giữ, bán, nhả, nhập và chỉnh kho **không** làm trên object `StockItem`: nhiều người đổi một SKU cùng lúc nên phải là UPDATE có điều kiện ở DB ([ADR-0005](adr/0005-inventory-reservation.md)). `StockItem` chỉ để đọc mức tồn. Một lần admin chỉnh kho là `StockAdjustment` (thay đổi bao nhiêu, vì sao), áp dụng ở `StockAdjustmentJdbcAdapter` (ADM-03). `Reservation.getLines()` luôn gộp theo SKU và theo thứ tự UUID của PostgreSQL, nên mọi transaction đi theo nó đều khóa cùng một thứ tự, không deadlock. (Bản M0 có `StockReserver` giữ hàng trong bộ nhớ; bỏ ở REV-04 vì không nơi nào dùng.)
 - `Reservation` kết thúc đúng một lần: `ACTIVE → COMMITTED` (trả tiền, hoặc COD lúc đặt) hoặc `ACTIVE → RELEASED` (hết hạn, bị thay, hủy khi chưa trả). Hàng đã bán mà đơn bị hủy thì `COMMITTED → RETURNED` (`returnToStock`, ORD-09, M4 plan D-9): `on_hand` cộng lại, sổ kho ghi `RESTOCK`. Gọi lần hai gặp `RETURNED` → 409 `RESERVATION_NOT_COMMITTED`, nên kho không bị cộng đôi.
+- "Sắp hết hàng" (FR-CAT-06, CAT-09) là mức của **cả phối màu**, không của từng cỡ: `ColorwayStock.levels` nhận các cỡ khách thấy (đã bỏ cỡ ẩn) và tồn của chúng; còn dưới 5 cỡ hoặc dưới 10 đôi khả dụng thì mọi cỡ còn hàng là `LOW`. Cỡ không có dòng tồn kho là `OUT`. Bản trước (DOM-03) đặt ngưỡng theo từng cỡ ở `StockItem.level`; bỏ ở rà soát sau M6 vì không còn ai dùng.
 - `version` (optimistic locking) thuộc tầng persistence; lý do mỗi lần thay đổi nằm ở sổ `inventory_movement`.
 
 **Bất biến cốt lõi (NFR-CONS-01)**: `0 ≤ reserved ≤ onHand`, tức `available = onHand − reserved ≥ 0`.

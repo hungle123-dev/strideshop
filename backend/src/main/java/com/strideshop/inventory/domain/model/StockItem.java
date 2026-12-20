@@ -53,15 +53,6 @@ public class StockItem extends AggregateRoot<UUID> {
         return onHand - reserved;
     }
 
-    /** Mức tồn kho để hiển thị; {@code lowThreshold} tính cả bằng (FR-CAT-06). */
-    public StockLevel level(int lowThreshold) {
-        int a = available();
-        if (a == 0) {
-            return StockLevel.OUT;
-        }
-        return a <= lowThreshold ? StockLevel.LOW : StockLevel.IN_STOCK;
-    }
-
     /**
      * Kho có đủ cho {@code quantity} đơn vị không (FR-CART-05). Chỉ là ảnh chụp lúc đọc, không giữ
      * hàng: đủ lúc xem giỏ vẫn có thể thiếu lúc đặt.
