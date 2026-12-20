@@ -173,7 +173,7 @@ máy chủ (deploy.sh): backup (chỉ backend) ─► đổi images.env ─► p
 
 Hai bản này không khác migration. Khác thì xem lại §4 trước khi lùi.
 
-`deploy.sh` trên máy chủ không tự cập nhật: sửa file trong `infra/staging/` thì phải chép lại như §3.
+`deploy.sh` trên máy chủ không tự cập nhật: sửa file trong `infra/staging/` thì phải chép lại như §3, kể cả `nginx/templates/`, rồi `dc up -d --force-recreate nginx`. Kiểm tra lệch bằng cách so `sha256sum` từng file với `git show HEAD:<file>` (TD-31).
 
 ### 5.1. Cài đặt một lần
 
@@ -352,8 +352,8 @@ Chạy trên máy staging trong /opt/strideshop. Chép scripts/retention.py cùn
 
 1. Chạy `python3 -B scripts/test_retention.py`, sau đó `python3 scripts/retention.py`. Đọc danh sách ứng viên trước khi dọn.
 2. Mỗi package giữ 10 phiên bản mới nhất, digest thật đang chạy, images.env và images.previous.env. Không xóa image không tag, tag ngoài dạng sha-<40 hex>, hoặc commit có tag Git. Script lấy khóa triển khai, dừng khi không kiểm chứng được bản đang chạy và bản trước.
-3. Khi đã duyệt quyền, chạy `python3 scripts/retention.py --apply`. Kiểm tra lại danh sách và smoke test sau khi chạy. Lịch gợi ý cho crontab của deploy với file biến môi trường riêng do deploy sở hữu, quyền 0600. Mẫu chỉ kiểm kê, bỏ dòng cron để tắt.
+3. Khi đã duyệt quyền, chạy `python3 scripts/retention.py --apply`. Kiểm tra lại danh sách và smoke test sau khi chạy. Lịch trong crontab của deploy, file biến môi trường riêng do deploy sở hữu, quyền 0600. Đang bật từ 20/12/2026, có `--apply`, kết quả ghi vào `~/ghcr-retention.log`. Bỏ `--apply` để chỉ kiểm kê, xóa dòng cron để tắt.
 
 ```cron
-15 3 * * 0 cd /opt/strideshop && set -a && . "$HOME/.ghcr-retention.env" && python3 scripts/retention.py
+15 3 * * 0 cd /opt/strideshop && set -a && . "$HOME/.ghcr-retention.env" && set +a && python3 scripts/retention.py --apply >> "$HOME/ghcr-retention.log" 2>&1
 ```
