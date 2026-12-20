@@ -25,6 +25,8 @@ test('E2E-04: thẻ bị từ chối thì đơn vẫn chờ, hàng vẫn giữ; 
     const number = await placeOrder(page, 'CARD');
     await expect(page).toHaveURL(new RegExp(`/checkout/payment/${number}$`));
     // cổng giả: web không hiện ô nhập thẻ, Stripe trong test này là helper
+    await expect(page.getByRole('heading', { name: 'Chưa thể thanh toán bằng thẻ' })).toBeVisible();
+    await expect(page.getByText(/Nhập thẻ để hoàn tất/)).toHaveCount(0);
     await expect(page.getByText(/Thanh toán thẻ chưa được cấu hình/)).toBeVisible();
     // REV-07 Q-1: đặt đơn là chốt mua, dù trả bằng gì: đôi giày đã ở trong đơn, không còn trong giỏ
     await expect(cartLink(page, 0)).toBeVisible();

@@ -22,34 +22,34 @@ export function OrderSummary({ quote, isError }: { quote?: OrderTotals; isError:
         <>
           <ul className="space-y-3">
             {quote.lines.map((line) => (
-              <li key={line.skuId} className="flex gap-3 text-sm">
+              <li key={line.skuId} className="flex flex-wrap gap-3 text-sm">
                 <div className="relative size-16 shrink-0 overflow-hidden rounded-xl bg-background">
                   {line.imageUrl && (
                     <Image src={line.imageUrl} alt="" fill sizes="64px" className="object-cover" />
                   )}
                 </div>
-                <div className="flex-1">
+                <div className="min-w-20 flex-1 wrap-anywhere">
                   <p className="font-medium">{line.productName}</p>
                   <p className="text-muted-foreground">
                     {s.lineDetail(line.colorName, line.sizeLabel, line.quantity)}
                   </p>
                 </div>
-                <p className="font-medium">{formatMoney(line.lineTotal)}</p>
+                <p className="ml-auto font-medium">{formatMoney(line.lineTotal)}</p>
               </li>
             ))}
           </ul>
           <dl className="space-y-2 border-t pt-4 text-sm">
-            <div className="flex justify-between">
+            <div className="flex flex-wrap justify-between gap-x-2">
               <dt>{s.subtotal}</dt>
               <dd>{formatMoney(quote.subtotal)}</dd>
             </div>
             {quote.discount.amount > 0 && (
-              <div className="flex justify-between text-sale">
+              <div className="flex flex-wrap justify-between gap-x-2 text-sale">
                 <dt>{s.discount}</dt>
                 <dd>−{formatMoney(quote.discount)}</dd>
               </div>
             )}
-            <div className="flex justify-between">
+            <div className="flex flex-wrap justify-between gap-x-2">
               <dt>{s.shippingFee}</dt>
               <dd>
                 {quote.shippingFee.amount === 0
@@ -57,7 +57,7 @@ export function OrderSummary({ quote, isError }: { quote?: OrderTotals; isError:
                   : formatMoney(quote.shippingFee)}
               </dd>
             </div>
-            <div className="flex justify-between border-t pt-2 text-lg font-semibold">
+            <div className="flex flex-wrap justify-between gap-x-2 border-t pt-2 text-lg font-semibold">
               <dt>{s.total}</dt>
               <dd>{formatMoney(quote.total)}</dd>
             </div>

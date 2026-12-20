@@ -240,3 +240,7 @@ Khác với roadmap và SRS:
 - Sprint 23–24 giữ PostgreSQL sau khi đo. Danh sách kèm facet đạt p95 156,04 ms nhưng p99 lên tới 500 ms. Theo dõi đuôi dài ở lần đo sau. Kiểm tra thư bằng trình duyệt không có cookie giúp chứng minh người mua có thể mở đơn trên máy khác.
 - Lighthouse PLP lần đầu chỉ đạt 82. Sau khi giảm tải tài nguyên cạnh tranh, đo năm lượt trên cache server đã làm nóng, trung vị đạt 86. Đây là phép đo hồi quy, chưa đại diện cho INP thực địa.
 - 62 SP là ước lượng trước REV-07, REV-08 và các story co giãn. Không dùng con số này làm velocity thực tế. Theo dõi quyền chạy dọn GHCR ở TD-26.
+
+## Sau phát hành · UX-01
+
+Đã sửa 12 mục review giao diện sau v0.7.0. Kiểm tra giỏ và đơn nhân viên ở 320 px, giá theo số lượng, thông báo phí, cổng thẻ giả, menu quản trị, tìm lại khi trống, khoảng cách trang chủ, tạo bản nháp, đặt lại mật khẩu, hướng dẫn quản trị và nhãn hết hàng. Không đổi API hay cách tính tiền.

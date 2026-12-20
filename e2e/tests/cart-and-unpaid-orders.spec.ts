@@ -3,6 +3,32 @@ import { stockOf, withDb } from '../support/db.ts';
 import { orderStatusOf } from '../support/payments.ts';
 import { addToCart, cartLink, fillContact, placeOrder } from '../support/shop.ts';
 
+test('UX-01: giỏ 320 px hiển thị đủ giá và thao tác khi đổi số lượng', async ({ page }) => {
+  await addToCart(page, '42', 1);
+  await page.goto('/cart');
+  await page.setViewportSize({ width: 320, height: 850 });
+  const remove = page.getByRole('button', { name: /Xóa Aero Runner khỏi giỏ/ });
+  await expect(remove).toBeVisible();
+  const line = page.getByRole('listitem').filter({ has: remove });
+  await expect(line.getByText(/900.000/)).toHaveCount(1);
+  await line.getByRole('link').evaluate((el) => {
+    el.textContent = 'AeroRunner'.repeat(7);
+  });
+  for (const count of ['1', '5']) {
+    if (count === '5') {
+      await page.getByLabel('Số lượng', { exact: true }).selectOption(count);
+      await expect(line.getByText(/Thành tiền.*4.500.000/)).toBeVisible();
+      await expect(line.getByText(/Đơn giá/)).toBeVisible();
+      await expect(page.getByText(/Phí vận chuyển tính ở bước/)).toHaveCount(0);
+    }
+    await remove.scrollIntoViewIfNeeded();
+    await expect(remove).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      320,
+    );
+  }
+});
+
 /** Size của từng dòng trong đơn, đọc thẳng DB: thứ khách thật sự nhận. */
 function sizesOf(orderNumber: string): Promise<string[]> {
   return withDb(async (db) => {

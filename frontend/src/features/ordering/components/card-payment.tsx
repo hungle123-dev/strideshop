@@ -40,6 +40,7 @@ export function CardPayment({
   const order = useOrderDetail(orderNumber);
   const payment = useCardPayment(orderNumber, configured);
 
+  const unavailable = !configured || payment.data?.provider === 'FAKE';
   const ended =
     (order.data !== undefined && order.data.status !== 'PENDING_PAYMENT') ||
     (payment.error instanceof ApiError && ENDED.includes(payment.error.code));
@@ -53,12 +54,14 @@ export function CardPayment({
       <section className="space-y-6" aria-labelledby="card-payment-title">
         <div className="space-y-2">
           <h2 id="card-payment-title" className="text-lg font-semibold">
-            {c.title}
+            {unavailable ? c.unavailable : payment.data ? c.title : c.paymentTitle}
           </h2>
-          <p className="text-sm text-muted-foreground">{c.intro(orderNumber)}</p>
+          <p className="text-sm text-muted-foreground">
+            {unavailable || !payment.data ? c.heldOrder(orderNumber) : c.intro(orderNumber)}
+          </p>
           {!ended && <PayCountdown orderNumber={orderNumber} />}
         </div>
-        {ended ? null : !configured || payment.data?.provider === 'FAKE' ? (
+        {ended ? null : unavailable ? (
           <Notice text={c.notConfigured} />
         ) : payment.data ? (
           <Elements
@@ -82,7 +85,9 @@ export function CardPayment({
           <p className="text-muted-foreground">{c.loading}</p>
         )}
         {/* chỉ khi đọc được đơn: không có quyền xem thì cũng không bỏ được */}
-        {!ended && order.data && <UnpaidOrderActions orderNumber={orderNumber} />}
+        {!ended && order.data && (
+          <UnpaidOrderActions primary={unavailable} orderNumber={orderNumber} />
+        )}
       </section>
       <OrderSummary quote={order.data} isError={order.isError} />
     </div>
@@ -126,14 +131,24 @@ function Notice({ text }: { text: string }) {
  * Đơn đã đặt nhưng chưa trả (REV-07, U-7): khách đổi ý về cách trả, hoặc thôi mua. Cả hai đều bỏ
  * đơn này; hàng về lại giỏ ngay (B-7). "Đổi cách thanh toán" mở checkout để đặt lại với cách khác.
  */
-export function UnpaidOrderActions({ orderNumber }: { orderNumber: string }) {
+export function UnpaidOrderActions({
+  orderNumber,
+  primary = false,
+}: {
+  orderNumber: string;
+  primary?: boolean;
+}) {
   const change = useCancelUnpaidOrder(orderNumber, 'checkout');
   const abandon = useCancelUnpaidOrder(orderNumber, 'order');
   const busy = change.isPending || abandon.isPending;
   return (
     <div className="space-y-2 border-t pt-6">
       <div className="flex flex-wrap gap-3">
-        <Button variant="outline" disabled={busy} onClick={() => change.mutate()}>
+        <Button
+          variant={primary ? 'default' : 'outline'}
+          disabled={busy}
+          onClick={() => change.mutate()}
+        >
           {change.isPending ? c.abandoning : c.changeMethod}
         </Button>
         <Button variant="ghost" disabled={busy} onClick={() => abandon.mutate()}>

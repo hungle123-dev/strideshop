@@ -36,14 +36,14 @@ export function OrderFacts({
     : [];
   return (
     <dl className="space-y-3 panel">
-      <div className="flex justify-between gap-4">
+      <div className="flex flex-wrap justify-between gap-x-4 gap-y-1">
         <dt className="shrink-0 text-muted-foreground">{o.orderNumber}</dt>
         <dd className="font-mono font-semibold">{orderNumber}</dd>
       </div>
       {facts.map(([label, value]) => (
-        <div key={label} className="flex items-center justify-between gap-4">
+        <div key={label} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
           <dt className="shrink-0 text-muted-foreground">{label}</dt>
-          <dd className="min-w-0 text-right break-words">{value}</dd>
+          <dd className="min-w-0 wrap-anywhere sm:ml-auto sm:text-right">{value}</dd>
         </div>
       ))}
     </dl>

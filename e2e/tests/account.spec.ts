@@ -138,6 +138,9 @@ test('ORD-08: thành viên đặt đơn được miễn phí giao hàng, đăng 
   await expect(menu(page)).toBeVisible();
   await addToCart(page, '42', 1);
 
+  await page.goto('/cart');
+  await expect(page.getByText('Thành viên được miễn phí giao hàng', { exact: true })).toBeVisible();
+  await expect(page.getByText(/Phí vận chuyển tính ở bước/)).toHaveCount(0);
   await test.step('Đặt đơn COD: 900.000 tiền hàng, không có phí giao', async () => {
     await page.goto('/checkout');
     await expect(page.getByLabel('Email')).toHaveValue(email); // WEB-13: điền sẵn

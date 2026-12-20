@@ -21,7 +21,7 @@ export function StaffOrder({ orderNumber }: { orderNumber: string }) {
   const notFound = detail.error instanceof ApiError && detail.error.status === 404;
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6 wrap-anywhere">
       <Link href={routes.staffOrders} className="inline-block text-sm underline underline-offset-4">
         {o.backToList}
       </Link>
@@ -41,11 +41,11 @@ export function StaffOrder({ orderNumber }: { orderNumber: string }) {
         <>
           <StaffOrderActions orderNumber={orderNumber} detail={detail.data} />
           {/* trái: đơn có gì, giao đi đâu; phải: thông tin phụ và lịch sử */}
-          <div className="grid items-start gap-6 lg:grid-cols-[1fr_20rem] xl:grid-cols-[1fr_24rem]">
-            <div className="space-y-6">
+          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_24rem]">
+            <div className="min-w-0 space-y-6 wrap-anywhere">
               <OrderDetails order={detail.data.order} />
             </div>
-            <div className="space-y-6">
+            <div className="min-w-0 space-y-6 wrap-anywhere">
               <OrderFacts
                 orderNumber={orderNumber}
                 order={detail.data.order}

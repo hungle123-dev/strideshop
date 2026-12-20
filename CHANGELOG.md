@@ -6,6 +6,10 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ## [Unreleased]
 
+### Fixed
+
+- Giỏ hàng và chi tiết đơn trên màn hình nhỏ, điều hướng quản trị, trạng thái hết hàng, phí giao hàng, thanh toán thẻ, tìm kiếm trống và hướng dẫn nhập liệu (UX-01).
+
 ## [0.7.0] - 2026-12-20
 
 ### Added

@@ -56,6 +56,28 @@ export async function ProductListingView({
   const children = trail.at(-1)?.children ?? [];
   const options = filterOptions(trail);
   const hrefFor = (page: number) => pageHref(scope, filters, page);
+  if ('q' in scope && scope.q && result.totalElements === 0 && countActive(filters) === 0) {
+    return (
+      <div className="shell py-8">
+        <h1 className="page-title wrap-anywhere">{t.listing.noSearchResults(scope.q)}</h1>
+        <form action={routes.search('')} className="mt-5 flex max-w-lg flex-wrap gap-3">
+          <input
+            type="search"
+            name="q"
+            defaultValue={scope.q}
+            aria-label={t.listing.editSearch}
+            className="min-w-0 flex-1 rounded-lg border px-3 py-2"
+          />
+          <button className="rounded-lg bg-primary px-5 py-2 text-primary-foreground" type="submit">
+            {t.searchBox.submit}
+          </button>
+        </form>
+        <Link href={routes.search('')} className="mt-5 inline-block underline">
+          {t.listing.browseAll}
+        </Link>
+      </div>
+    );
+  }
   const title = 'q' in scope ? t.listing.searchResults(scope.q) : trailTitle(trail);
 
   return (
