@@ -24,8 +24,9 @@ test('UX-01: trang chủ 390 px có hai lối mua và thấy ảnh ở màn đ�
     .getByRole('main')
     .locator('section')
     .filter({ has: page.locator('h1') });
+  await expect(hero.getByRole('heading')).toHaveText('Chạy theo nhịp riêng.');
   for (const name of ['Mua giày chạy bộ', 'Xem hàng mới']) {
     await expect(hero.getByRole('link', { name })).toBeInViewport({ ratio: 1 });
   }
-  await expect(hero.locator('img[src*="hero.svg"]')).toBeInViewport({ ratio: 0.3 });
+  await expect(hero.locator('img')).toBeInViewport({ ratio: 0.3 });
 });

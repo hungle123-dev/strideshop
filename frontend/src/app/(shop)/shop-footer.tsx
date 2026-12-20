@@ -32,21 +32,21 @@ const COLUMNS = [
 export async function ShopFooter() {
   const terms = await shippingTerms();
   return (
-    <footer className="mt-24 border-t">
+    <footer className="mt-16 bg-ink text-ink-foreground lg:mt-24">
       <div className="shell grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1.5fr]">
         <div className="space-y-4">
           <Logo href={routes.home} />
-          <p className="max-w-xs text-sm text-muted-foreground">{t.site.description}</p>
+          <p className="max-w-xs text-sm text-ink-muted">{t.site.description}</p>
         </div>
         {COLUMNS.map((column) => (
           <nav key={column.title} aria-label={column.title}>
             <h2 className="text-sm font-medium">{column.title}</h2>
-            <ul className="mt-3 text-sm text-muted-foreground">
+            <ul className="mt-3 text-sm text-ink-muted">
               {column.links.map((link) => (
                 <li key={link.href}>
                   <Link
                     href={link.href}
-                    className="inline-block py-1.5 hover:text-foreground hover:underline"
+                    className="inline-block py-1.5 hover:text-white hover:underline"
                   >
                     {link.label}
                   </Link>
@@ -57,22 +57,22 @@ export async function ShopFooter() {
         ))}
         <div>
           <h2 className="text-sm font-medium">{f.payment}</h2>
-          <ul className="mt-3 space-y-3 text-sm text-muted-foreground">
+          <ul className="mt-3 space-y-3 text-sm text-ink-muted">
             <li>{t.checkout.payment.COD}</li>
             <li>{t.checkout.payment.CARD}</li>
             <li>{f.shipping(terms?.fee ?? null)}</li>
           </ul>
           <h2 className="mt-6 text-sm font-medium">{f.support}</h2>
-          <p className="mt-3 text-sm text-muted-foreground">
+          <p className="mt-3 text-sm text-ink-muted">
             <a href={`mailto:${f.supportEmail}`} className="underline underline-offset-4">
               {f.supportEmail}
             </a>
           </p>
-          <p className="mt-1 text-xs text-muted-foreground">{f.supportNote}</p>
+          <p className="mt-1 text-xs text-ink-muted">{f.supportNote}</p>
         </div>
       </div>
-      <div className="border-t">
-        <div className="shell flex flex-col gap-1 py-5 text-xs text-muted-foreground sm:flex-row sm:justify-between">
+      <div className="border-t border-white/20">
+        <div className="shell flex flex-col gap-1 py-5 text-xs text-ink-muted sm:flex-row sm:justify-between">
           <p>{t.site.footerNote}</p>
           <p>{t.site.footerDisclaimer}</p>
         </div>

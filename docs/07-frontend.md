@@ -169,23 +169,17 @@ Next.js 16 bật `cacheComponents`: không còn `export const revalidate`; cache
 
 ## 9. Thiết kế giao diện
 
-Làm lại ngày 2026-12-16, theo lối tối giản của Shopify: theme [Horizon](https://theme-horizon-demo.myshopify.com/) và [Dawn](https://theme-dawn-demo.myshopify.com/) cho shop, [Polaris](https://shopify.dev/docs/api/polaris) cho quản trị. Chỉ lấy nguyên tắc (một họ chữ, đen trắng, nhiều khoảng trống, để sản phẩm mang màu). **Không sao chép** logo, font, hình ảnh của thương hiệu thật.
+Concept A (UX-02) dùng Be Vietnam Pro, nền trắng, chữ `#151412`, nền phụ `#f7f6f3`, viền `#e6e3df`. Màu nhấn đến từ ảnh chiến dịch đường chạy, giá giảm và trạng thái. Chỉ dùng ảnh minh họa riêng, tránh thương hiệu thật.
 
-| Phần | Quy ước | Ở đâu |
-|---|---|---|
-| Màu | Giao diện chỉ đen, trắng, xám. Màu để dành cho ảnh sản phẩm, giá giảm (`sale`), trạng thái đơn (`Badge`) và lỗi. `ink` là mảng tối: khối thành viên, thanh trên cùng của admin | `globals.css` |
-| Chữ | Một họ chữ Be Vietnam Pro. Tiêu đề viết thường, nét vừa (500), cỡ lớn; câu thứ hai của thông điệp lớn chuyển xám. Dòng tiêu đề ≥ 1.15 cỡ chữ vì dấu tiếng Việt chồng hai tầng | `layout.tsx`, `page-title`, `section-title` |
-| Hình khối | Nút và chip bo tròn hẳn, khối nội dung bo `2xl`, ô nhập bo `lg`. Chiều cao nút 40–48 px, ô nhập 44 px | `button.tsx`, `input.tsx`, `panel` |
-| Lề | Mọi trang shop dùng `shell`: đầu trang, nội dung, chân trang thẳng một lề | `globals.css` |
-| Ô chọn | `Select` (trình duyệt lo phần xổ xuống), cùng dáng với `Input`; không tự viết `<select>` | `shared/ui/select.tsx` |
-| Nút chính | Nút đen đặc, mỗi vùng một nút; việc phụ dùng `outline` | `button.tsx` |
-| Trạng thái | `Badge` có chấm màu, chữ luôn nói đủ: không dựa vào màu | `OrderStatusBadge`, `ProductStatusBadge` |
-| Quản trị | Cùng component, gọn hơn: nền xám, khối trắng đổ bóng nhẹ, góc bo 8 px, nút 36 px, ô nhập 40 px. Đổi qua `--radius` và biến thể `admin:` nên hộp thoại cũng theo | `globals.css` |
-| Chuyển động | Chỉ khi rê chuột và đôi giày ở banner; tắt hết khi máy bật "giảm chuyển động" | `globals.css` |
+- `shell` có lề 16 px trên mobile và 5% từ sm. Tiêu đề đậm, chiều cao dòng tối thiểu 1.15 để giữ dấu tiếng Việt.
+- Nút chính nền đen, trên ảnh tối dùng nút trắng. Góc cơ sở 2 px, quản trị 3 px. Giữ chấm trạng thái kèm chữ, nút biểu tượng có nhãn, viền focus và hỗ trợ giảm chuyển động.
+- Khung quản trị trắng, menu nền ấm. Bảng cuộn trong khung trên màn hình nhỏ.
+- Trên staging, ảnh sản phẩm minh họa do ImageGen tạo dùng luồng ADM-02. Admin xin URL ký sẵn, PUT WebP trực tiếp tới Cloudflare R2, gắn danh sách URL `/media/products/{uuid}.webp` theo phiên bản sản phẩm rồi làm mới cache cửa hàng. Không ghi URL ký sẵn, khóa R2 hay tệp ảnh sản phẩm vào Git.
+- Bộ 320 ảnh gồm 8 nhóm × 10 phối màu × 4 vị trí. Các mã cùng nhóm và màu dùng chung ảnh. Hai ảnh sau là ảnh cận. Giữ số ảnh và thứ tự của từng phối màu, ảnh tải lên trước đó và bản chụp trong đơn cũ. Local và CI vẫn dùng SVG từ seed; không phụ thuộc bucket staging. Banner và ảnh danh mục là tài nguyên giao diện.
 
 **Bố cục**, theo nghiên cứu của Baymard ([trang chủ và menu](https://baymard.com/blog/ecommerce-navigation-best-practice), [danh sách](https://baymard.com/blog/current-state-product-list-and-filtering), [trang sản phẩm](https://baymard.com/blog/current-state-ecommerce-product-page-ux), [thanh toán](https://baymard.com/blog/current-state-of-checkout-ux)) và cách Shopify dựng trang quản trị ([layout](https://shopify.dev/docs/apps/design/layout)):
 
-- Trang chủ: banner tĩnh một thông điệp (không carousel) → lợi ích → Nam/Nữ/Trẻ em → hàng mới → theo môn → giảm giá → thành viên → bán chạy. Mỗi dải gộp các màu của một mẫu thành một thẻ (`onePerProduct`).
+- Trang chủ: banner tĩnh một thông điệp (không carousel) → hàng mới → lợi ích → Nam/Nữ/Trẻ em → theo môn → giảm giá → thành viên → bán chạy. Mỗi dải gộp các màu của một mẫu thành một thẻ (`onePerProduct`).
 - Danh sách: nhóm con có link ngay dưới tiêu đề; bộ lọc ở cột trái.
 - Chi tiết: size là nút, phí giao hàng và cách trả tiền ngay dưới nút mua, gợi ý cùng danh mục ở cuối.
 - Giỏ: báo còn thiếu bao nhiêu để được miễn phí giao hàng. Mức 2.000.000 ₫ chép từ cấu hình backend, đổi thì sửa cả `cart-summary.tsx` và `vi.ts`.
@@ -196,7 +190,7 @@ Làm lại ngày 2026-12-16, theo lối tối giản của Shopify: theme [Horiz
   - Trang đơn mở đầu bằng "Bước tiếp theo": một câu nói việc cần làm và đúng nút của bước đó.
   - Sản phẩm chưa bán có danh sách "Còn gì để bán được?" (`publishChecks`, cùng luật với backend); nút bán khóa tới khi đủ.
   - Mỗi màu thu gọn thành một dòng (ảnh, giá, số bán được, thiếu gì). Size hay dùng bấm là thêm; chỉnh kho cho thấy trước "Trong kho: 0 → 12".
-- `/admin`: khung riêng, thanh đen trên cùng, menu bên trái nền xám, trang đầu là **Tổng quan** (đơn đang chờ, đơn mới nhất, số sản phẩm, hướng dẫn nhanh). Số đếm lấy từ `totalElements` của danh sách đã lọc vì chưa có API thống kê.
+- `/admin`: khung riêng, thanh trắng trên cùng, menu bên trái nền xám, trang đầu là **Tổng quan** (đơn đang chờ, đơn mới nhất, số sản phẩm, hướng dẫn nhanh). Số đếm lấy từ `totalElements` của danh sách đã lọc vì chưa có API thống kê.
 
 Chỉ ghi lợi ích shop đang làm thật: chưa có đổi trả thì không hứa đổi trả.
 

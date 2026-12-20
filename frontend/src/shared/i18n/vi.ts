@@ -109,9 +109,8 @@ export const vi = {
     backHome: 'Về trang chủ',
   },
   home: {
-    heroTitle: 'Chạy xa hơn.',
-    heroTitleSecond: 'Nhẹ hơn mỗi bước.',
-    heroText: 'Giày chạy bộ, giày tập và đồ thể thao cho nam, nữ và trẻ em.',
+    heroTitle: 'Chạy theo',
+    heroTitleSecond: 'nhịp riêng.',
     heroCta: 'Mua giày chạy bộ',
     heroSecondary: 'Xem hàng mới',
     benefitsTitle: 'Vì sao mua ở StrideShop',

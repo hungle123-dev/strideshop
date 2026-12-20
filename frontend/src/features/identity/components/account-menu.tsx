@@ -25,7 +25,7 @@ const ICON_BUTTON =
 export function AccountMenu() {
   const session = useSession();
   // Chưa biết là ai (cả lúc render ở server): chừa chỗ, không nháy "Đăng nhập" rồi đổi.
-  if (session.status === 'unknown') return <span aria-hidden className="h-10 w-10 lg:w-32" />;
+  if (session.status === 'unknown') return <span aria-hidden className="h-10 w-10" />;
   if (session.status === 'guest') return <SignInLink />;
   return <SignedInMenu account={session.account} />;
 }
@@ -39,7 +39,7 @@ function SignInLink() {
   return (
     <Link href={authLink(routes.login, next)} aria-label={t.account.signIn} className={ICON_BUTTON}>
       <User className="size-5" />
-      <span className="hidden lg:inline">{t.account.signIn}</span>
+      <span className="sr-only">{t.account.signIn}</span>
     </Link>
   );
 }
@@ -50,7 +50,7 @@ function SignedInMenu({ account }: { account: Account }) {
     <DropdownMenu>
       <DropdownMenuTrigger aria-label={t.account.menu} className={ICON_BUTTON}>
         <User className="size-5 fill-current" />
-        <span className="hidden lg:inline">{t.account.menu}</span>
+        <span className="sr-only">{t.account.menu}</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuLabel className="max-w-64 truncate">{account.email}</DropdownMenuLabel>

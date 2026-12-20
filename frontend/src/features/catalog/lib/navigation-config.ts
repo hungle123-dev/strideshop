@@ -6,7 +6,7 @@ export const HERO_CATEGORY = 'men-shoes-running';
 /** Ba lối vào danh mục: slug + màu nền; nhãn là tên danh mục từ API, ảnh ở `public/home`. */
 export const CATEGORY_ENTRIES = [{ slug: 'men' }, { slug: 'women' }, { slug: 'kids' }] as const;
 
-/** Lối vào theo môn: khóa nhãn trong i18n (cũng là tên ảnh ở `public/home`) và danh mục. */
+/** Lối vào theo môn: khóa nhãn trong i18n và danh mục. */
 export const SPORT_ENTRIES = [
   { key: 'running', slug: 'men-shoes-running' },
   { key: 'training', slug: 'men-shoes-training' },

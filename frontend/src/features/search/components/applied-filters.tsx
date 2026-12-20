@@ -44,7 +44,7 @@ export function AppliedFilters() {
           type="button"
           onClick={chip.remove}
           aria-label={t.listing.removeFilter(chip.label)}
-          className="inline-flex items-center gap-1.5 rounded-full bg-muted px-4 py-2 text-sm font-medium hover:bg-border"
+          className="inline-flex items-center gap-1.5 rounded-sm bg-muted px-4 py-2 text-sm font-medium hover:bg-border"
         >
           {chip.label}
           <X className="size-3.5" />

@@ -18,13 +18,13 @@ export default function HomePage() {
   return (
     <>
       <HomeHero />
+      <ProductRail id="new-arrivals" title={t.home.newArrivals} query={{ sort: 'newest' }} />
       <Suspense fallback={null}>
         <HomeBenefits />
       </Suspense>
       <Suspense fallback={<CategoryEntriesSkeleton />}>
         <CategoryEntries />
       </Suspense>
-      <ProductRail id="new-arrivals" title={t.home.newArrivals} query={{ sort: 'newest' }} />
       <SportEntries />
       <ProductRail id="on-sale" title={t.home.onSale} query={{ sort: 'newest', onSale: true }} />
       <MemberBanner />

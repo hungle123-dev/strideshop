@@ -12,7 +12,7 @@ const s = t.checkout.summary;
 export function OrderSummary({ quote, isError }: { quote?: OrderTotals; isError: boolean }) {
   return (
     <aside
-      className="h-fit space-y-5 rounded-2xl bg-muted p-6 in-data-[area=admin]:bg-card in-data-[area=admin]:shadow-card"
+      className="h-fit space-y-5 border bg-muted p-4 in-data-[area=admin]:bg-card in-data-[area=admin]:shadow-card sm:p-6"
       aria-label={s.title}
     >
       <h2 className="text-lg font-semibold">{s.title}</h2>

@@ -47,7 +47,9 @@ export function ProductCard({
               alt=""
               fill
               sizes="(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw"
-              className="object-cover opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+              loading="lazy"
+              fetchPriority="low"
+              className="hidden object-cover opacity-0 transition-opacity duration-300 group-hover:opacity-100 [@media(hover:hover)]:block"
             />
           )}
           {card.badges.length > 0 && (
@@ -55,7 +57,7 @@ export function ProductCard({
               {card.badges.map((badge) => (
                 <li
                   key={badge}
-                  className="rounded-full bg-background px-2.5 py-1 text-xs font-medium"
+                  className="rounded-sm bg-background px-2.5 py-1 text-xs font-medium"
                 >
                   {badgeLabel(badge)}
                 </li>
@@ -63,13 +65,13 @@ export function ProductCard({
             </ul>
           )}
           {card.soldOut && (
-            <span className="absolute bottom-3 left-3 rounded-full bg-foreground px-2.5 py-1 text-xs font-medium text-background">
+            <span className="absolute bottom-3 left-3 rounded-sm bg-foreground px-2.5 py-1 text-xs font-medium text-background">
               {t.product.soldOut}
             </span>
           )}
         </div>
         <div className="mt-3 space-y-1">
-          <h3 className="leading-snug font-medium underline-offset-4 group-hover:underline">
+          <h3 className="leading-snug font-semibold underline-offset-4 group-hover:underline">
             {card.name}
           </h3>
           <p className="text-sm text-muted-foreground">
@@ -86,7 +88,7 @@ export function ProductCard({
       <WishlistButton
         code={card.colorwayCode}
         name={card.name}
-        className="absolute top-2 right-2 size-9 border-transparent shadow-sm"
+        className="absolute top-2 right-2 size-9 border-transparent"
       />
     </div>
   );

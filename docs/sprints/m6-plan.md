@@ -247,3 +247,7 @@ Khác với roadmap và SRS:
 Đã sửa 12 mục review giao diện sau v0.7.0. Kiểm tra giỏ và đơn nhân viên ở 320 px, giá theo số lượng, thông báo phí, cổng thẻ giả, menu quản trị, tìm lại khi trống, khoảng cách trang chủ, tạo bản nháp, đặt lại mật khẩu, hướng dẫn quản trị và nhãn hết hàng. Không đổi API hay cách tính tiền.
 
 Kiểm tra staging phát hiện giỏ thành viên thiếu thông báo khi chưa có chính sách giao hàng. Đã bổ sung trường hợp này và kiểm tra khách mua dưới, đúng và trên ngưỡng miễn phí.
+
+## Sau phát hành · UX-02
+
+Áp dụng Concept A trên desktop và mobile cho cửa hàng, tài khoản, thanh toán và quản trị. Giữ các luồng mua và xử lý đơn. Kiểm tra hai lối mua trên banner, ảnh theo danh mục và màu, 320 ảnh WebP trên R2 qua ADM-02, tương thích URL cũ, bố cục 320/390/1440 px và các hành trình E2E hiện có. Xem quy ước ở [07 §9](../07-frontend.md#9-thiết-kế-giao-diện).

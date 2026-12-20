@@ -6,6 +6,10 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ## [Unreleased]
 
+### Changed
+
+- UX-02 · Concept A cho cửa hàng và quản trị trên điện thoại và máy tính. Trên staging, ảnh sản phẩm dùng Cloudflare R2 qua luồng admin cho 8 nhóm sản phẩm, 10 phối màu, mỗi bộ có 2 góc toàn cảnh và 2 ảnh cận.
+
 ### Fixed
 
 - Trang sản phẩm báo "Sắp hết hàng" đúng khi một cỡ đã ẩn vẫn còn nhiều hàng: cỡ ẩn không còn được tính (CAT-09). Luật này chuyển vào domain `ColorwayStock`, như docs/03 mô tả.
