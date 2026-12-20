@@ -1,15 +1,30 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { Suspense } from 'react';
 import { findCategory, trailBreadcrumb, trailTitle } from '@/features/catalog';
 import { getCategoryTree } from '@/features/catalog/server';
 import { Breadcrumb } from '@/shared/components/breadcrumb';
 import { t } from '@/shared/i18n';
 import { routes } from '@/shared/lib/routes';
 import { searchProducts } from '../api/search.server';
+import { getFacets } from '../api/facets';
 import { FilterProvider, PendingResults } from './filter-context';
-import { filterOptions } from '../lib/filter-options';
-import { parseFilters, type RawParams } from '../lib/filters';
-import { pageHref, toApiQuery } from '../lib/listing-urls';
+import { filterOptions, type FilterOptions } from '../lib/filter-options';
+import {
+  clearFilters,
+  countActive,
+  parseFilters,
+  searchTerm,
+  type RawParams,
+} from '../lib/filters';
+import {
+  facetQuery,
+  listingHref,
+  type ListingScope,
+  pageHref,
+  toApiQuery,
+} from '../lib/listing-urls';
+import type { FacetCounts } from '../lib/types';
 import { AppliedFilters } from './applied-filters';
 import { FilterPanel } from './filter-panel';
 import { FilterSheet } from './filter-sheet';
@@ -26,23 +41,29 @@ export async function ProductListingView({
   category,
   searchParams,
 }: {
-  category: string;
+  category?: string;
   searchParams: RawParams;
 }) {
   const filters = parseFilters(searchParams);
-  const trail = findCategory(await getCategoryTree(), category);
+  const scope: ListingScope =
+    category === undefined ? { q: searchTerm(searchParams) } : { category };
+  const trail = 'category' in scope ? findCategory(await getCategoryTree(), scope.category) : [];
   if (!trail) notFound();
-  const result = await searchProducts(toApiQuery(category, filters));
+  // Khởi động hai request cùng lúc. Facet chậm hay lỗi vẫn xem và lọc được danh sách.
+  const query = facetQuery(scope, filters);
+  const facets = getFacets(query).catch(() => undefined);
+  const result = await searchProducts(toApiQuery(scope, filters));
   const children = trail.at(-1)?.children ?? [];
   const options = filterOptions(trail);
-  const hrefFor = (page: number) => pageHref(category, filters, page);
+  const hrefFor = (page: number) => pageHref(scope, filters, page);
+  const title = 'q' in scope ? t.listing.searchResults(scope.q) : trailTitle(trail);
 
   return (
-    <FilterProvider category={category} filters={filters}>
+    <FilterProvider scope={scope} filters={filters}>
       <div className="shell py-6">
         <Breadcrumb items={trailBreadcrumb(trail)} />
-        <h1 className="mt-4 page-title">
-          {trailTitle(trail)}{' '}
+        <h1 className="mt-4 page-title wrap-anywhere">
+          {title}{' '}
           <span className="text-xl font-semibold text-muted-foreground">
             ({result.totalElements})
           </span>
@@ -66,13 +87,15 @@ export async function ProductListingView({
 
         <div className="mt-6 lg:grid lg:grid-cols-[15rem_1fr] lg:gap-10">
           <aside aria-label={t.listing.filters} className="hidden lg:block lg:border-r lg:pr-6">
-            <FilterPanel options={options} />
+            <Suspense fallback={<FilterPanel options={options} />}>
+              <CountedFilters options={options} facets={facets} />
+            </Suspense>
           </aside>
           <div>
             <div className="flex flex-wrap items-start justify-between gap-3">
               <AppliedFilters />
-              <div className="ml-auto flex gap-2">
-                <FilterSheet category={category} options={options} />
+              <div className="ml-auto flex flex-wrap justify-end gap-2">
+                <FilterSheet options={options} />
                 <SortSelect />
               </div>
             </div>
@@ -80,14 +103,30 @@ export async function ProductListingView({
               {/* thẻ sản phẩm là h3: cần h2 để thứ bậc tiêu đề không nhảy cấp (Lighthouse a11y) */}
               <h2 className="sr-only">{t.listing.resultsHeading}</h2>
               {result.content.length === 0 ? (
-                <p className="mt-6 rounded-2xl bg-muted px-6 py-16 text-center text-muted-foreground">
-                  {t.listing.noResults}{' '}
-                  {filters.page > 1 && (
-                    <Link href={hrefFor(1)} className="underline">
+                <div className="mt-6 space-y-3 rounded-2xl bg-muted px-6 py-16 text-center">
+                  <p className="font-semibold">{t.listing.noMatches}</p>
+                  {result.totalElements > 0 ? (
+                    <Link href={hrefFor(1)} className="underline underline-offset-4">
                       {t.listing.backToFirstPage}
                     </Link>
+                  ) : countActive(filters) > 0 ? (
+                    <Link
+                      href={listingHref(scope, clearFilters(filters))}
+                      className="underline underline-offset-4"
+                    >
+                      {t.listing.resetFilters}
+                    </Link>
+                  ) : (
+                    <>
+                      <p className="text-muted-foreground">
+                        {'q' in scope ? t.listing.tryAnotherSearch : t.listing.emptyCategory}
+                      </p>
+                      <Link href={routes.search('')} className="underline underline-offset-4">
+                        {t.listing.browseAll}
+                      </Link>
+                    </>
                   )}
-                </p>
+                </div>
               ) : (
                 <ProductGrid cards={result.content} preloadFirst />
               )}
@@ -98,6 +137,16 @@ export async function ProductListingView({
       </div>
     </FilterProvider>
   );
+}
+
+async function CountedFilters({
+  options,
+  facets,
+}: {
+  options: FilterOptions;
+  facets: Promise<FacetCounts | undefined>;
+}) {
+  return <FilterPanel options={options} facets={await facets} />;
 }
 
 export function ProductListingSkeleton() {

@@ -9,6 +9,7 @@ import { t } from '@/shared/i18n';
 import { routes } from '@/shared/lib/routes';
 import { cn } from '@/shared/lib/utils';
 import { useSuggestions } from '../hooks/use-suggestions';
+import { MAX_QUERY_LENGTH } from '../lib/search-config';
 import type { ProductSuggestion } from '../lib/types';
 
 /**
@@ -96,7 +97,7 @@ export function SearchBox({ className }: { className?: string }) {
         aria-activedescendant={showList && activeIndex >= 0 ? optionId(activeIndex) : undefined}
         autoComplete="off"
         enterKeyHint="search"
-        maxLength={100}
+        maxLength={MAX_QUERY_LENGTH}
         placeholder={t.searchBox.placeholder}
         value={text}
         onChange={(event) => {

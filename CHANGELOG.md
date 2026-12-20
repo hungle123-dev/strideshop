@@ -8,6 +8,7 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ### Added
 
+- Nhấn Enter trong ô tìm kiếm để xem toàn bộ kết quả ở `/search?q=` (WEB-17). Lọc, sắp xếp và đổi trang vẫn giữ từ khóa. Trang danh mục và trang tìm kiếm hiện số sản phẩm cạnh từng lựa chọn, làm mờ lựa chọn có số đếm 0 và gợi ý cách tìm tiếp khi danh sách trống.
 - Tìm sản phẩm theo chữ: `GET /api/v1/products?q=` (SRCH-02, ADR-0017). Khớp tên, dòng, màu ("đen"), danh mục, môn ("chạy bộ"); gõ không dấu như có dấu, gõ sai nhẹ vẫn ra ("aero runer" → "Aero Runner"). Chữ tìm được trễ tối đa 1 phút sau khi sửa sản phẩm. Migration V34 bật `unaccent`, `pg_trgm` và thêm schema `search`.
 - Số đếm cho từng giá trị bộ lọc: `GET /api/v1/products/facets`, cùng tham số với `/products` (SRCH-02). Mỗi nhóm bỏ qua chính bộ lọc của nó: chọn màu đen vẫn thấy số của màu trắng. Trễ tối đa 1 phút; trang không có từ khóa nhớ thêm 60 giây.
 - Ô tìm kiếm ở header gợi ý sản phẩm khi gõ từ 2 ký tự (SRCH-03, `GET /api/v1/search/suggestions?q=`): tối đa 8 sản phẩm, bán chạy trước, gõ không dấu được; dùng được bằng bàn phím và trình đọc màn hình. Trên điện thoại ô nằm ở hàng thứ hai của header.

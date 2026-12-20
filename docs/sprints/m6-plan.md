@@ -188,6 +188,7 @@ Khác với roadmap và SRS:
 ### WEB-17 — Trang kết quả tìm kiếm, số đếm ở bộ lọc (3 SP)
 
 - `/search?q=` dùng lại khung PLP; bộ lọc hiện số lượng, giá trị 0 kết quả bị mờ; không có kết quả thì gợi ý việc làm tiếp.
+- **Kết quả** ✅ (2026-12-20, kiểm tra local) — Trang tìm kiếm dùng chung `ProductListingView` với danh mục, giữ từ khóa khi đổi bộ lọc, sắp xếp hoặc phân trang. Số đếm tải độc lập với danh sách. Trên điện thoại, sheet đếm lại theo bản nháp trước khi áp dụng. `filters.test.ts` và `filter-sheet.test.tsx` kiểm tra URL, số đếm và trường hợp API đếm lỗi. Hai ca Playwright trong `e2e/tests/search.spec.ts` đã qua, gồm điều hướng bằng bàn phím, gợi ý khi trống và lọc ở chiều rộng 320 px. Đo hiệu năng staging và kiểm tra luồng có wishlist vẫn thuộc QA cuối M6.
 
 ### WISH-01 — Wishlist (5 SP)
 

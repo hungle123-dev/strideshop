@@ -5,11 +5,12 @@ import {
   EMPTY_FILTERS,
   type Filters,
   parseFilters,
+  searchTerm,
   serializeFilters,
   toggleFilter,
   updateFilters,
 } from '../lib/filters';
-import { canonicalHref, pageHref, toApiQuery } from '../lib/listing-urls';
+import { canonicalHref, facetQuery, listingHref, pageHref, toApiQuery } from '../lib/listing-urls';
 
 const parse = (query: string) => parseFilters(new URLSearchParams(query));
 const serialize = (f: Filters) => serializeFilters(f).toString();
@@ -109,7 +110,7 @@ describe('đổi bộ lọc', () => {
 
 describe('toApiQuery', () => {
   it('thêm danh mục, trang và cỡ trang', () => {
-    expect(toApiQuery('men-shoes', { ...EMPTY_FILTERS, color: ['black'] }, 24)).toBe(
+    expect(toApiQuery({ category: 'men-shoes' }, { ...EMPTY_FILTERS, color: ['black'] }, 24)).toBe(
       'color=black&category=men-shoes&page=1&pageSize=24',
     );
   });
@@ -118,10 +119,40 @@ describe('toApiQuery', () => {
 describe('listing URLs', () => {
   it('link trang giữ bộ lọc; canonical bỏ bộ lọc, giữ trang', () => {
     const filters = { ...EMPTY_FILTERS, color: ['black'], sort: 'price_asc' as const };
-    expect(pageHref('men-shoes', filters, 2)).toBe(
+    expect(pageHref({ category: 'men-shoes' }, filters, 2)).toBe(
       '/categories/men-shoes?color=black&sort=price_asc&page=2',
     );
     expect(canonicalHref('men-shoes', 2)).toBe('/categories/men-shoes?page=2');
     expect(canonicalHref('men-shoes', 1)).toBe('/categories/men-shoes');
+  });
+});
+
+describe('WEB-17: tìm trong toàn cửa hàng', () => {
+  const scope = { q: 'giày & áo' };
+
+  it('đọc từ khóa đầu tiên, bỏ khoảng trắng và giới hạn theo API', () => {
+    expect(searchTerm({ q: ['  giày & áo  ', 'khác'] })).toBe(scope.q);
+    expect(searchTerm({ q: 'a'.repeat(110) })).toHaveLength(100);
+    expect(listingHref({ q: searchTerm({ q: '   ' }) }, EMPTY_FILTERS)).toBe('/search');
+  });
+
+  it('phân trang, đổi bộ lọc và xóa tất cả đều giữ từ khóa', () => {
+    const href = pageHref(scope, full, 2);
+    const url = new URL(href, 'https://shop.test');
+    expect(url.pathname).toBe('/search');
+    expect(searchTerm(url.searchParams)).toBe(scope.q);
+    expect(parseFilters(url.searchParams)).toEqual({ ...full, page: 2 });
+    expect(listingHref(scope, clearFilters(full))).toBe(
+      '/search?q=gi%C3%A0y+%26+%C3%A1o&sort=price_asc',
+    );
+  });
+
+  it('facet và danh sách lọc giống nhau, facet không gửi trang và sắp xếp', () => {
+    const query = new URLSearchParams(toApiQuery(scope, full));
+    expect(query.get('q')).toBe(scope.q);
+    expect(query.has('category')).toBe(false);
+    expect(query.get('sort')).toBe('price_asc');
+    for (const key of ['page', 'pageSize', 'sort']) query.delete(key);
+    expect(facetQuery(scope, full)).toBe(query.toString());
   });
 });

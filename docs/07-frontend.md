@@ -15,7 +15,7 @@ Nguyên tắc: **trang càng công khai, càng cần SEO và càng ít thay đ�
 | `/` | Home | **ISR** (revalidate 300s) | Nội dung campaign đổi theo giờ, cần nhanh |
 | `/categories/[slug]` ví dụ `/categories/men-shoes` | PLP | **SSR động** (dùng `searchParams`) + cache fetch 60s | Tổ hợp filter vô hạn, vẫn cần SEO cho trang không filter |
 | `/products/[slug]/[code]` | PDP | **ISR** (revalidate 600s) + on-demand revalidate khi admin sửa; khối tồn kho/size là **client** fetch | Phần lớn tĩnh; tồn kho thay đổi liên tục |
-| `/search?q=` ⏳ M6 | Kết quả tìm | SSR, `noindex` | — |
+| `/search?q=` | Kết quả tìm (WEB-17) | SSR, `noindex` | Dùng chung khung PLP, giữ từ khóa khi đổi bộ lọc, sắp xếp và phân trang. Từ khóa trống hiển thị toàn cửa hàng |
 | `/cart` | Giỏ | **CSR** | Riêng tư, không SEO |
 | `/checkout/*` | Thanh toán | CSR, `noindex` | Riêng tư, Stripe Elements |
 | `/login`, `/register` | Đăng nhập, đăng ký | CSR, `noindex` | Riêng tư |
@@ -39,6 +39,7 @@ frontend/
 │   │   │   ├── layout.tsx                       Header (menu, ô tìm kiếm, tài khoản, mini-cart), Footer
 │   │   │   ├── page.tsx                         Home
 │   │   │   ├── categories/[slug]/page.tsx       PLP
+│   │   │   ├── search/page.tsx                  Kết quả tìm kiếm
 │   │   │   ├── products/[slug]/[code]/page.tsx  PDP
 │   │   │   ├── cart/page.tsx
 │   │   │   └── account/                         layout (AccountGate), orders/, orders/[orderNumber]/
@@ -114,7 +115,7 @@ Thêm vào giỏ dùng **optimistic update**: tăng số ở mini-cart ngay, rol
 | Component | Hành vi | OBS |
 |---|---|---|
 | `ProductCard` | Ảnh (hover đổi ảnh thứ 2), giá/giá sale/% giảm, "N colors", badge, rating. Nút yêu thích ⏳ M6 | 09–13 |
-| `FilterPanel` | Desktop: sidebar áp dụng ngay; Mobile: sheet, "Applied filters" + "Clear all", nút "Show N items" | 05–07 |
+| `FilterPanel` | Desktop áp dụng ngay. Sheet trên điện thoại đếm theo bản nháp, chỉ đổi URL khi bấm “Xem N sản phẩm”. Cả hai hiện số đếm cho giới tính, dòng sản phẩm, môn thể thao, màu và size | 05–07 |
 | `SizeSelector` | Lưới size; size hết hàng bị gạch, không chọn được; "Sắp hết hàng" ⏳ M6 (FR-CAT-06); bắt buộc chọn trước khi Add to Bag | 18 |
 | `ColorSwatches` | Đổi colorway → đổi URL (`/products/slug/CODE`), không reload toàn trang | 15 |
 | `PriceTag` | Một nguồn format tiền duy nhất | 09 |
@@ -122,6 +123,8 @@ Thêm vào giỏ dùng **optimistic update**: tăng số ở mini-cart ngay, rol
 | `SearchBox` | Ô tìm kiếm ở header (SRCH-03), combobox theo WAI-ARIA APG: gợi ý từ 2 ký tự, chờ ngừng gõ 250 ms, request cũ bị hủy (`signal`), ↑/↓ chọn, Enter mở sản phẩm, chưa chọn thì Enter tới `/search?q=` (WEB-17), Esc đóng rồi xóa. Mobile: hàng thứ hai của header | — |
 
 ## 5. Gọi API
+
+Với trang danh mục và tìm kiếm (WEB-17), server gọi `/products` và [`/products/facets`](06-api-design.md#21-số-đếm-bộ-lọc--get-apiv1productsfacets) song song. `Suspense` tách phần đếm khỏi lưới sản phẩm. Trong lúc chờ hoặc khi đếm lỗi, bộ lọc vẫn dùng được và không hiện số. Khi có kết quả đếm, giá trị vắng trong nhóm được tính là 0. Lựa chọn đó hiện mờ nhưng vẫn bấm được vì chỉ mục có thể cập nhật chậm hơn tồn kho. Nếu danh sách trống, trang gợi ý quay về trang đầu, bỏ bộ lọc hoặc thử từ khóa khác tùy nguyên nhân.
 
 - **Server Components** gọi backend trực tiếp qua mạng nội bộ (`API_INTERNAL_URL`), có `next: { revalidate, tags }`.
 - **Client** gọi qua cùng domain `/api/v1/*` (reverse proxy) để cookie HttpOnly hoạt động và tránh CORS.

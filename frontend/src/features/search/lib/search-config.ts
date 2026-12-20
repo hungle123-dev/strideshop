@@ -1,8 +1,8 @@
 /**
  * Cấu hình tìm kiếm/PLP ở một chỗ (ADR-0009): giá trị lọc API chấp nhận, màu chấm, khoảng giá, cách sắp xếp,
- * cỡ trang. Nhãn hiển thị nằm ở `shared/i18n`. Giá trị lọc tạm khớp dữ liệu seed
- * (DevDataSeedService); khi API có facet (M6) thì lấy từ API thay cho danh sách này.
+ * cỡ trang. Nhãn hiển thị nằm ở `shared/i18n`. Giữ cả giá trị API facet bỏ qua (số đếm 0).
  */
+export const MAX_QUERY_LENGTH = 100;
 
 /** Số thẻ mỗi trang PLP (bội của 2, 3, 4 cột). */
 export const PAGE_SIZE = 24;
@@ -18,7 +18,7 @@ export const MAX_PAGE_SIZE = 96;
 
 export const FACET_VALUES = {
   gender: ['men', 'women', 'kids', 'unisex'],
-  line: ['performance', 'sportswear', 'heritage'],
+  line: ['performance', 'sportswear', 'heritage', 'other'],
   sport: ['running', 'training', 'lifestyle', 'football', 'basketball'],
   color: ['black', 'white', 'grey', 'blue', 'red', 'green', 'yellow', 'pink', 'beige'],
   shoeSize: ['39', '40', '40 2/3', '41 1/3', '42', '42 2/3', '43 1/3', '44'],
