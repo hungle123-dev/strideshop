@@ -256,10 +256,11 @@ public class Product extends AggregateRoot<UUID> {
 
 | Quy tắc | Ghi chú |
 |---|---|
-| Ghi dữ liệu qua JPA: adapter load `…JpaEntity`, set field từ domain, `save` | Hibernate tự tính phần thay đổi; không cần class mapper |
+| Mặc định ghi aggregate qua JPA. Adapter load `…JpaEntity`, set field từ domain, `save` | Hibernate tự tính phần thay đổi; không cần class mapper |
 | Adapter tự map entity ↔ domain (method `toDomain`, `toEntity` private), không có class mapper riêng | Bớt một lớp |
 | Truy vấn đọc phức tạp (lọc nhiều điều kiện, đếm theo facet, báo cáo) dùng `JdbcClient` + SQL trong adapter `…JdbcAdapter`, trả thẳng `…View` | Thấy đúng câu SQL chạy, không dựng aggregate chỉ để đọc |
 | Không có hai đường cùng **ghi** một bảng (JPA và SQL tay) | Trừ câu `UPDATE` nguyên tử cho tồn kho (ADR-0005) và cột đếm `colorway.sold_count` (`ColorwaySalesJdbcAdapter`; entity không map cột này) |
+| `cart.wishlist_item` chỉ có một đường ghi qua `WishlistJdbcAdapter` (WISH-01) | Mỗi dòng độc lập theo tài khoản và mã phối màu. `INSERT … ON CONFLICT DO NOTHING` gộp cả lô và giữ thời điểm lưu cũ khi hai tab cùng thêm. `DELETE` chỉ xóa đúng cặp khóa. `WishlistJdbcAdapterIT` kiểm tra hai giao dịch đồng thời. Giỏ hàng vẫn dùng JPA |
 | Bảng dẫn xuất, dựng lại từ bảng khác theo lô (không phải aggregate), ghi bằng một câu SQL theo tập trong `…JdbcAdapter`, không có entity | `search.listing`, `search.word` (`SearchIndexJdbcAdapter`, ADR-0017): upsert cả nghìn dòng qua JPA chậm và không cần domain |
 | Bảng, cột `snake_case`, bảng số ít; constraint `pk_/fk_/uk_/ck_/ix_` | [05](05-database-design.md) |
 | Migration `V<n>__<mô_tả>.sql`, không sửa file đã merge | |

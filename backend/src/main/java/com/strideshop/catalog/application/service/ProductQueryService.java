@@ -37,6 +37,12 @@ public class ProductQueryService implements ProductQueryUseCase {
 
     @Override
     @Transactional(readOnly = true)
+    public List<String> releasedCodes(List<String> codes) {
+        return products.releasedCodes(codes);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public ProductDetailView getByColorwayCode(String colorwayCode) {
         Product product =
                 products.findByColorwayCode(colorwayCode)

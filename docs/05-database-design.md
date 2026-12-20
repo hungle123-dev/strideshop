@@ -16,7 +16,7 @@
 
 ## 2. ERD
 
-`WISHLIST_ITEM` (⏳ M6), `REVIEW`, `PROMOTION`, `PROMOTION_REDEMPTION` (⏳ M6b) chưa có bảng. `CUSTOMER` là `identity.account`.
+`WISHLIST_ITEM` là `cart.wishlist_item`. `REVIEW`, `PROMOTION`, `PROMOTION_REDEMPTION` (⏳ M6b) chưa có bảng. `CUSTOMER` là `identity.account`.
 
 ```mermaid
 erDiagram
@@ -333,6 +333,7 @@ Giỏ guest định danh bằng cookie `cart_id` = `cart.id` (D-7); giỏ member
 |---|---|---|
 | `cart.cart` | `id`, `customer_id` (NULL = guest), `created_at`, `updated_at` (từ domain, cho job dọn giỏ M5), `version` (optimistic lock; đơn lưu lại số này, ORD-11) | PK `id`; `uk_cart_customer` UNIQUE (`customer_id`): mỗi tài khoản một giỏ, guest không bị ràng buộc vì NULL không trùng nhau |
 | `cart.cart_line` | `cart_id`, `position` (thứ tự thêm), `sku_id`, `quantity` | PK (`cart_id`, `position`); `UNIQUE (cart_id, sku_id) DEFERRABLE INITIALLY DEFERRED`; `CHECK quantity BETWEEN 1 AND 5` |
+| `cart.wishlist_item` (WISH-01, `V35__wishlist.sql`) | `account_id`, `colorway_code`, `saved_at` | PK (`account_id`, `colorway_code`), mã gồm 4–12 chữ in hoa hoặc chữ số. Không FK sang `identity` hay `catalog`. Gộp theo thứ tự mã với `ON CONFLICT DO NOTHING` để giữ thời điểm lưu cũ |
 
 REV-08 (`V32__cart_restore_notice.sql`): `cart.cart` thêm `restored_from` (mã đơn chưa trả vừa đưa hàng về giỏ, NULL khi khách đã sửa giỏ) và `restored_capped` (có dòng bị cắt về 5). Bảng `cart.merged_cart` (`guest_cart_id` PK, `customer_id`, `merged_at`): giỏ vãng lai đã gộp vào tài khoản nào, để hàng của đơn đặt bằng giỏ đó về đúng giỏ tài khoản; job dọn giỏ xóa dòng quá 30 ngày. Không FK sang `cart.cart`: giỏ vãng lai đã bị xóa lúc gộp.
 

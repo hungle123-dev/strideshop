@@ -166,6 +166,7 @@ Bảng trên cùng đoạn "lỗi kỹ thuật" là toàn bộ danh mục mã, f
 | GET | `/products/facets` | Số đếm của bộ lọc, cùng tham số với `/products` (§2.1) | SRCH-06 |
 | GET | `/products/{colorwayCode}` | PDP: product + colorway hiện tại + danh sách colorway khác + size + tồn kho dạng `IN_STOCK/LOW/OUT` | CAT-02..07 |
 | GET | `/products/{colorwayCode}/related` | ⏳ M6: sản phẩm liên quan | CAT-09 |
+| GET | `/products/cards?code=AERO1,AERO2` | Trả thẻ sản phẩm cho 1–100 mã phối màu. Chỉ trả phối màu công khai của sản phẩm đang bán. Trang yêu thích sắp xếp lại theo thứ tự lưu | WISH-01 |
 | GET | `/search/suggestions?q=` | Gợi ý khi gõ (SRCH-03): tối đa 8 sản phẩm, mỗi sản phẩm một phối màu (phối màu khớp chữ, đứng đầu trước), bán chạy trước. Mọi từ khách gõ là **đầu từ** (`giay ch` khớp "Giày chạy bộ"), không phân biệt dấu; không sửa lỗi gõ. Dưới 2 ký tự → `data: []`; quá 100 → 400. Trả `UIApiResponse<[{ colorwayCode, productSlug, name, colorName, imageUrl, price }]>` | SRCH-07 |
 | GET | `/products/{productSlug}/reviews?page=` | ⏳ M6b: đánh giá | REV-01 |
 
@@ -403,8 +404,9 @@ Bản đang chạy (ORD-04, `common/web/idempotency/IdempotencyFilter`): module 
 | POST | `/auth/password/reset` | Đặt lại bằng token |
 | GET | `/me` | Tài khoản đang đăng nhập |
 | GET / POST / PUT / DELETE | `/me/addresses[/{id}]` | Sổ địa chỉ |
-| GET | `/me/wishlist` | ⏳ M6: danh sách yêu thích |
-| PUT / DELETE | `/me/wishlist/{colorwayCode}` | ⏳ M6: thêm, bỏ (PUT idempotent) |
+| GET | `/me/wishlist` | Danh sách của chủ access token, `data.colorwayCodes` mới lưu trước, kể cả mã ngừng bán. `Cache-Control: no-store` |
+| PUT / DELETE | `/me/wishlist/{colorwayCode}` | Thêm hoặc bỏ, gọi lặp đều trả 204. Thêm mới mã chưa công khai trả 404. Có thể bỏ cả mã đã ngừng bán |
+| POST | `/me/wishlist/merge` | Gộp `{"colorwayCodes":["AERO1","AERO2"]}` (1–100 mã, mỗi mã khớp `[A-Z0-9]{4,12}`) vào tài khoản, trả 204. Bỏ mã trùng, mã lạ và sản phẩm chưa phát hành. Giữ mã đã ngừng bán |
 | POST | `/products/{productSlug}/reviews` | ⏳ M6b: viết đánh giá |
 
 **Sổ địa chỉ** (CUS-01, FR-ACC-05): cần đăng nhập, chủ sổ lấy từ access token. Mọi API trả **cả sổ** `{ "data": { "addresses": [ { "id", "fullName", "phone", "line1", "line2", "ward", "district", "province", "isDefault" } ], "maxAddresses": 10 } }`, địa chỉ mặc định đứng đầu, sau đó theo thứ tự thêm; `Cache-Control: no-store`.

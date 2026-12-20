@@ -1,5 +1,6 @@
 package com.strideshop.catalog.infrastructure.persistence.repository;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -10,6 +11,11 @@ import org.springframework.data.jpa.repository.Query;
 import com.strideshop.catalog.infrastructure.persistence.entity.ProductJpaEntity;
 
 public interface ProductJpaRepository extends JpaRepository<ProductJpaEntity, UUID> {
+
+    @Query(
+            "SELECT c.code FROM ColorwayJpaEntity c WHERE c.code IN :codes AND c.product.releasedAt"
+                    + " IS NOT NULL")
+    List<String> releasedCodes(List<String> codes);
 
     Optional<ProductJpaEntity> findBySlug(String slug);
 

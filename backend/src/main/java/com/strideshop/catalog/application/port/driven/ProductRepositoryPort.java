@@ -1,5 +1,6 @@
 package com.strideshop.catalog.application.port.driven;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -7,6 +8,8 @@ import com.strideshop.catalog.domain.model.Product;
 
 /** Lưu và đọc aggregate {@link Product} cùng toàn bộ colorway, ảnh, badge, SKU. */
 public interface ProductRepositoryPort {
+
+    List<String> releasedCodes(List<String> codes);
 
     /** Thêm mới hoặc cập nhật; chỉ những dòng thật sự đổi mới bị ghi xuống DB. */
     Product save(Product product);

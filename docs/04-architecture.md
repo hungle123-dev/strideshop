@@ -96,7 +96,7 @@ backend/
     │   └── infrastructure/          ← persistence/ (JPA entity, repository), adapter/, restapi/ (controller), event/, scheduler/
     ├── pricing/                     BC Pricing & Promotion          ✅ M0 (domain), dùng ở checkout M3
     ├── inventory/                   BC Inventory (+ kiểm kê, đối soát kho)            ✅ M1
-    ├── cart/                        BC Shopping: giỏ (+ wishlist ở M6)                 ✅ M2
+    ├── cart/                        BC Shopping: giỏ và wishlist                      ✅ M2, M6
     ├── ordering/                    BC Ordering: đơn, trạng thái, hết hạn, thay đơn  ✅ M3
     ├── payment/                     BC Payment: lần thử trả, cổng, webhook, hoàn tiền, đối soát  ✅ M3 (ARCH-01)
     ├── identity/                    BC Identity & Access: tài khoản, đăng nhập, vai trò (cả staff)  ✅ M4

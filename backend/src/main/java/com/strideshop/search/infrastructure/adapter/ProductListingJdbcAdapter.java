@@ -75,6 +75,20 @@ public class ProductListingJdbcAdapter implements ProductListingReadPort {
 
     private final JdbcClient jdbc;
 
+    /** Đọc cả lô trong một câu SQL. Mã đã ẩn không được trả về dù còn trong wishlist. */
+    @Override
+    public List<ProductCardView> findByCodes(List<String> codes, Instant newSince) {
+        return jdbc.sql(
+                        SELECT
+                                + FROM
+                                + "WHERE c.code IN (:codes) AND p.status = 'PUBLISHED' AND NOT"
+                                + " c.hidden")
+                .param("codes", codes)
+                .param("newSince", Timestamp.from(newSince))
+                .query(ProductListingJdbcAdapter::toCard)
+                .list();
+    }
+
     @Override
     public List<ProductCardView> findPage(
             ProductSearchCriteria criteria, SearchTerms terms, Instant newSince) {

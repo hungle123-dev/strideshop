@@ -1,8 +1,13 @@
 package com.strideshop.catalog.application.port.driving;
 
+import java.util.List;
+
 import com.strideshop.catalog.application.dto.ProductDetailView;
 
 public interface ProductQueryUseCase {
+
+    /** WISH-01: khi gộp, giữ cả mã thuộc sản phẩm từng phát hành rồi ngừng bán. */
+    List<String> releasedCodes(List<String> codes);
 
     /**
      * PDP theo mã colorway, chỉ sản phẩm đã publish.

@@ -473,7 +473,7 @@ public class ProductPersistenceAdapter implements ProductRepositoryPort {
 
 ### 4.5. JDBC read adapter
 
-Truy vấn đọc phức tạp: SQL viết tay bằng `JdbcClient`, trả thẳng View. **Không ghi** qua adapter này; ngoại lệ là câu `UPDATE` nguyên tử cho cột đếm và tồn kho ([14 §5.5](14-backend-structure-conventions.md#55-persistence)).
+Truy vấn đọc phức tạp dùng SQL viết tay bằng `JdbcClient` và trả thẳng View. **Không ghi** qua adapter đọc. Với các trường hợp ghi SQL ở [14 §5.5](14-backend-structure-conventions.md#55-persistence), dùng port ghi riêng. Ví dụ [WishlistJdbcAdapter](../backend/src/main/java/com/strideshop/cart/infrastructure/adapter/WishlistJdbcAdapter.java) triển khai `WishlistRepositoryPort`. `load` dựng aggregate, `insert` và `delete` chỉ ghi phần thay đổi của từng tài khoản trong transaction của service. Không ánh xạ thêm entity JPA cho bảng này.
 
 ```java
 package com.strideshop.catalog.infrastructure.adapter;

@@ -1,5 +1,6 @@
 import { Banknote, ChevronDown, Truck, Undo2 } from 'lucide-react';
 import { notFound, permanentRedirect } from 'next/navigation';
+import { WishlistButton } from '@/features/cart';
 import { Breadcrumb } from '@/shared/components/breadcrumb';
 import { JsonLd } from '@/shared/components/json-ld';
 import { PriceTag } from '@/shared/components/price-tag';
@@ -69,7 +70,10 @@ export async function ProductDetailView({ slug, code }: { slug: string; code: st
                 ))}
               </p>
             )}
-            <h1 className="page-title">{product.name}</h1>
+            <div className="flex items-start justify-between gap-3">
+              <h1 className="page-title">{product.name}</h1>
+              <WishlistButton code={colorway.code} name={product.name} />
+            </div>
             <PriceTag price={colorway.price} className="mt-3 text-2xl" />
           </div>
 

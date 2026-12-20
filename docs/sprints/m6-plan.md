@@ -194,6 +194,8 @@ Khác với roadmap và SRS:
 
 - FR-WISH-01, FR-WISH-02. Aggregate thứ hai trong `cart` ([ADR-0011](../adr/0011-bounded-contexts.md)). Nút tim ở thẻ và trang sản phẩm; khách vãng lai lưu ở trình duyệt, đăng nhập thì gộp.
 - Acceptance: bấm hai lần nhanh không lỗi; gộp hai lần không nhân đôi; sản phẩm ngừng bán vẫn hiện nhưng không mua được.
+- **Triển khai** (2026-12-20) — `Wishlist` lưu từng mã phối màu trong `cart.wishlist_item` (V35). Khách dùng `localStorage`. Khi đăng ký hoặc đăng nhập, mỗi lô tối đa 100 mã chỉ được xóa khỏi trình duyệt sau khi gộp thành công. Thành viên bấm tim trên thẻ hoặc PDP, web gửi PUT và DELETE theo thứ tự bấm. Trang `/wishlist` lấy thẻ theo lô, giữ mã ngừng bán kèm nút bỏ.
+- **Kết quả** ✅ (kiểm tra local) — `WishlistIT` kiểm tra quyền theo chủ tài khoản, gộp lặp và hàng bị ẩn hoặc lưu trữ. `WishlistJdbcAdapterIT` kiểm tra hai giao dịch gộp trùng mã, gồm cả thứ tự lưu cũ. PIT riêng cho `Wishlist` phát hiện 6/6 đột biến. `wishlist.test.tsx` kiểm tra bấm liên tiếp và khôi phục sau lỗi mạng. Hai ca trong `e2e/tests/wishlist.spec.ts` đã qua, gồm đăng ký, đăng nhập lại, bấm hai lần nhanh và bỏ mã ngừng bán. Đã thử trên Chromium từ tìm “giay chay bo” đến lọc màu đen, lưu và mở lại đúng phối màu. Đã kiểm tra trang yêu thích ở chiều rộng 320 px và 1280 px.
 
 ### WEB-18 — 404 đúng mã, Lighthouse trong CI (4 SP)
 
