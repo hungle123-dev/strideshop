@@ -215,7 +215,7 @@ Khác với roadmap và SRS:
 
 ### Co giãn (5 SP, nếu kịp)
 
-- INF-12 (2 SP): dọn image cũ trên GHCR (TD-26), giữ các bản đang chạy và có tag.
+- INF-12 (2 SP) · Script kiểm kê và dọn GHCR ở [runbook staging](../runbooks/staging.md#inf-12--giữ-image-ghcr). Mặc định dry-run. Kích hoạt lịch trên máy chủ cần token có quyền package.
 - CAT-09 (3 SP): "Sắp hết hàng" (FR-CAT-06) và sản phẩm liên quan (FR-CAT-09).
 
 **Demo cuối mốc**: đặt đơn trên staging → tắt app ngay → bật lại → email vẫn tới → bấm link xem đơn → tìm "giay chay" không dấu → lọc theo số đếm.

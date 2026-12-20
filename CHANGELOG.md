@@ -8,6 +8,8 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ### Added
 
+- Kiểm kê bản build GHCR cũ trên staging, bảo vệ image đang chạy, rollback và release (INF-12).
+
 - Hai luồng kiểm thử đầu cuối nối email với tra cứu đơn và tìm kiếm không dấu với danh sách yêu thích (QA-05).
 
 - Lưu và bỏ yêu thích theo từng phối màu ngay trên thẻ sản phẩm hoặc trang chi tiết (WISH-01). Khách xem lại ở `/wishlist`, đăng ký hoặc đăng nhập để gộp vào tài khoản. Hàng ngừng bán vẫn hiện mã để khách có thể bỏ khỏi danh sách.
