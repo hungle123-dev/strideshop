@@ -2,6 +2,8 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderWithQueryClient } from '@tests/render';
+import { t } from '@/shared/i18n';
+import * as session from '@/shared/lib/session';
 import { CartContents } from '../components/cart-contents';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
@@ -32,6 +34,70 @@ const cart = (quantity: number, stock: 'IN_STOCK' | 'SHORT' | 'OUT', maxQuantity
     subtotal: vnd(900000 * quantity),
     maxQuantityPerLine: 5,
   },
+});
+
+describe('Phí giao hàng ở giỏ (UX-01)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('trang chủ và trang sản phẩm dùng cùng ngưỡng, tách điều kiện của khách và thành viên', () => {
+    const threshold = '1.800.000 ₫';
+    const fee = '25.000 ₫';
+    for (const message of [
+      t.site.announcement(threshold),
+      t.home.benefits.shipping.text(threshold),
+      t.productDetail.shippingFee(fee, threshold),
+    ]) {
+      expect(message).toMatch(/Thành viên.*miễn phí.*Khách khác/);
+      expect(message).toContain(threshold);
+    }
+    expect(t.productDetail.shippingFee(fee, threshold)).toContain(fee);
+    expect(t.site.announcement(null)).toBe('Miễn phí giao hàng cho thành viên');
+    expect(t.home.benefits.shipping.text(null)).toBe('Cho thành viên');
+  });
+
+  it('thành viên vẫn thấy miễn phí khi thiếu chính sách giao hàng', async () => {
+    vi.spyOn(session, 'sessionState').mockReturnValue({
+      status: 'signed-in',
+      account: { id: 'an', email: 'an@example.com', role: 'CUSTOMER' },
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json(cart(1, 'IN_STOCK'))),
+    );
+    renderWithQueryClient(<CartContents shipping={null} />);
+    expect(await screen.findByText('Thành viên được miễn phí giao hàng')).toBeVisible();
+    expect(screen.queryByText(/Phí vận chuyển tính ở bước/)).not.toBeInTheDocument();
+  });
+
+  it('khách chưa có chính sách thì chờ báo phí ở bước thanh toán', async () => {
+    vi.spyOn(session, 'sessionState').mockReturnValue({ status: 'guest' });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json(cart(1, 'IN_STOCK'))),
+    );
+    renderWithQueryClient(<CartContents shipping={null} />);
+    expect(await screen.findByText(/Phí vận chuyển tính ở bước/)).toBeVisible();
+  });
+
+  it.each([1, 2, 3])('khách mua %i đôi, ngưỡng lấy từ chính sách', async (quantity) => {
+    vi.spyOn(session, 'sessionState').mockReturnValue({ status: 'guest' });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json(cart(quantity, 'IN_STOCK'))),
+    );
+    renderWithQueryClient(
+      <CartContents shipping={{ flatFee: vnd(30000), freeThreshold: vnd(1800000) }} />,
+    );
+    if (quantity === 1) {
+      expect(await screen.findByText(/Mua thêm 900.000/)).toBeVisible();
+    } else {
+      expect(await screen.findByText('Đơn này được miễn phí giao hàng')).toBeVisible();
+    }
+    expect(screen.queryByText(/Phí vận chuyển tính ở bước/)).not.toBeInTheDocument();
+  });
 });
 
 describe('Cảnh báo tồn kho ở giỏ (CART-03)', () => {

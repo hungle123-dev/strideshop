@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderWithQueryClient } from '@tests/render';
-import { PurchasePanel } from '../components/purchase-panel';
+import { PurchasePanel, SoldOutLabel } from '../components/purchase-panel';
 import type { ProductSize } from '../lib/types';
 
 vi.mock('next/navigation', () => ({
@@ -27,7 +27,12 @@ function renderPurchase(fresh: ProductSize[] = sizes) {
     ),
   );
   vi.stubGlobal('fetch', fetchMock);
-  renderWithQueryClient(<PurchasePanel code="SX1" sizes={sizes} />);
+  renderWithQueryClient(
+    <>
+      <SoldOutLabel code="SX1" sizes={sizes} />
+      <PurchasePanel code="SX1" sizes={sizes} />
+    </>,
+  );
   return () => fetchMock.mock.calls.filter(([url]) => url.includes('/cart/items'));
 }
 
@@ -66,6 +71,7 @@ describe('PurchasePanel', () => {
       { skuId: 'b', label: '41', availability: 'OUT' },
     ]);
 
+    expect(await screen.findByRole('status')).toHaveTextContent('Hết hàng');
     expect(await screen.findByRole('button', { name: 'Hết hàng' })).toBeDisabled();
     expect(screen.getByRole('radio', { name: '40, hết hàng' })).toHaveAttribute(
       'aria-disabled',

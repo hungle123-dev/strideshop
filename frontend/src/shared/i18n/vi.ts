@@ -119,7 +119,9 @@ export const vi = {
       shipping: {
         title: 'Miễn phí giao hàng',
         text: (freeFrom: string | null) =>
-          freeFrom ? `Cho thành viên và đơn từ ${freeFrom}` : 'Cho thành viên',
+          freeFrom
+            ? `Thành viên luôn được miễn phí. Khách khác được miễn phí từ ${freeFrom}.`
+            : 'Cho thành viên',
       },
       payment: { title: 'Trả tiền khi nhận', text: 'Hoặc thanh toán bằng thẻ' },
       tracking: { title: 'Theo dõi từng bước', text: 'Xem trạng thái đơn trong tài khoản' },
@@ -191,7 +193,7 @@ export const vi = {
     sizeRequired: 'Vui lòng chọn size',
     addToBag: 'Thêm vào giỏ',
     shippingFee: (fee: string, freeFrom: string) =>
-      `Phí giao hàng ${fee}, miễn phí cho thành viên và đơn từ ${freeFrom}`,
+      `Thành viên được miễn phí giao hàng. Khách khác trả ${fee} cho đơn dưới ${freeFrom}.`,
     shippingFeeUnknown: 'Miễn phí giao hàng cho thành viên',
     payOnDelivery: 'Trả tiền khi nhận hàng hoặc bằng thẻ',
     // U-8: khách vãng lai chỉ tự hủy được đơn chưa thanh toán (BD-15)
