@@ -36,7 +36,7 @@ async function ProductDetail({ params }: Props) {
   return <ProductDetailView slug={slug} code={code} />;
 }
 
-/** Mẫu bán chạy cùng danh mục. Ghép ở đây vì `search` đã dùng `catalog`, gọi ngược lại là vòng. */
+/** Mẫu bán chạy cùng danh mục và dòng sản phẩm. Ghép ở đây vì `search` đã dùng `catalog`, gọi ngược lại là vòng. */
 async function Related({ params }: Props) {
   const product = await getProduct((await params).code);
   if (!product) return null;
@@ -46,7 +46,7 @@ async function Related({ params }: Props) {
     <ProductRail
       id="related"
       title={t.productDetail.related}
-      query={{ sort: 'top_sellers', category: category.slug }}
+      query={{ sort: 'top_sellers', category: category.slug, line: product.line }}
       exclude={product.productSlug}
     />
   );

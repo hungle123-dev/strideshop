@@ -77,7 +77,7 @@ class ProductDetailIT {
                             assertThat(json)
                                     .extractingPath("$.data.colorway.sizes[*].availability")
                                     .asArray()
-                                    .containsExactly("IN_STOCK", "OUT");
+                                    .containsExactly("LOW", "OUT");
                             assertThat(json)
                                     .extractingPath("$.data.colorway.price.list.amount")
                                     .isEqualTo(2_500_000);

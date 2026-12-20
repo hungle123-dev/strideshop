@@ -9,8 +9,8 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 ### Added
 
 - Kiểm kê bản build GHCR cũ trên staging, bảo vệ image đang chạy, rollback và release (INF-12).
-
 - Hai luồng kiểm thử đầu cuối nối email với tra cứu đơn và tìm kiếm không dấu với danh sách yêu thích (QA-05).
+- Cảnh báo sắp hết hàng trên trang chi tiết và gợi ý mẫu cùng dòng, cùng danh mục (CAT-09).
 
 - Lưu và bỏ yêu thích theo từng phối màu ngay trên thẻ sản phẩm hoặc trang chi tiết (WISH-01). Khách xem lại ở `/wishlist`, đăng ký hoặc đăng nhập để gộp vào tài khoản. Hàng ngừng bán vẫn hiện mã để khách có thể bỏ khỏi danh sách.
 - Nhấn Enter trong ô tìm kiếm để xem toàn bộ kết quả ở `/search?q=` (WEB-17). Lọc, sắp xếp và đổi trang vẫn giữ từ khóa. Trang danh mục và trang tìm kiếm hiện số sản phẩm cạnh từng lựa chọn, làm mờ lựa chọn có số đếm 0 và gợi ý cách tìm tiếp khi danh sách trống.

@@ -34,6 +34,12 @@ function renderPurchase(fresh: ProductSize[] = sizes) {
 describe('PurchasePanel', () => {
   afterEach(() => vi.unstubAllGlobals());
 
+  it('cảnh báo theo tồn kho vừa tải thay cho dữ liệu trang đã cache', async () => {
+    renderPurchase([{ ...sizes[0], availability: 'LOW' }, sizes[1]]);
+    expect(await screen.findByText('Sắp hết hàng')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Thêm vào giỏ' })).toBeEnabled();
+  });
+
   it('chưa chọn size thì không thêm vào giỏ và báo lỗi (FR-CART-02)', async () => {
     const cartCalls = renderPurchase();
 

@@ -59,7 +59,7 @@ export function setup() {
   for (let page = 1; page <= 20 && skus.length < needed; page++) {
     for (const card of http.get(`${API}/products?page=${page}&pageSize=48`).json('content')) {
       const sizes = http.get(`${API}/products/${card.colorwayCode}`).json('data.colorway.sizes');
-      sizes.filter((s) => s.availability === 'IN_STOCK').forEach((s) => skus.push(s.skuId));
+      sizes.filter((s) => s.availability === 'IN_STOCK' || s.availability === 'LOW').forEach((s) => skus.push(s.skuId));
     }
   }
   if (skus.length < needed) fail(`need ${needed} SKUs in stock, found ${skus.length}`);

@@ -159,6 +159,7 @@ export const vi = {
   },
   product: {
     soldOut: 'Hết hàng',
+    lowStock: 'Sắp hết hàng',
     originalPrice: 'Giá gốc ',
     colorCount: (n: number) => `${n} màu`,
     badges: {

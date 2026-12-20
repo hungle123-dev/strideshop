@@ -20,7 +20,7 @@ INSERT INTO catalog.category (id, parent_id, slug, name, path, sort_order) VALUE
 
 INSERT INTO catalog.product (id, slug, name, description, line, gender, category_id, attributes,
                              status, released_at)
-SELECT p.id::uuid, p.slug, p.name, 'E2E product', 'PERFORMANCE', 'MEN',
+SELECT p.id::uuid, p.slug, p.name, 'E2E product', CASE WHEN p.slug = 'drift-trail' THEN 'SPORTSWEAR' ELSE 'PERFORMANCE' END, 'MEN',
        'c0000000-0000-4000-8000-000000000003', '{"sport": "running"}', 'PUBLISHED',
        TIMESTAMPTZ '2026-01-01 00:00:00Z'
 FROM (VALUES

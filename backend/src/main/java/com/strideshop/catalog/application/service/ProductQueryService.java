@@ -53,7 +53,7 @@ public class ProductQueryService implements ProductQueryUseCase {
                         .filter(colorway -> !colorway.isHidden())
                         .orElseThrow(() -> new ProductNotFoundException(colorwayCode));
         Map<UUID, Availability> levels =
-                availability.levelsOf(current.getSkus().stream().map(Sku::getId).toList());
+                availability.forColorway(current.getSkus().stream().map(Sku::getId).toList());
         return new ProductDetailView(
                 product.getSlug(),
                 product.getName(),
