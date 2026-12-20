@@ -10,6 +10,7 @@ import './globals.css';
 const sans = Be_Vietnam_Pro({
   variable: '--font-body',
   subsets: ['latin', 'vietnamese'],
+  preload: false,
   weight: ['400', '500', '600', '700'],
 });
 

@@ -5,8 +5,8 @@
         "http://localhost:3100/categories/men-shoes",
         "http://localhost:3100/products/aero-runner/AERO1"
       ],
-      "numberOfRuns": 3,
-      "settings": { "onlyCategories": ["performance"] }
+      "numberOfRuns": 5,
+      "settings": { "onlyCategories": ["performance", "seo"] }
     },
     "assert": {
       "assertions": {

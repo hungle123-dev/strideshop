@@ -11,6 +11,12 @@ export default async function globalSetup() {
 
   // Đo bản production ngay sau seed. Test mua hàng và quản trị bên dưới sẽ thay đổi dữ liệu.
   if (process.env.CHECK_LIGHTHOUSE === '1') {
+    // Nạp cache server trước khi đo. Mỗi lượt Lighthouse vẫn dùng trình duyệt mới.
+    for (const path of ['/categories/men-shoes', '/products/aero-runner/AERO1']) {
+      const response = await fetch('http://localhost:3100' + path);
+      if (!response.ok) throw new Error(path + ' HTTP ' + response.status);
+      await response.text();
+    }
     for (const step of ['collect', 'assert']) {
       execFileSync('pnpm', ['dlx', '@lhci/cli@0.15.1', step], {
         stdio: 'inherit',
