@@ -16,7 +16,7 @@ test('UX-01: giỏ 320 px hiển thị đủ giá và thao tác khi đổi số 
   });
   for (const count of ['1', '5']) {
     if (count === '5') {
-      await page.getByLabel('Số lượng', { exact: true }).selectOption(count);
+      await line.getByRole('combobox', { name: 'Số lượng' }).selectOption(count);
       await expect(line.getByText(/Thành tiền.*4.500.000/)).toBeVisible();
       await expect(line.getByText(/Đơn giá/)).toBeVisible();
       await expect(page.getByText(/Phí vận chuyển tính ở bước/)).toHaveCount(0);

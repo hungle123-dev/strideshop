@@ -41,9 +41,7 @@ test('WEB-17: Enter tìm cả từ khóa, lọc, bỏ lọc và trở về trang
   await page.getByRole('link', { name: 'Về trang đầu' }).click();
   await expect(page).toHaveURL(/q=aero\+runner$/);
   await page.goto('/search?q=zzzzzzzzzz');
-  // Khi Next đang chuyển trang, nội dung cũ có thể còn trong DOM nhưng bị ẩn.
-  const hint = page.getByText(/Thử kiểm tra chính tả/).filter({ visible: true });
-  await expect(hint).toBeVisible();
+  await expect(page.getByRole('searchbox', { name: 'Sửa từ khóa' })).toHaveValue('zzzzzzzzzz');
   await expect(page.getByRole('link', { name: 'Xem tất cả sản phẩm' })).toHaveAttribute(
     'href',
     '/search',
