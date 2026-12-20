@@ -6,19 +6,19 @@
 | **Lịch** | **4 sprint** × 2 tuần (Sprint 21–24). Roadmap ghi 3 sprint cho phạm vi lớn hơn nhiều; xem Q-1 |
 | **Velocity dùng để lập kế hoạch** | 16 SP/sprint (M4: 69 SP, M5: 66 SP, mỗi mốc 4 sprint) |
 | **Phiên bản** | `0.6.0` → tag `v0.7.0` khi xong M6 |
-| **Trạng thái** | 📋 **Đã chốt** (2026-12-17, §2.1), REPO-01, EVT-01, EVT-02, REV-07, REV-08 xong (repo public từ 2026-12-19). Đầu vào: [retro M5](m5-plan.md#9-retro-m5), nợ kỹ thuật hẹn M6 ở [13 §5](../13-roadmap-backlog.md#5-nợ-kỹ-thuật-tech-debt-register), các yêu cầu gắn M6 ở [02](../02-srs.md) |
+| **Trạng thái** | REL-07 · v0.7.0 · [Bằng chứng staging](../perf/m6-staging.md) |
 
 ## 1. Tiêu chí hoàn thành M6 (Exit criteria)
 
-- [ ] Tắt app bằng `kill -9` ngay sau khi đơn commit: bật lại thì email vẫn được gửi. Giỏ đổi cùng commit với đơn nên không còn việc phải làm nốt (REV-07, [ADR-0016](../adr/0016-cart-leaves-at-order.md)). Có test (TD-02, TD-16).
+- [x] Tắt app bằng `kill -9` ngay sau khi đơn commit: bật lại thì email vẫn được gửi. Giỏ đổi cùng commit với đơn nên không còn việc phải làm nốt (REV-07, [ADR-0016](../adr/0016-cart-leaves-at-order.md)). Có test (TD-02, TD-16).
 - [x] Một sự kiện tới hai lần chỉ được làm **một** lần (`sales-count`; trước REV-07 là dọn giỏ). Email có thể trùng trong trường hợp hiếm (D-4), có ghi rõ.
 - [x] Sự kiện xử lý lỗi mãi không chặn các sự kiện sau, và thấy được ở một chỗ.
 - [x] Khách nhận email khi đơn được xác nhận, gửi đi, giao xong, hủy (FR-CHK-07, FR-ORD-08). Staging vẫn gửi vào Mailpit.
 - [x] Khách vãng lai tra cứu đơn bằng mã đơn + email, thông tin được che bớt; đoán mò không biết được đơn có tồn tại không (FR-ORD-05, BD-15).
-- [ ] Tìm theo tên, dòng, màu; gõ sai nhẹ vẫn ra (FR-SRCH-05). Bộ lọc hiện số kết quả (FR-SRCH-06). Gợi ý khi gõ, dưới 200 ms (FR-SRCH-07).
-- [ ] Danh sách có facet đạt p95 < 300 ms ở 100 RPS trên staging, đo lại bằng `load-tests/catalog.js`.
+- [x] Tìm theo tên, dòng, màu; gõ sai nhẹ vẫn ra (FR-SRCH-05). Bộ lọc hiện số kết quả (FR-SRCH-06). Gợi ý khi gõ, dưới 200 ms (FR-SRCH-07).
+- [x] Danh sách có facet đạt p95 < 300 ms ở 100 RPS trên staging, đo bằng `load-tests/catalog.js` và `load-tests/search.js`.
 - [x] Lời gọi Stripe có hạn tổng; job hoàn tiền biết lùi và biết dừng (TD-15, TD-23).
-- [ ] E2E mới xanh; CI xanh, JaCoCo ≥ 80%, PIT domain ≥ 80%; tag `v0.7.0`, CHANGELOG, retro M6.
+- [x] E2E mới xanh; CI xanh, JaCoCo ≥ 80%, PIT domain ≥ 80%; tag `v0.7.0`, CHANGELOG, retro M6.
 
 ## 2. Cần chốt đầu M6
 
@@ -236,4 +236,7 @@ Khác với roadmap và SRS:
 
 ## 9. Retro M6
 
-*(Điền khi xong M6.)*
+- Sprint 21–22 đưa sự kiện vào cùng giao dịch đặt đơn. Trừ giỏ ngay giúp khách không phải đợi worker. Khi dừng backend, thư vẫn tới sau khi khởi động lại. SMTP vẫn có thể gửi trùng nếu ứng dụng chết sau khi gửi nhưng trước khi ghi dấu.
+- Sprint 23–24 giữ PostgreSQL sau khi đo. Danh sách kèm facet đạt p95 156,04 ms nhưng p99 lên tới 500 ms. Theo dõi đuôi dài ở lần đo sau. Kiểm tra thư bằng trình duyệt không có cookie giúp chứng minh người mua có thể mở đơn trên máy khác.
+- Lighthouse PLP lần đầu chỉ đạt 82. Sau khi giảm tải tài nguyên cạnh tranh, đo năm lượt trên cache server đã làm nóng, trung vị đạt 86. Đây là phép đo hồi quy, chưa đại diện cho INP thực địa.
+- 62 SP là ước lượng trước REV-07, REV-08 và các story co giãn. Không dùng con số này làm velocity thực tế. Theo dõi quyền chạy dọn GHCR ở TD-26.

@@ -5,7 +5,7 @@
 
 Website thương mại điện tử bán giày và đồ thể thao — project cá nhân luyện kỹ năng Software Engineer (Java Spring Boot + Next.js). Tính năng lấy cảm hứng từ các website bán lẻ thể thao lớn; không dùng thương hiệu, logo hay hình ảnh của bên nào. Dữ liệu sản phẩm là dữ liệu giả.
 
-> Trạng thái: **`v0.6.0` — xong M5 (Triển khai và quản trị)**: staging chạy thật trên internet, gộp vào `main` là tự deploy và tự lùi khi hỏng; admin quản lý sản phẩm, ảnh, tồn kho và nhân viên xử lý đơn trên web. Đo k6 trên staging: danh sách p95 142 ms ở 100 RPS, đặt đơn p95 127 ms ở 20 RPS ([số đo](docs/perf/staging-k6.md)). Tiếp theo: M6 sự kiện và tìm kiếm. Xem [CHANGELOG](CHANGELOG.md).
+> **M6 · v0.7.0** · Đặt đơn ghi sự kiện cùng giao dịch. RabbitMQ chuyển việc gửi thư và cập nhật số bán. Khách tra cứu đơn từ email, tìm không dấu, lọc theo số đếm và lưu sản phẩm yêu thích. [Số đo staging](docs/perf/m6-staging.md) · [Retro](docs/sprints/m6-plan.md#9-retro-m6) · [Changelog](CHANGELOG.md)
 
 ## Cấu trúc
 

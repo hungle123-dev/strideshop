@@ -318,6 +318,12 @@ Hãy thử cách khác: service kiểm điều kiện rồi gọi `product.setSt
 
 ## Chương 2. An xem hàng
 
+### An tìm giày và lưu một màu
+
+Gõ từ hai ký tự, An thấy tối đa tám gợi ý từ /search/suggestions. Nhấn Enter với “giay chay bo”, web giữ từ khóa trong URL rồi gọi /products và /products/facets song song. Chọn màu đen vẫn thấy số lượng màu trắng vì mỗi nhóm đếm bỏ điều kiện của chính nó. Các nhóm khác vẫn tính điều kiện màu đen.
+
+[ADR-0017](adr/0017-search-in-postgresql.md) mô tả chỉ mục PostgreSQL. Dữ liệu tìm kiếm có thể chậm một lượt lập chỉ mục nên kho được kiểm tra lại khi mua. Nhấn tim lưu mã phối màu vào trình duyệt. Khi đăng nhập, server gộp theo tài khoản và mã. Xem [ca kiểm thử](../e2e/tests/search.spec.ts).
+
 ### Chuyện gì xảy ra
 
 Thứ Ba, An mở web, bấm menu "Giày nam", lọc màu đen, size 42, rồi bấm vào Evo Runner.
@@ -1093,7 +1099,13 @@ Dòng đầu là lý do chính để có outbox: **một hệ thống phụ (Rab
 
 ---
 
+### Từ sự kiện đến hộp thư
+
+Sau commit, relay chuyển event đã lưu sang RabbitMQ. OrderEmailConsumer gửi xác nhận ngay cho COD, còn đơn thẻ đợi OrderPaidEvent. Nếu tiến trình chết, đối chiếu outbox, dấu xử lý và hộp thư như [bài thử staging](perf/m6-staging.md). Một lần nhận đúng một thư không chứng minh SMTP luôn gửi đúng một lần.
+
 ## Chương 7. An xem lại đơn
+
+Khách mở đường dẫn trong thư, chỉ mã đơn được điền sẵn. Web gửi mã và email trong body POST. Dữ liệu trả về đã che địa chỉ và số điện thoại. QA-05 mở thư trong trình duyệt độc lập với phiên mua hàng.
 
 ### Chuyện gì xảy ra
 

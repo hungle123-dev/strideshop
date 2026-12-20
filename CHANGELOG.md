@@ -6,6 +6,8 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-20
+
 ### Added
 
 - Kiểm kê bản build GHCR cũ trên staging, bảo vệ image đang chạy, rollback và release (INF-12).
@@ -289,7 +291,8 @@ Mốc **M0 — Nền móng domain**: toàn bộ quy tắc nghiệp vụ cốt l�
 - Maven 3.10.2 (wrapper), JUnit 6.1.3, maven-compiler-plugin 3.16.0, maven-surefire-plugin 3.6.1.
 - `actions/checkout` v7, `actions/setup-java` v6, `actions/upload-artifact` v7.
 
-[Unreleased]: https://github.com/hungle123-dev/strideshop/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/hungle123-dev/strideshop/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/hungle123-dev/strideshop/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/hungle123-dev/strideshop/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/hungle123-dev/strideshop/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/hungle123-dev/strideshop/compare/v0.3.0...v0.4.0
