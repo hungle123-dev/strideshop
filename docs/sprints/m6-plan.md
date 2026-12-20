@@ -205,6 +205,8 @@ Khác với roadmap và SRS:
 
 - Đặt đơn → có email → bấm link tra cứu đơn. Tìm "giay chay bo" → lọc theo số đếm → thêm wishlist.
 
+- **QA-05** · E2E-11 dùng Mailpit riêng và trình duyệt không có cookie mua hàng để tra cứu từ thư. E2E-12 chọn Trắng (1) từ kết quả không dấu và mở AERO2 trong danh sách yêu thích.
+
 ### REL-07 — Phát hành `v0.7.0` (1 SP)
 
 - Như REL-06: chạy luồng demo trên staging, đo lại k6, docs/17 cho outbox và tìm kiếm, retro, tag.

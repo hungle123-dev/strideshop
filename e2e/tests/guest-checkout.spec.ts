@@ -1,8 +1,10 @@
 import { expect, test } from '@playwright/test';
+import { FRONTEND_URL } from '../scripts/stack.mjs';
 import { stockOf } from '../support/db.ts';
 
 /** E2E-01 (docs/09 §5), bản trả khi nhận hàng. Bản nhập thẻ Stripe chạy tay (M4 plan D-11). */
 test('E2E-01: khách vãng lai tìm giày, lọc, thêm vào giỏ và đặt đơn COD', async ({ page }) => {
+  const email = 'cod-' + Date.now() + '@example.com';
   const before = await stockOf('AERO1-420');
 
   await test.step('Trang chủ → menu Nam → Giày', async () => {
@@ -43,7 +45,7 @@ test('E2E-01: khách vãng lai tìm giày, lọc, thêm vào giỏ và đặt đ
     await page.getByRole('link', { name: 'Giỏ hàng, 1 sản phẩm' }).click();
     await page.getByRole('link', { name: 'Thanh toán' }).click();
 
-    await page.getByLabel('Email').fill('guest@example.com');
+    await page.getByLabel('Email').fill(email);
     await page.getByLabel('Họ và tên').fill('Nguyen Van An');
     await page.getByLabel('Số điện thoại').fill('0901234567');
     await page.getByLabel('Địa chỉ', { exact: true }).fill('1 Duong ABC');
@@ -66,6 +68,35 @@ test('E2E-01: khách vãng lai tìm giày, lọc, thêm vào giỏ và đặt đ
       /Tổng cộng\s*930\.000\s₫/,
     );
     await expect(page.getByRole('link', { name: 'Giỏ hàng', exact: true })).toBeVisible();
+  });
+
+  await test.step('QA-05: mở thư xác nhận và tra cứu đơn trong trình duyệt không có cookie đặt hàng', async () => {
+    const number = new URL(page.url()).pathname.split('/').at(-1)!;
+    const inbox = 'http://127.0.0.1:18225/api/v1';
+    const letter = async () => {
+      const response = await page.request.get(inbox + '/search', {
+        params: { query: 'to:' + email },
+      });
+      const { messages } = await response.json();
+      return messages[0]?.ID;
+    };
+    await expect.poll(letter, { timeout: 20_000 }).toBeTruthy();
+    const message = await page.request.get(inbox + '/message/' + (await letter()));
+    const html = (await message.json()).HTML;
+    const reader = await page.context().browser()!.newPage();
+    try {
+      await reader.setContent(html);
+      const link = reader.locator('a[href*="/orders/lookup"]');
+      await expect(link).toHaveAttribute('href', FRONTEND_URL + '/orders/lookup?number=' + number);
+      await link.click();
+      await expect(reader.getByLabel('Mã đơn hàng')).toHaveValue(number);
+      await reader.getByLabel('Email lúc đặt hàng').fill(email);
+      await reader.getByRole('button', { name: 'Xem đơn hàng' }).click();
+      await expect(reader.getByText(/Số điện thoại và địa chỉ được che bớt/)).toBeVisible();
+      await expect(reader.getByRole('main')).not.toContainText('0901234567');
+    } finally {
+      await reader.close();
+    }
   });
 
   expect(await stockOf('AERO1-420')).toEqual({ onHand: before.onHand - 1, reserved: 0 });

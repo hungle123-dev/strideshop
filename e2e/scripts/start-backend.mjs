@@ -47,6 +47,9 @@ await run('java', ['-jar', `target/strideshop-backend-${version}.jar`], {
     // E2E chạy http://localhost; mọi môi trường khác giữ mặc định Secure (review M4 R-2)
     STRIDESHOP_WEB_COOKIESECURE: 'false',
     AUTH_ALLOWED_ORIGINS: FRONTEND_URL,
+    WEB_BASE_URL: FRONTEND_URL,
+    MAIL_HOST: '127.0.0.1',
+    MAIL_PORT: '11225',
     // rỗng → cổng thanh toán giả: E2E không bao giờ gọi Stripe (M4 plan D-11)
     STRIPE_SECRET_KEY: '',
     // test tự ký webhook "đã trả", "bị từ chối" bằng secret này (support/payments.ts)
