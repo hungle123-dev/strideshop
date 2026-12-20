@@ -4,7 +4,8 @@ import { expect, test } from '@playwright/test';
 test.describe('E2E-02: hết hàng', () => {
   test('size hết hàng không chọn được, size còn hàng thì được', async ({ page }) => {
     await page.goto('/products/swift-glide/SWIFT1');
-    await expect(page.getByText('Sắp hết hàng', { exact: true })).toBeVisible();
+    const product = page.getByRole('main');
+    await expect(product.getByText('Sắp hết hàng', { exact: true })).toBeVisible();
 
     const soldOut = page.getByRole('radio', { name: '42, hết hàng' });
     await expect(soldOut).toHaveAttribute('aria-disabled', 'true');
