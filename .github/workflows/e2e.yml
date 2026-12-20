@@ -41,7 +41,7 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           package_json_file: e2e/package.json
       - uses: actions/setup-node@v5
