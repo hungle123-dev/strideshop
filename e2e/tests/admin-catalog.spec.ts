@@ -34,9 +34,9 @@ test('E2E-06: admin tạo sản phẩm, nhập kho, đưa ra bán; khách thấy
     await admin.setViewportSize({ width: 320, height: 800 });
     await signInAs('ADMIN', admin, '/admin/products');
     await expect(admin.getByRole('link', { name: 'Xem cửa hàng' })).toBeInViewport({ ratio: 1 });
-    await expect(
-      admin.locator('nav a[aria-current="page"][href="/admin/products"]'),
-    ).toBeInViewport({ ratio: 1 });
+    await expect(admin.getByRole('link', { name: 'Quản lý sản phẩm', exact: true })).toBeInViewport(
+      { ratio: 1 },
+    );
     await admin.setViewportSize({ width: 1280, height: 800 });
     await admin.getByRole('link', { name: 'Thêm sản phẩm' }).click();
     await expect(main.getByText(/lưu bản nháp/)).toBeVisible();
