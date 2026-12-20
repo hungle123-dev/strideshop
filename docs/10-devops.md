@@ -173,7 +173,7 @@ Job `smoke`, `scan` hiện *skipped* ở PR: đúng như thiết kế. Push thê
 
 **Ngoài luồng PR.** Dependabot mỗi thứ Hai mở PR nâng thư viện Maven và action (§1); các PR đó đi đúng bước 1–3.
 
-Chưa xếp vào mốc nào: gitleaks ([08](08-security.md)), CodeQL và quét dependency ngay ở PR (NFR-SEC-02), Lighthouse CI ([07](07-frontend.md), TD-27). Dọn image cũ trên GHCR: TD-26.
+Chưa xếp vào mốc nào: gitleaks ([08](08-security.md)), CodeQL và quét dependency ngay ở PR (NFR-SEC-02), Lighthouse CI ([07](07-frontend.md), TD-27). Dọn image cũ trên GHCR: đã bật lịch hằng tuần (TD-26).
 
 ### 5.2. Tiết kiệm phút Actions
 
