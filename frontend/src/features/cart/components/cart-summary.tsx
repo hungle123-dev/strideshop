@@ -16,8 +16,6 @@ import type { Cart } from '../lib/types';
 export function CartSummary({ cart, shipping }: { cart: Cart; shipping: ShippingPolicy | null }) {
   const session = useSession();
   const member = session.status === 'signed-in';
-  const free =
-    member || (shipping && cart.subtotal && cart.subtotal.amount >= shipping.freeThreshold.amount);
   const hasUnavailable = cart.lines.some((line) => !line.available);
   const hasShortage = cart.lines.some((line) => line.stock === 'SHORT' || line.stock === 'OUT');
   const canCheckout = !hasUnavailable && !hasShortage;
@@ -26,8 +24,12 @@ export function CartSummary({ cart, shipping }: { cart: Cart; shipping: Shipping
       className="h-fit space-y-5 rounded-2xl bg-muted p-6 lg:sticky lg:top-24"
       aria-label={t.cart.summary}
     >
-      {shipping && session.status !== 'unknown' && (
-        <FreeShipping member={member} cart={cart} freeFrom={shipping.freeThreshold.amount} />
+      {member ? (
+        <ShippingProgress text={t.cart.freeShippingMember} percent={100} />
+      ) : shipping && cart.subtotal && session.status !== 'unknown' ? (
+        <GuestShipping subtotal={cart.subtotal} freeFrom={shipping.freeThreshold.amount} />
+      ) : (
+        <p className="text-sm text-muted-foreground">{t.cart.shippingNote}</p>
       )}
       <dl className="space-y-2">
         <div className="flex justify-between gap-4 text-sm text-muted-foreground">
@@ -39,7 +41,6 @@ export function CartSummary({ cart, shipping }: { cart: Cart; shipping: Shipping
           <dd>{cart.subtotal ? formatMoney(cart.subtotal) : '—'}</dd>
         </div>
       </dl>
-      {!free && <p className="text-sm text-muted-foreground">{t.cart.shippingNote}</p>}
       {hasUnavailable && <p className="text-sm text-sale">{t.cart.hasUnavailable}</p>}
       {hasShortage && <p className="text-sm text-sale">{t.cart.hasShortage}</p>}
       {canCheckout ? (
@@ -59,23 +60,27 @@ export function CartSummary({ cart, shipping }: { cart: Cart; shipping: Shipping
  * Chỉ để báo trước; phí thật do server tính ở bước thanh toán. Mức miễn phí là con số server dùng để
  * tính (REV-07, U-12), không chép sang web.
  */
-function FreeShipping({
-  cart,
+function GuestShipping({
+  subtotal,
   freeFrom,
-  member,
 }: {
-  cart: Cart;
+  subtotal: NonNullable<Cart['subtotal']>;
   freeFrom: number;
-  member: boolean;
 }) {
-  if (!cart.subtotal) return null;
-  const missing = freeFrom - cart.subtotal.amount;
-  const text = member
-    ? t.cart.freeShippingMember
-    : missing > 0
-      ? t.cart.freeShippingMore(formatMoney({ ...cart.subtotal, amount: missing }))
+  const missing = freeFrom - subtotal.amount;
+  const text =
+    missing > 0
+      ? t.cart.freeShippingMore(formatMoney({ ...subtotal, amount: missing }))
       : t.cart.freeShippingReached;
-  const percent = member ? 100 : Math.min(100, (cart.subtotal.amount / freeFrom) * 100);
+  return (
+    <ShippingProgress
+      text={text}
+      percent={missing > 0 ? (subtotal.amount / freeFrom) * 100 : 100}
+    />
+  );
+}
+
+function ShippingProgress({ text, percent }: { text: string; percent: number }) {
   return (
     <div className="space-y-2.5">
       <p className="flex items-center gap-2 text-sm font-semibold">
