@@ -17,20 +17,20 @@ import { ShopFooter } from './shop-footer';
 export default function ShopLayout({ children }: LayoutProps<'/'>) {
   return (
     <WishlistProvider>
-      <p className="border-b px-4 py-2 text-center text-xs sm:text-sm">
+      <p className="bg-ink px-4 py-2 text-center text-xs text-ink-foreground sm:text-sm">
         <Suspense fallback={t.site.announcement(null)}>
           <Announcement />
         </Suspense>
       </p>
-      <header className="sticky top-0 z-40 bg-background/95 backdrop-blur">
-        <div className="shell flex flex-wrap items-center pb-3 min-[380px]:gap-x-2 md:h-16 md:flex-nowrap md:pb-0 lg:h-18 lg:gap-4 xl:gap-8">
+      <header className="sticky top-0 z-40 border-b bg-background">
+        <div className="shell flex flex-wrap items-center pb-3 min-[380px]:gap-x-2 md:h-16 md:flex-nowrap md:pb-0 lg:h-18 lg:gap-3">
           {/* Hamburger (mobile) đứng trước logo; trên desktop logo lên đầu, mega menu theo sau. */}
           <Suspense fallback={null}>
             <CategoryMenu />
           </Suspense>
-          <Logo href={routes.home} className="max-[380px]:text-base md:order-first" />
+          <Logo href={routes.home} className="max-[380px]:text-base md:order-first lg:mr-auto" />
           <div className="h-16 flex-1 md:h-auto" />
-          <SearchBox className="order-last w-full md:order-none md:w-52 lg:w-64 xl:w-80" />
+          <SearchBox className="order-last w-full md:order-none md:w-44 lg:w-52" />
           <WishlistLink />
           <AccountMenu />
           <MiniCart />

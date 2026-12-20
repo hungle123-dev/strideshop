@@ -108,7 +108,7 @@ export function SearchBox({ className }: { className?: string }) {
         onFocus={() => setOpen(true)}
         onBlur={close}
         onKeyDown={onKeyDown}
-        className="h-10 w-full rounded-full border-0 bg-muted pr-11 pl-4 text-base outline-none placeholder:text-muted-foreground focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm [&::-webkit-search-cancel-button]:hidden"
+        className="h-10 w-full rounded-sm border-0 bg-muted pr-11 pl-4 text-base outline-none placeholder:text-muted-foreground focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm [&::-webkit-search-cancel-button]:hidden"
       />
       <button
         type="submit"

@@ -97,7 +97,7 @@ export async function ProductListingView({
                 <li key={child.id}>
                   <Link
                     href={routes.category(child.slug)}
-                    className="inline-flex h-11 items-center rounded-full bg-muted px-5 text-sm font-medium transition-colors hover:bg-foreground hover:text-background"
+                    className="inline-flex h-11 items-center rounded-sm bg-muted px-5 text-sm font-medium transition-colors hover:bg-foreground hover:text-background"
                   >
                     {child.name}
                   </Link>

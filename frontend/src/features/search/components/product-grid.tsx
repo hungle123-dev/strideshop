@@ -2,7 +2,7 @@ import { cn } from '@/shared/lib/utils';
 import type { ProductCardData } from '../lib/types';
 import { ProductCard } from './product-card';
 
-const GRID = 'grid grid-cols-2 gap-x-4 gap-y-10 lg:gap-x-6';
+const GRID = 'grid grid-cols-2 gap-x-2 gap-y-8 sm:gap-x-4 lg:gap-y-12';
 
 /** Lưới thẻ sản phẩm dùng chung cho PLP và Home; `preloadFirst` cho ảnh LCP ở đầu trang. */
 export function ProductGrid({

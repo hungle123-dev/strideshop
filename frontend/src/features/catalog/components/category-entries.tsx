@@ -9,7 +9,7 @@ import { findCategory } from '../lib/category-tree';
 import { CATEGORY_ENTRIES } from '../lib/navigation-config';
 
 const TILE =
-  'group relative flex h-56 flex-col overflow-hidden rounded-2xl bg-muted p-6 sm:aspect-[4/5] sm:h-auto lg:aspect-square lg:p-8';
+  'group relative flex aspect-[5/4] flex-col justify-end overflow-hidden bg-muted p-6 text-white after:absolute after:inset-0 after:bg-linear-to-t after:from-black/75 after:to-transparent after:to-60% sm:aspect-[4/5] lg:p-8';
 
 /**
  * Ba lối vào Nam/Nữ/Trẻ em. Tên lấy từ cây danh mục (không viết cứng); API lỗi thì dùng slug.
@@ -30,15 +30,15 @@ export async function CategoryEntries() {
               <span className="relative z-10 section-title">
                 {findCategory(tree, entry.slug)?.at(-1)?.name ?? entry.slug}
               </span>
-              <span className="relative z-10 mt-1 inline-flex items-center gap-1.5 text-sm text-muted-foreground group-hover:underline">
+              <span className="relative z-10 mt-1 inline-flex items-center gap-1.5 text-sm group-hover:underline">
                 {t.home.seeAll} <ArrowRight className="size-4" />
               </span>
               <Image
-                src={`/home/${entry.slug}.svg`}
+                src={`/home/${entry.slug}.webp`}
                 alt=""
-                width={400}
-                height={400}
-                className="absolute -right-8 -bottom-12 w-3/5 transition-transform duration-500 ease-out group-hover:-translate-x-2 group-hover:scale-105 sm:-bottom-8 sm:w-full"
+                fill
+                sizes="(min-width: 640px) 31vw, 100vw"
+                className="object-cover object-[center_24%] transition-transform duration-500 motion-safe:group-hover:scale-105"
               />
             </Link>
           </li>

@@ -67,9 +67,15 @@ function OrderRow({ order }: { order: OrderSummary }) {
         href={routes.order(order.orderNumber)}
         className="flex gap-4 rounded-2xl border p-4 text-sm transition-colors hover:border-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none sm:gap-5 sm:p-5"
       >
-        <div className="relative size-20 shrink-0 overflow-hidden rounded-xl bg-muted">
+        <div className="relative size-16 shrink-0 overflow-hidden rounded-xl bg-muted sm:size-24">
           {order.imageUrl && (
-            <Image src={order.imageUrl} alt="" fill sizes="80px" className="object-cover" />
+            <Image
+              src={order.imageUrl}
+              alt=""
+              fill
+              sizes="(min-width: 640px) 96px, 64px"
+              className="object-cover"
+            />
           )}
         </div>
         <div className="min-w-0 flex-1 space-y-1">

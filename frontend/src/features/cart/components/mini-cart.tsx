@@ -17,7 +17,7 @@ export function MiniCart() {
       className="relative inline-flex h-10 min-w-10 items-center justify-center gap-2 rounded-full px-2 text-sm font-medium hover:bg-muted lg:px-3"
     >
       <ShoppingBag className="size-5" />
-      <span className="hidden lg:inline">{t.cart.title}</span>
+      <span className="sr-only">{t.cart.title}</span>
       {count > 0 && (
         <span
           aria-hidden

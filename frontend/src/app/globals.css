@@ -12,7 +12,7 @@
   --color-sale: var(--sale);
   --color-canvas: var(--canvas);
   --color-chrome: var(--chrome);
-  --shadow-card: 0 1px 2px oklch(0 0 0 / 8%), 0 0 0 1px oklch(0 0 0 / 5%);
+  --shadow-card: 0 0 0 1px var(--border);
   --color-ink: var(--ink);
   --color-ink-foreground: var(--ink-foreground);
   --color-ink-muted: var(--ink-muted);
@@ -59,28 +59,28 @@
      giá giảm và trạng thái đơn. */
   --sale: oklch(0.53 0.21 27);
   /* mảng tối: khối thành viên ở trang chủ, thanh trên cùng của trang quản trị */
-  --ink: oklch(0.2 0 0);
+  --ink: #151412;
   --ink-foreground: oklch(0.985 0 0);
   --ink-muted: oklch(0.72 0 0);
   /* nền trang quản trị và thanh bên của nó */
   --canvas: oklch(0.958 0 0);
-  --chrome: oklch(0.938 0 0);
+  --chrome: #f7f6f3;
   --background: oklch(1 0 0);
-  --foreground: oklch(0.2 0 0);
+  --foreground: #151412;
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.2 0 0);
+  --card-foreground: #151412;
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.2 0 0);
-  --primary: oklch(0.2 0 0);
+  --popover-foreground: #151412;
+  --primary: #151412;
   --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.968 0 0);
-  --secondary-foreground: oklch(0.2 0 0);
-  --muted: oklch(0.968 0 0);
+  --secondary: #f7f6f3;
+  --secondary-foreground: #151412;
+  --muted: #f7f6f3;
   --muted-foreground: oklch(0.49 0 0);
-  --accent: oklch(0.968 0 0);
-  --accent-foreground: oklch(0.2 0 0);
+  --accent: #f7f6f3;
+  --accent-foreground: #151412;
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.915 0 0);
+  --border: #e6e3df;
   --input: oklch(0.8 0 0);
   --ring: oklch(0.52 0.18 256);
   --chart-1: oklch(0.87 0 0);
@@ -88,7 +88,7 @@
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --radius: 0.75rem;
+  --radius: 0.125rem;
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.205 0 0);
@@ -135,16 +135,16 @@
 
 /* Bề ngang chung của mọi trang shop: đầu trang, nội dung, chân trang thẳng một lề. */
 @utility shell {
-  @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
+  @apply mx-auto w-full max-w-[104rem] px-4 sm:px-[5%];
 }
 
 /* Dấu tiếng Việt chồng hai tầng (Ễ, Ộ): dòng phải cao hơn cỡ chữ, không dùng leading-none. */
 @utility page-title {
-  @apply text-3xl leading-[1.2] font-medium tracking-tight text-balance sm:text-4xl;
+  @apply text-3xl leading-[1.2] font-bold tracking-[-0.035em] text-balance sm:text-[2.375rem];
 }
 
 @utility section-title {
-  @apply text-2xl leading-[1.2] font-medium tracking-tight text-balance sm:text-3xl;
+  @apply text-[1.3125rem] leading-[1.25] font-bold tracking-tight text-balance sm:text-[1.5625rem];
 }
 
 /* Khung trắng có viền, dùng cho mọi khối nội dung. */
@@ -155,16 +155,6 @@
 /* Khung của bảng: như panel nhưng bảng chạm mép, màn hình hẹp thì cuộn ngang trong khung. */
 @utility panel-table {
   @apply overflow-x-auto rounded-2xl border bg-card;
-}
-
-@utility animate-float {
-  animation: float 6s ease-in-out infinite;
-}
-
-@keyframes float {
-  50% {
-    transform: translateY(-14px) rotate(1deg);
-  }
 }
 
 @layer base {
@@ -184,17 +174,12 @@
  * từ --radius nên chỉ đổi một số. Đặt ở body để hộp thoại (portal ra ngoài khung) cũng theo.
  */
 body:has([data-area='admin']) {
-  --radius: 0.5rem;
+  --radius: 0.1875rem;
 }
 
 [data-area='admin'] .page-title {
   font-size: 1.375rem;
   font-weight: 600;
-}
-
-[data-area='admin'] :is(.panel, .panel-table) {
-  border-color: transparent;
-  box-shadow: var(--shadow-card);
 }
 
 @media (prefers-reduced-motion: reduce) {

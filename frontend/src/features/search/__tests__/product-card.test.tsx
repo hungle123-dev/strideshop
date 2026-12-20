@@ -43,6 +43,16 @@ describe('ProductCard', () => {
     expect(screen.queryByText('Hết hàng')).not.toBeInTheDocument();
   });
 
+  it('ưu tiên ảnh chính từ kho admin và tải chậm ảnh khi rê chuột', () => {
+    const imageUrl = '/media/products/0b9f1c9e-6f0a-4d7e-9a43-5a1f3a3f2b10.webp';
+    render(<ProductCard card={card({ imageUrl })} preload />);
+    const [main, hover] = document.querySelectorAll('img');
+    expect(decodeURIComponent(main.src)).toContain(imageUrl);
+    expect(main).toHaveAttribute('fetchpriority', 'high');
+    expect(hover).toHaveAttribute('loading', 'lazy');
+    expect(hover).toHaveAttribute('fetchpriority', 'low');
+  });
+
   it('có sale: giá sale, giá gốc gạch, % giảm', () => {
     render(
       <ProductCard

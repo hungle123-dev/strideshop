@@ -10,7 +10,7 @@ import { useSession } from '../hooks/use-session';
 import { NavLink } from './nav-link';
 
 const LINK =
-  'flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium whitespace-nowrap text-muted-foreground hover:bg-background/60 hover:text-foreground aria-[current=page]:bg-background aria-[current=page]:font-semibold aria-[current=page]:text-foreground lg:h-9';
+  'flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium whitespace-nowrap text-muted-foreground hover:bg-background/60 hover:text-foreground aria-[current=page]:bg-border aria-[current=page]:font-semibold aria-[current=page]:text-foreground lg:h-9';
 
 /** Menu của `/admin`: nhân viên chỉ xử lý đơn, quản trị viên có thêm sản phẩm. */
 export function StaffNav() {

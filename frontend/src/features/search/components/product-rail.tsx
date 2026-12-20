@@ -21,7 +21,7 @@ export function ProductRail({
   exclude?: string;
 }) {
   return (
-    <section aria-labelledby={id} className="shell pt-24">
+    <section aria-labelledby={id} className="shell pt-10 md:pt-16">
       <h2 id={id} className="scroll-mt-24 section-title">
         {title}
       </h2>

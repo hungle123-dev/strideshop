@@ -192,7 +192,7 @@ export function CheckoutFlow({ stripeKey }: { stripeKey: string | null }) {
               </li>
             ))}
           </ol>
-          <h2 className="text-2xl font-semibold">
+          <h2 className="section-title">
             <span className="sr-only">{t.checkout.stepOf(step, LAST_STEP)}: </span>
             {t.checkout.steps[step]}
           </h2>

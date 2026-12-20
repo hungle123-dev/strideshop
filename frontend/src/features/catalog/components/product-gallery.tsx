@@ -26,7 +26,7 @@ export function ProductGallery({ images, alt }: { images: string[]; alt: string 
           if (e.key === 'ArrowRight') go(1);
           if (e.key === 'ArrowLeft') go(-1);
         }}
-        className="relative aspect-square overflow-hidden rounded-3xl bg-muted outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="relative aspect-square w-full min-w-0 overflow-hidden bg-muted outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <Image
           src={images[index]}
@@ -58,7 +58,7 @@ export function ProductGallery({ images, alt }: { images: string[]; alt: string 
         )}
       </div>
       {images.length > 1 && (
-        <ul className="mt-3 grid grid-cols-5 gap-3">
+        <ul className="mt-3 grid grid-cols-5 gap-3 lg:grid-cols-2">
           {images.map((src, i) => (
             <li key={src}>
               <button
@@ -71,7 +71,7 @@ export function ProductGallery({ images, alt }: { images: string[]; alt: string 
                   i === index && 'ring-2 ring-foreground',
                 )}
               >
-                <Image src={src} alt="" fill sizes="10vw" />
+                <Image src={src} alt="" fill sizes="(min-width: 1024px) 26vw, 18vw" />
               </button>
             </li>
           ))}

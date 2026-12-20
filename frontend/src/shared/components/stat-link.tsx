@@ -22,7 +22,7 @@ export function StatLink({
           className="size-4 shrink-0 text-muted-foreground group-hover:text-foreground"
         />
       </span>
-      <span className="mt-auto pt-3 text-2xl font-semibold tabular-nums">
+      <span className="mt-auto pt-3 text-2xl font-bold tracking-tight tabular-nums lg:text-3xl">
         {value === null ? '—' : value.toLocaleString('vi-VN')}
       </span>
       {hint && <span className="mt-1 text-sm text-muted-foreground">{hint}</span>}
