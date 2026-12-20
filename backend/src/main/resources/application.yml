@@ -162,6 +162,11 @@ strideshop:
       bucket: ${IMAGE_S3_BUCKET:}
       access-key-id: ${IMAGE_S3_ACCESS_KEY_ID:}
       secret-access-key: ${IMAGE_S3_SECRET_ACCESS_KEY:}
+  search:
+    # SRCH-02, ADR-0017: how often search.listing is rebuilt from catalog + stock, and how long
+    # facet counts of a page without a text query are kept in memory
+    refresh-interval: PT1M
+    facet-cache-ttl: PT60S
   pricing:
     # FR-CHK-10, M3 plan D-5: amounts in the smallest unit of the currency (BD-05)
     shipping:

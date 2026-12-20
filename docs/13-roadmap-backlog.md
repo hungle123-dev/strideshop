@@ -142,7 +142,7 @@ Ghi lại khi cố tình đi tắt, để không quên trả.
 
 | ID | Mô tả | Lý do chấp nhận | Trả khi |
 |---|---|---|---|
-| TD-01 | PLP dùng SQL thay vì search engine | Đơn giản cho MVP | M6, SRCH-01 đo rồi chốt: giữ PostgreSQL hay chuyển OpenSearch |
+| TD-01 | PLP và tìm kiếm dùng PostgreSQL thay vì search engine. SRCH-01 đã đo: đạt ngưỡng ở quy mô hiện tại; ở 15.000 sản phẩm, số đếm facet của danh mục gốc (140 ms, đã có cache 60 giây) và từ khóa một chữ rất rộng (224 ms) vượt ngưỡng 100 ms ([perf/search.md](perf/search.md)). Chọn ở [ADR-0017](adr/0017-search-in-postgresql.md) | Không thêm dịch vụ, vừa máy staging 4 GB; chỉ mục `search.listing` trễ tối đa 1 phút | Khi cửa hàng tiến tới khoảng 10.000 sản phẩm, hoặc cần sắp theo độ liên quan, nhiều bộ lọc hơn: đo lại rồi chọn giữa giảm phạm vi (ADR-0017 phương án 2) và OpenSearch |
 | TD-03 | Admin dùng chung app Next.js | Tiết kiệm thời gian | Khi cần |
 | TD-05 | `Order.place` không tự gọi `PromoCode.redeem`; hai aggregate phải được điều phối ở application layer trong cùng transaction | Domain các module không được phụ thuộc nhau | M6b, cùng API mã giảm giá (M3 plan D-9) |
 | TD-09 | PDP/PLP không tồn tại trả nội dung 404 + `noindex` nhưng mã HTTP 200: với Cache Components, phần đọc tham số nằm trong `<Suspense>` nên trang đã stream trước khi `notFound()` | Next.js 16 bắt buộc đọc dữ liệu request trong Suspense; `noindex` đủ cho M2 | M6, cùng SEO (dời khỏi M5 theo Q-1 của [m5-plan](sprints/m5-plan.md)), hoặc khi Next.js hỗ trợ |

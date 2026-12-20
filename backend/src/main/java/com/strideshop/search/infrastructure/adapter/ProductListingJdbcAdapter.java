@@ -21,6 +21,7 @@ import com.strideshop.search.application.dto.ProductCardView.PriceView;
 import com.strideshop.search.application.dto.ProductCardView.RatingView;
 import com.strideshop.search.application.dto.ProductSearchCriteria;
 import com.strideshop.search.application.dto.ProductSort;
+import com.strideshop.search.application.dto.SearchTerms;
 import com.strideshop.search.application.port.driven.ProductListingReadPort;
 
 import lombok.RequiredArgsConstructor;
@@ -29,6 +30,10 @@ import lombok.RequiredArgsConstructor;
  * PLP bằng SQL viết tay (ADR-0008): đọc {@code catalog.*} và {@code inventory.stock_item}, không
  * ghi. Mỗi điều kiện lọc chỉ được thêm khi người dùng chọn, giá trị luôn đi qua tham số (không nối
  * chuỗi giá trị vào SQL). Plan và index đo ở docs/perf/plp-query.md.
+ *
+ * <p>Tìm theo chữ (SRCH-02) thêm một điều kiện: hỏi chỉ mục của search phối màu nào khớp chữ. Mọi
+ * bộ lọc khác vẫn đọc bảng gốc như cũ, nên sản phẩm vừa ẩn biến mất ngay và size vừa hết không còn
+ * được lọc ra (ADR-0017).
  */
 @Component
 @RequiredArgsConstructor
@@ -71,9 +76,10 @@ public class ProductListingJdbcAdapter implements ProductListingReadPort {
     private final JdbcClient jdbc;
 
     @Override
-    public List<ProductCardView> findPage(ProductSearchCriteria criteria, Instant newSince) {
+    public List<ProductCardView> findPage(
+            ProductSearchCriteria criteria, SearchTerms terms, Instant newSince) {
         Map<String, Object> params = new HashMap<>();
-        String where = where(criteria, params);
+        String where = where(criteria, terms, params);
         params.put("newSince", Timestamp.from(newSince));
         params.put("limit", criteria.pageSize());
         params.put("offset", criteria.offset());
@@ -96,16 +102,25 @@ public class ProductListingJdbcAdapter implements ProductListingReadPort {
     }
 
     @Override
-    public long count(ProductSearchCriteria criteria) {
+    public long count(ProductSearchCriteria criteria, SearchTerms terms) {
         Map<String, Object> params = new HashMap<>();
-        String sql = "SELECT count(*)\n" + FROM + where(criteria, params);
+        String sql = "SELECT count(*)\n" + FROM + where(criteria, terms, params);
         return jdbc.sql(sql).params(params).query(Long.class).single();
     }
 
-    private static String where(ProductSearchCriteria criteria, Map<String, Object> params) {
+    private static String where(
+            ProductSearchCriteria criteria, SearchTerms terms, Map<String, Object> params) {
         List<String> conditions = new ArrayList<>();
         conditions.add("p.status = 'PUBLISHED'");
         conditions.add("NOT c.hidden");
+        if (!terms.isAny()) {
+            conditions.add(
+                    """
+                    c.id IN (SELECT l.colorway_id FROM search.listing l
+                             WHERE l.terms @@ to_tsquery('simple', :terms))\
+                    """);
+            params.put("terms", TsQuery.of(terms));
+        }
         if (criteria.category() != null) {
             // Cả cây con theo materialized path: chính nó hoặc path bắt đầu bằng "<path>/".
             conditions.add(

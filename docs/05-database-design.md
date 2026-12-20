@@ -371,6 +371,19 @@ Sổ địa chỉ của người mua (FR-ACC-05, [ADR-0011](adr/0011-bounded-con
 - **Một mặc định** là một cột trên sổ chứ không phải cờ trên từng địa chỉ: hai địa chỉ mặc định không biểu diễn được. Kế hoạch M4 ghi index UNIQUE một phần (`WHERE is_default`); cách đó cần hai câu UPDATE mỗi lần đổi mặc định, mà index UNIQUE không hoãn kiểm tra được, nên tuỳ thứ tự Hibernate ghi mà có lúc báo trùng giữa chừng. FK mặc định phải trỏ vào địa chỉ **cùng sổ** (khoá ghép), và hoãn tới commit vì xoá địa chỉ mặc định rồi chọn địa chỉ khác nằm trong một transaction.
 - **Tối đa 10**: mọi lần ghi khoá dòng sổ trước (`SELECT … FOR UPDATE`), chưa có sổ thì `INSERT … ON CONFLICT DO NOTHING` rồi khoá. Các lần ghi vào một sổ chạy lần lượt, nên domain đếm đúng; DB không có ràng buộc đếm.
 
+### Schema `search` (SRCH-02, `V34__search_index.sql`, [ADR-0017](adr/0017-search-in-postgresql.md))
+
+Chỉ mục tìm kiếm của module `search`, dựng lại từ `catalog` và `inventory` mỗi phút (job `SearchIndexJob`, ShedLock). Đây là bảng duy nhất mà `search` ghi; nó vẫn chỉ **đọc** bảng của module khác (ADR-0008). Migration bật `unaccent` và `pg_trgm` (`WITH SCHEMA public`).
+
+| Đối tượng | Nội dung | Ghi chú |
+|---|---|---|
+| `search.fold(text)` | `lower(unaccent(...))`, khai `IMMUTABLE` | Bỏ dấu cả lúc lập chỉ mục lẫn lúc tìm (D-10). Gọi `unaccent` có tên từ điển `public.unaccent`, nên không phụ thuộc `search_path` |
+| `search.label` | (`kind`, `code`) → nhãn tiếng Việt của họ màu và môn ("black" → "Đen", "running" → "Chạy bộ") | Để gõ "giày đen" tìm được; khớp với nhãn của frontend |
+| `search.listing` | Một dòng mỗi phối màu: `colorway_id` PK, `product_id`, `category_id`, `listed` (đã PUBLISHED và không ẩn), `gender`, `line`, `sport`, `colors[]`, `sizes[]` (chỉ size **còn hàng**), `price` (giá hiệu lực), `on_sale`, `sort_order`, `sold_count` (cho gợi ý khi gõ, SRCH-03), `terms` (`tsvector` của tên, dòng, màu, nhãn, danh mục trên đường đi, môn; đã bỏ dấu), `facet_keys[]` (`gender:MEN`, `color:black`, `size:42`…) | `ix_listing_terms` GIN (`terms`), `ix_listing_category_id`. Job chỉ ghi dòng có gì đổi (`IS DISTINCT FROM`), xóa dòng của phối màu không còn |
+| `search.word` | `word` PK: mọi từ trong `terms` của phối màu đang bán | `ix_word_trgm` GIN `gin_trgm_ops`: sửa lỗi gõ bằng `word % token`, lấy tối đa 3 từ gần nhất |
+
+Danh sách PLP (trang, tổng số, giá, hết hàng) vẫn đọc bảng thật như CAT-05; chỉ phần khớp chữ của `q` và số đếm facet đọc `search.listing`, nên hai phần này trễ tối đa 1 phút. Số đo: [perf/search.md](perf/search.md).
+
 ## 4. Index cho truy vấn PLP
 
 Truy vấn PLP điển hình (FR-SRCH-01..03):
@@ -409,7 +422,7 @@ Câu trên viết gọn để đọc. Index ứng viên lúc thiết kế, **ch�
 
 **Phân trang**: OFFSET đủ dùng cho UI (người dùng hiếm khi qua trang 10), API admin cũng dùng OFFSET ([perf/staff-orders.md](perf/staff-orders.md)). Job đọc theo lô thì dùng con trỏ `(cột, id) > (?, ?)`.
 
-**Khi nào chuyển sang OpenSearch?** Khi cần facet count cho 15 bộ lọc cùng lúc (OBS-05) và full-text fuzzy — SQL làm được nhưng chậm và phức tạp. Đo ở M6 (SRCH-01): PostgreSQL không đạt ngưỡng thì mới chuyển.
+**Khi nào chuyển sang OpenSearch?** Đã đo ở SRCH-01 ([perf/search.md](perf/search.md)): ở quy mô hiện tại PostgreSQL với chỉ mục `search.listing` đạt ngưỡng dư nhiều; ở 15.000 sản phẩm thì danh mục gốc và từ khóa một chữ rất rộng vượt ngưỡng. Chủ dự án chọn PostgreSQL ([ADR-0017](adr/0017-search-in-postgresql.md)); xem lại khi dữ liệu tiến tới mức đó hoặc khi cần nhiều bộ lọc hơn (TD-01).
 
 ## 5. Concurrency cho tồn kho (trái tim của hệ thống)
 

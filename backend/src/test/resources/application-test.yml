@@ -18,6 +18,9 @@ strideshop:
     stripe:
       # ORD-06: the IT signs its own webhook payloads with this secret (StripeTestEvents.SECRET)
       webhook-secret: whsec_test_strideshop
+  search:
+    # SRCH-02: ITs rebuild the index themselves and must see fresh counts after every change
+    facet-cache-ttl: PT0S
   scheduling:
     # ORD-07: timers off so jobs never fire in the middle of an IT; ITs call the jobs directly
     enabled: false

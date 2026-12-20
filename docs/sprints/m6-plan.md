@@ -50,8 +50,8 @@ Cần để ý: **tín dụng Azure hết hạn 2027-02-04** ([hướng dẫn §
 | D-6 | Lỗi mãi | ✅ Thử 5 lần, lùi dần (5 giây, 30 giây, 5 phút, 30 phút), rồi vào hàng chờ lỗi riêng của bên nhận. Có số đo và cách chạy lại ở runbook. RabbitMQ tắt thì không tính là lần hỏng | ADR-0015, 11, runbook |
 | D-7 | Email nằm ở đâu? | ✅ Module `notification` ([ADR-0011](../adr/0011-bounded-contexts.md)), không phải bounded context. Nghe sự kiện của `ordering`, có mẫu email riêng. `OrderNotificationPort` (ghi log) bỏ đi | 04, 14 |
 | D-8 | Chống dò đơn ở tra cứu | ✅ Sai mã hay sai email đều trả cùng một 404. nginx giới hạn 10 lần/phút mỗi IP (cụm 5), như đăng nhập (REV-08); kết quả vẫn che tên, số điện thoại, địa chỉ, email và không cho thao tác gì | 08 |
-| D-9 | Facet đếm thế nào? | Đếm của một bộ lọc **bỏ qua chính nó**, giữ các bộ lọc khác: chọn "Đen" rồi vẫn thấy "Trắng (12)" | 06, ADR-0017 |
-| D-10 | Tiếng Việt không dấu | Gõ "giay chay bo" phải ra "Giày chạy bộ": dùng `unaccent`, cả lúc lập index lẫn lúc tìm | ADR-0017 |
+| D-9 | Facet đếm thế nào? | ✅ Đếm của một bộ lọc **bỏ qua chính nó**, giữ các bộ lọc khác: chọn "Đen" rồi vẫn thấy "Trắng (12)". Một câu SQL, một lượt qua các dòng khớp, trên chỉ mục `search.listing` (SRCH-02) | 06, ADR-0017 |
+| D-10 | Tiếng Việt không dấu | ✅ Gõ "giay chay bo" phải ra "Giày chạy bộ": dùng `unaccent`, cả lúc lập index lẫn lúc tìm (hàm `search.fold`, V34) | ADR-0017 |
 
 ## 3. Tổng quan
 
@@ -168,17 +168,20 @@ Khác với roadmap và SRS:
 
 - Seed 15.000 sản phẩm; đo facet và full-text bằng PostgreSQL, ghi `docs/perf/search.md`, ADR-0017.
 - **Ngưỡng chốt trước khi đo**: p95 ở mức DB dưới 100 ms cho danh sách có đủ facet, dưới 50 ms cho gợi ý. Đạt thì dùng PostgreSQL; không đạt thì dừng lại, chủ dự án chọn giữa OpenSearch và giảm phạm vi.
+- **Kết quả** ✅ (2026-12-20): ở 15.000 sản phẩm, tìm theo chữ 10–45 ms, gợi ý 2 ms (đạt); danh sách có facet đạt với danh mục con (75 ms) nhưng **không đạt** ở danh mục gốc (140 ms) và từ khóa một chữ rất rộng (224 ms). Ở quy mô hiện tại (1.500 sản phẩm) mọi trường hợp dưới 35 ms. Chủ dự án chọn PostgreSQL với chỉ mục riêng của `search` làm mới mỗi phút, kèm cache 60 giây cho số đếm trang không có từ khóa ([ADR-0017](../adr/0017-search-in-postgresql.md) Accepted). Số đo và cách chạy lại: [perf/search.md](../perf/search.md).
 
 ### SRCH-02 — API tìm kiếm và facet (8 SP)
 
 - FR-SRCH-05, FR-SRCH-06; D-9, D-10. `GET /products` thêm `q` và `facets`.
 - *Cốt lõi*: câu SQL đếm facet.
 - Acceptance: gõ "aero runer" vẫn ra "Aero Runner"; không dấu ra như có dấu; tổng facet khớp với kết quả khi bấm vào; PLP hiện tại không đổi hành vi.
+- **Kết quả** ✅ (2026-12-20): migration V34 (schema `search`: `fold`, `label`, `listing`, `word`). `GET /api/v1/products?q=` lọc theo chữ trên chỉ mục, còn trang, tổng số, giá, hết hàng vẫn đọc bảng thật như CAT-05. Facet là request riêng `GET /api/v1/products/facets` cùng tham số (bảng rủi ro §8 cho phép), nên `/products` giữ nguyên dạng trả về. Sửa lỗi gõ: mỗi từ không có trong từ điển được thay bằng tối đa 3 từ gần nhất (`pg_trgm`); không giống từ nào thì rỗng. Job `SearchIndexJob` mỗi phút chỉ ghi dòng đổi. `q` dài quá 100 ký tự → 400. Test: `SearchIT` (sửa lỗi gõ, không dấu, D-9, số facet bằng số kết quả khi bấm, làm mới bắt được đổi tên, ẩn, hết hàng, xóa; cache), `SearchIndexJobIT`, `ProductSearchIT` giữ nguyên và xanh, unit test cho criteria, `SearchTerms`, `TsQuery`, service, controller.
 
 ### SRCH-03 — Gợi ý khi gõ (5 SP)
 
 - FR-SRCH-07. `GET /search/suggestions?q=`, tối đa 8 kết quả, từ 2 ký tự. Ô tìm kiếm ở header: chờ ngừng gõ, hủy request cũ, dùng được bằng bàn phím.
 - Acceptance: p95 < 200 ms trên staging; kết quả của lần gõ cũ không đè lần mới; đúng mẫu combobox về a11y.
+- **Kết quả** ✅ (2026-12-20): `GET /api/v1/search/suggestions?q=` trên chỉ mục V34 (thêm `sort_order`, `sold_count` vào `search.listing` để chọn 8 sản phẩm không cần join từng dòng sang catalog). Mọi từ là đầu từ, không dấu; mỗi sản phẩm một phối màu, bán chạy trước; kiểm lại trên bảng thật nên sản phẩm vừa ẩn không hiện. Ở 15.000 sản phẩm DB p95 ≤ 30 ms, HTTP trên máy dev p95 ≤ 47 ms ([perf/search.md](../perf/search.md) §5); **p95 trên staging đo ở QA cuối M6**. Ô tìm kiếm `SearchBox` ở header theo mẫu combobox APG: chờ ngừng gõ 250 ms, React Query hủy request cũ, ↑/↓/Enter/Esc, số gợi ý đọc qua `role="status"`; Enter khi chưa chọn gợi ý tới `/search?q=`, **trang đó làm ở WEB-17**. Test: `SearchIT` (8 ca gợi ý), `SuggestProductsServiceTest`, `SearchSuggestionControllerTest`, `search-box.test.tsx` (7 ca).
 
 ## 7. Sprint 24 — "Wishlist, dọn nợ, phát hành"
 

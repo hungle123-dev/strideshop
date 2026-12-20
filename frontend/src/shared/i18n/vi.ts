@@ -183,6 +183,14 @@ export const vi = {
     specs: 'Thông số',
     related: 'Có thể bạn cũng thích',
   },
+  searchBox: {
+    label: 'Tìm sản phẩm',
+    placeholder: 'Tìm giày, áo, màu…',
+    submit: 'Tìm',
+    suggestions: 'Gợi ý',
+    count: (n: number) => (n === 0 ? 'Không có gợi ý' : `${n} gợi ý, dùng phím mũi tên để chọn`),
+    none: (q: string) => `Không có sản phẩm nào bắt đầu bằng “${q}”. Nhấn Enter để tìm tất cả.`,
+  },
   listing: {
     title: (trail: string, page: number) => (page > 1 ? `${trail} — trang ${page}` : trail),
     metaDescription: (title: string) =>

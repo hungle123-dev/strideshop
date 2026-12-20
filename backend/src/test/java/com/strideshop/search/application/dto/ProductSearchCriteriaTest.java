@@ -16,7 +16,7 @@ class ProductSearchCriteriaTest {
     private static ProductSearchCriteria criteria(
             List<String> genders, List<String> lines, Long min, Long max, int page, int size) {
         return new ProductSearchCriteria(
-                null, genders, lines, null, null, null, min, max, false, null, page, size);
+                null, null, genders, lines, null, null, null, min, max, false, null, page, size);
     }
 
     @Test
@@ -38,6 +38,7 @@ class ProductSearchCriteriaTest {
         ProductSearchCriteria c =
                 new ProductSearchCriteria(
                         " men-shoes ",
+                        "  giày chạy  ",
                         List.of("men", " Women", "MEN"),
                         List.of("performance"),
                         List.of("Black", " WHITE"),
@@ -51,6 +52,7 @@ class ProductSearchCriteriaTest {
                         10);
 
         assertThat(c.category()).isEqualTo("men-shoes");
+        assertThat(c.q()).isEqualTo("giày chạy");
         assertThat(c.genders()).containsExactly("MEN", "WOMEN");
         assertThat(c.lines()).containsExactly("PERFORMANCE");
         assertThat(c.colors()).containsExactly("black", "white");
@@ -63,10 +65,68 @@ class ProductSearchCriteriaTest {
     void blankCategory_meansAll() {
         assertThat(
                         new ProductSearchCriteria(
-                                        "  ", null, null, null, null, null, null, null, false, null,
-                                        0, 48)
+                                        "  ", null, null, null, null, null, null, null, null, false,
+                                        null, 0, 48)
                                 .category())
                 .isNull();
+    }
+
+    private static ProductSearchCriteria withQuery(String q) {
+        return new ProductSearchCriteria(
+                null, q, null, null, null, null, null, null, null, false, null, 3, 10);
+    }
+
+    @Test
+    void blankQuery_meansNoTextSearch() {
+        assertThat(withQuery("   ").q()).isNull();
+        assertThat(withQuery(null).q()).isNull();
+    }
+
+    @Test
+    void query_upToTheLimit_isAccepted_longerIsRejected() {
+        String limit = "a".repeat(ProductSearchCriteria.MAX_QUERY_LENGTH);
+        assertThat(withQuery(" " + limit + " ").q()).isEqualTo(limit);
+        assertThatThrownBy(() -> withQuery(limit + "a"))
+                .isInstanceOf(InvalidSearchCriteriaException.class)
+                .hasMessageContaining("q must be at most 100");
+    }
+
+    @Test
+    void filtersOnly_keepsTheFilters_dropsPagingAndSort() {
+        ProductSearchCriteria c =
+                new ProductSearchCriteria(
+                        "men",
+                        "aero",
+                        List.of("MEN"),
+                        List.of("PERFORMANCE"),
+                        List.of("black"),
+                        List.of("running"),
+                        List.of("42"),
+                        1L,
+                        9L,
+                        true,
+                        ProductSort.PRICE_DESC,
+                        4,
+                        12);
+
+        ProductSearchCriteria f = c.filtersOnly();
+
+        assertThat(f)
+                .isEqualTo(
+                        new ProductSearchCriteria(
+                                "men",
+                                "aero",
+                                List.of("MEN"),
+                                List.of("PERFORMANCE"),
+                                List.of("black"),
+                                List.of("running"),
+                                List.of("42"),
+                                1L,
+                                9L,
+                                true,
+                                ProductSort.NEWEST,
+                                0,
+                                ProductSearchCriteria.DEFAULT_PAGE_SIZE));
     }
 
     @ParameterizedTest(name = "page={0} size={1}")

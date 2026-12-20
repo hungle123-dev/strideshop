@@ -45,13 +45,15 @@ public class SecurityConfig {
                                 .requestMatchers(
                                         HttpMethod.GET,
                                         "/api/v1/products/**",
-                                        "/api/v1/categories/**")
+                                        "/api/v1/categories/**",
+                                        "/api/v1/search/**")
                                 .permitAll()
                                 // HEAD là GET không lấy nội dung: kiểm link, theo dõi còn sống
                                 .requestMatchers(
                                         HttpMethod.HEAD,
                                         "/api/v1/products/**",
-                                        "/api/v1/categories/**")
+                                        "/api/v1/categories/**",
+                                        "/api/v1/search/**")
                                 .permitAll()
                                 // trước dòng cart/** ở dưới: luật khớp đầu tiên thắng
                                 .requestMatchers("/api/v1/cart/merge")

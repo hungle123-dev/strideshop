@@ -1653,6 +1653,13 @@
           }
         }, {
           "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
           "name" : "gender",
           "required" : false,
           "schema" : {
@@ -1764,7 +1771,115 @@
             "description" : "OK"
           }
         },
-        "summary" : "Danh sách sản phẩm (PLP): lọc, sắp xếp, phân trang",
+        "summary" : "Danh sách sản phẩm (PLP): tìm, lọc, sắp xếp, phân trang",
+        "tags" : [ "Search" ]
+      }
+    },
+    "/api/v1/products/facets" : {
+      "get" : {
+        "operationId" : "facets",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "category",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "gender",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }, {
+          "in" : "query",
+          "name" : "line",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }, {
+          "in" : "query",
+          "name" : "color",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }, {
+          "in" : "query",
+          "name" : "sport",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }, {
+          "in" : "query",
+          "name" : "priceMin",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "priceMax",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "onSale",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UIApiResponseFacetCountsResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Số đếm bộ lọc của PLP",
         "tags" : [ "Search" ]
       }
     },
@@ -1793,6 +1908,34 @@
         },
         "summary" : "Trang chi tiết sản phẩm theo mã colorway",
         "tags" : [ "Catalog" ]
+      }
+    },
+    "/api/v1/search/suggestions" : {
+      "get" : {
+        "operationId" : "suggestions",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : ""
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UIApiResponseListProductSuggestionResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Gợi ý sản phẩm khi gõ ở ô tìm kiếm",
+        "tags" : [ "Search" ]
       }
     },
     "/api/v1/webhooks/stripe" : {
@@ -2733,6 +2876,53 @@
         },
         "required" : [ "amount", "currency" ]
       },
+      "FacetCountsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "color" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FacetValueResponse"
+            }
+          },
+          "gender" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FacetValueResponse"
+            }
+          },
+          "line" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FacetValueResponse"
+            }
+          },
+          "size" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FacetValueResponse"
+            }
+          },
+          "sport" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FacetValueResponse"
+            }
+          }
+        }
+      },
+      "FacetValueResponse" : {
+        "type" : "object",
+        "properties" : {
+          "count" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "value" : {
+            "type" : "string"
+          }
+        }
+      },
       "ForgotPasswordRequest" : {
         "type" : "object",
         "properties" : {
@@ -3128,6 +3318,29 @@
           }
         }
       },
+      "ProductSuggestionResponse" : {
+        "type" : "object",
+        "properties" : {
+          "colorName" : {
+            "type" : "string"
+          },
+          "colorwayCode" : {
+            "type" : "string"
+          },
+          "imageUrl" : {
+            "type" : [ "string", "null" ]
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "price" : {
+            "$ref" : "#/components/schemas/PriceResponse"
+          },
+          "productSlug" : {
+            "type" : "string"
+          }
+        }
+      },
       "QuoteCheckoutRequest" : {
         "type" : "object",
         "properties" : {
@@ -3488,6 +3701,14 @@
           }
         }
       },
+      "UIApiResponseFacetCountsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/FacetCountsResponse"
+          }
+        }
+      },
       "UIApiResponseImageUploadResponse" : {
         "type" : "object",
         "properties" : {
@@ -3514,6 +3735,17 @@
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/CategoryNodeResponse"
+            }
+          }
+        }
+      },
+      "UIApiResponseListProductSuggestionResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ProductSuggestionResponse"
             }
           }
         }
