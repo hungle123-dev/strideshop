@@ -31,8 +31,15 @@ test('E2E-06: admin tạo sản phẩm, nhập kho, đưa ra bán; khách thấy
   });
 
   await test.step('Admin tạo sản phẩm', async () => {
+    await admin.setViewportSize({ width: 320, height: 800 });
     await signInAs('ADMIN', admin, '/admin/products');
+    await expect(admin.getByRole('link', { name: 'Xem cửa hàng' })).toBeInViewport({ ratio: 1 });
+    await expect(
+      admin.locator('nav a[aria-current="page"][href="/admin/products"]'),
+    ).toBeInViewport({ ratio: 1 });
+    await admin.setViewportSize({ width: 1280, height: 800 });
     await admin.getByRole('link', { name: 'Thêm sản phẩm' }).click();
+    await expect(main.getByText(/lưu bản nháp/)).toBeVisible();
     await admin.getByRole('textbox', { name: 'Tên sản phẩm' }).fill(name);
     await admin
       .getByRole('combobox', { name: 'Danh mục' })
@@ -51,6 +58,7 @@ test('E2E-06: admin tạo sản phẩm, nhập kho, đưa ra bán; khách thấy
     await form.getByRole('textbox', { name: 'Giá bán' }).fill('1.250.000');
     await form.getByRole('button', { name: 'Thêm màu' }).click();
     await expect(card).toContainText(code);
+    await expect(main.getByText(/Chọn màu để sửa giá/)).toBeVisible();
 
     await card
       .getByLabel(`Tải ảnh lên ${code}`)
@@ -69,6 +77,9 @@ test('E2E-06: admin tạo sản phẩm, nhập kho, đưa ra bán; khách thấy
     await dialog.getByRole('textbox', { name: 'Ghi chú' }).fill('Lô đầu tiên');
     await dialog.getByRole('button', { name: 'Cập nhật kho' }).click();
     await expect(dialog).toBeHidden();
+    for (const button of await card.getByRole('button').all()) {
+      await expect(button).toHaveAccessibleName(/\S/);
+    }
     expect(await stockOf(`${code}-42`)).toEqual({ onHand: 7, reserved: 0 });
   });
 

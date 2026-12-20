@@ -81,3 +81,16 @@ test('QA-05: tìm không dấu, lọc theo số đếm rồi mở đúng phối 
     'true',
   );
 });
+
+test('UX-01: sửa trực tiếp từ khóa không có kết quả', async ({ page }) => {
+  await page.goto('/search?q=zxqv987654');
+  const main = page.getByRole('main');
+  await expect(main.getByRole('heading', { level: 1 })).toContainText(
+    'Không tìm thấy sản phẩm cho',
+  );
+  const input = main.getByRole('searchbox', { name: 'Sửa từ khóa' });
+  await expect(input).toHaveValue('zxqv987654');
+  await input.fill('aero runner');
+  await input.press('Enter');
+  await expect(main.getByRole('heading', { level: 1 })).toContainText('aero runner');
+});

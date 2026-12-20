@@ -16,3 +16,16 @@ test('Danh mục con và sản phẩm đang bán trả 200', async ({ request })
     expect((await request.get(path)).status()).toBe(200);
   }
 });
+
+test('UX-01: trang chủ 390 px có hai lối mua và thấy ảnh ở màn đầu', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  const hero = page
+    .getByRole('main')
+    .locator('section')
+    .filter({ has: page.locator('h1') });
+  for (const name of ['Mua giày chạy bộ', 'Xem hàng mới']) {
+    await expect(hero.getByRole('link', { name })).toBeInViewport({ ratio: 1 });
+  }
+  await expect(hero.locator('img[src*="hero.svg"]')).toBeInViewport({ ratio: 0.3 });
+});

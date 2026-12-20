@@ -23,7 +23,7 @@ export const vi = {
     home: 'Trang chủ',
     announcement: (freeFrom: string | null) =>
       freeFrom
-        ? `Miễn phí giao hàng cho thành viên và đơn từ ${freeFrom}`
+        ? `Thành viên được miễn phí giao hàng. Khách khác được miễn phí từ ${freeFrom}.`
         : 'Miễn phí giao hàng cho thành viên',
     footer: {
       shop: 'Mua sắm',
@@ -71,19 +71,19 @@ export const vi = {
     signOutFailed: 'Chưa đăng xuất được, bạn vẫn đang đăng nhập. Vui lòng thử lại.',
     forgotPassword: 'Quên mật khẩu?',
     forgotTitle: 'Quên mật khẩu',
-    forgotIntro: 'Nhập email của tài khoản. Chúng tôi sẽ gửi link để bạn đặt mật khẩu mới.',
-    sendLink: 'Gửi link đặt lại',
+    forgotIntro: 'Nhập email của tài khoản. Chúng tôi sẽ gửi liên kết để bạn đặt mật khẩu mới.',
+    sendLink: 'Gửi liên kết đặt lại mật khẩu',
     sendingLink: 'Đang gửi…',
     linkSent: (email: string) =>
-      `Nếu ${email} có tài khoản, link đặt lại mật khẩu đã được gửi tới đó. Link dùng được một lần, trong 30 phút. Hãy xem cả thư mục spam.`,
+      `Nếu ${email} có tài khoản, liên kết đặt lại mật khẩu đã được gửi tới đó. Liên kết dùng được một lần, trong 30 phút. Hãy xem cả thư mục spam.`,
     sendAgain: 'Gửi lại',
     backToSignIn: 'Quay lại đăng nhập',
     resetTitle: 'Đặt mật khẩu mới',
     newPassword: 'Mật khẩu mới',
     saveNewPassword: 'Đổi mật khẩu',
     savingNewPassword: 'Đang đổi mật khẩu…',
-    resetNoToken: 'Link này không đầy đủ. Hãy mở lại link trong email, hoặc xin link mới.',
-    askNewLink: 'Xin link mới',
+    resetNoToken: 'Liên kết đặt lại mật khẩu không đầy đủ. Mở lại email hoặc yêu cầu liên kết mới.',
+    askNewLink: 'Yêu cầu liên kết mới',
     passwordChanged:
       'Đã đổi mật khẩu. Mọi thiết bị đã được đăng xuất, hãy đăng nhập bằng mật khẩu mới.',
     errors: {
@@ -91,7 +91,7 @@ export const vi = {
       EMAIL_TAKEN: 'Email này đã có tài khoản. Hãy đăng nhập.',
       PASSWORD_TOO_COMMON: 'Mật khẩu này quá dễ đoán. Vui lòng chọn mật khẩu khác.',
       RESET_TOKEN_INVALID:
-        'Link đặt lại mật khẩu đã dùng, đã hết hạn, hoặc đã có link mới hơn. Hãy xin link mới.',
+        'Liên kết đặt lại mật khẩu đã dùng, đã hết hạn, hoặc đã có liên kết mới hơn. Hãy yêu cầu liên kết mới.',
       VALIDATION_FAILED: 'Thông tin chưa hợp lệ, vui lòng kiểm tra lại.',
       TOO_MANY_REQUESTS: 'Bạn thử quá nhiều lần. Vui lòng chờ một phút rồi thử lại.',
       generic: 'Chưa thực hiện được. Vui lòng thử lại.',
@@ -209,6 +209,8 @@ export const vi = {
   },
   listing: {
     searchTitle: 'Kết quả tìm kiếm',
+    noSearchResults: (query: string) => `Không tìm thấy sản phẩm cho “${query}”`,
+    editSearch: 'Sửa từ khóa',
     searchResults: (q: string) => (q ? `Kết quả cho “${q}”` : 'Tất cả sản phẩm'),
     tryAnotherSearch: 'Thử kiểm tra chính tả hoặc tìm bằng từ khóa ngắn hơn.',
     browseAll: 'Xem tất cả sản phẩm',
@@ -298,6 +300,8 @@ export const vi = {
     freeShippingMore: (amount: string) => `Mua thêm ${amount} để được miễn phí giao hàng`,
     freeShippingReached: 'Đơn này được miễn phí giao hàng',
     freeShippingMember: 'Thành viên được miễn phí giao hàng',
+    unitPrice: 'Đơn giá',
+    lineTotal: 'Thành tiền',
     shippingNote: 'Phí vận chuyển tính ở bước thanh toán.',
     hasUnavailable: 'Có sản phẩm không còn bán, hãy xóa khỏi giỏ.',
     hasShortage: 'Có sản phẩm không đủ hàng, hãy sửa trước khi thanh toán.',
@@ -412,6 +416,9 @@ export const vi = {
     } as Record<string, string>,
   },
   cardPayment: {
+    paymentTitle: 'Thanh toán bằng thẻ',
+    unavailable: 'Chưa thể thanh toán bằng thẻ',
+    heldOrder: (number: string) => `Đang giữ hàng cho đơn ${number}.`,
     title: 'Nhập thẻ',
     intro: (orderNumber: string) =>
       `Đơn ${orderNumber} đã được đặt và hàng đang được giữ 15 phút. Nhập thẻ để hoàn tất.`,
@@ -519,10 +526,11 @@ export const vi = {
   },
   staff: {
     area: 'Quản trị',
+    shopShort: 'Cửa hàng',
     viewShop: 'Xem cửa hàng',
     overview: {
       title: 'Tổng quan',
-      intro: 'Những việc đang chờ bạn hôm nay. Bấm vào một ô để mở đúng danh sách.',
+      intro: 'Việc cần xử lý hôm nay',
       queue: 'Đơn cần xử lý',
       hints: {
         CONFIRMED_COD: 'Cần lấy hàng, đóng gói',
@@ -670,9 +678,8 @@ export const vi = {
       removeAttribute: (n: number) => `Xóa thuộc tính ${n}`,
       promotionExcluded: 'Không áp dụng mã giảm giá',
       createNote:
-        'Bước đầu chỉ cần tên và danh mục. Tạo xong, trang tiếp theo sẽ dẫn bạn thêm màu, ảnh, size và số lượng.',
+        'Nhập tên và chọn danh mục để lưu bản nháp. Bạn có thể thêm màu, ảnh và tồn kho sau.',
       createSubmit: 'Tạo và tiếp tục',
-      lineHint: 'Dùng để khách lọc sản phẩm.',
       attributesHint: 'Không bắt buộc. Ví dụ: chất liệu, vải lưới.',
       saveGeneral: 'Lưu thông tin chung',
       saveColorway: 'Lưu màu này',
@@ -711,7 +718,7 @@ export const vi = {
       reload: 'Tải lại bản mới',
       // phối màu
       colorways: 'Màu sắc, ảnh, size và kho',
-      colorwaysIntro: 'Mỗi màu có giá, ảnh và size riêng. Bấm vào một màu để mở ra sửa.',
+      colorwaysIntro: 'Chọn màu để sửa giá, ảnh, kích cỡ và tồn kho.',
       colorwayStock: (sizes: number, available?: number) =>
         available === undefined ? `${sizes} size` : `${sizes} size · bán được ${available}`,
       needsImages: 'Thiếu ảnh',

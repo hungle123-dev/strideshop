@@ -1,6 +1,8 @@
 'use client';
 
 import { ClipboardList, LayoutDashboard, Tags } from 'lucide-react';
+import { usePathname } from 'next/navigation';
+import { useEffect, useRef } from 'react';
 import { t } from '@/shared/i18n';
 import { routes } from '@/shared/lib/routes';
 import { isAdmin } from '@/shared/lib/session';
@@ -13,8 +15,22 @@ const LINK =
 /** Menu của `/admin`: nhân viên chỉ xử lý đơn, quản trị viên có thêm sản phẩm. */
 export function StaffNav() {
   const session = useSession();
+  const nav = useRef<HTMLElement>(null);
+  const path = usePathname();
+  useEffect(() => {
+    const menu = nav.current;
+    const active = menu?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!menu || !active || menu.scrollWidth <= menu.clientWidth) return;
+    const item = active.getBoundingClientRect();
+    const frame = menu.getBoundingClientRect();
+    menu.scrollLeft += item.left - frame.left + (item.width - frame.width) / 2;
+  }, [path, session.status]);
   return (
-    <nav aria-label={t.staff.area} className="flex gap-1 overflow-x-auto p-2 lg:flex-col lg:p-3">
+    <nav
+      ref={nav}
+      aria-label={t.staff.area}
+      className="flex gap-1 overflow-x-auto p-2 lg:flex-col lg:p-3"
+    >
       <NavLink href={routes.admin} exact className={LINK}>
         <LayoutDashboard aria-hidden className="size-4.5" strokeWidth={1.75} />
         {t.staff.overview.title}

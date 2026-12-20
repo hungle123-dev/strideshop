@@ -34,13 +34,13 @@ export function CartLineItem({
 
   return (
     <li className="flex gap-4 py-6 sm:gap-6">
-      <div className="relative size-24 shrink-0 overflow-hidden rounded-xl bg-muted sm:size-36">
+      <div className="relative size-16 shrink-0 overflow-hidden rounded-xl bg-muted sm:size-36">
         {line.imageUrl && (
           <Image src={line.imageUrl} alt="" fill sizes="144px" className="object-cover" />
         )}
       </div>
-      <div className="flex flex-1 flex-col gap-1">
-        <div className="flex justify-between gap-4">
+      <div className="flex min-w-0 flex-1 flex-col gap-1 wrap-anywhere">
+        <div className="flex flex-col gap-1 sm:flex-row sm:justify-between sm:gap-4">
           <p className="font-semibold">
             {href ? (
               <Link href={href} className="hover:underline">
@@ -50,8 +50,10 @@ export function CartLineItem({
               name
             )}
           </p>
-          {line.lineTotal && (
-            <p className="font-semibold whitespace-nowrap">{formatMoney(line.lineTotal)}</p>
+          {line.quantity > 1 && line.lineTotal && (
+            <p className="font-semibold">
+              {t.cart.lineTotal} {formatMoney(line.lineTotal)}
+            </p>
           )}
         </div>
         {line.available ? (
@@ -61,6 +63,7 @@ export function CartLineItem({
             </p>
             {line.unitPrice && (
               <p className="text-sm">
+                {line.quantity > 1 && t.cart.unitPrice + ' '}
                 <span className={onSale ? 'text-sale' : undefined}>
                   {formatMoney(line.unitPrice)}
                 </span>
@@ -86,9 +89,9 @@ export function CartLineItem({
             {t.cart.stock.OUT}
           </p>
         )}
-        <div className="mt-auto flex items-center gap-3 pt-2">
+        <div className="mt-auto flex flex-wrap items-center gap-2 pt-2">
           {line.available && (
-            <label className="flex items-center gap-2 text-sm">
+            <label className="flex flex-wrap items-center gap-2 text-sm whitespace-nowrap">
               {t.cart.quantity}
               <Select
                 className="w-20"

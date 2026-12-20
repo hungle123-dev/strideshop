@@ -13,7 +13,7 @@ import { findCategoryById, trailBreadcrumb } from '../lib/category-tree';
 import { productJsonLd } from '../lib/product-structured-data';
 import { ColorSwatches } from './color-swatches';
 import { ProductGallery } from './product-gallery';
-import { PurchasePanel } from './purchase-panel';
+import { PurchasePanel, SoldOutLabel } from './purchase-panel';
 
 /**
  * Phí và cách trả tiền nằm ngay dưới nút mua: khách biết trước tổng phải trả. Con số lấy từ server
@@ -75,6 +75,7 @@ export async function ProductDetailView({ slug, code }: { slug: string; code: st
               <WishlistButton code={colorway.code} name={product.name} />
             </div>
             <PriceTag price={colorway.price} className="mt-3 text-2xl" />
+            <SoldOutLabel code={colorway.code} sizes={colorway.sizes} />
           </div>
 
           <ColorSwatches

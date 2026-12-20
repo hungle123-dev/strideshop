@@ -6,7 +6,7 @@ import { stripePublishableKey } from '@/features/ordering/server';
 import { t } from '@/shared/i18n';
 
 export const metadata: Metadata = {
-  title: t.cardPayment.title,
+  title: t.checkout.title,
   robots: { index: false, follow: false },
 };
 

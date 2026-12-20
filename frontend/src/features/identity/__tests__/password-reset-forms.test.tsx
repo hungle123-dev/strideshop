@@ -26,7 +26,7 @@ describe('ForgotPasswordForm', () => {
     renderWithQueryClient(<ForgotPasswordForm />);
 
     await userEvent.type(screen.getByLabelText('Email'), ' an@example.com ');
-    await userEvent.click(screen.getByRole('button', { name: 'Gửi link đặt lại' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Gửi liên kết đặt lại mật khẩu' }));
 
     expect(await screen.findByRole('status')).toHaveTextContent(
       /Nếu an@example.com có tài khoản.*30 phút/,
@@ -34,14 +34,16 @@ describe('ForgotPasswordForm', () => {
     expect(identityApi.forgotPassword).toHaveBeenCalledWith('an@example.com');
 
     await userEvent.click(screen.getByRole('button', { name: 'Gửi lại' }));
-    expect(screen.getByRole('button', { name: 'Gửi link đặt lại' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Gửi liên kết đặt lại mật khẩu' }),
+    ).toBeInTheDocument();
   });
 
   it('email sai dạng thì không gọi API', async () => {
     renderWithQueryClient(<ForgotPasswordForm />);
 
     await userEvent.type(screen.getByLabelText('Email'), 'an@');
-    await userEvent.click(screen.getByRole('button', { name: 'Gửi link đặt lại' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Gửi liên kết đặt lại mật khẩu' }));
 
     expect(await screen.findByText(/Email chưa đúng/)).toBeInTheDocument();
     expect(identityApi.forgotPassword).not.toHaveBeenCalled();
@@ -52,7 +54,7 @@ describe('ForgotPasswordForm', () => {
     renderWithQueryClient(<ForgotPasswordForm />);
 
     await userEvent.type(screen.getByLabelText('Email'), 'an@example.com');
-    await userEvent.click(screen.getByRole('button', { name: 'Gửi link đặt lại' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Gửi liên kết đặt lại mật khẩu' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Chưa thực hiện được');
   });
@@ -85,11 +87,13 @@ describe('ResetPasswordForm', () => {
     expect(identityApi.resetPassword).toHaveBeenCalledWith(TOKEN, NEW_PASSWORD);
   });
 
-  it('link thiếu token thì mời xin link mới', async () => {
+  it('link thiếu token thì mời xin liên kết mới', async () => {
     openLink('');
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Link này không đầy đủ');
-    expect(screen.getByRole('link', { name: 'Xin link mới' })).toHaveAttribute(
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Liên kết đặt lại mật khẩu không đầy đủ',
+    );
+    expect(screen.getByRole('link', { name: 'Yêu cầu liên kết mới' })).toHaveAttribute(
       'href',
       '/forgot-password',
     );
@@ -110,7 +114,7 @@ describe('ResetPasswordForm', () => {
     expect(identityApi.resetPassword).not.toHaveBeenCalled();
   });
 
-  it('link đã dùng hoặc hết hạn thì thay form bằng lời mời xin link mới', async () => {
+  it('link đã dùng hoặc hết hạn thì thay form bằng lời mời xin liên kết mới', async () => {
     vi.mocked(identityApi.resetPassword).mockRejectedValue(
       new ApiError({ status: 400, code: 'RESET_TOKEN_INVALID' }),
     );
@@ -119,7 +123,7 @@ describe('ResetPasswordForm', () => {
 
     await fill(NEW_PASSWORD);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(/đã hết hạn.*link mới/);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/đã hết hạn.*liên kết mới/);
     expect(screen.queryByLabelText('Mật khẩu mới')).not.toBeInTheDocument();
     expect(reloadAt).not.toHaveBeenCalled();
   });

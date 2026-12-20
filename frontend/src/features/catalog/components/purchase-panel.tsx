@@ -18,6 +18,15 @@ interface PanelProps {
   sizes: ProductSize[];
 }
 
+export function SoldOutLabel({ code, sizes }: PanelProps) {
+  const current = useProductStock(code, sizes);
+  return current.every((size) => size.availability === 'OUT') ? (
+    <p role="status" className="mt-2 font-semibold text-sale">
+      {t.product.soldOut}
+    </p>
+  ) : null;
+}
+
 /**
  * Đọc URL trong `Suspense` riêng: trang vẫn được dựng sẵn đầy đủ ở server, size mang sang từ màu
  * trước (U-13) chỉ được chọn sẵn khi trình duyệt chạy.

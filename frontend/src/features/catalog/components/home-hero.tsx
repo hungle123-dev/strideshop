@@ -10,13 +10,13 @@ export function HomeHero() {
   return (
     <section className="overflow-hidden bg-muted">
       <div className="shell grid items-center lg:min-h-[40rem] lg:grid-cols-[1.15fr_1fr]">
-        <div className="relative z-10 pt-14 sm:pt-20 lg:py-24">
+        <div className="relative z-10 pt-8 sm:pt-20 lg:py-24">
           <h1 className="text-5xl leading-[1.15] font-medium tracking-[-0.035em] sm:text-6xl sm:leading-[1.15] xl:text-7xl xl:leading-[1.15]">
             {t.home.heroTitle}{' '}
             <span className="block text-muted-foreground">{t.home.heroTitleSecond}</span>
           </h1>
-          <p className="mt-6 max-w-md text-lg text-muted-foreground">{t.home.heroText}</p>
-          <div className="mt-9 flex flex-wrap gap-3">
+          <p className="mt-3 max-w-md text-lg text-muted-foreground sm:mt-6">{t.home.heroText}</p>
+          <div className="mt-5 flex flex-wrap gap-3 sm:mt-9">
             <Button asChild size="lg">
               <Link href={routes.category(HERO_CATEGORY)}>{t.home.heroCta}</Link>
             </Button>

@@ -26,6 +26,9 @@ test.describe('E2E-02: hết hàng', () => {
     await expect(page.getByText('Sắp hết hàng', { exact: true })).toHaveCount(0);
 
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Drift Trail');
+    await expect(
+      page.getByRole('main').getByRole('status').filter({ hasText: 'Hết hàng' }),
+    ).toBeVisible();
     await expect(page.getByRole('button', { name: 'Hết hàng', exact: true })).toBeDisabled();
     await expect(page.getByRole('button', { name: 'Thêm vào giỏ' })).toHaveCount(0);
   });

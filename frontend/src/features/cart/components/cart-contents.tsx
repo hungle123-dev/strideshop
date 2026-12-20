@@ -39,7 +39,7 @@ export function CartContents({ shipping }: { shipping: ShippingPolicy | null }) 
   }
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[1fr_22rem] lg:gap-12">
+    <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-12">
       {cart.restored && (
         // REV-08: hàng của đơn chưa trả vừa về giỏ, có khi lúc khách không xem (hết hạn)
         <p role="status" className="rounded-2xl bg-muted p-4 text-sm lg:col-span-2">

@@ -61,7 +61,6 @@ export function ProductForm({
             form={FORM}
             name="line"
             label={p.line}
-            hint={p.lineHint}
             options={LINES.map((value) => ({ value, label: p.lines[value] }))}
           />
           <SelectField

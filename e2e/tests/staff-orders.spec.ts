@@ -25,7 +25,14 @@ test('E2E-08: staff đưa đơn COD tới "Đã giao hàng" trên web, khách th
     await staff.getByRole('link', { name: 'Mới, trả khi nhận' }).click();
     await expect(staff).toHaveURL(/status=CONFIRMED_COD/);
     await staff.getByRole('link', { name: orderNumber }).click();
+    await staff.setViewportSize({ width: 320, height: 800 });
     await expect(staff.getByRole('main')).toContainText('khach-cod@example.com');
+    expect(await staff.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      320,
+    );
+    await expect(staff.getByRole('button', { name: 'Bắt đầu chuẩn bị hàng' })).toBeInViewport({
+      ratio: 1,
+    });
   });
 
   await test.step('Chuẩn bị hàng → gửi đi với mã vận đơn → đã giao', async () => {

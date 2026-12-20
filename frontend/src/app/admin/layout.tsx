@@ -27,10 +27,12 @@ export default function AdminLayout({ children }: LayoutProps<'/admin'>) {
         </span>
         <Link
           href={routes.home}
-          className="ml-auto inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium"
+          aria-label={t.staff.viewShop}
+          className="ml-auto inline-flex h-9 shrink-0 items-center gap-2 rounded-lg px-1 text-sm font-medium whitespace-nowrap sm:px-3"
         >
-          <ExternalLink aria-hidden className="size-4" />
-          {t.staff.viewShop}
+          <ExternalLink aria-hidden className="hidden size-4 sm:block" />
+          <span className="sm:hidden">{t.staff.shopShort}</span>
+          <span className="hidden sm:inline">{t.staff.viewShop}</span>
         </Link>
         <AccountMenu />
       </header>
