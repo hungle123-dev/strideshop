@@ -47,7 +47,7 @@ Cột "Bài học trọng tâm" chỉ nêu tên bài; bài nào áp vào story n
 >
 > **Kế hoạch chi tiết và retro M5** (✅ xong, 4 sprint, `v0.6.0`): [sprints/m5-plan.md](sprints/m5-plan.md)
 >
-> **Kế hoạch chi tiết M6** (📋 đã chốt, 4 sprint, Sprint 21–24, 62 SP): [sprints/m6-plan.md](sprints/m6-plan.md)
+> **Kế hoạch và retro M6** (Sprint 21–24, v0.7.0) · [Kết quả](sprints/m6-plan.md)
 >
 > **Lộ trình sau M6** (📋 định hướng: story, thứ tự, điều kiện xong của từng mốc tới M9): [sprints/roadmap-m6b-m9.md](sprints/roadmap-m6b-m9.md)
 
