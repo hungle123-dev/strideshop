@@ -47,22 +47,6 @@ class StockItemTest {
         }
     }
 
-    // Public API exposes only a level, never the exact count (docs/06 §4.1)
-    @ParameterizedTest
-    @CsvSource({
-        "0, 0, OUT",
-        "5, 5, OUT",
-        "3, 0, LOW",
-        "5, 2, LOW",
-        "6, 0, IN_STOCK",
-        "20, 3, IN_STOCK"
-    })
-    void level(int onHand, int reserved, StockLevel expected) {
-        StockItem s = StockItem.builder().skuId(sku).onHand(onHand).reserved(reserved).build();
-
-        assertThat(s.level(5)).isEqualTo(expected);
-    }
-
     // Cart warning (FR-CART-05): enough for the quantity in the cart, fewer, or none at all
     @ParameterizedTest
     @CsvSource({
@@ -86,17 +70,5 @@ class StockItemTest {
         StockItem s = StockItem.of(sku, 3);
 
         assertThatThrownBy(() -> s.coverage(quantity)).isInstanceOf(IllegalArgumentException.class);
-    }
-
-    /** Các biên tìm ra nhờ mutation testing (QA-01). */
-    @Nested
-    class Boundaries {
-        private final UUID id = UUID.randomUUID();
-
-        @Test
-        void level_atThreshold_isLow() {
-            assertThat(StockItem.of(id, 5).level(5)).isEqualTo(StockLevel.LOW);
-            assertThat(StockItem.of(id, 6).level(5)).isEqualTo(StockLevel.IN_STOCK);
-        }
     }
 }

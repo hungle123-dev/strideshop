@@ -78,7 +78,7 @@ flowchart LR
 | FR-CAT-03 | Mỗi Product phải có ≥ 1 Colorway; mỗi Colorway có mã duy nhất, tên màu, ≥ 1 ảnh, list price, sale price (tùy chọn). | Must | M1 |
 | FR-CAT-04 | Mỗi Colorway phải có ≥ 1 SKU theo size; mỗi SKU có tồn kho riêng. | Must | M1 |
 | FR-CAT-05 | Khi tổng tồn kho khả dụng của mọi SKU trong Colorway = 0, hệ thống phải hiển thị "Sold out" và chặn thêm vào giỏ. | Must | M3 |
-| FR-CAT-06 | Khi tồn kho khả dụng của Colorway < ngưỡng `LOW_STOCK_THRESHOLD` (mặc định 5 SKU còn hàng hoặc tổng < 10), hệ thống phải hiển thị "Only a few sizes left". | Should | M6 (dời M4 → M6 ở M4 plan Q-1; domain `StockItem.level` đã có) |
+| FR-CAT-06 | Khi tồn kho khả dụng của Colorway dưới ngưỡng (còn hàng ở dưới 5 cỡ khách thấy, hoặc tổng dưới 10 đôi; `ColorwayStock.FEW_SIZES`, `FEW_PAIRS`), hệ thống phải hiển thị "Only a few sizes left". | Should | M6 (dời M4 → M6 ở M4 plan Q-1; domain `StockItem.level` đã có) |
 | FR-CAT-07 | Hệ thống phải hiển thị badge (New, Best Seller, Award Winning…) do admin gán; badge "New" tự hết hạn sau 30 ngày kể từ `releasedAt`. | Should | M3 |
 | FR-CAT-08 | Hệ thống phải hiển thị % giảm = `round((list - sale) / list × 100)` khi có sale price. | Must | M1 |
 | FR-CAT-09 | Hệ thống phải trả danh sách sản phẩm liên quan (cùng category và line, khác product, tối đa 12). | Should | M6 |
@@ -316,8 +316,8 @@ Cập nhật khi làm. Có thể tự động hóa bằng cách gắn tag `@Tag(
 | FR-CAT-02..04 qua API (PDP) | CAT-04 | Đầy đủ (`GET /api/v1/products/{colorwayCode}`) | `ProductQueryServiceTest`, `ProductControllerTest`, `ProductDetailIT` | `catalog/application/service/ProductQueryService.java`, `catalog/infrastructure/restapi/ProductController.java` |
 | FR-SRCH-01, FR-SRCH-02, FR-SRCH-03 (PLP: phân trang, lọc kể cả size còn hàng, sắp xếp) | CAT-05, CAT-06 | Đầy đủ (`GET /api/v1/products`, chưa có facet — M6) | `ProductSearchCriteriaTest`, `ProductSearchQueryServiceTest`, `ProductSearchControllerTest`, `UIPageRequestInputTest`, `ProductSearchIT` | `search/application/service/ProductSearchQueryService.java`, `search/infrastructure/adapter/ProductListingJdbcAdapter.java`, `search/infrastructure/restapi/ProductSearchController.java` |
 | NFR-PERF-01 (phần DB) | CAT-07 | Mức DB: p95 3,3–7,6 ms trên ~36.000 SKU (mức API: PERF-04) | `DevDataSeedServiceIT`; đo tay trong [perf/plp-query.md](perf/plp-query.md) | `devseed/application/service/DevDataSeedService.java`, `db/migration/V3__plp_indexes.sql` |
-| FR-CAT-06, FR-CAT-09 | CAT-09 · Cảnh báo theo phối màu, gợi ý cùng dòng và danh mục | Đã triển khai | `GetAvailabilityServiceTest`, `ProductDetailIT`, `purchase-panel.test.tsx`, `size-availability.spec.ts` | `GetAvailabilityService`, `PurchasePanel`, `Related`, `getRail` |
-| FR-CAT-06 (mức tồn kho) | DOM-03 | Domain | `StockItemTest` | `inventory/domain/model/StockItem.java` (`level`) |
+| FR-CAT-06, FR-CAT-09 | CAT-09 · Cảnh báo theo phối màu, gợi ý cùng dòng và danh mục | Đã triển khai | `ColorwayStockTest`, `GetAvailabilityServiceTest`, `ProductDetailIT`, `purchase-panel.test.tsx`, `size-availability.spec.ts` | `ColorwayStock`, `GetAvailabilityService`, `PurchasePanel`, `Related`, `getRail` |
+| FR-CAT-06 (mức tồn kho) | DOM-03, CAT-09 | Domain | `ColorwayStockTest`, `ProductDetailIT` (cỡ ẩn không được tính) | `inventory/domain/service/ColorwayStock.java` |
 | NFR-CONS-01 (0 oversell, bất biến trong bộ nhớ) | DOM-03, DOM-07 | Domain | `StockItemTest`, `ReservationTest` | `inventory/domain/model/StockItem.java`, `Reservation.java` |
 | NFR-CONS-01 (0 oversell ở DB, đồng thời) | INV-01 | Mức DB (checkout ở M3) | `StockReservationConcurrencyIT`, `ReserveStockServiceTest` | `db/migration/V2__inventory.sql`, `inventory/application/service/ReserveStockService.java`, `inventory/infrastructure/adapter/StockReservationJdbcAdapter.java` |
 | FR-ORD-01 | DOM-06 | Domain | `OrderNumberTest` | `ordering/domain/model/OrderNumber.java` |

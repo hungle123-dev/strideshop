@@ -84,6 +84,45 @@ class ProductDetailIT {
                         });
     }
 
+    /**
+     * CAT-09: "Sắp hết" đếm cỡ khách thấy. Bốn cỡ hiện còn hàng, cỡ thứ năm đã ẩn mà còn 50 đôi:
+     * phối màu vẫn là sắp hết, cỡ ẩn không được hiện.
+     */
+    @Test
+    void hiddenSize_doesNotCountTowardsPlentyOfStock() {
+        Product product =
+                Product.draft("Aero Pace", ProductLine.PERFORMANCE, Gender.MEN, shoes.getId());
+        Colorway black =
+                product.addColorway(
+                        "AP1001", "Core Black", Set.of("black"), Money.ofMinor(3_000_000, VND));
+        black.addImage("https://cdn.example/ap1001/1.webp");
+        for (String size : new String[] {"40", "41", "42", "43", "44"}) {
+            black.addSku(new Size(size, Integer.parseInt(size) * 10));
+        }
+        product.publish(Instant.parse("2026-01-01T00:00:00Z"));
+        product.changeSkuVisibility(black.findSku("44").orElseThrow().getId(), true);
+        products.save(product);
+        for (String size : new String[] {"40", "41", "42", "43"}) {
+            stock.save(StockItem.of(black.findSku(size).orElseThrow().getId(), 5));
+        }
+        stock.save(StockItem.of(black.findSku("44").orElseThrow().getId(), 50));
+
+        assertThat(mvc.get().uri("/api/v1/products/AP1001"))
+                .hasStatusOk()
+                .bodyJson()
+                .satisfies(
+                        json -> {
+                            assertThat(json)
+                                    .extractingPath("$.data.colorway.sizes[*].label")
+                                    .asArray()
+                                    .containsExactly("40", "41", "42", "43");
+                            assertThat(json)
+                                    .extractingPath("$.data.colorway.sizes[*].availability")
+                                    .asArray()
+                                    .containsOnly("LOW");
+                        });
+    }
+
     @Test
     void draftProduct_isNotFound() {
         Product draft =
