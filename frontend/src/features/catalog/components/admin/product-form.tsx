@@ -55,7 +55,7 @@ export function ProductForm({
     <FormProvider {...form}>
       <form noValidate onSubmit={(event) => void submit(event)} className="max-w-3xl space-y-4">
         <TextField form={FORM} name="name" label={p.name} maxLength={150} autoComplete="off" />
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 md:grid-cols-3 xl:grid-cols-1 2xl:grid-cols-3">
           <SelectField form={FORM} name="categoryId" label={p.category} options={choices} />
           <SelectField
             form={FORM}

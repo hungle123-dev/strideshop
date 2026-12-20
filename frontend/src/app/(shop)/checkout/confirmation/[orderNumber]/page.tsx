@@ -13,7 +13,7 @@ type Props = PageProps<'/checkout/confirmation/[orderNumber]'>;
 /** Xác nhận đơn (WEB-11): đọc `params` trong `<Suspense>` theo Cache Components. */
 export default function OrderConfirmationPage(props: Props) {
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 lg:py-12">
+    <div className="shell py-8 lg:py-12">
       <Suspense fallback={null}>
         <Confirmation {...props} />
       </Suspense>

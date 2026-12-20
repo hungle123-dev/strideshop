@@ -76,7 +76,8 @@ export function SearchBox({ className }: { className?: string }) {
         break; // không chọn gì: để form gửi
       case 'Escape':
         if (showList || showNone) close();
-        else setText('');
+        else if (text) setText('');
+        else event.currentTarget.blur();
         break;
     }
   }

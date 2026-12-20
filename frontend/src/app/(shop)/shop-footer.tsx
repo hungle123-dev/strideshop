@@ -32,7 +32,7 @@ const COLUMNS = [
 export async function ShopFooter() {
   const terms = await shippingTerms();
   return (
-    <footer className="mt-16 bg-ink text-ink-foreground lg:mt-24">
+    <footer className="mt-6 bg-ink text-ink-foreground">
       <div className="shell grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1.5fr]">
         <div className="space-y-4">
           <Logo href={routes.home} />

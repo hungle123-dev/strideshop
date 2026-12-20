@@ -34,9 +34,9 @@ export function WishlistContents() {
   if (!codes || (codes.length && !cards.data)) return <p role="status">{w.loading}</p>;
   if (!codes.length)
     return (
-      <div className="flex flex-col items-center gap-4 rounded-3xl bg-muted px-6 py-20 text-center">
+      <div className="flex min-h-[52vh] flex-col items-center justify-center gap-4 px-6 py-16 text-center">
         <Heart aria-hidden className="size-12" strokeWidth={1.25} />
-        <p className="text-lg font-semibold">{w.empty}</p>
+        <p className="section-title">{w.empty}</p>
         <p className="text-muted-foreground">{w.hint}</p>
         <Button asChild>
           <Link href={routes.search('')}>{w.browse}</Link>

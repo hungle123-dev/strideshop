@@ -21,7 +21,7 @@ export function CartSummary({ cart, shipping }: { cart: Cart; shipping: Shipping
   const canCheckout = !hasUnavailable && !hasShortage;
   return (
     <aside
-      className="h-fit space-y-5 border bg-muted p-4 sm:p-6 lg:sticky lg:top-24"
+      className="h-fit space-y-5 bg-muted p-4 sm:p-6 lg:sticky lg:top-24"
       aria-label={t.cart.summary}
     >
       {member ? (

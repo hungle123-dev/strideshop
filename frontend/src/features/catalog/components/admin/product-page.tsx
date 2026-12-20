@@ -121,12 +121,15 @@ function Editor({
         </header>
         <OutdatedNotice onReload={onReload} />
         {product.status !== 'PUBLISHED' && <PublishChecklist />}
-        {/* giá, ảnh, kho sửa thường xuyên nên đứng trước tên và mô tả */}
-        <Colorways />
-        <section className="space-y-5 panel">
-          <h2 className="text-lg font-semibold">{p.general}</h2>
-          <GeneralInfo categories={categories} />
-        </section>
+        <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <div className="min-w-0 xl:order-last">
+            <Colorways />
+          </div>
+          <section className="min-w-0 space-y-5">
+            <h2 className="text-lg font-semibold">{p.general}</h2>
+            <GeneralInfo categories={categories} />
+          </section>
+        </div>
       </div>
     </ProductEditorProvider>
   );

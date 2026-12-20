@@ -178,8 +178,65 @@ body:has([data-area='admin']) {
 }
 
 [data-area='admin'] .page-title {
-  font-size: 1.375rem;
-  font-weight: 600;
+  font-size: clamp(1.5rem, 2vw, 2rem);
+  font-weight: 700;
+}
+
+/* Giữ input thật cho bàn phím và trình đọc màn hình. Khi gõ, phủ lên hàng điều hướng. */
+.header-search {
+  width: 2.5rem;
+  flex-shrink: 0;
+}
+
+.header-search:not(:focus-within) input {
+  padding: 0;
+  cursor: pointer;
+  background: transparent;
+  color: transparent;
+}
+
+.header-search:not(:focus-within) input::placeholder {
+  color: transparent;
+}
+
+.header-search:not(:focus-within) button {
+  pointer-events: none;
+}
+
+.header-search:focus-within {
+  position: absolute;
+  inset-inline: 1rem;
+  width: auto;
+  z-index: 60;
+  background: var(--background);
+}
+
+@media (min-width: 48rem) {
+  .header-search:focus-within {
+    left: auto;
+    right: 5%;
+    width: min(30rem, 65vw);
+  }
+}
+
+/* Giữ mã và trạng thái trên màn hẹp. Các trường bổ sung vẫn có trong trang chi tiết. */
+@media (max-width: 79.99rem) {
+  .orders-table :is(th, td):is(:nth-child(2), :nth-child(4), :nth-child(6)),
+  .catalog-table :is(th, td):is(:nth-child(4), :nth-child(5), :nth-child(6)) {
+    display: none;
+  }
+}
+
+@media (max-width: 47.99rem) {
+  .orders-table :is(th, td):is(:nth-child(3), :nth-child(5)),
+  .catalog-table :is(th, td):nth-child(n + 3) {
+    display: none;
+  }
+
+  :is(.orders-table, .catalog-table) :is(th, td) {
+    padding-inline: 0.5rem;
+    overflow-wrap: anywhere;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

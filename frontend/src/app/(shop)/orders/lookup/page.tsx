@@ -14,11 +14,8 @@ export const metadata: Metadata = {
  */
 export default function OrderLookupPage() {
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 lg:py-12">
-      <h1 className="mb-6 page-title">{t.orders.lookup.title}</h1>
-      <Suspense fallback={null}>
-        <OrderLookup />
-      </Suspense>
-    </div>
+    <Suspense fallback={null}>
+      <OrderLookup />
+    </Suspense>
   );
 }

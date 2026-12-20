@@ -11,32 +11,34 @@ import { ShopFooter } from './shop-footer';
 
 /**
  * Khung shop: header (logo, menu danh mục WEB-02, ô tìm kiếm SRCH-03, tài khoản WEB-12, mini-cart
- * CART-02), nội dung, footer. Mobile không đủ chỗ cho ô tìm kiếm trên một hàng: nó xuống hàng thứ hai,
- * rộng hết màn hình.
+ * CART-02). Ô tìm kiếm mở rộng khi nhận focus.
  */
 export default function ShopLayout({ children }: LayoutProps<'/'>) {
   return (
     <WishlistProvider>
-      <p className="bg-ink px-4 py-2 text-center text-xs text-ink-foreground sm:text-sm">
-        <Suspense fallback={t.site.announcement(null)}>
-          <Announcement />
-        </Suspense>
-      </p>
       <header className="sticky top-0 z-40 border-b bg-background">
-        <div className="shell flex flex-wrap items-center pb-3 min-[380px]:gap-x-2 md:h-16 md:flex-nowrap md:pb-0 lg:h-18 lg:gap-3">
+        <div className="relative shell flex h-14 items-center md:h-18 md:gap-2">
           {/* Hamburger (mobile) đứng trước logo; trên desktop logo lên đầu, mega menu theo sau. */}
           <Suspense fallback={null}>
             <CategoryMenu />
           </Suspense>
-          <Logo href={routes.home} className="max-[380px]:text-base md:order-first lg:mr-auto" />
-          <div className="h-16 flex-1 md:h-auto" />
-          <SearchBox className="order-last w-full md:order-none md:w-44 lg:w-52" />
+          <Logo
+            href={routes.home}
+            className="mr-auto text-lg max-[360px]:text-base md:order-first md:text-2xl"
+          />
+          <div className="hidden md:mr-auto md:block" />
+          <SearchBox className="header-search" />
           <WishlistLink />
           <AccountMenu />
           <MiniCart />
         </div>
       </header>
       <main className="flex-1">{children}</main>
+      <p className="mt-12 px-4 text-center text-xs text-muted-foreground">
+        <Suspense fallback={t.site.announcement(null)}>
+          <Announcement />
+        </Suspense>
+      </p>
       <Suspense fallback={null}>
         <ShopFooter />
       </Suspense>

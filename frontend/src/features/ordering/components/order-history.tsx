@@ -65,7 +65,7 @@ function OrderRow({ order }: { order: OrderSummary }) {
     <li>
       <Link
         href={routes.order(order.orderNumber)}
-        className="flex gap-4 rounded-2xl border p-4 text-sm transition-colors hover:border-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none sm:gap-5 sm:p-5"
+        className="flex gap-4 border-b py-4 text-sm transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none sm:gap-5 sm:py-5"
       >
         <div className="relative size-16 shrink-0 overflow-hidden rounded-xl bg-muted sm:size-24">
           {order.imageUrl && (

@@ -136,6 +136,8 @@ describe('SearchBox', () => {
 
     await userEvent.keyboard('{Escape}');
     expect(input()).toHaveValue('');
+    await userEvent.keyboard('{Escape}');
+    expect(input()).not.toHaveFocus();
   });
 
   it('không có gợi ý thì nói rõ và mời nhấn Enter', async () => {
