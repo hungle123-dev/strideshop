@@ -26,7 +26,11 @@ export const routes = {
   refreshShop: (productId: string) => `/admin/products/${productId}/refresh-shop`,
   category: (slug: string) => `/categories/${slug}`,
   /** Trang kết quả tìm kiếm (WEB-17); ô tìm kiếm ở header gửi tới đây khi nhấn Enter. */
-  search: (q: string) => `/search?${new URLSearchParams({ q })}`,
+  search: (q: string, filters = new URLSearchParams()) => {
+    const params = new URLSearchParams(q ? { q } : {});
+    filters.forEach((value, key) => params.set(key, value));
+    return withQuery('/search', params);
+  },
   product: (slug: string, code: string) => `/products/${slug}/${code}`,
 } as const;
 

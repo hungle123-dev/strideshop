@@ -8,6 +8,7 @@ import { COLOR_SWATCH, PRICE_RANGES } from '../lib/search-config';
 import { useFilters } from './filter-context';
 import { valueLabel, priceRangeLabel } from '../lib/filter-labels';
 import type { FilterOptions } from '../lib/filter-options';
+import type { FacetCounts } from '../lib/types';
 import { type Filters, MULTI_KEYS, toggleFilter, updateFilters } from '../lib/filters';
 
 const SUMMARY = 'flex cursor-pointer list-none items-center justify-between font-semibold';
@@ -20,10 +21,12 @@ const CHEVRON = 'size-4 text-muted-foreground transition-transform group-open:ro
  */
 export function FilterPanel({
   options,
+  facets,
   value,
   onChange,
 }: {
   options: FilterOptions;
+  facets?: FacetCounts;
   value?: Filters;
   onChange?: (next: Filters) => void;
 }) {
@@ -64,13 +67,21 @@ export function FilterPanel({
               <legend className="sr-only">{t.listing.facetTitles[key]}</legend>
               {options[key].map((option) => {
                 const checked = filters[key].includes(option);
+                // Lỗi hoặc chưa có số đếm khác với API trả về nhóm rỗng. Giữ lựa chọn
+                // có thể bấm vì chỉ mục có thể chậm hơn tồn kho thực tế.
+                const count = facets
+                  ? (facets[key].find((item) => item.value.toLowerCase() === option.toLowerCase())
+                      ?.count ?? 0)
+                  : undefined;
+                const muted = count === 0 && !checked;
                 const toggle = () => apply(toggleFilter(filters, key, option));
                 if (key === 'size') {
                   return (
                     <label
                       key={option}
                       className={cn(
-                        'flex h-10 cursor-pointer items-center justify-center rounded-lg border text-sm transition-colors hover:border-foreground has-focus-visible:ring-2 has-focus-visible:ring-ring',
+                        'flex min-h-12 cursor-pointer flex-col items-center justify-center rounded-lg border text-sm transition-colors hover:border-foreground has-focus-visible:ring-2 has-focus-visible:ring-ring',
+                        muted && 'bg-muted text-muted-foreground',
                         checked && 'border-foreground bg-foreground text-background',
                       )}
                     >
@@ -80,14 +91,20 @@ export function FilterPanel({
                         checked={checked}
                         onChange={toggle}
                       />
-                      {option}
+                      <span>{option}</span>{' '}
+                      {count !== undefined && (
+                        <span className="text-xs tabular-nums">({count})</span>
+                      )}
                     </label>
                   );
                 }
                 return (
                   <label
                     key={option}
-                    className="flex min-h-8 cursor-pointer items-center gap-2.5 text-sm"
+                    className={cn(
+                      'flex min-h-8 cursor-pointer items-center gap-2.5 text-sm',
+                      muted && 'text-muted-foreground',
+                    )}
                   >
                     <input
                       type="checkbox"
@@ -102,7 +119,12 @@ export function FilterPanel({
                         style={{ background: COLOR_SWATCH[option] }}
                       />
                     )}
-                    {valueLabel(key, option)}
+                    <span>{valueLabel(key, option)}</span>{' '}
+                    {count !== undefined && (
+                      <span className="ml-auto text-xs text-muted-foreground tabular-nums">
+                        ({count})
+                      </span>
+                    )}
                   </label>
                 );
               })}

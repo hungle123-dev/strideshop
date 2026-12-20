@@ -6,8 +6,8 @@ export type FilterOptions = Record<MultiKey, readonly string[]>;
 
 /**
  * Giá trị lọc hiện trên sidebar theo danh mục đang xem: trong "Shoes" chỉ size giày, trong
- * "Clothing" chỉ size áo; giới tính chỉ còn giới tính của nhánh và unisex. Đếm theo giá trị (facet)
- * để M6.
+ * "Clothing" chỉ size áo; giới tính chỉ còn giới tính của nhánh và unisex. Khi tìm toàn cửa hàng
+ * thì không giới hạn theo nhánh.
  */
 export function filterOptions(trail: CategoryNode[]): FilterOptions {
   const paths = trail.map((c) => c.path);

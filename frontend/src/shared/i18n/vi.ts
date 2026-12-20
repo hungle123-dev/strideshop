@@ -192,12 +192,18 @@ export const vi = {
     none: (q: string) => `Không có sản phẩm nào bắt đầu bằng “${q}”. Nhấn Enter để tìm tất cả.`,
   },
   listing: {
+    searchTitle: 'Kết quả tìm kiếm',
+    searchResults: (q: string) => (q ? `Kết quả cho “${q}”` : 'Tất cả sản phẩm'),
+    tryAnotherSearch: 'Thử kiểm tra chính tả hoặc tìm bằng từ khóa ngắn hơn.',
+    browseAll: 'Xem tất cả sản phẩm',
+    resetFilters: 'Bỏ bộ lọc để xem thêm sản phẩm',
+    emptyCategory: 'Danh mục này chưa có sản phẩm.',
+    noMatches: 'Không tìm thấy sản phẩm phù hợp.',
     title: (trail: string, page: number) => (page > 1 ? `${trail} — trang ${page}` : trail),
     metaDescription: (title: string) =>
       `Mua ${title} tại StrideShop: lọc theo size, màu, giá; giao hàng toàn quốc.`,
     filters: 'Bộ lọc',
     resultsHeading: 'Danh sách sản phẩm',
-    noResults: 'Không có sản phẩm nào khớp bộ lọc ở trang này.',
     backToFirstPage: 'Về trang đầu',
     onSale: 'Đang giảm giá',
     price: 'Giá',
@@ -220,7 +226,12 @@ export const vi = {
     },
     facetValues: {
       gender: { men: 'Nam', women: 'Nữ', kids: 'Trẻ em', unisex: 'Unisex' },
-      line: { performance: 'Performance', sportswear: 'Sportswear', heritage: 'Heritage' },
+      line: {
+        performance: 'Performance',
+        sportswear: 'Sportswear',
+        heritage: 'Heritage',
+        other: 'Khác',
+      },
       sport: {
         running: 'Chạy bộ',
         training: 'Tập luyện',

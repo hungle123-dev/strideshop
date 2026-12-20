@@ -3,9 +3,10 @@
 import { useRouter } from 'next/navigation';
 import { createContext, use, useOptimistic, useTransition } from 'react';
 import { type Filters } from '../lib/filters';
-import { listingHref } from '../lib/listing-urls';
+import { type ListingScope, listingHref } from '../lib/listing-urls';
 
 interface FilterState {
+  scope: ListingScope;
   /** Bộ lọc đang hiển thị: đổi ngay khi bấm, trước khi server trả trang mới. */
   filters: Filters;
   /** Đổi URL sang bộ lọc mới; server đọc URL và render lại danh sách. */
@@ -23,11 +24,11 @@ const FilterContext = createContext<FilterState | null>(null);
  * tự bị thay bằng `filters` thật từ server.
  */
 export function FilterProvider({
-  category,
+  scope,
   filters,
   children,
 }: {
-  category: string;
+  scope: ListingScope;
   filters: Filters;
   children: React.ReactNode;
 }) {
@@ -39,12 +40,14 @@ export function FilterProvider({
     startTransition(() => {
       setOptimistic(next);
       // push (không replace): mỗi lần lọc là một mục lịch sử, nút Back quay về bộ lọc trước
-      router.push(listingHref(category, next), { scroll: false });
+      router.push(listingHref(scope, next), { scroll: false });
     });
   };
 
   return (
-    <FilterContext value={{ filters: optimistic, apply, isPending }}>{children}</FilterContext>
+    <FilterContext value={{ scope, filters: optimistic, apply, isPending }}>
+      {children}
+    </FilterContext>
   );
 }
 

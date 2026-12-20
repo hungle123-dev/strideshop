@@ -13,7 +13,12 @@
  *    nếu nhận giá trị lạ, nên phải lọc ở đây).
  */
 
-import { DEFAULT_SORT as DEFAULT, FACET_VALUES, SORTS } from '../lib/search-config';
+import {
+  DEFAULT_SORT as DEFAULT,
+  FACET_VALUES,
+  MAX_QUERY_LENGTH,
+  SORTS,
+} from '../lib/search-config';
 
 export const SIZES = [...FACET_VALUES.shoeSize, ...FACET_VALUES.apparelSize] as const;
 
@@ -67,6 +72,10 @@ function getAll(params: RawParams, key: string): string[] {
   const value = params[key];
   if (value === undefined) return [];
   return Array.isArray(value) ? value : [value];
+}
+
+export function searchTerm(params: RawParams): string {
+  return (getAll(params, 'q')[0] ?? '').trim().slice(0, MAX_QUERY_LENGTH);
 }
 
 /**

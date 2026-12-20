@@ -14,7 +14,7 @@ import {
   SheetTrigger,
 } from '@/shared/ui/sheet';
 import { useFilters } from './filter-context';
-import { useResultCount } from '../hooks/use-result-count';
+import { useDraftFacets, useResultCount } from '../hooks/use-result-count';
 import type { FilterOptions } from '../lib/filter-options';
 import { clearFilters, countActive } from '../lib/filters';
 import { FilterPanel } from './filter-panel';
@@ -24,11 +24,12 @@ import { FilterPanel } from './filter-panel';
  * ngay mà chỉ đếm lại số kết quả; "Xem N sản phẩm" mới áp dụng (một mục lịch sử) và đóng sheet.
  * Đóng sheet bằng X/Esc thì bỏ bản nháp.
  */
-export function FilterSheet({ category, options }: { category: string; options: FilterOptions }) {
-  const { filters, apply } = useFilters();
+export function FilterSheet({ options }: { options: FilterOptions }) {
+  const { scope, filters, apply } = useFilters();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(filters);
-  const { data: count, isFetching } = useResultCount(category, draft, open);
+  const { data: count, isFetching } = useResultCount(scope, draft, open);
+  const { data: facets } = useDraftFacets(scope, draft, open);
 
   const onOpenChange = (next: boolean) => {
     if (next) setDraft(filters); // mở lại luôn bắt đầu từ bộ lọc đang áp dụng
@@ -49,7 +50,7 @@ export function FilterSheet({ category, options }: { category: string; options: 
           <SheetDescription className="sr-only">{t.listing.sheetHint}</SheetDescription>
         </SheetHeader>
         <div className="flex-1 overflow-y-auto px-4 py-2">
-          <FilterPanel options={options} value={draft} onChange={setDraft} />
+          <FilterPanel options={options} facets={facets} value={draft} onChange={setDraft} />
         </div>
         <SheetFooter className="grid grid-cols-[auto_1fr] gap-2 border-t">
           <Button variant="outline" onClick={() => setDraft(clearFilters(draft))}>
