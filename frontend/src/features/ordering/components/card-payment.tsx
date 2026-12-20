@@ -50,7 +50,7 @@ export function CardPayment({
   }, [ended, orderNumber, router]);
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[1fr_24rem] lg:gap-12">
+    <div className="grid gap-8 lg:grid-cols-[minmax(0,1.5fr)_minmax(20rem,1fr)] lg:gap-12">
       <section className="space-y-6" aria-labelledby="card-payment-title">
         <div className="space-y-2">
           <h2 id="card-payment-title" className="text-lg font-semibold">

@@ -54,12 +54,12 @@ export async function ProductDetailView({ slug, code }: { slug: string; code: st
       <JsonLd data={productJsonLd(product, `${siteUrl()}${path}`)} />
       <Breadcrumb items={trailBreadcrumb(trail)} current={{ label: product.name, href: path }} />
 
-      <div className="mt-6 grid gap-8 lg:grid-cols-[3fr_2fr] lg:gap-12">
-        <div className="lg:sticky lg:top-24 lg:self-start">
+      <div className="mt-6 grid gap-8 lg:grid-cols-[1.4fr_1fr] lg:gap-12">
+        <div className="lg:self-start">
           <ProductGallery key={colorway.code} images={colorway.images} alt={product.name} />
         </div>
 
-        <div className="space-y-7">
+        <div className="space-y-6 lg:sticky lg:top-24 lg:self-start">
           <div>
             {colorway.badges.length > 0 && (
               <p className="mb-3 flex gap-2 text-xs font-semibold">
@@ -90,7 +90,7 @@ export async function ProductDetailView({ slug, code }: { slug: string; code: st
 
           <PurchasePanel key={colorway.code} code={colorway.code} sizes={colorway.sizes} />
 
-          <ul className="space-y-3 rounded-2xl bg-muted p-5 text-sm">
+          <ul className="space-y-3 border-t pt-5 text-sm">
             {SERVICES.map(({ icon: Icon, text }) => (
               <li key={text} className="flex gap-3">
                 <Icon aria-hidden className="size-5 shrink-0" strokeWidth={1.75} />
@@ -143,7 +143,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 export function ProductDetailSkeleton() {
   return (
-    <div className="shell grid gap-8 py-6 lg:grid-cols-[3fr_2fr]" aria-busy="true">
+    <div className="shell grid gap-8 py-6 lg:grid-cols-[1.4fr_1fr]" aria-busy="true">
       <div className="aspect-square animate-pulse rounded-3xl bg-muted" />
       <div className="space-y-4">
         <div className="h-10 w-3/4 animate-pulse bg-muted" />

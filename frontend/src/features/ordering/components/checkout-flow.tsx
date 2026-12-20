@@ -158,7 +158,7 @@ export function CheckoutFlow({ stripeKey }: { stripeKey: string | null }) {
   }
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[1fr_24rem] lg:gap-12">
+    <div className="grid gap-8 lg:grid-cols-[minmax(0,1.5fr)_minmax(20rem,1fr)] lg:gap-12">
       <FormProvider {...form}>
         <form
           noValidate
@@ -212,7 +212,7 @@ export function CheckoutFlow({ stripeKey }: { stripeKey: string | null }) {
           {step === 1 && <ContactStep />}
           {step === 2 && <PaymentStep stripeKey={stripeKey} onEditAddress={() => goTo(1)} />}
 
-          <div className="flex justify-between gap-4">
+          <div className="flex flex-col-reverse gap-3 [&_button]:w-full">
             {step > 1 ? (
               <Button
                 type="button"

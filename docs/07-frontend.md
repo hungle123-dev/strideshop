@@ -169,13 +169,17 @@ Next.js 16 bật `cacheComponents`: không còn `export const revalidate`; cache
 
 ## 9. Thiết kế giao diện
 
-Concept A (UX-02) dùng Be Vietnam Pro, nền trắng, chữ `#151412`, nền phụ `#f7f6f3`, viền `#e6e3df`. Màu nhấn đến từ ảnh chiến dịch đường chạy, giá giảm và trạng thái. Chỉ dùng ảnh minh họa riêng, tránh thương hiệu thật.
+Concept A (UX-02, UX-03) dùng Be Vietnam Pro, nền trắng, chữ `#151412`, nền phụ `#f7f6f3`, viền `#e6e3df`. Màu nhấn đến từ ảnh chiến dịch đường chạy, giá giảm và trạng thái. Chỉ dùng ảnh minh họa riêng, tránh thương hiệu thật.
 
 - `shell` có lề 16 px trên mobile và 5% từ sm. Tiêu đề đậm, chiều cao dòng tối thiểu 1.15 để giữ dấu tiếng Việt.
 - Nút chính nền đen, trên ảnh tối dùng nút trắng. Góc cơ sở 2 px, quản trị 3 px. Giữ chấm trạng thái kèm chữ, nút biểu tượng có nhãn, viền focus và hỗ trợ giảm chuyển động.
-- Khung quản trị trắng, menu nền ấm. Bảng cuộn trong khung trên màn hình nhỏ.
+- Khung quản trị trắng, menu nền ấm. Bảng đơn và sản phẩm ưu tiên mã, tên và trạng thái trên màn hình nhỏ. Mở chi tiết để xem thêm. Bảng kho cuộn trong khung.
 - Trên staging, ảnh sản phẩm minh họa do ImageGen tạo dùng luồng ADM-02. Admin xin URL ký sẵn, PUT WebP trực tiếp tới Cloudflare R2, gắn danh sách URL `/media/products/{uuid}.webp` theo phiên bản sản phẩm rồi làm mới cache cửa hàng. Không ghi URL ký sẵn, khóa R2 hay tệp ảnh sản phẩm vào Git.
 - Bộ 320 ảnh gồm 8 nhóm × 10 phối màu × 4 vị trí. Các mã cùng nhóm và màu dùng chung ảnh. Hai ảnh sau là ảnh cận. Giữ số ảnh và thứ tự của từng phối màu, ảnh tải lên trước đó và bản chụp trong đơn cũ. Local và CI vẫn dùng SVG từ seed; không phụ thuộc bucket staging. Banner và ảnh danh mục là tài nguyên giao diện.
+
+Thanh điều hướng dùng biểu tượng tìm kiếm, mở rộng ô nhập khi nhận focus. Escape đóng gợi ý, xóa nội dung rồi rời ô khi trống. Thông báo phí vận chuyển nằm trước chân trang. Lưới danh mục và kết quả tìm kiếm dùng ba cột từ sm, hai cột trên điện thoại. Nhóm xác thực và tra cứu dùng chung `EntryLayout`. Trang thanh toán và chi tiết đơn xếp tóm tắt dưới nội dung trên điện thoại.
+
+Bộ bổ sung trên staging gồm 16 mẫu cho nam, nữ và trẻ em. Mỗi mẫu có ba ảnh riêng trong kho, gắn qua ADM-02. Giá và tồn kho chỉ phục vụ thử nghiệm.
 
 **Bố cục**, theo nghiên cứu của Baymard ([trang chủ và menu](https://baymard.com/blog/ecommerce-navigation-best-practice), [danh sách](https://baymard.com/blog/current-state-product-list-and-filtering), [trang sản phẩm](https://baymard.com/blog/current-state-ecommerce-product-page-ux), [thanh toán](https://baymard.com/blog/current-state-of-checkout-ux)) và cách Shopify dựng trang quản trị ([layout](https://shopify.dev/docs/apps/design/layout)):
 

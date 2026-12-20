@@ -126,7 +126,7 @@ const HEADINGS = [p.product, p.status, p.gender, p.line, p.colorwayCount, p.upda
 function ProductTable({ products }: { products: AdminProductSummary[] }) {
   return (
     <div className="panel-table">
-      <table className="w-full min-w-3xl text-left text-sm">
+      <table className="catalog-table w-full text-left text-sm">
         <thead className="border-b bg-muted text-xs text-muted-foreground">
           <tr>
             {HEADINGS.map((heading) => (
@@ -142,13 +142,13 @@ function ProductTable({ products }: { products: AdminProductSummary[] }) {
             <tr key={product.id} className="relative border-t hover:bg-muted/50">
               <td className="px-4 py-2">
                 <div className="flex items-center gap-3">
-                  <div className="relative size-12 shrink-0 overflow-hidden rounded-lg bg-muted">
+                  <div className="relative size-10 shrink-0 overflow-hidden rounded-lg bg-muted sm:size-14">
                     {product.imageUrl && (
                       <Image
                         src={product.imageUrl}
                         alt=""
                         fill
-                        sizes="48px"
+                        sizes="56px"
                         className="object-cover"
                       />
                     )}

@@ -8,6 +8,7 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ### Changed
 
+- UX-03 · Thanh điều hướng gọn, tìm kiếm mở khi nhận focus, danh mục ba cột trên desktop, trang đăng nhập và tra cứu dùng ảnh đường chạy. Tối ưu bảng quản trị trên màn hình nhỏ. Thêm 16 mẫu thể thao vào dữ liệu staging.
 - UX-02 · Concept A cho cửa hàng và quản trị trên điện thoại và máy tính. Trên staging, ảnh sản phẩm dùng Cloudflare R2 qua luồng admin cho 8 nhóm sản phẩm, 10 phối màu, mỗi bộ có 2 góc toàn cảnh và 2 ảnh cận.
 
 ### Fixed

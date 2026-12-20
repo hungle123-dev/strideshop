@@ -38,8 +38,8 @@ export function AdminGate({ children }: { children: React.ReactNode }) {
 
 function Forbidden({ reason, href, back }: { reason: string; href: string; back: string }) {
   return (
-    <div className="space-y-4 py-12 text-center">
-      <p className="text-lg">{reason}</p>
+    <div className="space-y-4 py-24 text-center">
+      <p className="section-title">{reason}</p>
       <Button asChild>
         <Link href={href}>{back}</Link>
       </Button>

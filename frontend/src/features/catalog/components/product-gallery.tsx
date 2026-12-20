@@ -26,10 +26,11 @@ export function ProductGallery({ images, alt }: { images: string[]; alt: string 
           if (e.key === 'ArrowRight') go(1);
           if (e.key === 'ArrowLeft') go(-1);
         }}
-        className="relative aspect-square w-full min-w-0 overflow-hidden bg-muted outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="group relative aspect-square w-full min-w-0 overflow-hidden bg-muted outline-none focus-visible:ring-2 focus-visible:ring-ring lg:aspect-[6/5]"
       >
         <Image
           src={images[index]}
+          className="object-contain"
           alt={t.productDetail.imageAlt(alt, index + 1, images.length)}
           fill
           sizes="(min-width: 1024px) 60vw, 100vw"
@@ -42,7 +43,7 @@ export function ProductGallery({ images, alt }: { images: string[]; alt: string 
               type="button"
               onClick={() => go(-1)}
               aria-label={t.productDetail.previousImage}
-              className="absolute top-1/2 left-3 size-11 -translate-y-1/2 rounded-full bg-background/80 hover:bg-background"
+              className="absolute top-1/2 left-3 size-11 -translate-y-1/2 rounded-full bg-background/80 hover:bg-background lg:opacity-0 lg:group-focus-within:opacity-100 lg:group-hover:opacity-100"
             >
               <ChevronLeft className="mx-auto size-5" />
             </button>
@@ -50,7 +51,7 @@ export function ProductGallery({ images, alt }: { images: string[]; alt: string 
               type="button"
               onClick={() => go(1)}
               aria-label={t.productDetail.nextImage}
-              className="absolute top-1/2 right-3 size-11 -translate-y-1/2 rounded-full bg-background/80 hover:bg-background"
+              className="absolute top-1/2 right-3 size-11 -translate-y-1/2 rounded-full bg-background/80 hover:bg-background lg:opacity-0 lg:group-focus-within:opacity-100 lg:group-hover:opacity-100"
             >
               <ChevronRight className="mx-auto size-5" />
             </button>
@@ -58,7 +59,7 @@ export function ProductGallery({ images, alt }: { images: string[]; alt: string 
         )}
       </div>
       {images.length > 1 && (
-        <ul className="mt-3 grid grid-cols-5 gap-3 lg:grid-cols-2">
+        <ul className="mt-2 grid grid-cols-5 gap-2 lg:grid-cols-2">
           {images.map((src, i) => (
             <li key={src}>
               <button

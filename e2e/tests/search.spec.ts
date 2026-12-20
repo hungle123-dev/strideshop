@@ -18,6 +18,10 @@ test.beforeAll(async ({ request }) => {
 test('WEB-17: Enter tìm cả từ khóa, lọc, bỏ lọc và trở về trang đầu', async ({ page }) => {
   await page.goto('/');
   const box = page.getByRole('combobox', { name: 'Tìm sản phẩm' });
+  await box.click();
+  await expect(box).toBeFocused();
+  await box.press('Escape');
+  await expect(box).not.toBeFocused();
   await box.fill('aero runner');
   await box.press('Enter');
   await expect(page).toHaveURL(/\/search\?q=aero\+runner$/);

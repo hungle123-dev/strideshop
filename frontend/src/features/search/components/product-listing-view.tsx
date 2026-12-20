@@ -58,9 +58,9 @@ export async function ProductListingView({
   const hrefFor = (page: number) => pageHref(scope, filters, page);
   if ('q' in scope && scope.q && result.totalElements === 0 && countActive(filters) === 0) {
     return (
-      <div className="shell py-8">
+      <div className="shell flex min-h-[60vh] flex-col items-center justify-center py-12 text-center">
         <h1 className="page-title wrap-anywhere">{t.listing.noSearchResults(scope.q)}</h1>
-        <form action={routes.search('')} className="mt-5 flex max-w-lg flex-wrap gap-3">
+        <form action={routes.search('')} className="mt-5 flex w-full max-w-lg flex-wrap gap-3">
           <input
             type="search"
             name="q"
@@ -107,8 +107,8 @@ export async function ProductListingView({
           </nav>
         )}
 
-        <div className="mt-6 lg:grid lg:grid-cols-[15rem_1fr] lg:gap-10">
-          <aside aria-label={t.listing.filters} className="hidden lg:block lg:border-r lg:pr-6">
+        <div className="mt-6 lg:grid lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-8">
+          <aside aria-label={t.listing.filters} className="hidden lg:block">
             <Suspense fallback={<FilterPanel options={options} />}>
               <CountedFilters options={options} facets={facets} />
             </Suspense>
@@ -150,7 +150,7 @@ export async function ProductListingView({
                   )}
                 </div>
               ) : (
-                <ProductGrid cards={result.content} preloadFirst />
+                <ProductGrid cards={result.content} preloadFirst className="sm:grid-cols-3" />
               )}
               <Pagination current={filters.page} total={result.totalPages} hrefFor={hrefFor} />
             </PendingResults>

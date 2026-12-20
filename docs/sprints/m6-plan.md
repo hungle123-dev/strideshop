@@ -251,3 +251,7 @@ Kiểm tra staging phát hiện giỏ thành viên thiếu thông báo khi chưa
 ## Sau phát hành · UX-02
 
 Áp dụng Concept A trên desktop và mobile cho cửa hàng, tài khoản, thanh toán và quản trị. Giữ các luồng mua và xử lý đơn. Kiểm tra hai lối mua trên banner, ảnh theo danh mục và màu, 320 ảnh WebP trên R2 qua ADM-02, tương thích URL cũ, bố cục 320/390/1440 px và các hành trình E2E hiện có. Xem quy ước ở [07 §9](../07-frontend.md#9-thiết-kế-giao-diện).
+
+## Sau phát hành · UX-03
+
+Đối chiếu 37 mẫu Concept A cho điện thoại và desktop, chỉnh điều hướng, danh sách, chi tiết, giỏ, thanh toán, tài khoản và quản trị. Thêm 16 sản phẩm mẫu bằng công cụ quản trị. Nghiệm thu bằng kiểm tra tìm kiếm với bàn phím, bố cục ở 320/390/1440 px, ảnh R2 và Stripe test từ thẻ bị từ chối tới trả thành công. Giữ các trường và thao tác nghiệp vụ.

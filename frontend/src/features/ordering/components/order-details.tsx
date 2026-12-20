@@ -57,8 +57,8 @@ export function OrderDetails({ order }: { order: OrderDetail }) {
     .filter(Boolean)
     .join(', ');
   return (
-    <>
-      <section className="panel text-sm" aria-label={o.deliverTo}>
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(20rem,1fr)] lg:gap-12 admin:lg:grid-cols-1 admin:lg:gap-6">
+      <section className="border-t py-5 text-sm" aria-label={o.deliverTo}>
         <h2 className="mb-2 text-base font-semibold">{o.deliverTo}</h2>
         <p>
           {address.fullName} · {address.phone}
@@ -66,6 +66,6 @@ export function OrderDetails({ order }: { order: OrderDetail }) {
         <p className="text-muted-foreground">{place}</p>
       </section>
       <OrderSummary quote={order} isError={false} />
-    </>
+    </div>
   );
 }

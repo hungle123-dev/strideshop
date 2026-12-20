@@ -15,11 +15,11 @@ export function HomeHero() {
         preload
         fetchPriority="high"
         sizes="100vw"
-        className="-z-20 object-cover object-[78%_center] lg:object-center"
+        className="-z-20 object-cover object-[83%_center] lg:object-center"
       />
       <div className="absolute inset-0 -z-10 bg-linear-to-b from-black/75 via-black/35 to-transparent sm:bg-linear-to-r sm:via-black/25" />
-      <div className="shell flex min-h-[clamp(27rem,58svh,38rem)] flex-col items-start py-10 sm:justify-end lg:min-h-[clamp(30rem,36vw,45rem)] lg:py-16">
-        <h1 className="text-[2.5rem] leading-[1.16] font-bold tracking-[-0.045em] sm:text-6xl xl:text-7xl">
+      <div className="shell flex min-h-[clamp(28rem,60svh,38rem)] flex-col items-start py-10 sm:justify-end lg:min-h-[clamp(30rem,36vw,45rem)] lg:py-14">
+        <h1 className="text-[2.5rem] leading-[1.16] font-bold tracking-[-0.045em] sm:text-6xl xl:text-[5rem]">
           {t.home.heroTitle} <span className="block">{t.home.heroTitleSecond}</span>
         </h1>
         <div className="mt-6 flex flex-wrap items-center gap-5">

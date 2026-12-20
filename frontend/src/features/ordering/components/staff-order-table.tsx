@@ -23,7 +23,7 @@ const HEADINGS = [
 export function StaffOrderTable({ orders }: { orders: StaffOrderSummary[] }) {
   return (
     <div className="panel-table">
-      <table className="w-full min-w-5xl text-left text-sm">
+      <table className="orders-table w-full text-left text-sm">
         <thead className="border-b bg-muted text-xs text-muted-foreground">
           <tr>
             {HEADINGS.map((heading) => (

@@ -21,7 +21,7 @@ export default function AdminLayout({ children }: LayoutProps<'/admin'>) {
   return (
     <div data-area="admin" className="flex min-h-dvh flex-col bg-background">
       <header className="sticky top-0 z-40 flex h-14 items-center gap-3 border-b bg-background px-4 sm:px-6 lg:px-5 [&_a:hover]:bg-muted [&_button:hover]:bg-muted">
-        <Logo href={routes.admin} className="text-lg hover:bg-transparent!" />
+        <Logo href={routes.admin} className="text-xl hover:bg-transparent!" />
         <span className="hidden rounded-md bg-muted px-2 py-0.5 text-xs font-medium sm:inline">
           {t.staff.area}
         </span>
@@ -37,13 +37,13 @@ export default function AdminLayout({ children }: LayoutProps<'/admin'>) {
         <AccountMenu />
       </header>
       <div className="flex flex-1 flex-col lg:flex-row">
-        <aside className="shrink-0 border-b bg-chrome lg:sticky lg:top-14 lg:h-[calc(100dvh-3.5rem)] lg:w-60 lg:border-r lg:border-b-0">
+        <aside className="shrink-0 border-b bg-chrome lg:sticky lg:top-14 lg:h-[calc(100dvh-3.5rem)] lg:w-56 lg:border-r lg:border-b-0">
           {/* đọc đường dẫn để tô trang đang mở: cần `<Suspense>` ở route có tham số */}
           <Suspense fallback={<div className="h-14" />}>
             <StaffNav />
           </Suspense>
         </aside>
-        <main className="mx-auto w-full max-w-6xl min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">
+        <main className="mx-auto w-full max-w-[90rem] min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-10">
           <StaffGate>{children}</StaffGate>
         </main>
       </div>
