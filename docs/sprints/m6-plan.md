@@ -188,7 +188,7 @@ Khác với roadmap và SRS:
 ### WEB-17 — Trang kết quả tìm kiếm, số đếm ở bộ lọc (3 SP)
 
 - `/search?q=` dùng lại khung PLP; bộ lọc hiện số lượng, giá trị 0 kết quả bị mờ; không có kết quả thì gợi ý việc làm tiếp.
-- **Kết quả** ✅ (2026-12-20, kiểm tra local) — Trang tìm kiếm dùng chung `ProductListingView` với danh mục, giữ từ khóa khi đổi bộ lọc, sắp xếp hoặc phân trang. Số đếm tải độc lập với danh sách. Trên điện thoại, sheet đếm lại theo bản nháp trước khi áp dụng. `filters.test.ts` và `filter-sheet.test.tsx` kiểm tra URL, số đếm và trường hợp API đếm lỗi. Hai ca Playwright trong `e2e/tests/search.spec.ts` đã qua, gồm điều hướng bằng bàn phím, gợi ý khi trống và lọc ở chiều rộng 320 px. Đo hiệu năng staging và kiểm tra luồng có wishlist vẫn thuộc QA cuối M6.
+- **Kết quả** ✅ (2026-12-20, kiểm tra local) — Trang tìm kiếm dùng chung `ProductListingView` với danh mục, giữ từ khóa khi đổi bộ lọc, sắp xếp hoặc phân trang. Số đếm tải độc lập với danh sách. Trên điện thoại, sheet đếm lại theo bản nháp trước khi áp dụng. `filters.test.ts` và `filter-sheet.test.tsx` kiểm tra URL, số đếm và trường hợp API đếm lỗi. Hai ca Playwright trong `e2e/tests/search.spec.ts` đã qua, gồm điều hướng bằng bàn phím, gợi ý khi trống và lọc ở chiều rộng 320 px. Số đo staging ở [perf/m6-staging.md](../perf/m6-staging.md) (danh sách kèm facet p95 156 ms); luồng tìm → lọc → wishlist ở QA-05 (E2E-12).
 
 ### WISH-01 — Wishlist (5 SP)
 
@@ -212,6 +212,7 @@ Khác với roadmap và SRS:
 ### REL-07 — Phát hành `v0.7.0` (1 SP)
 
 - Như REL-06: chạy luồng demo trên staging, đo lại k6, docs/17 cho outbox và tìm kiếm, retro, tag.
+- **Kết quả** ✅ (2026-12-20): tag `v0.7.0` và GitHub release. Luồng demo chạy trên staging (đơn COD → `SIGKILL` backend → khởi động lại → thư vẫn tới → mở đơn từ link → tìm "giay chay" không dấu → lọc theo số đếm). k6 trên staging: danh sách p95 105 ms, chi tiết 69 ms, danh sách kèm facet 156 ms, gợi ý 70 ms; Lighthouse trung vị PLP 86, PDP 89 ([perf/m6-staging.md](../perf/m6-staging.md)). docs/17 thêm luồng tìm kiếm và outbox; retro ở §9.
 
 ### Co giãn (5 SP, nếu kịp)
 
