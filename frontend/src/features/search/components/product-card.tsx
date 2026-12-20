@@ -21,6 +21,7 @@ export function ProductCard({
     <div className="relative">
       <Link
         href={routes.product(card.productSlug, card.colorwayCode)}
+        prefetch={false}
         className="group block"
         aria-label={card.name}
       >

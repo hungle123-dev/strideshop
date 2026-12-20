@@ -159,7 +159,7 @@ Next.js 16 bật `cacheComponents`: không còn `export const revalidate`; cache
 - Font qua `next/font` (tự host, không layout shift).
 - Giữ JS client nhỏ: mặc định Server Component; chỉ thêm `"use client"` cho phần tương tác.
 - Đặt kích thước cố định cho ảnh/khung để CLS < 0.1.
-- Lighthouse: PR đổi `frontend/` đo PLP và PDP trên bản production trong job E2E. Trung vị ba lần mỗi trang phải đạt Performance ≥ 85 ([cách đo](perf/web-vitals.md), WEB-18).
+- Lighthouse: PR đổi `frontend/` đo PLP và PDP trên bản production trong job E2E. Trung vị năm lần mỗi trang phải đạt Performance ≥ 85 ([cách đo](perf/web-vitals.md), WEB-18).
 
 ## 8. Truy cập (NFR-A11Y-01)
 
