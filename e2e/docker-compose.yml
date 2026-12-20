@@ -36,7 +36,7 @@ services:
       RABBITMQ_DEFAULT_USER: app
       RABBITMQ_DEFAULT_PASS: app
     ports: ['127.0.0.1:55672:5672']
-    tmpfs: [/var/lib/rabbitmq]
+    tmpfs: ['/var/lib/rabbitmq:uid=100,gid=101,mode=0700']
     healthcheck:
       test: ['CMD', 'rabbitmq-diagnostics', '-q', 'check_port_connectivity']
       interval: 3s

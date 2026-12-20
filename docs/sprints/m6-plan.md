@@ -201,6 +201,8 @@ Khác với roadmap và SRS:
 
 - TD-09: sản phẩm, danh mục không tồn tại trả mã 404 thật. TD-27: Lighthouse CI chỉ ở PR có đổi `frontend/`, vì phút Actions (Q-5).
 
+- **Kết quả WEB-18** · Proxy kiểm tra mã qua API thẻ và danh mục qua cây trước khi stream tài liệu. Không thêm lượt đọc cho prefetch và RSC. Ba ca Playwright production kiểm tra URL thiếu (404, noindex, giao diện shop) và hợp lệ (200). Khi API lỗi hoặc chậm quá 1,5 giây, dùng cách xử lý của trang để tránh trả nhầm 404. Lighthouse chạy trong job E2E ở PR đổi frontend, ngưỡng Performance 85 cho từng trang.
+
 ### QA-05 — E2E (3 SP)
 
 - Đặt đơn → có email → bấm link tra cứu đơn. Tìm "giay chay bo" → lọc theo số đếm → thêm wishlist.

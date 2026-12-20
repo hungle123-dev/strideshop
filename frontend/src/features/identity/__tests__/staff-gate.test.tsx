@@ -97,15 +97,17 @@ describe('Menu tài khoản', () => {
 });
 
 describe('proxy chặn /admin', () => {
-  it('áp cho /admin và /account, không áp cho trang shop', () => {
+  it('áp cho trang cần đăng nhập và URL sản phẩm, danh mục', () => {
     const matches = (url: string) => doesProxyMatch({ config, nextConfig: {}, url });
     expect(matches('/admin/orders')).toBe(true);
     expect(matches('/account/orders')).toBe(true);
-    expect(matches('/categories/men')).toBe(false);
+    expect(matches('/categories/men')).toBe(true);
+    expect(matches('/products/aero/AERO1')).toBe(true);
+    expect(matches('/search')).toBe(false);
   });
 
-  it('không có cookie thì sang đăng nhập', () => {
-    const response = proxy(new NextRequest('http://shop.test/admin/orders?status=PAID'));
+  it('không có cookie thì sang đăng nhập', async () => {
+    const response = await proxy(new NextRequest('http://shop.test/admin/orders?status=PAID'));
     expect(response.headers.get('location')).toBe(
       'http://shop.test/login?next=%2Fadmin%2Forders%3Fstatus%3DPAID',
     );

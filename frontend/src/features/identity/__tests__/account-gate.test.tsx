@@ -46,12 +46,12 @@ describe('proxy', () => {
       }),
     );
 
-  it('không có cookie signed_in thì sang đăng nhập, có thì cho qua', () => {
-    const blocked = visit('cart_id=abc');
+  it('không có cookie signed_in thì sang đăng nhập, có thì cho qua', async () => {
+    const blocked = await visit('cart_id=abc');
     expect(blocked.status).toBe(307);
     expect(blocked.headers.get('location')).toBe(
       'http://shop.test/login?next=%2Faccount%2Forders%3Fpage%3D2',
     );
-    expect(visit('signed_in=1').headers.get('location')).toBeNull();
+    expect((await visit('signed_in=1')).headers.get('location')).toBeNull();
   });
 });
