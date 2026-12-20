@@ -72,3 +72,9 @@ Home đạt 100 vì metadata tĩnh. Quyết định ở M5 khi bật gate: chấ
 ### 3.3. Accessibility
 
 Lần đo đầu PLP được 98: thẻ sản phẩm là `h3` nhưng trang không có `h2` (`heading-order`). Đã thêm `h2` ẩn "Danh sách sản phẩm" ở REL-03 → 100.
+
+## WEB-18 · Kiểm tra trong PR
+
+Job `guest-journeys` so sánh base và head của PR. Khi có thay đổi dưới `frontend/`, sau khi khởi động bản production và nạp fixture, chạy Lighthouse CI ba lần trên mỗi URL trong [cấu hình](../../e2e/.lighthouserc.json). Mỗi trang phải có HTTP thành công và trung vị Performance ≥ 85. Báo cáo lưu trong artifact `lighthouse`. Chạy lại với Chrome cài sẵn và `CHECK_LIGHTHOUSE=1 pnpm test` từ `e2e/`.
+
+Đây là phép đo hồi quy trên fixture cố định. Kích thước catalog, máy chạy và mạng khác số liệu staging. Cần dữ liệu người dùng thật để kết luận INP.

@@ -156,7 +156,7 @@ Vì máy luôn trống, CI chỉ thấy **những gì có trong git**. File bị
 | | `image` (sau `verify`) | `docker build` image backend, **không đẩy** |
 | `frontend.yml` | `verify` | install, lint, format, typecheck, vitest, `pnpm build` |
 | | `image` | `docker build` image frontend, **không đẩy** |
-| `e2e.yml` | `guest-journeys` | PostgreSQL trống + backend jar + frontend bản production, Playwright đi luồng mua hàng trên Chrome thật |
+| `e2e.yml` | `guest-journeys` | PostgreSQL trống + backend jar + frontend bản production, Playwright đi luồng mua hàng trên Chrome thật. PR có thay đổi `frontend/` còn đo Lighthouse trước khi test thay đổi dữ liệu (WEB-18) |
 
 Job `smoke`, `scan` hiện *skipped* ở PR: đúng như thiết kế. Push thêm commit vào PR thì lần chạy cũ bị hủy.
 

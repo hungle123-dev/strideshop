@@ -26,6 +26,8 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ### Fixed
 
+- Trang sản phẩm và danh mục không tồn tại trả HTTP 404 ngay khi mở đường dẫn, giữ nguyên trang trợ giúp và `noindex` (WEB-18).
+
 - Lời gọi Stripe có hạn tổng 22,5 giây, tính cả lần thử lại; job hết hạn và job hoàn tiền dừng lô trước khi mất khóa (PAY-01, TD-15).
 - Khoản hoàn tiền hỏng mãi không còn chặn các khoản sau: mỗi khoản chưa xong được hẹn lại lâu dần, từ 1 phút tới mỗi ngày một lần, và ghi log lỗi khi đã thử 6 lần (PAY-01, TD-23, V33).
 - Hoàn tiền Stripe chỉ ghi "đã hoàn" khi Stripe báo xong (REV-08). Trước đây yêu cầu còn chờ đã bị ghi là xong, và lần hoàn hỏng thì thử lại mãi bằng khóa cũ. Tiền tới sau khi đơn đã hủy được ghi nợ trong DB (V31) để job hoàn, không còn trông vào webhook gửi lại.
