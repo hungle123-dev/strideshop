@@ -2,6 +2,9 @@ package com.strideshop.search.infrastructure.restapi;
 
 import java.util.List;
 
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+
 import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -30,6 +33,18 @@ public class ProductSearchController {
 
     private final ProductSearchQueryUseCase productSearch;
     private final FacetCountsUseCase facetCounts;
+
+    @Operation(summary = "Thẻ sản phẩm theo danh sách mã phối màu, bỏ qua mã không còn bán")
+    @GetMapping("/api/v1/products/cards")
+    public ResponseEntity<UIApiResponse<List<ProductCardResponse>>> productCards(
+            @RequestParam @Size(min = 1, max = 100) List<@Pattern(regexp = "[A-Z0-9]{4,12}") String> code) {
+        return ResponseEntity.ok()
+                .body(
+                        UIApiResponse.of(
+                                productSearch.cards(code).stream()
+                                        .map(ProductCardResponse::from)
+                                        .toList()));
+    }
 
     /**
      * Tham số nhiều giá trị nhận dạng {@code color=black,white} hoặc lặp lại {@code

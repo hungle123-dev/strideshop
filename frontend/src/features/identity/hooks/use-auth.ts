@@ -2,7 +2,7 @@
 
 import { useMutation } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { mergeGuestCart } from '@/features/cart';
+import { mergeGuestCart, mergeGuestWishlist } from '@/features/cart';
 import { t } from '@/shared/i18n';
 import { reloadAt } from '@/shared/lib/browser';
 import { routes } from '@/shared/lib/routes';
@@ -13,10 +13,14 @@ import type { Credentials } from '../lib/account-schema';
 /** TanStack Query giữ lại tham số của mutation thêm 5 phút, ở đây là mật khẩu: không cho giữ. */
 const FORGET_PASSWORD = { gcTime: 0 };
 
+export async function mergeGuestShopping(token: string) {
+  await Promise.all([mergeGuestCart(token), mergeGuestWishlist(token)]);
+}
+
 export function useSignIn() {
   return useMutation({
     ...FORGET_PASSWORD,
-    mutationFn: (credentials: Credentials) => signIn(credentials, mergeGuestCart),
+    mutationFn: (credentials: Credentials) => signIn(credentials, mergeGuestShopping),
   });
 }
 
@@ -29,7 +33,7 @@ export function useRegister() {
     ...FORGET_PASSWORD,
     mutationFn: async (credentials: Credentials): Promise<boolean> => {
       await identityApi.register(credentials);
-      return signIn(credentials, mergeGuestCart).then(
+      return signIn(credentials, mergeGuestShopping).then(
         () => true,
         () => false,
       );

@@ -1,5 +1,20 @@
 /** Từ điển tiếng Việt. Nhóm theo feature; hàm cho câu có tham số. */
 export const vi = {
+  wishlist: {
+    title: 'Sản phẩm yêu thích',
+    label: (n: number) => (n ? `Yêu thích, ${n} sản phẩm` : 'Yêu thích'),
+    toggle: (name: string, code: string) => `Yêu thích ${name} (${code})`,
+    loading: 'Đang tải danh sách yêu thích…',
+    empty: 'Bạn chưa lưu sản phẩm nào',
+    hint: 'Nhấn biểu tượng trái tim trên sản phẩm bạn muốn xem lại.',
+    browse: 'Khám phá sản phẩm',
+    unavailable: 'Đã ngừng bán',
+    retry: 'Tải lại danh sách yêu thích',
+    loadFailed: 'Chưa tải được danh sách yêu thích.',
+    saveFailed: 'Chưa lưu được thay đổi. Vui lòng thử lại.',
+    mergeFailed:
+      'Chưa đồng bộ được danh sách yêu thích. Các mục chưa đồng bộ vẫn còn trên trình duyệt.',
+  },
   site: {
     title: 'StrideShop — Giày và đồ thể thao',
     description: 'Giày chạy bộ, giày tập, quần áo thể thao cho nam, nữ và trẻ em.',

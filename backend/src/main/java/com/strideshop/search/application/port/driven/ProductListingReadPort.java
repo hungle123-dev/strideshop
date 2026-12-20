@@ -13,6 +13,8 @@ import com.strideshop.search.application.dto.SearchTerms;
  */
 public interface ProductListingReadPort {
 
+    List<ProductCardView> findByCodes(List<String> codes, Instant newSince);
+
     /**
      * @param terms chữ đã đối chiếu từ điển; {@link SearchTerms#ANY} khi không tìm theo chữ
      * @param newSince sản phẩm phát hành sau mốc này có badge {@code NEW}

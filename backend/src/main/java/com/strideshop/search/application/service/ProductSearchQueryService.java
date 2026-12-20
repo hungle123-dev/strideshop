@@ -36,6 +36,12 @@ public class ProductSearchQueryService implements ProductSearchQueryUseCase {
 
     @Override
     @Transactional(readOnly = true)
+    public List<ProductCardView> cards(List<String> codes) {
+        return listing.findByCodes(codes, Instant.now(clock).minus(NEW_BADGE_PERIOD));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Page<ProductCardView> search(ProductSearchCriteria criteria) {
         PageRequest pageRequest = PageRequest.of(criteria.page(), criteria.pageSize());
         SearchTerms terms = termsOf(criteria, dictionary);

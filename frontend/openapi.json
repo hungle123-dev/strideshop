@@ -1511,6 +1511,99 @@
         "tags" : [ "Address book" ]
       }
     },
+    "/api/v1/me/wishlist" : {
+      "get" : {
+        "operationId" : "getWishlist",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UIApiResponseWishlistResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Các phối màu yêu thích của tôi, mới lưu trước, kể cả hàng đã ngừng bán",
+        "tags" : [ "Wishlist" ]
+      }
+    },
+    "/api/v1/me/wishlist/merge" : {
+      "post" : {
+        "operationId" : "mergeWishlist",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MergeWishlistRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Gộp tối đa 100 mã yêu thích từ trình duyệt vào tài khoản, bỏ mã lạ",
+        "tags" : [ "Wishlist" ]
+      }
+    },
+    "/api/v1/me/wishlist/{colorwayCode}" : {
+      "delete" : {
+        "operationId" : "removeFavourite",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "colorwayCode",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "pattern" : "[A-Z0-9]{4,12}"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Bỏ yêu thích, kể cả khi phối màu đã ngừng bán",
+        "tags" : [ "Wishlist" ]
+      },
+      "put" : {
+        "operationId" : "saveFavourite",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "colorwayCode",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "pattern" : "[A-Z0-9]{4,12}"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Lưu một phối màu đang bán. Lưu lại không tạo bản sao",
+        "tags" : [ "Wishlist" ]
+      }
+    },
     "/api/v1/orders" : {
       "get" : {
         "operationId" : "list",
@@ -1772,6 +1865,39 @@
           }
         },
         "summary" : "Danh sách sản phẩm (PLP): tìm, lọc, sắp xếp, phân trang",
+        "tags" : [ "Search" ]
+      }
+    },
+    "/api/v1/products/cards" : {
+      "get" : {
+        "operationId" : "productCards",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "code",
+          "required" : true,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "pattern" : "[A-Z0-9]{4,12}"
+            },
+            "maxItems" : 100,
+            "minItems" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UIApiResponseListProductCardResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Thẻ sản phẩm theo danh sách mã phối màu, bỏ qua mã không còn bán",
         "tags" : [ "Search" ]
       }
     },
@@ -2968,6 +3094,21 @@
         },
         "required" : [ "email", "password" ]
       },
+      "MergeWishlistRequest" : {
+        "type" : "object",
+        "properties" : {
+          "colorwayCodes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "pattern" : "[A-Z0-9]{4,12}"
+            },
+            "maxItems" : 100,
+            "minItems" : 0
+          }
+        },
+        "required" : [ "colorwayCodes" ]
+      },
       "MergedCartResponse" : {
         "type" : "object",
         "properties" : {
@@ -3739,6 +3880,17 @@
           }
         }
       },
+      "UIApiResponseListProductCardResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ProductCardResponse"
+            }
+          }
+        }
+      },
       "UIApiResponseListProductSuggestionResponse" : {
         "type" : "object",
         "properties" : {
@@ -3838,6 +3990,14 @@
         "properties" : {
           "data" : {
             "$ref" : "#/components/schemas/StockResponse"
+          }
+        }
+      },
+      "UIApiResponseWishlistResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/WishlistResponse"
           }
         }
       },
@@ -3962,6 +4122,17 @@
           "totalPages" : {
             "type" : "integer",
             "format" : "int32"
+          }
+        }
+      },
+      "WishlistResponse" : {
+        "type" : "object",
+        "properties" : {
+          "colorwayCodes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
           }
         }
       }

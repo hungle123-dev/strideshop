@@ -1,5 +1,5 @@
 import { Suspense } from 'react';
-import { MiniCart } from '@/features/cart';
+import { MiniCart, WishlistLink, WishlistProvider } from '@/features/cart';
 import { CategoryMenu } from '@/features/catalog/server';
 import { AccountMenu } from '@/features/identity';
 import { SearchBox } from '@/features/search';
@@ -16,21 +16,22 @@ import { ShopFooter } from './shop-footer';
  */
 export default function ShopLayout({ children }: LayoutProps<'/'>) {
   return (
-    <>
+    <WishlistProvider>
       <p className="border-b px-4 py-2 text-center text-xs sm:text-sm">
         <Suspense fallback={t.site.announcement(null)}>
           <Announcement />
         </Suspense>
       </p>
       <header className="sticky top-0 z-40 bg-background/95 backdrop-blur">
-        <div className="shell flex flex-wrap items-center gap-x-2 pb-3 md:h-16 md:flex-nowrap md:pb-0 lg:h-18 lg:gap-8">
+        <div className="shell flex flex-wrap items-center pb-3 min-[380px]:gap-x-2 md:h-16 md:flex-nowrap md:pb-0 lg:h-18 lg:gap-4 xl:gap-8">
           {/* Hamburger (mobile) đứng trước logo; trên desktop logo lên đầu, mega menu theo sau. */}
           <Suspense fallback={null}>
             <CategoryMenu />
           </Suspense>
-          <Logo href={routes.home} className="md:order-first" />
+          <Logo href={routes.home} className="max-[380px]:text-base md:order-first" />
           <div className="h-16 flex-1 md:h-auto" />
-          <SearchBox className="order-last w-full md:order-none md:w-64 lg:w-80" />
+          <SearchBox className="order-last w-full md:order-none md:w-52 lg:w-64 xl:w-80" />
+          <WishlistLink />
           <AccountMenu />
           <MiniCart />
         </div>
@@ -39,7 +40,7 @@ export default function ShopLayout({ children }: LayoutProps<'/'>) {
       <Suspense fallback={null}>
         <ShopFooter />
       </Suspense>
-    </>
+    </WishlistProvider>
   );
 }
 

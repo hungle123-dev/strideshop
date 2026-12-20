@@ -6,3 +6,5 @@ export { useAddToCart } from './hooks/use-cart';
 export { CartSync } from './components/cart-sync';
 export { announceCartChanged } from './lib/cart-sync';
 export { mergeGuestCart } from './lib/merge-cart';
+export { mergeGuestWishlist } from './lib/guest-wishlist';
+export { WishlistProvider, WishlistLink, WishlistButton, useWishlist } from './components/wishlist';

@@ -43,6 +43,11 @@ public class ProductPersistenceAdapter implements ProductRepositoryPort {
     private final ProductJpaRepository products;
 
     @Override
+    public List<String> releasedCodes(List<String> codes) {
+        return products.releasedCodes(codes);
+    }
+
+    @Override
     @Transactional
     public Product save(Product product) {
         ProductJpaEntity entity =

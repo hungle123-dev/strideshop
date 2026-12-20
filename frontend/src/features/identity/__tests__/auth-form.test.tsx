@@ -2,7 +2,7 @@ import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { mergeGuestCart } from '@/features/cart';
+import { mergeGuestShopping } from '../hooks/use-auth';
 import { ApiError } from '@/shared/lib/api-client';
 import * as session from '@/shared/lib/session';
 import { renderWithQueryClient } from '@tests/render';
@@ -75,7 +75,7 @@ describe('LoginForm', () => {
       email: 'an@example.com',
       password: 'giay chay bo',
     });
-    expect(vi.mocked(session.signIn).mock.calls[0][1]).toBe(mergeGuestCart);
+    expect(vi.mocked(session.signIn).mock.calls[0][1]).toBe(mergeGuestShopping);
   });
 
   it('next trỏ ra ngoài thì về trang chủ; link đăng ký cũng không mang theo', async () => {
@@ -140,7 +140,7 @@ describe('RegisterForm', () => {
 
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/'));
     expect(identityApi.register).toHaveBeenCalledBefore(vi.mocked(session.signIn));
-    expect(vi.mocked(session.signIn).mock.calls[0][1]).toBe(mergeGuestCart);
+    expect(vi.mocked(session.signIn).mock.calls[0][1]).toBe(mergeGuestShopping);
     // ô nhập lại chỉ để so ở trình duyệt
     expect(identityApi.register).toHaveBeenCalledWith({
       email: 'an@example.com',

@@ -1,9 +1,14 @@
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
+import { renderWithQueryClient } from '@tests/render';
+import { WishlistProvider } from '@/features/cart';
 import { describe, expect, it } from 'vitest';
 import { ProductCard } from '../components/product-card';
 import type { ProductCardData } from '../lib/types';
 
 const nbsp = (s: string | null) => s?.replace(/ /g, ' ');
+
+const render = (card: React.ReactNode) =>
+  renderWithQueryClient(<WishlistProvider>{card}</WishlistProvider>);
 
 function card(overrides: Partial<ProductCardData> = {}): ProductCardData {
   return {
