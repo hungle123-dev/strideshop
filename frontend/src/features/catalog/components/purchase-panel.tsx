@@ -53,6 +53,11 @@ function PanelView({
 
   return (
     <div className="space-y-4">
+      {sizes.some((size) => size.availability === 'LOW') && (
+        <p role="status" className="text-sm font-medium text-amber-900">
+          {t.product.lowStock}
+        </p>
+      )}
       <SizeSelector
         sizes={sizes}
         value={selected}

@@ -180,7 +180,7 @@ Bảng trên cùng đoạn "lỗi kỹ thuật" là toàn bộ danh mục mã, f
 ] }
 ```
 
-> PDP **không trả số lượng tồn kho chính xác** cho khách (tránh lộ dữ liệu kinh doanh, tránh bot), chỉ trả mức `IN_STOCK | LOW | OUT` mỗi size.
+> PDP **không trả số lượng tồn kho chính xác** cho khách (tránh lộ dữ liệu kinh doanh, tránh bot), chỉ trả mức `IN_STOCK | LOW | OUT` mỗi size. CAT-09 giữ `OUT` cho size hết hàng. Nếu phối màu có dưới 5 size còn hàng hoặc tổng dưới 10 đôi khả dụng sau khi trừ giữ chỗ, các size mua được trả `LOW`. Trên PDP, lấy gợi ý bằng API danh sách theo `category` và `line`, loại slug hiện tại và lấy tối đa 4 mẫu khác nhau.
 
 `GET /products/{colorwayCode}` (CAT-04). Mã không tồn tại, sản phẩm `DRAFT` hoặc `ARCHIVED` → 404 `PRODUCT_NOT_FOUND`. Size sắp theo `sortOrder` (40 < 40 2/3 < 41); SKU chưa có tồn kho là `OUT`; `LOW` đã có trong enum nhưng ngưỡng đang là 0 nên chưa bao giờ trả ra, bật ở M6 (FR-CAT-06). Không cache vì tồn kho đổi liên tục.
 

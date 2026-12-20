@@ -216,7 +216,7 @@ Khác với roadmap và SRS:
 ### Co giãn (5 SP, nếu kịp)
 
 - INF-12 (2 SP) · Script kiểm kê và dọn GHCR ở [runbook staging](../runbooks/staging.md#inf-12--giữ-image-ghcr). Mặc định dry-run. Kích hoạt lịch trên máy chủ cần token có quyền package.
-- CAT-09 (3 SP): "Sắp hết hàng" (FR-CAT-06) và sản phẩm liên quan (FR-CAT-09).
+- CAT-09 (3 SP) · PDP báo “Sắp hết hàng” theo tồn khả dụng của phối màu. Dải liên quan giới hạn 4 mẫu cùng dòng và danh mục, không lặp sản phẩm đang xem. Kiểm tra ranh giới 5 size, 10 đôi, giữ chỗ, hết hàng và mẫu khác dòng.
 
 **Demo cuối mốc**: đặt đơn trên staging → tắt app ngay → bật lại → email vẫn tới → bấm link xem đơn → tìm "giay chay" không dấu → lọc theo số đếm.
 

@@ -53,7 +53,7 @@ class ProductQueryServiceTest {
         products = mock(ProductRepositoryPort.class);
         availability = mock(GetAvailabilityUseCase.class);
         // the contract: every SKU asked about is in the answer
-        when(availability.levelsOf(anyList()))
+        when(availability.forColorway(anyList()))
                 .thenAnswer(
                         call ->
                                 ((java.util.List<UUID>) call.getArgument(0))
@@ -90,7 +90,7 @@ class ProductQueryServiceTest {
         UUID size40 = white.findSku("40").orElseThrow().getId();
         UUID size40TwoThirds = white.findSku("40 2/3").orElseThrow().getId();
         UUID size41 = white.findSku("41").orElseThrow().getId();
-        when(availability.levelsOf(anyList()))
+        when(availability.forColorway(anyList()))
                 .thenReturn(
                         Map.of(
                                 size40,

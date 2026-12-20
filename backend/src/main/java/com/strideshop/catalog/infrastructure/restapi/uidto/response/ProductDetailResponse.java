@@ -64,7 +64,7 @@ public record ProductDetailResponse(
         }
     }
 
-    /** {@code availability}: {@code IN_STOCK} hoặc {@code OUT}; không lộ số lượng. */
+    /** {@code availability}: {@code IN_STOCK}, {@code LOW} hoặc {@code OUT}; không lộ số lượng. */
     public record SizeResponse(UUID skuId, String label, String availability) {
 
         static SizeResponse from(ProductDetailView.SizeView view) {

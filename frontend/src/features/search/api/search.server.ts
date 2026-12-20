@@ -22,6 +22,7 @@ export interface RailQuery {
   sort: Sort;
   onSale?: boolean;
   category?: string;
+  line?: string;
 }
 
 /** Một dải sản phẩm (Home, gợi ý ở PDP), mỗi mẫu một thẻ. Cache 300 s. */
@@ -31,6 +32,7 @@ export async function getRail(query: RailQuery): Promise<ProductCardData[]> {
   cacheTag(PRODUCT_LISTS_TAG);
   const params = new URLSearchParams({ sort: query.sort, pageSize: String(RAIL_FETCH_SIZE) });
   if (query.onSale) params.set('onSale', 'true');
+  if (query.line) params.set('line', query.line);
   if (query.category) params.set('category', query.category);
   const page = await apiFetch<PageResponse<ProductCardData>>(`/products?${params}`);
   return onePerProduct(page.content);
