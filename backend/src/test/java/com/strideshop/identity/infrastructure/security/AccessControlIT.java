@@ -52,6 +52,8 @@ class AccessControlIT {
                     Map.ofEntries(
                             Map.entry("GET /api/v1/categories/tree", EVERYBODY),
                             Map.entry("GET /api/v1/products", EVERYBODY),
+                            Map.entry("GET /api/v1/products/facets", EVERYBODY),
+                            Map.entry("GET /api/v1/search/suggestions", EVERYBODY),
                             Map.entry("GET /api/v1/products/{colorwayCode}", EVERYBODY),
                             Map.entry("GET /api/v1/cart", EVERYBODY),
                             Map.entry("GET /api/v1/cart/count", EVERYBODY),

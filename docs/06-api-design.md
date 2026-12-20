@@ -66,10 +66,11 @@ GET /api/v1/products?category=men-shoes&gender=MEN&size=42&color=black,white
 }
 ```
 
-`facets` (số kết quả mỗi giá trị lọc, FR-SRCH-06) và `q` (từ khóa, FR-SRCH-05) ⏳ M6, SRCH-02. Cài đặt ở CAT-05/CAT-06 (module `search`, [ADR-0008](adr/0008-search-read-model.md)):
+Cài đặt ở CAT-05/CAT-06 và SRCH-02 (module `search`, [ADR-0008](adr/0008-search-read-model.md), [ADR-0017](adr/0017-search-in-postgresql.md)):
 
 | Tham số | Ý nghĩa |
 |---|---|
+| `q` | Từ khóa (FR-SRCH-05, SRCH-02): khớp tên sản phẩm, dòng, tên màu và nhãn màu tiếng Việt ("đen"), tên danh mục trên đường đi, môn ("chạy bộ"). Không phân biệt hoa thường, gõ không dấu như có dấu (D-10). Mọi từ phải khớp; từ gõ sai nhẹ được thay bằng tối đa 3 từ gần nhất có trong cửa hàng ("runer" → "runner"); từ không giống từ nào → danh sách rỗng. Rỗng hoặc chỉ khoảng trắng = không tìm theo chữ; dài quá 100 ký tự → 400. Thứ tự vẫn theo `sort` |
 | `category` | Slug danh mục, lấy cả cây con (`men` gồm `men-shoes`, `men-shoes-running`…). Slug không tồn tại → danh sách rỗng |
 | `gender`, `line`, `color`, `sport`, `size` | Nhiều giá trị: `color=black,white` hoặc lặp `color=black&color=white`; trong một tham số là OR, giữa các tham số là AND. `gender`/`line` không phân biệt hoa thường, giá trị lạ → 400 |
 | `size` | **Cỡ giày/áo**, chỉ giữ colorway còn hàng (`available > 0`) ở ít nhất một size được chọn |
@@ -78,7 +79,30 @@ GET /api/v1/products?category=men-shoes&gender=MEN&size=42&color=black,white
 | `sort` | `newest` (mặc định), `price_asc`, `price_desc`, `top_sellers`; luôn thêm id làm khoá phụ để thứ tự cố định giữa các trang. `top_sellers` theo số đôi đã bán của phối màu: cộng khi đặt COD hoặc trả xong thẻ, trừ khi đơn đó bị hủy (REV-06). Giá trị khác → 400 |
 | `page`, `pageSize` | Trang **bắt đầu từ 1**; `page < 1` → trang đầu. `pageSize` mặc định 48, vượt 96 thì hạ về 96, `≤ 0` thì về 20 — kẹp lại chứ không báo lỗi (`UIPageRequestInput`). Tên `pageSize` (không phải `size`) vì `size` đã là cỡ giày |
 
+Phần khớp chữ của `q` đọc chỉ mục `search.listing`, làm mới mỗi phút: sản phẩm vừa đổi tên có thể chưa tìm được bằng tên mới trong tối đa 1 phút. Trang, tổng số, giá, hết hàng vẫn đọc dữ liệu thật.
+
 Chỉ colorway của sản phẩm `PUBLISHED`. Thẻ có `badges` (badge gán tay + `NEW` nếu phát hành ≤ 30 ngày), `soldOut` (không size nào còn hàng), `rating` (lấy từ cột tổng hợp; review thật ⏳ M6b).
+
+### 2.1. Số đếm bộ lọc — `GET /api/v1/products/facets`
+
+FR-SRCH-06, SRCH-02. Request riêng, cùng tham số lọc với `/products` (`category`, `q`, `gender`, `line`, `color`, `sport`, `size`, `priceMin`, `priceMax`, `onSale`); `sort`, `page`, `pageSize` bị bỏ qua. Trang gọi song song với `/products`, nên đếm chậm không làm chậm danh sách.
+
+```json
+{
+  "data": {
+    "gender": [ { "value": "MEN", "count": 812 }, { "value": "WOMEN", "count": 640 } ],
+    "line":   [ { "value": "PERFORMANCE", "count": 530 } ],
+    "sport":  [ { "value": "running", "count": 402 } ],
+    "color":  [ { "value": "black", "count": 310 }, { "value": "white", "count": 12 } ],
+    "size":   [ { "value": "42", "count": 288 } ]
+  }
+}
+```
+
+- Mỗi nhóm **bỏ qua chính bộ lọc của nó** (D-9): `color=black` vẫn trả số của `white`, đếm theo các bộ lọc còn lại, để khách đổi ý. Các nhóm khác chỉ đếm hàng màu đen.
+- `value` viết như tham số lọc nhận. Chỉ có giá trị đếm được ít nhất 1; trong một nhóm sắp theo số giảm dần, rồi theo `value`. `size` chỉ đếm size còn hàng.
+- Số đếm trễ tối đa 1 phút so với catalog và tồn kho (chỉ mục làm mới mỗi phút). Khi không có `q`, kết quả được nhớ thêm 60 giây (`strideshop.search.facet-cache-ttl`). Vì vậy ngay sau khi tồn kho đổi, số trên bộ lọc có thể lệch một chút với `totalElements` của danh sách.
+- `q` không khớp gì → mọi nhóm rỗng. Lỗi tham số như `/products` (400 `VALIDATION_FAILED`).
 
 ## 3. Định dạng lỗi
 
@@ -138,10 +162,11 @@ Bảng trên cùng đoạn "lỗi kỹ thuật" là toàn bộ danh mục mã, f
 | Method | Path | Mô tả | FR |
 |---|---|---|---|
 | GET | `/categories/tree` | Cây danh mục (menu) | CAT-01 |
-| GET | `/products` | PLP: lọc, sắp xếp, phân trang | SRCH-01..04 |
+| GET | `/products` | PLP: tìm (`q`), lọc, sắp xếp, phân trang | SRCH-01..05 |
+| GET | `/products/facets` | Số đếm của bộ lọc, cùng tham số với `/products` (§2.1) | SRCH-06 |
 | GET | `/products/{colorwayCode}` | PDP: product + colorway hiện tại + danh sách colorway khác + size + tồn kho dạng `IN_STOCK/LOW/OUT` | CAT-02..07 |
 | GET | `/products/{colorwayCode}/related` | ⏳ M6: sản phẩm liên quan | CAT-09 |
-| GET | `/search/suggestions?q=` | ⏳ M6: gợi ý khi gõ | SRCH-07 |
+| GET | `/search/suggestions?q=` | Gợi ý khi gõ (SRCH-03): tối đa 8 sản phẩm, mỗi sản phẩm một phối màu (phối màu khớp chữ, đứng đầu trước), bán chạy trước. Mọi từ khách gõ là **đầu từ** (`giay ch` khớp "Giày chạy bộ"), không phân biệt dấu; không sửa lỗi gõ. Dưới 2 ký tự → `data: []`; quá 100 → 400. Trả `UIApiResponse<[{ colorwayCode, productSlug, name, colorName, imageUrl, price }]>` | SRCH-07 |
 | GET | `/products/{productSlug}/reviews?page=` | ⏳ M6b: đánh giá | REV-01 |
 
 `GET /categories/tree` trả `data` là mảng nút gốc, con sắp theo `sort_order` (bằng nhau thì theo tên), danh mục chưa có sản phẩm vẫn có mặt; header `Cache-Control: max-age=300, public`:

@@ -31,7 +31,7 @@ backend/
     │   │   ├── payment/                     Module: thanh toán, lần thử, cổng, hoàn tiền (ARCH-01, ADR-0012)
     │   │   ├── identity/                    Module: tài khoản, đăng nhập, phiên, quên mật khẩu (ADR-0011)
     │   │   ├── customer/                    Module: sổ địa chỉ (ADR-0011)
-    │   │   ├── search/                      Module: PLP, read model đọc catalog + inventory (ADR-0008)
+    │   │   ├── search/                      Module: PLP, read model đọc catalog + inventory (ADR-0008); tìm theo chữ, đếm facet trên chỉ mục riêng `search.listing`, job dựng lại mỗi phút (ADR-0017)
     │   │   ├── devseed/                     Sinh dữ liệu giả (use case + port + adapter JDBC, runner chỉ chạy ở profile `seed`); công cụ dev, không phải module nghiệp vụ
     │   │   ├── notification/                Email đơn hàng (NOTI-01): nghe event của ordering, đọc đơn qua `ordering.application`, mẫu ở `resources/templates/mail/`; không có domain, không có bảng
     │   │   └── review/, …                   ⏳ M6b trở đi, theo bản đồ ở ADR-0011
@@ -260,6 +260,7 @@ public class Product extends AggregateRoot<UUID> {
 | Adapter tự map entity ↔ domain (method `toDomain`, `toEntity` private), không có class mapper riêng | Bớt một lớp |
 | Truy vấn đọc phức tạp (lọc nhiều điều kiện, đếm theo facet, báo cáo) dùng `JdbcClient` + SQL trong adapter `…JdbcAdapter`, trả thẳng `…View` | Thấy đúng câu SQL chạy, không dựng aggregate chỉ để đọc |
 | Không có hai đường cùng **ghi** một bảng (JPA và SQL tay) | Trừ câu `UPDATE` nguyên tử cho tồn kho (ADR-0005) và cột đếm `colorway.sold_count` (`ColorwaySalesJdbcAdapter`; entity không map cột này) |
+| Bảng dẫn xuất, dựng lại từ bảng khác theo lô (không phải aggregate), ghi bằng một câu SQL theo tập trong `…JdbcAdapter`, không có entity | `search.listing`, `search.word` (`SearchIndexJdbcAdapter`, ADR-0017): upsert cả nghìn dòng qua JPA chậm và không cần domain |
 | Bảng, cột `snake_case`, bảng số ít; constraint `pk_/fk_/uk_/ck_/ix_` | [05](05-database-design.md) |
 | Migration `V<n>__<mô_tả>.sql`, không sửa file đã merge | |
 | Mỗi module chỉ đọc/ghi schema của mình | Không JOIN chéo module |

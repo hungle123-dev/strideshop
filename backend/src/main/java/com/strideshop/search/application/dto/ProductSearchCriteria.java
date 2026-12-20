@@ -12,12 +12,14 @@ import com.strideshop.search.domain.exception.InvalidSearchCriteriaException;
  * VALIDATION_FAILED}.
  *
  * @param category slug danh mục, lấy cả cây con; {@code null} = mọi danh mục
+ * @param q chữ khách gõ để tìm (FR-SRCH-05, SRCH-02); {@code null} = không tìm theo chữ
  * @param sizes nhãn size, chỉ giữ colorway còn hàng ở ít nhất một size (FR-SRCH-02, CAT-06)
  * @param priceMin giá hiệu lực tối thiểu (giá sale nếu có), đơn vị nhỏ nhất
  * @param page số trang đếm từ 0 (API đếm từ 1, {@code UIPageRequestInput} đổi trước khi vào đây)
  */
 public record ProductSearchCriteria(
         String category,
+        String q,
         List<String> genders,
         List<String> lines,
         List<String> colors,
@@ -32,6 +34,7 @@ public record ProductSearchCriteria(
 
     public static final int DEFAULT_PAGE_SIZE = 48;
     public static final int MAX_PAGE_SIZE = 96;
+    public static final int MAX_QUERY_LENGTH = 100;
 
     // Khớp CHECK của catalog.product (V1). Module search không import enum của catalog.domain.
     private static final Set<String> GENDERS = Set.of("MEN", "WOMEN", "KIDS", "UNISEX");
@@ -63,6 +66,29 @@ public record ProductSearchCriteria(
             throw new InvalidSearchCriteriaException("priceMin must not exceed priceMax");
         }
         category = category == null || category.isBlank() ? null : category.strip();
+        q = q == null || q.isBlank() ? null : q.strip();
+        if (q != null && q.length() > MAX_QUERY_LENGTH) {
+            throw new InvalidSearchCriteriaException(
+                    "q must be at most " + MAX_QUERY_LENGTH + " characters");
+        }
+    }
+
+    /** Cùng bộ lọc, bỏ trang và cách sắp: số đếm facet không phụ thuộc hai thứ đó. */
+    public ProductSearchCriteria filtersOnly() {
+        return new ProductSearchCriteria(
+                category,
+                q,
+                genders,
+                lines,
+                colors,
+                sports,
+                sizes,
+                priceMin,
+                priceMax,
+                onSale,
+                ProductSort.NEWEST,
+                0,
+                DEFAULT_PAGE_SIZE);
     }
 
     public long offset() {

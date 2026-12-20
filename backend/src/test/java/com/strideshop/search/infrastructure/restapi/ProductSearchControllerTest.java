@@ -22,9 +22,12 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
 import com.strideshop.common.application.dto.MoneyView;
+import com.strideshop.search.application.dto.FacetCountsView;
+import com.strideshop.search.application.dto.FacetCountsView.FacetValue;
 import com.strideshop.search.application.dto.ProductCardView;
 import com.strideshop.search.application.dto.ProductSearchCriteria;
 import com.strideshop.search.application.dto.ProductSort;
+import com.strideshop.search.application.port.driving.FacetCountsUseCase;
 import com.strideshop.search.application.port.driving.ProductSearchQueryUseCase;
 
 @WebMvcTest(ProductSearchController.class)
@@ -32,6 +35,7 @@ class ProductSearchControllerTest {
 
     @Autowired MockMvcTester mvc;
     @MockitoBean ProductSearchQueryUseCase productSearch;
+    @MockitoBean FacetCountsUseCase facetCounts;
 
     private static Page<ProductCardView> emptyPage(int page, int size) {
         return new PageImpl<>(List.of(), PageRequest.of(page, size), 0);
@@ -51,7 +55,7 @@ class ProductSearchControllerTest {
         assertThat(
                         mvc.get()
                                 .uri(
-                                        "/api/v1/products?category=men-shoes&gender=MEN&line=HERITAGE"
+                                        "/api/v1/products?category=men-shoes&q=aero&gender=MEN&line=HERITAGE"
                                             + "&color=black,white&sport=running&size=42&size=43"
                                             + "&priceMin=1000000&priceMax=3000000&onSale=true"
                                             + "&sort=price_desc&page=2&pageSize=24"))
@@ -64,6 +68,7 @@ class ProductSearchControllerTest {
                 .isEqualTo(
                         new ProductSearchCriteria(
                                 "men-shoes",
+                                "aero",
                                 List.of("MEN"),
                                 List.of("HERITAGE"),
                                 List.of("black", "white"),
@@ -142,6 +147,68 @@ class ProductSearchControllerTest {
     @Test
     void search_badSort_is400() {
         assertThat(mvc.get().uri("/api/v1/products?sort=abc"))
+                .hasStatus(HttpStatus.BAD_REQUEST)
+                .bodyJson()
+                .extractingPath("$.code")
+                .isEqualTo("VALIDATION_FAILED");
+    }
+
+    @Test
+    void facets_bindsTheFilters_ignoresPagingAndSort() {
+        when(facetCounts.facets(any())).thenReturn(FacetCountsView.EMPTY);
+
+        assertThat(
+                        mvc.get()
+                                .uri(
+                                        "/api/v1/products/facets?category=men&q=giay&color=black"
+                                                + "&size=42&priceMin=1&priceMax=9&onSale=true"
+                                                + "&sort=price_asc&page=3"))
+                .hasStatusOk();
+
+        ArgumentCaptor<ProductSearchCriteria> captor =
+                ArgumentCaptor.forClass(ProductSearchCriteria.class);
+        verify(facetCounts).facets(captor.capture());
+        assertThat(captor.getValue())
+                .isEqualTo(
+                        new ProductSearchCriteria(
+                                "men",
+                                "giay",
+                                null,
+                                null,
+                                List.of("black"),
+                                null,
+                                List.of("42"),
+                                1L,
+                                9L,
+                                true,
+                                ProductSort.NEWEST,
+                                0,
+                                ProductSearchCriteria.DEFAULT_PAGE_SIZE));
+    }
+
+    @Test
+    void facets_returnsCountsPerGroup() {
+        when(facetCounts.facets(any()))
+                .thenReturn(
+                        new FacetCountsView(
+                                List.of(new FacetValue("MEN", 7)),
+                                List.of(),
+                                List.of(new FacetValue("running", 4)),
+                                List.of(new FacetValue("black", 5), new FacetValue("white", 2)),
+                                List.of(new FacetValue("42", 3))));
+
+        var json = assertThat(mvc.get().uri("/api/v1/products/facets")).hasStatusOk().bodyJson();
+
+        json.extractingPath("$.data.gender[0].value").isEqualTo("MEN");
+        json.extractingPath("$.data.gender[0].count").isEqualTo(7);
+        json.extractingPath("$.data.line").asArray().isEmpty();
+        json.extractingPath("$.data.color[1].value").isEqualTo("white");
+        json.extractingPath("$.data.size[0].count").isEqualTo(3);
+    }
+
+    @Test
+    void facets_tooLongQuery_is400() {
+        assertThat(mvc.get().uri("/api/v1/products/facets?q={q}", "a".repeat(101)))
                 .hasStatus(HttpStatus.BAD_REQUEST)
                 .bodyJson()
                 .extractingPath("$.code")

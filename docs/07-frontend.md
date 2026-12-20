@@ -36,7 +36,7 @@ frontend/
 │   ├── app/
 │   │   ├── layout.tsx, providers.tsx, globals.css
 │   │   ├── (shop)/
-│   │   │   ├── layout.tsx                       Header (menu, mini-cart), Footer
+│   │   │   ├── layout.tsx                       Header (menu, ô tìm kiếm, tài khoản, mini-cart), Footer
 │   │   │   ├── page.tsx                         Home
 │   │   │   ├── categories/[slug]/page.tsx       PLP
 │   │   │   ├── products/[slug]/[code]/page.tsx  PDP
@@ -119,6 +119,7 @@ Thêm vào giỏ dùng **optimistic update**: tăng số ở mini-cart ngay, rol
 | `ColorSwatches` | Đổi colorway → đổi URL (`/products/slug/CODE`), không reload toàn trang | 15 |
 | `PriceTag` | Một nguồn format tiền duy nhất | 09 |
 | `MiniCart` | Client component riêng trong header, cập nhật sau mutation | 02, 25 |
+| `SearchBox` | Ô tìm kiếm ở header (SRCH-03), combobox theo WAI-ARIA APG: gợi ý từ 2 ký tự, chờ ngừng gõ 250 ms, request cũ bị hủy (`signal`), ↑/↓ chọn, Enter mở sản phẩm, chưa chọn thì Enter tới `/search?q=` (WEB-17), Esc đóng rồi xóa. Mobile: hàng thứ hai của header | — |
 
 ## 5. Gọi API
 

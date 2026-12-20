@@ -8,6 +8,10 @@ Mọi thay đổi đáng chú ý của dự án được ghi ở đây.
 
 ### Added
 
+- Tìm sản phẩm theo chữ: `GET /api/v1/products?q=` (SRCH-02, ADR-0017). Khớp tên, dòng, màu ("đen"), danh mục, môn ("chạy bộ"); gõ không dấu như có dấu, gõ sai nhẹ vẫn ra ("aero runer" → "Aero Runner"). Chữ tìm được trễ tối đa 1 phút sau khi sửa sản phẩm. Migration V34 bật `unaccent`, `pg_trgm` và thêm schema `search`.
+- Số đếm cho từng giá trị bộ lọc: `GET /api/v1/products/facets`, cùng tham số với `/products` (SRCH-02). Mỗi nhóm bỏ qua chính bộ lọc của nó: chọn màu đen vẫn thấy số của màu trắng. Trễ tối đa 1 phút; trang không có từ khóa nhớ thêm 60 giây.
+- Ô tìm kiếm ở header gợi ý sản phẩm khi gõ từ 2 ký tự (SRCH-03, `GET /api/v1/search/suggestions?q=`): tối đa 8 sản phẩm, bán chạy trước, gõ không dấu được; dùng được bằng bàn phím và trình đọc màn hình. Trên điện thoại ô nằm ở hàng thứ hai của header.
+- Số đo tìm kiếm và facet ở 15.000 sản phẩm, cách chạy lại ở `docs/perf/search.md` (SRCH-01).
 - Khách nhận email khi đơn được xác nhận, gửi đi (kèm mã vận đơn), giao xong và bị hủy (NOTI-01). Email hủy nói rõ tiền **sẽ** được hoàn hay không có gì phải hoàn. Thành viên được dẫn tới trang đơn, khách vãng lai tới trang tra cứu đã điền sẵn mã đơn. Staging gửi vào Mailpit.
 - Khách vãng lai tra cứu đơn bằng mã đơn và email ở `/orders/lookup` (ORD-13, `POST /api/v1/orders/lookup`): xem trạng thái, hàng, tiền; tên, số điện thoại, địa chỉ bị che. Sai mã hay sai email đều nhận cùng một câu trả lời; staging giới hạn 10 lần/phút mỗi IP. Link ở chân trang.
 - Việc sau khi đơn commit (dọn giỏ, xác nhận, số bán) đi qua outbox trong PostgreSQL (EVT-01, ADR-0014): app bị tắt đột ngột thì bật lại vẫn làm nốt, lỗi thì tự thử lại 5 lần, một việc lỗi không kéo theo việc khác. Migration V29. Cách xem và chạy lại sự kiện hỏng ở `docs/runbooks/staging.md` §8.
