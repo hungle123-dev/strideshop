@@ -45,6 +45,7 @@ export async function ShopFooter() {
               {column.links.map((link) => (
                 <li key={link.href}>
                   <Link
+                    prefetch={false}
                     href={link.href}
                     className="inline-block py-1.5 hover:text-white hover:underline"
                   >

@@ -37,7 +37,12 @@ function SignInLink() {
   const onAuthPage = pathname === routes.login || pathname === routes.register;
   const next = onAuthPage ? safeNext(search.get('next')) : withQuery(pathname, search);
   return (
-    <Link href={authLink(routes.login, next)} aria-label={t.account.signIn} className={ICON_BUTTON}>
+    <Link
+      prefetch={false}
+      href={authLink(routes.login, next)}
+      aria-label={t.account.signIn}
+      className={ICON_BUTTON}
+    >
       <User className="size-5" />
       <span className="sr-only">{t.account.signIn}</span>
     </Link>
@@ -57,7 +62,7 @@ function SignedInMenu({ account }: { account: Account }) {
         <DropdownMenuSeparator />
         {isStaff(account) && (
           <DropdownMenuItem asChild>
-            <Link href={routes.staffOrders}>
+            <Link prefetch={false} href={routes.staffOrders}>
               <ClipboardList />
               {t.staff.orders.title}
             </Link>
@@ -65,20 +70,20 @@ function SignedInMenu({ account }: { account: Account }) {
         )}
         {isAdmin(account) && (
           <DropdownMenuItem asChild>
-            <Link href={routes.adminProducts}>
+            <Link prefetch={false} href={routes.adminProducts}>
               <Tags />
               {t.staff.products.title}
             </Link>
           </DropdownMenuItem>
         )}
         <DropdownMenuItem asChild>
-          <Link href={routes.orders}>
+          <Link prefetch={false} href={routes.orders}>
             <Package />
             {t.orders.title}
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
-          <Link href={routes.addresses}>
+          <Link prefetch={false} href={routes.addresses}>
             <MapPin />
             {t.addresses.title}
           </Link>
