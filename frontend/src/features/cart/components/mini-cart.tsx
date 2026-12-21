@@ -12,6 +12,7 @@ export function MiniCart() {
 
   return (
     <Link
+      prefetch={false}
       href={routes.cart}
       aria-label={t.cart.label(count)}
       className="relative inline-flex h-10 min-w-10 items-center justify-center gap-2 rounded-full px-2 text-sm font-medium hover:bg-muted lg:px-3"

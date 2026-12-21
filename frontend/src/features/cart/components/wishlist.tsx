@@ -139,6 +139,7 @@ export function WishlistLink() {
   const count = useWishlist().codes?.length ?? 0;
   return (
     <Link
+      prefetch={false}
       href={routes.wishlist}
       aria-label={w.label(count)}
       className="relative inline-flex size-10 shrink-0 items-center justify-center rounded-full hover:bg-muted"

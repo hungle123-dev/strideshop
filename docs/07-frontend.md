@@ -177,7 +177,7 @@ Concept A (UX-02, UX-03) dùng Be Vietnam Pro, nền trắng, chữ `#151412`, n
 - Trên staging, ảnh sản phẩm minh họa do ImageGen tạo dùng luồng ADM-02. Admin xin URL ký sẵn, PUT WebP trực tiếp tới Cloudflare R2, gắn danh sách URL `/media/products/{uuid}.webp` theo phiên bản sản phẩm rồi làm mới cache cửa hàng. Không ghi URL ký sẵn, khóa R2 hay tệp ảnh sản phẩm vào Git.
 - Bộ 320 ảnh gồm 8 nhóm × 10 phối màu × 4 vị trí. Các mã cùng nhóm và màu dùng chung ảnh. Hai ảnh sau là ảnh cận. Giữ số ảnh và thứ tự của từng phối màu, ảnh tải lên trước đó và bản chụp trong đơn cũ. Local và CI vẫn dùng SVG từ seed; không phụ thuộc bucket staging. Banner và ảnh danh mục là tài nguyên giao diện.
 
-Thanh điều hướng dùng biểu tượng tìm kiếm, mở rộng ô nhập khi nhận focus. Escape đóng gợi ý, xóa nội dung rồi rời ô khi trống. Thông báo phí vận chuyển nằm trước chân trang. Lưới danh mục và kết quả tìm kiếm dùng ba cột từ sm, hai cột trên điện thoại. Nhóm xác thực và tra cứu dùng chung `EntryLayout`. Trang thanh toán và chi tiết đơn xếp tóm tắt dưới nội dung trên điện thoại.
+Liên kết trên thanh điều hướng (logo, tài khoản, yêu thích, giỏ) và chân trang tắt tải trước để tránh lưu chuyển hướng khi khách vừa đăng nhập và giảm cạnh tranh với ảnh đầu trang. Thanh điều hướng dùng biểu tượng tìm kiếm, mở rộng ô nhập khi nhận focus. Escape đóng gợi ý, xóa nội dung rồi rời ô khi trống. Thông báo phí vận chuyển nằm trước chân trang. Lưới danh mục và kết quả tìm kiếm dùng ba cột từ sm, hai cột trên điện thoại. Nhóm xác thực và tra cứu dùng chung `EntryLayout`. Trang thanh toán và chi tiết đơn xếp tóm tắt dưới nội dung trên điện thoại.
 
 Bộ bổ sung trên staging gồm 16 mẫu cho nam, nữ và trẻ em. Mỗi mẫu có ba ảnh riêng trong kho, gắn qua ADM-02. Giá và tồn kho chỉ phục vụ thử nghiệm.
 
